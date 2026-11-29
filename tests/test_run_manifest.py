@@ -201,3 +201,32 @@ def test_missing_seed_row_is_pending_even_when_ninety_percent_are_valid(tmp_path
         direct.publish_input_manifest(conn,date.fromisoformat(DAY),required_parts=dict(selection_seed=True,source_scans=True,feature_enrichment=True))
     sql=cur.execute.call_args.args[0]
     assert 'FROM public.selecties' in sql and 'LEFT JOIN public.sel_par' in sql
+
+
+def test_feature_release_is_bound_to_exact_frozen_source_proof():
+    from common.source_manifest import build_manifest
+    from common.run_manifest import validate_stored
+    payload, hashed = build_manifest(cycle_id='hoogl:1', bot='hoogl', universe={'a': ['A']},
+        expected_keys=['A'], config_hash='a'*64,
+        rows=[('A', {}, DAY+'T00:00:00Z')], available_at=DAY+'T01:00:00Z',
+        origin_run_id='1', publication_run_id='2', publication_sha='abc')
+    ctx = context()
+    ctx['readiness']['source_manifests'] = [dict(manifest=payload, manifest_hash=hashed)]
+    value = released(ctx)
+    value['bronruns']['source_manifests'] = deepcopy(ctx['readiness']['source_manifests'])
+    assert validate_stored(value, ctx) == value
+    value['bronruns']['source_manifests'][0]['manifest']['publication_run_id'] = '3'
+    with pytest.raises(RuntimeError):
+        validate_stored(value, ctx)
+
+
+def test_future_source_snapshot_cannot_authorize_old_feature_day():
+    from common.source_manifest import build_manifest
+    payload, hashed = build_manifest(cycle_id='hoogl:1', bot='hoogl', universe={'a': ['A']},
+        expected_keys=['A'], config_hash='a'*64,
+        rows=[('A', {}, DAY+'T00:00:00Z')], available_at='2026-11-26T01:00:00Z',
+        origin_run_id='1', publication_run_id='2', publication_sha='abc')
+    ctx = context()
+    ctx['readiness']['source_manifests'] = [dict(manifest=payload, manifest_hash=hashed)]
+    with pytest.raises(ValueError):
+        validate_release(ctx)

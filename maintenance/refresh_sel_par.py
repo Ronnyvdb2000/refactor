@@ -75,7 +75,11 @@ def readiness(config, runs, cutoff):
                 active.append({'workflow': name, 'id': run['id'], 'status': run['status']})
             elif day_start <= created and run.get('conclusion') != 'success':
                 failures.append({'workflow': name, 'id': run['id'], 'conclusion': run.get('conclusion')})
-    return {'missing': missing, 'active': active, 'failed_sources': failures}
+    report = {'missing': missing, 'active': active, 'failed_sources': failures}
+    proofs = {row['source_cycle_id']: row['source_manifest'] for row in runs if 'source_manifest' in row}
+    if proofs:
+        report['source_manifests'] = [proofs[key] for key in sorted(proofs)]
+    return report
 
 
 def get_runs(repository, token, cutoff):
@@ -98,35 +102,27 @@ def get_runs(repository, token, cutoff):
     raise RuntimeError('Meer dan 3000 runs; broncontrole is niet volledig')
 
 
-def durable_source_runs(runs):
-    """A successful batch is not a completed scan. Fail closed on ledger errors."""
+def durable_source_runs(runs, cutoff):
+    """A batch is not a completed, temporally available source snapshot."""
     import psycopg2
+    from common.source_manifest import project_source_runs
     with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT origin_run_id,status,updated_at::date, "
-                        "(SELECT min(observed_at)::date FROM public.source_bot_items i WHERE i.cycle_id=c.cycle_id) "
-                        "FROM public.source_bot_cycles c")
-            states = {str(row[0]): row[1:] for row in cur.fetchall()}
-    result = []
-    for run in runs:
-        row = dict(run)
-        if str(row['id']) in states:
-            status, last_day, first_day = states[str(row['id'])]
-            if status in ('paused', 'running', 'publishing'):
-                row.update(status='in_progress', conclusion=None)
-            elif status == 'needs_review' or first_day != last_day:
-                row.update(status='completed', conclusion='failure')
-            else:
-                row.update(status='completed', conclusion='success')
-        result.append(row)
-    return result
+        from psycopg2.extras import RealDictCursor
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SELECT c.cycle_id,c.bot,c.origin_run_id,c.status,c.updated_at, "
+                        "(SELECT min(observed_at) FROM public.source_bot_items i WHERE i.cycle_id=c.cycle_id) first_seen, "
+                        "ARRAY(SELECT a.run_id FROM public.source_bot_attempts a WHERE a.cycle_id=c.cycle_id) attempts, "
+                        "m.manifest,m.manifest_hash FROM public.source_bot_cycles c "
+                        "LEFT JOIN public.source_bot_manifests m ON m.cycle_id=c.cycle_id")
+            cycles = cur.fetchall()
+    return project_source_runs(runs, cycles, cutoff)
 
 
 def wait_for_sources(repository, token, cutoff, wait_minutes):
     deadline = time.monotonic() + wait_minutes * 60
     config = sources()
     while True:
-        report = readiness(config, durable_source_runs(get_runs(repository, token, cutoff)), cutoff)
+        report = readiness(config, durable_source_runs(get_runs(repository, token, cutoff), cutoff), cutoff)
         if not report['missing'] and not report['active']:
             return report
         print(json.dumps(report), flush=True)
@@ -173,7 +169,10 @@ def release_input(conn, cutoff):
                feature_enrichment=result.get('enrichment',{}).get('complete_execution') is True)
     if not all(parts.values()):
         raise RuntimeError('Brononderdelen zijn nog niet volledig bevestigd; geen vrijgave')
-    context=publish_input_manifest(conn,cutoff,required_parts=parts)
+    options = dict(required_parts=parts)
+    if sources.get('source_manifests'):
+        options['source_manifests'] = sources['source_manifests']
+    context=publish_input_manifest(conn,cutoff,**options)
     if context is None:
         raise RuntimeError('Featuremanifest ontbreekt; geen vrijgave')
     with conn.cursor() as cursor:
