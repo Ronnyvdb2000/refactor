@@ -1,0 +1,2 @@
+# Shared by backtest readers, writers, migration and offline CI.
+boto3==1.40.76

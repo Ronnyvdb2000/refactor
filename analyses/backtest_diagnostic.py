@@ -3,6 +3,7 @@
 Keeps frozen rankings. Unavailable historical stocks retain their slots as cash;
 complete-case availability bias is explicitly reported by the evaluator.
 """
+from common.backtest_storage import hydrate_cache
 from copy import deepcopy
 import hashlib
 import json
@@ -38,7 +39,7 @@ def run(conn, key=None):
             raise ValueError('Nog geen vastgelegde historische selecties')
         tickers=sorted({t for p in row['plans'] for k,book in p['books'].items() if k!='equal_universe' for t in book})
         cur.execute('SELECT ticker,data FROM public.research_backtest_cache WHERE run_key=%s AND ticker=ANY(%s)', (row['run_key'],tickers))
-        cache={r['ticker']:r['data'] for r in cur.fetchall()}
+        cache={r['ticker']:hydrate_cache(r['data']) for r in cur.fetchall()}
     result=selected_market_view(row['plans'],cache,row['config']['as_of'],row['config']['horizon'])
     result.update(parent_run=row['run_key'],source_sha=os.getenv('GITHUB_SHA'),
                   diagnostic_hash=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),

@@ -1,2 +1,3 @@
 -r requirements-analysis.txt
 exchange-calendars==4.13.3
+-r requirements-object-storage.txt

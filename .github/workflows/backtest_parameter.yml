@@ -16,6 +16,12 @@ concurrency:
   group: parameter-historical-backtest
   cancel-in-progress: false
   queue: max
+env:
+  BACKTEST_STORAGE_BACKEND: ${{ vars.BACKTEST_STORAGE_BACKEND }}
+  R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+  R2_BUCKET: ${{ secrets.R2_BUCKET }}
+  R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+  R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
 jobs:
   backtest:
     name: Backtest ${{ matrix.horizon }} handelsdagen

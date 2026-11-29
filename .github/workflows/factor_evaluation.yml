@@ -10,6 +10,12 @@ concurrency:
   group: factor-evaluation
   queue: max
   cancel-in-progress: false
+env:
+  BACKTEST_STORAGE_BACKEND: ${{ vars.BACKTEST_STORAGE_BACKEND }}
+  R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+  R2_BUCKET: ${{ secrets.R2_BUCKET }}
+  R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+  R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
 jobs:
   evaluate:
     runs-on: ubuntu-latest
@@ -21,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: python -m pip install -r requirements-analysis.txt
+      - run: python -m pip install -r requirements-analysis.txt -r requirements-object-storage.txt
       - name: Analyseer uitsluitend bevroren gegevens
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
