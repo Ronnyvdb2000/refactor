@@ -1,0 +1,250 @@
+"""Verified project snapshots. This module never switches or deletes the source."""
+from contextlib import contextmanager
+import hashlib
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+import psycopg2
+from psycopg2 import sql
+from psycopg2.extensions import parse_dsn
+
+from common.backtest_storage import R2Store, store
+from common.research_r2 import canonical_record
+
+PREFIX = 'project/v1'
+CHUNK = 1024 * 1024
+MAX_DUMP = 8 * 1024**3
+
+
+def file_digest(path):
+    digest = hashlib.sha256()
+    size = 0
+    with open(path, 'rb') as stream:
+        for chunk in iter(lambda: stream.read(CHUNK), b''):
+            digest.update(chunk)
+            size += len(chunk)
+    return digest.hexdigest(), size
+
+
+def verify_file(path, reference):
+    if file_digest(path) != (reference['sha256'], reference['bytes']):
+        raise ValueError('Checkpoint file checksum/size mismatch')
+
+
+def object_store():
+    existing = store()
+    return R2Store(existing.client, existing.bucket, PREFIX + '/manifests')
+
+
+def validate_reference(reference):
+    digest = reference.get('sha256', '')
+    if (not re.fullmatch('[0-9a-f]{64}', digest)
+            or type(reference.get('bytes')) is not int
+            or not 0 < reference['bytes'] <= MAX_DUMP
+            or reference.get('key') != f'{PREFIX}/dumps/{digest}.dump'):
+        raise ValueError('Invalid project checkpoint reference')
+
+
+def download(objects, reference, path):
+    validate_reference(reference)
+    response = objects.client.get_object(Bucket=objects.bucket, Key=reference['key'])
+    body = response['Body']
+    count = 0
+    try:
+        with open(path, 'wb') as stream:
+            while True:
+                chunk = body.read(min(CHUNK, reference['bytes'] - count + 1))
+                if not chunk:
+                    break
+                count += len(chunk)
+                if count > reference['bytes']:
+                    raise ValueError('Checkpoint download exceeds declared size')
+                stream.write(chunk)
+    finally:
+        body.close()
+    verify_file(path, reference)
+
+
+def upload(objects, path):
+    """Multipart upload to a content-addressed key, then verify every stored byte."""
+    digest, size = file_digest(path)
+    reference = dict(sha256=digest, bytes=size, key=f'{PREFIX}/dumps/{digest}.dump')
+    validate_reference(reference)
+    # Simultaneous uploads of this key have identical contents. It is never a mutable head.
+    objects.client.upload_file(str(path), objects.bucket, reference['key'],
+                               ExtraArgs={'ContentType': 'application/octet-stream'})
+    with tempfile.TemporaryDirectory() as temp:
+        download(objects, reference, Path(temp) / 'readback.dump')
+    return reference
+
+
+def pg_environment(dsn, *, readonly):
+    """Pass credentials through libpq's environment, never shell or argv."""
+    params = parse_dsn(dsn)
+    keys = {'host': 'PGHOST', 'hostaddr': 'PGHOSTADDR', 'port': 'PGPORT',
+            'dbname': 'PGDATABASE', 'user': 'PGUSER', 'password': 'PGPASSWORD',
+            'sslmode': 'PGSSLMODE', 'sslcert': 'PGSSLCERT', 'sslkey': 'PGSSLKEY',
+            'sslrootcert': 'PGSSLROOTCERT', 'connect_timeout': 'PGCONNECT_TIMEOUT',
+            'application_name': 'PGAPPNAME'}
+    if set(params) - set(keys) - {'options'}:
+        raise ValueError('Unsupported libpq connection options')
+    env = {key: value for key, value in os.environ.items() if not key.startswith('PG')}
+    env.update({keys[key]: value for key, value in params.items() if key in keys})
+    env['PGCONNECT_TIMEOUT'] = '30'
+    env['PGOPTIONS'] = ('-c timezone=UTC -c extra_float_digits=3 '
+                        + ('-c default_transaction_read_only=on' if readonly else ''))
+    return env
+
+
+def run_pg(command, dsn, *, readonly, stdout=None, stdin=None):
+    environment = pg_environment(dsn, readonly=readonly)
+    executable = command[0]
+    container = os.getenv('PROJECT_PG_CONTAINER')
+    if container:
+        if not re.fullmatch('[a-zA-Z0-9_-]+', container):
+            raise ValueError('Invalid PostgreSQL service container')
+        prefix = ['docker', 'exec', '-i']
+        for key in sorted(environment):
+            if key.startswith('PG'):
+                prefix += ['-e', key]
+        command = prefix + [container] + command
+    result = subprocess.run(command, env=environment,
+                            stdout=stdout if stdout is not None else subprocess.DEVNULL,
+                            stdin=stdin, stderr=subprocess.PIPE)
+    if result.returncode:
+        # libpq diagnostics can include connection strings. Keep them out of Actions artifacts/logs.
+        raise RuntimeError(f'{executable} failed with exit code {result.returncode}')
+
+
+def validate_local(dsn):
+    params = parse_dsn(dsn)
+    if (params.get('host') not in ('localhost', '127.0.0.1', '::1')
+            or params.get('dbname') != 'project_r2_verify'
+            or params.get('hostaddr') not in (None, '127.0.0.1', '::1')):
+        raise ValueError('Restore requires isolated localhost database project_r2_verify')
+
+
+def table_names(conn):
+    with conn.cursor() as cur:
+        cur.execute("SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+                    "WHERE n.nspname='public' AND c.relkind IN ('r','p') ORDER BY c.relname")
+        return [row[0] for row in cur.fetchall()]
+
+
+def fingerprint(conn, table):
+    """Compare full-precision JSON values independent of row order and JSON formatting."""
+    leaves = []
+    with conn.cursor(name='project_snapshot_rows') as cur:
+        cur.itersize = 100
+        cur.execute(sql.SQL('SELECT row_to_json(t)::text FROM public.{} t').format(sql.Identifier(table)))
+        for row in cur:
+            leaves.append(hashlib.sha256(canonical_record(row[0])).digest())
+    digest = hashlib.sha256()
+    for leaf in sorted(leaves):
+        digest.update(leaf)
+    return dict(rows=len(leaves), sha256=digest.hexdigest())
+
+
+def schema_signature(conn):
+    """Include columns, defaults, constraints, indexes, functions, policies and triggers."""
+    queries = {
+        'columns': "SELECT c.relname,a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull,"
+                   "a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid) FROM pg_class c "
+                   "JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_attribute a ON a.attrelid=c.oid "
+                   "LEFT JOIN pg_attrdef d ON d.adrelid=c.oid AND d.adnum=a.attnum "
+                   "WHERE n.nspname='public' AND c.relkind IN ('r','p') AND a.attnum>0 AND NOT a.attisdropped "
+                   "ORDER BY c.relname,a.attnum",
+        'constraints': "SELECT conrelid::regclass::text,conname,pg_get_constraintdef(oid) "
+                       "FROM pg_constraint WHERE connamespace='public'::regnamespace ORDER BY 1,2",
+        'indexes': "SELECT tablename,indexname,indexdef FROM pg_indexes WHERE schemaname='public' ORDER BY 1,2",
+        'functions': "SELECT p.oid::regprocedure::text,pg_get_functiondef(p.oid) FROM pg_proc p "
+                     "WHERE p.pronamespace='public'::regnamespace AND p.prokind IN ('f','p') ORDER BY 1",
+        'triggers': "SELECT c.relname,t.tgname,pg_get_triggerdef(t.oid) FROM pg_trigger t "
+                    "JOIN pg_class c ON c.oid=t.tgrelid WHERE c.relnamespace='public'::regnamespace "
+                    "AND NOT t.tgisinternal ORDER BY 1,2",
+        'policies': "SELECT tablename,policyname,permissive,roles::text,cmd,qual,with_check "
+                    "FROM pg_policies WHERE schemaname='public' ORDER BY 1,2",
+        'rls': "SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class "
+               "WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p') ORDER BY 1",
+        'sequences': "SELECT sequencename,data_type,start_value,min_value,max_value,increment_by,cycle,cache_size "
+                     "FROM pg_sequences WHERE schemaname='public' ORDER BY sequencename",
+    }
+    result = {}
+    with conn.cursor() as cur:
+        for name, query in queries.items():
+            cur.execute(query)
+            result[name] = [list(row) for row in cur.fetchall()]
+    return result
+
+
+@contextmanager
+def snapshot_connection(dsn):
+    conn = psycopg2.connect(dsn, connect_timeout=30,
+                           options='-c timezone=UTC -c extra_float_digits=3')
+    conn.set_session(readonly=True, isolation_level='REPEATABLE READ')
+    try:
+        yield conn
+    finally:
+        conn.rollback()
+        conn.close()
+
+
+def verify_restore(path, dsn, expected, schema):
+    validate_local(dsn)
+    # Require a pristine service, never clean/drop an existing database for a test.
+    with snapshot_connection(dsn) as conn:
+        if table_names(conn):
+            raise ValueError('Restore database must be empty')
+    with open(path, 'rb') as stream:
+        run_pg(['pg_restore', '--exit-on-error', '--no-owner', '--no-acl',
+                '--dbname=project_r2_verify'], dsn, readonly=False, stdin=stream)
+    with snapshot_connection(dsn) as conn:
+        actual_schema = schema_signature(conn)
+        if actual_schema != schema:
+            differences = [key for key in schema if schema[key] != actual_schema.get(key)]
+            raise ValueError('Restored schema differs: ' + ','.join(differences))
+        if table_names(conn) != sorted(expected):
+            raise ValueError('Restored table inventory differs')
+        actual = {}
+        for table in expected:
+            actual[table] = fingerprint(conn, table)
+            if actual[table] != expected[table]:
+                raise ValueError('Restored rows differ: ' + table)
+            print(f'Verified restored table: {table} ({actual[table]["rows"]} rows)', flush=True)
+    return actual
+
+
+def export_and_verify(source_dsn, local_dsn):
+    validate_local(local_dsn)
+    objects = object_store()
+    with tempfile.TemporaryDirectory() as temp:
+        dump = Path(temp) / 'project.dump'
+        with snapshot_connection(source_dsn) as source:
+            with source.cursor() as cur:
+                cur.execute('SELECT pg_export_snapshot()')
+                snapshot = cur.fetchone()[0]
+            schema = schema_signature(source)
+            tables = {}
+            for table in table_names(source):
+                tables[table] = fingerprint(source, table)
+                print(f'Captured source table: {table} ({tables[table]["rows"]} rows)', flush=True)
+            with open(dump, 'wb') as stream:
+                run_pg(['pg_dump', '--format=custom', '--compress=6', '--schema=public',
+                        '--no-owner', '--no-acl', '--lock-wait-timeout=5s',
+                        '--snapshot=' + snapshot], source_dsn, readonly=True, stdout=stream)
+        reference = upload(objects, dump)
+        downloaded = Path(temp) / 'restored.dump'
+        download(objects, reference, downloaded)
+        verify_restore(downloaded, local_dsn, tables, schema)
+        # Publish only an immutable verified manifest; never replace the production head here.
+        manifest = dict(version=1, phase='shadow_verified', dump=reference,
+                        tables=tables, schema=schema, source_sha=os.getenv('GITHUB_SHA', 'local'),
+                        source_run=os.getenv('GITHUB_RUN_ID', 'local'),
+                        production_backend='supabase', source_modified=False)
+        manifest_ref = objects.write(manifest)
+        return dict(status='project_snapshot_restore_verified', manifest=manifest_ref,
+                    dump_bytes=reference['bytes'], tables=tables,
+                    production_backend='supabase', source_modified=False)
