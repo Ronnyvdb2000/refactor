@@ -84,6 +84,7 @@ def collect(conn, bot, cycle, module, batch_size=100, delay=1.0):
             cur.execute('SELECT item_key,payload FROM public.source_bot_items WHERE cycle_id=%s', (cycle,))
             cached = dict(cur.fetchall())
         added = 0
+        fx_cache = {}
         for item, (ticker, us) in items.items():
             if item in cached:
                 continue
@@ -92,7 +93,7 @@ def collect(conn, bot, cycle, module, batch_size=100, delay=1.0):
                 return None
             try:
                 if bot == 'hoogl':
-                    signal, limited = module.analyse_met_herpoging(ticker, cfg, {})
+                    signal, limited = module.analyse_met_herpoging(ticker, cfg, fx_cache)
                     if limited:
                         state('paused', f'Yahoo-limiet bij {ticker}', 3600)
                         return None
@@ -131,7 +132,11 @@ def collect(conn, bot, cycle, module, batch_size=100, delay=1.0):
                     raise module.DataUnavailable('Bewaarde analyse zonder bruikbare data')
                 return signal
             module.analyse_with_cooldown = replay
-        module.run_engine('full')
+        module.MODUS_CFG['full'] = dict(cfg, throttle_sec=0, pause_every=0)
+        try:
+            module.run_engine('full')
+        finally:
+            module.MODUS_CFG['full'] = cfg
         state('completed', 'Verzameling en publicatie bevestigd')
         return True
     except BaseException:
