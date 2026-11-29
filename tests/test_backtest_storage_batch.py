@@ -34,3 +34,16 @@ def test_invalid_batch_cannot_write(monkeypatch,batch_request):
     conn,operation=setup(monkeypatch)
     with pytest.raises(ValueError):batch.run_batch(conn,batch_request)
     operation.assert_not_called()
+
+
+def test_paused_batch_does_not_touch_database(monkeypatch):
+    conn,operation=setup(monkeypatch)
+    assert batch.run_batch(conn,dict(paused=True))==dict(status='paused')
+    conn.cursor.assert_not_called()
+    operation.assert_not_called()
+
+
+def test_large_batch_requires_splitting(monkeypatch):
+    conn,operation=setup(monkeypatch)
+    with pytest.raises(ValueError):batch.run_batch(conn,dict(run_keys=[str(i) for i in range(6)]))
+    operation.assert_not_called()

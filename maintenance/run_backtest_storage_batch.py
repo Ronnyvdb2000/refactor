@@ -8,9 +8,11 @@ from maintenance.migrate_backtest_storage import migrate
 
 
 def run_batch(conn, request):
+    if request.get('paused'):
+        return dict(status='paused')
     keys=request.get('run_keys',[])
     limit=request.get('cache_limit',1)
-    if (not isinstance(keys,list) or not 1<=len(keys)<=50 or len(set(keys))!=len(keys)
+    if (not isinstance(keys,list) or not 1<=len(keys)<=5 or len(set(keys))!=len(keys)
             or not all(isinstance(k,str) and k for k in keys)
             or type(limit) is not int or not 1<=limit<=100):
         raise ValueError('Invalid bounded migration request')
@@ -53,6 +55,9 @@ def run_batch(conn, request):
 def main():
     import psycopg2
     request=json.loads(Path('config/r2_migration_batch.json').read_text())
+    if request.get('paused'):
+        print(json.dumps(dict(status='paused')),flush=True)
+        return
     with psycopg2.connect(os.environ['SUPABASE_DB_URL']) as conn:
         report=run_batch(conn,request)
         print(json.dumps(report,sort_keys=True),flush=True)
