@@ -11,7 +11,7 @@ concurrency:
   queue: max
 jobs:
   copy-probe:
-    if: github.ref == 'refs/heads/codex/r2-backtest-storage'
+    if: ${{ false }} # Retired: complete research tables now live in R2
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

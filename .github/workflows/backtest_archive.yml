@@ -12,7 +12,7 @@ concurrency:
   queue: max
 jobs:
   backup:
-    if: github.ref == 'refs/heads/main'
+    if: ${{ false }} # Retired: complete research tables now live in R2
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

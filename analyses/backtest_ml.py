@@ -1,4 +1,5 @@
 """Matched walk-forward research: refit ML recipes; never load production models."""
+from common.research_r2 import connect as research_connect
 from common.backtest_storage import copy_cache, hydrate_cache, snapshot_json
 import hashlib
 import importlib
@@ -197,7 +198,7 @@ def main():
     import psycopg2
     horizon=horizon_days(os.getenv('BACKTEST_HORIZON','10'))
     key=f'ml_compare_{horizon}d:'+os.environ['GITHUB_RUN_ID']
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
+    with research_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         result=run(conn,key,horizon)
     print(json.dumps(result,sort_keys=True,allow_nan=False))
     if os.getenv('GITHUB_STEP_SUMMARY'):

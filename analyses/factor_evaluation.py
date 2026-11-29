@@ -3,6 +3,7 @@
 Returns are percentages over the frozen horizon, never annualised or compounded
 across overlapping observations. Quantiles are assigned before seeing outcomes.
 """
+from common.research_r2 import connect as research_connect
 from common.backtest_storage import hydrate_cache
 from common.costs import (SIGNAL_ROUND_TRIP_BPS, GROSS_SIGNAL_ROUND_TRIP_BPS, ROUND_TRIP_SENSITIVITY_BPS, net_signal_pct)
 import hashlib
@@ -252,7 +253,7 @@ def main():
     parser.add_argument('--output',default='results/factor_evaluation')
     args=parser.parse_args()
     import psycopg2
-    conn=psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=30)
+    conn=research_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=30)
     try:
         conn.set_session(readonly=True,isolation_level='REPEATABLE READ')
         keys=list(args.research_run)

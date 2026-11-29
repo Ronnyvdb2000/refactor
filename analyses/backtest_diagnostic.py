@@ -3,6 +3,7 @@
 Keeps frozen rankings. Unavailable historical stocks retain their slots as cash;
 complete-case availability bias is explicitly reported by the evaluator.
 """
+from common.research_r2 import connect as research_connect
 from common.backtest_storage import hydrate_cache
 from copy import deepcopy
 import hashlib
@@ -53,7 +54,7 @@ def run(conn, key=None):
 
 def main():
     import psycopg2
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
+    with research_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         report=run(conn,os.getenv('BACKTEST_RUN_KEY') or None)
     print(json.dumps(report,sort_keys=True,allow_nan=False))
     summary=os.getenv('GITHUB_STEP_SUMMARY')

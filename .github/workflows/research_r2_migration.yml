@@ -1,0 +1,77 @@
+name: Backtest - volledige R2 tabelmigratie
+on:
+  push:
+    branches: [main, 'codex/full-backtest-r2']
+    paths: ['config/r2_full_migration_request.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: research-r2-store
+  cancel-in-progress: false
+  queue: max
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/full-backtest-r2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: runner-only
+          POSTGRES_DB: backtest_research
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      LOCAL_BACKTEST_DB_URL: postgresql://postgres:runner-only@127.0.0.1:5432/backtest_research
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-model-io.txt -r requirements-object-storage.txt pytest
+      - name: Test echte PostgreSQL restore en duurzame R2 commits
+        run: python -m pytest tests/test_research_r2.py -q
+      - name: Voer uitsluitend de expliciet gekozen migratiefase uit
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from maintenance.migrate_research_tables import export, recover_export, verify, compact, drop_source
+          request=json.loads(Path('config/r2_full_migration_request.json').read_text())
+          mode=request['mode']
+          if mode=='drop' and os.environ['GITHUB_REF']!='refs/heads/main':
+              raise SystemExit('Source deletion is restricted to deployed main')
+          if mode=='paused':
+              print('Full table migration paused')
+          else:
+              operations={'export':export,'recover':recover_export,'verify':verify,'compact':compact,'drop':drop_source}
+              if mode not in operations:raise SystemExit('Unknown migration phase')
+              operations[mode]()
+              if mode=='drop':
+                  from common.research_r2 import connect, Head, TABLES
+                  head=Head();state,_=head.read();manifest=head.objects.read(state['base'])
+                  counts={}
+                  with connect(os.environ['SUPABASE_DB_URL']) as conn:
+                      with conn.cursor() as cur:
+                          for table in TABLES:
+                              cur.execute('SELECT count(*) FROM public.'+table)
+                              counts[table]=cur.fetchone()[0]
+                              if counts[table]!=manifest['tables'][table]['rows']:
+                                  raise ValueError('Post-drop reader count mismatch')
+                      if conn.remote is not None:
+                          raise ValueError('Post-drop research reader unexpectedly opened Supabase')
+                  print(json.dumps(dict(status='post_drop_r2_readers_verified',rows=counts)),flush=True)
+          PY

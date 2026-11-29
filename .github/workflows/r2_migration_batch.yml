@@ -11,7 +11,7 @@ concurrency:
   queue: max
 jobs:
   migrate:
-    if: github.ref == 'refs/heads/main'
+    if: ${{ false }} # Retired: complete research tables now live in R2
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

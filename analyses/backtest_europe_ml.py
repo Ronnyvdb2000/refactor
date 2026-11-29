@@ -1,4 +1,5 @@
 """Matched European ML experiment on the frozen EUR parameter-study source."""
+from common.research_r2 import connect as research_connect
 from common.backtest_storage import copy_cache, hydrate_cache, snapshot_json
 from importlib import import_module
 from pathlib import Path
@@ -240,7 +241,7 @@ def main():
     import psycopg2
     horizon=horizon_days(os.getenv('BACKTEST_HORIZON','10'))
     key=f'europe_ml_{horizon}d:'+os.environ['GITHUB_RUN_ID']
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
+    with research_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         result=run(conn,key,horizon,source_key=os.getenv('EUROPE_SOURCE_RUN_KEY'))
     print(json.dumps(result,allow_nan=False,sort_keys=True),flush=True)
     if os.getenv('GITHUB_STEP_SUMMARY'):
