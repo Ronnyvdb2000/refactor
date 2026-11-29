@@ -77,7 +77,7 @@ def test_next_days_morning_scan_does_not_block_previous_day():
 def test_missing_source_is_recorded_after_bounded_wait_but_not_silently_dropped(monkeypatch):
     import maintenance.refresh_sel_par as module
     monkeypatch.setattr(module,'sources',lambda:{'scan.yml':['0 20 * * *']})
-    monkeypatch.setattr(module,'durable_source_runs',lambda rows:rows)
+    monkeypatch.setattr(module,'durable_source_runs',lambda rows, cutoff:rows)
     monkeypatch.setattr(module,'get_runs',lambda *a:[])
     report=wait_for_sources('repo','unused',date(2026,11,20),0)
     assert report['missing']==['scan.yml@2026-11-20T20:00:00+00:00']
@@ -87,7 +87,7 @@ def test_missing_source_is_recorded_after_bounded_wait_but_not_silently_dropped(
 def test_active_source_still_blocks_transfer_after_timeout(monkeypatch):
     import maintenance.refresh_sel_par as module
     monkeypatch.setattr(module,'sources',lambda:{'scan.yml':['0 20 * * *']})
-    monkeypatch.setattr(module,'durable_source_runs',lambda rows:rows)
+    monkeypatch.setattr(module,'durable_source_runs',lambda rows, cutoff:rows)
     monkeypatch.setattr(module,'get_runs',lambda *a:[run('scan.yml','2026-11-20T20:05:00Z',status='in_progress')])
     with pytest.raises(RuntimeError,match='nog bezig'):
         wait_for_sources('repo','unused',date(2026,11,20),0)

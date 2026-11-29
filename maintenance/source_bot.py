@@ -80,6 +80,7 @@ def collect(conn, bot, cycle, module, batch_size=200, delay=1.0):
             for ticker in tickers:
                 items[key(ticker, us)] = (ticker, us)
         cur.execute("UPDATE public.source_bot_cycles SET status='running',total=%s,last_run_id=%s,updated_at=now() WHERE cycle_id=%s", (len(items), run, cycle))
+        cur.execute("INSERT INTO public.source_bot_attempts(run_id,cycle_id) VALUES (%s,%s) ON CONFLICT DO NOTHING", (run, cycle))
     conn.commit()
     def state(status, detail='', cooldown=0):
         print(f'{cycle}: {status}; {detail}; rust {cooldown}s', flush=True)
@@ -125,7 +126,39 @@ def collect(conn, bot, cycle, module, batch_size=200, delay=1.0):
             if added % 25 == 0:
                 print(f'{cycle}: {len(cached)}/{len(items)} opgeslagen', flush=True)
             time.sleep(delay)
-        state('publishing', 'Verzameling volledig; publicatie gestart')
+        from common.source_manifest import build_manifest
+        # Freeze the complete database representation before any selection is published.
+        with conn.cursor() as cur:
+            cur.execute('SELECT origin_run_id FROM public.source_bot_cycles WHERE cycle_id=%s FOR UPDATE', (cycle,))
+            origin = cur.fetchone()[0]
+            cur.execute('SELECT item_key,payload,observed_at FROM public.source_bot_items WHERE cycle_id=%s', (cycle,))
+            source_rows = cur.fetchall()
+            manifest, manifest_hash = build_manifest(cycle_id=cycle, bot=bot,
+                universe=universe, expected_keys=items, config_hash=config_hash,
+                rows=source_rows, available_at=datetime.now(timezone.utc),
+                origin_run_id=origin, publication_run_id=run, publication_sha=sha)
+            if cfg.get('strategie'):
+                cur.execute('SELECT 1 FROM public.selecties WHERE strategie=%s AND datum=%s LIMIT 1',
+                            (cfg['strategie'], manifest['decision_date']))
+                if cur.fetchone():
+                    raise RuntimeError('Bestaande selecties voor deze strategie en beslisdag vereisen controle; geen nieuwe publicatie')
+            cur.execute('INSERT INTO public.source_bot_manifests(cycle_id,manifest,manifest_hash) VALUES (%s,%s,%s)',
+                        (cycle, Json(manifest), manifest_hash))
+        state('publishing', 'Verzameling en beslismoment bevroren; publicatie gestart')
+        observations = {item: observed.isoformat() for item, payload, observed in source_rows}
+        original_logger = getattr(module, 'log_selectie', None)
+        if original_logger is not None:
+            exchange_us = {module.label_voor(filename): module.is_us_beurs(filename)
+                           for filename in universe} if bot == 'beurssign' else {}
+            def dated_selection(**kwargs):
+                item = key(kwargs['ticker'], exchange_us.get(kwargs['beurs'], False))
+                parameters = dict(kwargs.get('parameters') or {})
+                parameters.update(source_cycle_id=cycle, source_manifest_hash=manifest_hash,
+                    source_observed_at=observations[item], source_available_at=manifest['available_at'],
+                    source_signal_date=kwargs['datum'])
+                kwargs.update(datum=manifest['decision_date'], parameters=parameters)
+                return original_logger(**kwargs)
+            module.log_selectie = dated_selection
         cls = getattr(module, BOTS[bot][2])
         def result(ticker, us=False):
             payload = cached[key(ticker, us)]
@@ -147,6 +180,8 @@ def collect(conn, bot, cycle, module, batch_size=200, delay=1.0):
             module.run_engine('full')
         finally:
             module.MODUS_CFG['full'] = cfg
+            if original_logger is not None:
+                module.log_selectie = original_logger
         state('completed', 'Verzameling en publicatie bevestigd')
         return True
     except BaseException:

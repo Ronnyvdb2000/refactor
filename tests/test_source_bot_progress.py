@@ -25,9 +25,11 @@ def database():
     from pathlib import Path
     conn = psycopg2.connect(url)
     with conn.cursor() as cur:
-        cur.execute('DROP TABLE IF EXISTS public.source_bot_events, public.source_bot_items, public.source_bot_cycles')
+        cur.execute('DROP TABLE IF EXISTS public.source_bot_attempts, public.source_bot_manifests, public.source_bot_events, public.source_bot_items, public.source_bot_cycles')
+        cur.execute('DROP FUNCTION IF EXISTS public.guard_source_bot_snapshot()')
         cur.execute('DROP FUNCTION IF EXISTS public.record_source_bot_event()')
         cur.execute(Path('migrations/source_bot_progress.sql').read_text())
+        cur.execute(Path('migrations/source_bot_manifests.sql').read_text())
     conn.commit()
     yield conn
     conn.close()
@@ -101,7 +103,7 @@ def test_paused_batch_cannot_release_source(database, monkeypatch):
         bouw_bestandslijst=lambda suffix: ['test'], load_tickers_from_file=lambda f: ['A'],
         analyse_met_herpoging=lambda *a, **kw: (None, True))
     collect(database, 'hoogl', 'cycle', module, delay=0)
-    rows = durable_source_runs([dict(id=42, status='completed', conclusion='success')])
+    rows = durable_source_runs([dict(id=42, status='completed', conclusion='success')], __import__('datetime').date.today())
     assert rows[0]['status'] == 'in_progress'
     with database.cursor() as cur:
         cur.execute("SELECT count(*) FROM public.source_bot_events WHERE new_status='paused'")
@@ -216,3 +218,54 @@ def test_full_workflows_explicitly_wake_controller():
         step = job['steps'][-1]
         assert step['run'] == 'python -m maintenance.source_bot_dispatch --wake'
         assert "always()" in step['if'] and "refs/heads/main" in step['if']
+
+
+def test_publication_uses_frozen_decision_day_and_preserves_signal_date(database, monkeypatch):
+    from datetime import datetime, timezone
+    from unittest.mock import MagicMock
+    monkeypatch.setenv('GITHUB_RUN_ID', '42')
+    monkeypatch.setenv('GITHUB_SHA', 'abc')
+    logger = MagicMock(return_value=True)
+    module = SimpleNamespace(MODUS_CFG={'full': {'bestand_suffix': 'a'}},
+        bouw_bestandslijst=lambda suffix: ['test'], load_tickers_from_file=lambda f: ['A'],
+        analyse_met_herpoging=lambda *a, **kw: (Signal('A', 1.0), False),
+        HooglSignaal=Signal, log_selectie=logger)
+    def publish(mode):
+        module.log_selectie(ticker='A', beurs='X', datum='2026-11-27', parameters={'signal_date': '2026-11-27'})
+    module.run_engine = publish
+    collect(database, 'hoogl', 'cycle', module, delay=0)
+    values = logger.call_args.kwargs
+    assert values['datum'] == datetime.now(timezone.utc).date().isoformat()
+    assert values['parameters']['source_signal_date'] == '2026-11-27'
+    assert values['parameters']['signal_date'] == '2026-11-27'
+    assert values['parameters']['source_cycle_id'] == 'cycle'
+    with database.cursor() as cur:
+        cur.execute('SELECT manifest,manifest_hash FROM public.source_bot_manifests')
+        manifest, hashed = cur.fetchone()
+        assert manifest['decision_date'] == values['datum']
+        assert hashed == values['parameters']['source_manifest_hash']
+        cur.execute('SELECT run_id FROM public.source_bot_attempts')
+        assert cur.fetchone()[0] == '42'
+    for table in ('source_bot_items', 'source_bot_manifests', 'source_bot_attempts'):
+        with pytest.raises(Exception, match='append-only'):
+            with database.cursor() as cur:
+                cur.execute('DELETE FROM public.' + table)
+        database.rollback()
+
+
+def test_existing_same_day_strategy_rows_block_publication(database, monkeypatch):
+    from datetime import datetime, timezone
+    from unittest.mock import MagicMock
+    monkeypatch.setenv('GITHUB_RUN_ID', '42')
+    monkeypatch.setenv('GITHUB_SHA', 'abc')
+    with database.cursor() as cur:
+        cur.execute('CREATE TABLE IF NOT EXISTS public.selecties(strategie text,datum text)')
+        cur.execute('INSERT INTO public.selecties VALUES (%s,%s)',
+                    ('test_strategy', datetime.now(timezone.utc).date().isoformat()))
+    database.commit()
+    module = SimpleNamespace(MODUS_CFG={'full': {'bestand_suffix': 'a', 'strategie': 'test_strategy'}},
+        bouw_bestandslijst=lambda suffix: ['test'], load_tickers_from_file=lambda f: ['A'],
+        analyse_met_herpoging=lambda *a, **kw: (None, False), run_engine=MagicMock())
+    with pytest.raises(RuntimeError, match='Bestaande selecties'):
+        collect(database, 'hoogl', 'cycle', module, delay=0)
+    module.run_engine.assert_not_called()

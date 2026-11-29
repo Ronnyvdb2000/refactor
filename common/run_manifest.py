@@ -28,6 +28,9 @@ def validate_release(context):
             raise ValueError()
         latest = date.fromisoformat(readiness['latest_selection_date'])
         cutoff = date.fromisoformat(context['selection_cutoff'])
+        from .source_manifest import validate_manifest
+        for proof in readiness.get('source_manifests', []):
+            validate_manifest(proof['manifest'], proof['manifest_hash'], cutoff)
         from .model_inputs import technical_day
         if not technical_day(cutoff).date() <= latest <= cutoff:
             raise ValueError()
@@ -74,6 +77,7 @@ def validate_stored(result, context):
     validate_release(context)
     sources=result.get('bronruns')
     if (not sources_ready(sources)
+            or sources.get('source_manifests', []) != context['readiness'].get('source_manifests', [])
             or result.get('input_released') is not True or result.get('data_ready') is not True
             or result.get('enrichment',{}).get('complete_execution') is not True
             or result.get('run_manifest') != context
