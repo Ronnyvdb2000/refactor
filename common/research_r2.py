@@ -369,7 +369,9 @@ def runtime_code_hash():
     paths=set((ROOT/'analyses').glob('backtest*.py'))
     paths.update([ROOT/'analyses/factor_evaluation.py',ROOT/'common/research_r2.py',
         ROOT/'common/backtest_storage.py',ROOT/'maintenance/migrate_research_tables.py',
-        ROOT/'maintenance/research_r2_smoke.py'])
+        ROOT/'maintenance/research_r2_smoke.py',ROOT/'common/costs.py',
+        ROOT/'common/model_definitions.py',ROOT/'analyses/paper_trial.py',
+        ROOT/'analyses/europe_execution.py',ROOT/'analyses/europe_market.py'])
     for name in ('backtest_parameter','backtest_ml','backtest_europe','backtest_europe_horizons',
         'backtest_europe_ml','backtest_elastic_net','backtest_extra_trees','backtest_diagnostic','factor_evaluation'):
         paths.add(ROOT/'.github/workflows'/f'{name}.yml')
