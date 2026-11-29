@@ -133,8 +133,13 @@ def test_native_full_checkpoint_roundtrip(native, objects, monkeypatch):
         with conn.cursor() as cur:
             cur.execute('SELECT precise::text FROM public.parent')
             assert cur.fetchone()[0] == '0.123456789012345678901234567890'
-            cur.execute('SELECT nextval(\'public.parent_id_seq\')')
+    sequence_conn = psycopg2.connect(local_dsn)
+    try:
+        with sequence_conn, sequence_conn.cursor() as cur:
+            cur.execute("SELECT nextval('public.parent_id_seq')")
             assert cur.fetchone()[0] == 2
+    finally:
+        sequence_conn.close()
     with project.snapshot_connection(source_dsn) as conn:
         assert project.fingerprint(conn, 'parent') == report['tables']['parent']
 

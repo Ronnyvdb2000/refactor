@@ -7,6 +7,10 @@ on:
     paths: ['common/project_checkpoint.py', 'tests/test_project_checkpoint.py', '.github/workflows/project_r2_tests.yml']
 permissions:
   contents: read
+concurrency:
+  group: project-r2-tests-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
 jobs:
   test:
     runs-on: ubuntu-latest
