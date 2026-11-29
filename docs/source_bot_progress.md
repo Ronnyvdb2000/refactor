@@ -43,8 +43,9 @@ Deze wijziging herstelt geen oude mislukte GitHub-runs. De bestaande vrijgave va
 sel_par blijft streng: een oude bronfout wordt niet automatisch genegeerd omdat
 een latere cyclus voltooid is. Ook is een over meerdere dagen verzamelde cyclus
 geen historische snapshot van één peildatum: observed_at blijft de werkelijke
-waarnemingstijd. Een expliciet cyclusmanifest voor downstream vrijgave is nodig
-voordat de modelketen zulke cycli automatisch als daginvoer mag accepteren.
+waarnemingstijd. Het contract in docs/source_cycle_release.md bevriest nu het
+cyclusmanifest vóór publicatie. Een volledige, bevestigde cyclus kan uitsluitend
+vanaf zijn echte UTC-beslisdag als beschikbare bron worden meegenomen.
 
 De bestaande eindpublicatie kan gedeeltelijk slagen (bijvoorbeeld e-mail succesvol,
 proces daarna afgebroken). Daarom nooit automatisch publishing/needs_review herhalen.
@@ -60,8 +61,8 @@ ook zonder lange pauzes. Grotere batches verminderen opstartkosten; de extra
 rust van één seconde per analyse blijft hetzelfde. 200 analyses per batch is
 geen garantie tegen providerlimieten. De gedeelde uurpauze blijft leidend.
 Geen hogere Yahoo-concurrentie: beide workers delen refactor-yahoo-full.
-Meerdaagse voltooiing wordt nog steeds niet automatisch vrijgegeven als één
-dagcohort voor modellen. Deze wijziging versnelt verzameling en maakt planning
+Meerdaagse waarnemingen worden niet teruggedateerd naar een eerdere dag.
+Publicatie krijgt een echte beslisdatum en blijft afhankelijk van het cyclusmanifest. Deze wijziging versnelt verzameling en maakt planning
 zichtbaar; ze herstelt geen historische dagmanifesten.
 
 
