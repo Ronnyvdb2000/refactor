@@ -31,7 +31,7 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s
           --health-timeout 5s --health-retries 10
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
         with:
@@ -52,6 +52,3 @@ jobs:
           path: results/factor_evaluation/
           if-no-files-found: error
           retention-days: 90
-      - name: Verdicht het duurzame R2 checkpoint
-        if: ${{ !cancelled() }}
-        run: python -m maintenance.migrate_research_tables compact

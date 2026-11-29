@@ -38,7 +38,7 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s
           --health-timeout 5s --health-retries 10
-    timeout-minutes: 40
+    timeout-minutes: 90
     env:
       BACKTEST_HORIZON: ${{ matrix.horizon }}
       BACKTEST_RUN_KEY: extra_trees_${{ matrix.horizon }}d:${{ github.run_id }}
