@@ -21,10 +21,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: pip install pytest==8.4.2 psycopg2-binary==2.9.13 pyyaml==6.0.3
+      - run: pip install -r requirements-source-bots.txt pytest==8.4.2 pyyaml==6.0.3
       - run: psql "$SOURCE_BOT_TEST_DB_URL" -c "CREATE ROLE anon; CREATE ROLE authenticated;"
         env:
           SOURCE_BOT_TEST_DB_URL: postgresql://postgres:test@localhost:5432/source_bot_test
-      - run: python -m pytest tests/test_source_bot_progress.py tests/test_sel_par_refresh.py -q
+      - run: python -m pytest tests/test_source_bot_progress.py tests/test_sel_par_refresh.py tests/test_01hoogl.py tests/test_01beurssign.py -q
         env:
           SOURCE_BOT_TEST_DB_URL: postgresql://postgres:test@localhost:5432/source_bot_test

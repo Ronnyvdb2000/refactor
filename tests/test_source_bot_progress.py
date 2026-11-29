@@ -90,3 +90,38 @@ def test_publication_failure_requires_review(database, monkeypatch):
         assert cur.fetchone()[0] == 'needs_review'
     with pytest.raises(RuntimeError, match='beschikbaar'):
         collect(database, 'hoogl', 'cycle', module, delay=0)
+
+
+def test_paused_batch_cannot_release_source(database, monkeypatch):
+    from maintenance.refresh_sel_par import durable_source_runs
+    monkeypatch.setenv('SUPABASE_DB_URL', os.environ['SOURCE_BOT_TEST_DB_URL'])
+    monkeypatch.setenv('GITHUB_RUN_ID', '42')
+    monkeypatch.setenv('GITHUB_SHA', 'abc')
+    module = SimpleNamespace(MODUS_CFG={'full': {'bestand_suffix': 'a'}},
+        bouw_bestandslijst=lambda suffix: ['test'], load_tickers_from_file=lambda f: ['A'],
+        analyse_met_herpoging=lambda *a, **kw: (None, True))
+    collect(database, 'hoogl', 'cycle', module, delay=0)
+    rows = durable_source_runs([dict(id=42, status='completed', conclusion='success')])
+    assert rows[0]['status'] == 'in_progress'
+    with database.cursor() as cur:
+        cur.execute("SELECT count(*) FROM public.source_bot_events WHERE new_status='paused'")
+        assert cur.fetchone()[0] >= 2
+
+
+def test_controller_reserves_dispatch_window(database, monkeypatch):
+    from maintenance.source_bot_dispatch import dispatch
+    monkeypatch.setenv('GITHUB_RUN_ID', '42')
+    monkeypatch.setenv('GITHUB_SHA', 'abc')
+    module = SimpleNamespace(MODUS_CFG={'full': {'bestand_suffix': 'a'}},
+        bouw_bestandslijst=lambda suffix: ['test'], load_tickers_from_file=lambda f: ['A'],
+        analyse_met_herpoging=lambda *a, **kw: (None, True))
+    collect(database, 'hoogl', 'cycle', module, delay=0)
+    with database.cursor() as cur:
+        cur.execute('UPDATE public.source_bot_cycles SET next_allowed_at=now()')
+    database.commit()
+    from unittest.mock import MagicMock
+    opener = MagicMock()
+    opener.return_value.__enter__.return_value.status = 204
+    assert dispatch(database, 'owner/repo', 'unused', 'abc', opener)
+    assert not dispatch(database, 'owner/repo', 'unused', 'abc', opener)
+    assert opener.call_count == 1

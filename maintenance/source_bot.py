@@ -14,6 +14,8 @@ BOTS = {'hoogl': ('strats.bot_01hoogl', 'run_01hoogl_full.yml', 'HooglSignaal'),
 
 
 def encode(value):
+    if type(value).__module__.startswith("numpy") and hasattr(value, "item"):
+        return encode(value.item())
     if isinstance(value, float) and not math.isfinite(value):
         return {'__float__': str(value)}
     if isinstance(value, dict):
