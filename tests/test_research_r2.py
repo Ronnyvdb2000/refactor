@@ -177,3 +177,11 @@ def test_native_failed_compare_and_swap_does_not_publish_changes(native,head,mon
         assert conn.poisoned
         assert head.read()[0]==other
     finally:conn.close()
+
+
+def test_canonical_record_preserves_precision_and_ignores_only_json_representation():
+    first='{"n":0.123456789012345678901234567890,"a":1.000,"text":"é"}'
+    same='{"text":"\\u00e9", "a":1, "n":0.12345678901234567890123456789}'
+    different='{"n":0.123456789012345678901234567891,"a":1,"text":"é"}'
+    assert research.canonical_record(first)==research.canonical_record(same)
+    assert research.canonical_record(first)!=research.canonical_record(different)

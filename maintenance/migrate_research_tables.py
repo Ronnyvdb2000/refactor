@@ -2,12 +2,16 @@
 import argparse
 import json
 import os
+import gzip
+import hashlib
+import io
+import re
 from pathlib import Path
 import psycopg2
 from psycopg2 import sql
-from common.backtest_storage import store, hydrate_snapshot, hydrate_cache
+from common.backtest_storage import store, hydrate_snapshot, hydrate_cache, MAX_RAW, MAX_COMPRESSED, MARKER
 from common.research_r2 import (ROOT, TABLES, Head, export_base, local_connection,
-    restore, fingerprint, backend, compact, runtime_code_hash, smoke_proof_head)
+    restore, fingerprint, backend, compact, runtime_code_hash, smoke_proof_head, canonical_record)
 
 
 def source_connection():
@@ -51,6 +55,60 @@ def export():
         return report
     finally:
         source.close();local.close()
+
+
+def recover_export():
+    """Adopt the completed immutable export after a representation-only restore failure."""
+    head=Head();objects=head.objects
+    candidates=[]
+    for page in objects.client.get_paginator('list_objects_v2').paginate(Bucket=objects.bucket,Prefix=objects.prefix+'/'):
+        candidates.extend(x for x in page.get('Contents',[]) if x['Size']<=256*1024
+                          and re.fullmatch(re.escape(objects.prefix)+r'/[0-9a-f]{2}/[0-9a-f]{64}\.json\.gz',x['Key']))
+        if len(candidates)>10000:raise ValueError('Too many export candidates; use explicit manifest')
+    manifest=None;original=None
+    for candidate in sorted(candidates,key=lambda x:x['LastModified'],reverse=True)[:50]:
+        response=objects.client.get_object(Bucket=objects.bucket,Key=candidate['Key']);body=response['Body']
+        try:packed=body.read(MAX_COMPRESSED+1)
+        finally:body.close()
+        if len(packed)>MAX_COMPRESSED:raise ValueError('Candidate compressed size limit')
+        with gzip.GzipFile(fileobj=io.BytesIO(packed)) as stream:raw=stream.read(MAX_RAW+1)
+        digest=hashlib.sha256(raw).hexdigest()
+        if len(raw)>MAX_RAW or not candidate['Key'].endswith('/'+digest+'.json.gz'):
+            raise ValueError('Candidate checksum mismatch')
+        value=json.loads(raw)
+        if (value.get('version')==1 and set(value.get('tables',{}))==set(TABLES)
+                and all(v.get('hash_method') in (None,'ordered-row-text-v1') for v in value['tables'].values())):
+            manifest=value
+            original={MARKER:dict(version=1,bucket=objects.bucket,key=candidate['Key'],sha256=digest,raw_bytes=len(raw))}
+            break
+    if manifest is None:raise ValueError('Completed staged export manifest not found')
+    for table in TABLES:
+        spec=manifest['tables'][table];old_digest=hashlib.sha256();leaves=[];count=0
+        for ref in spec['chunks']:
+            payload=objects.read(ref)
+            if payload['table']!=table:raise ValueError('Staged table mismatch')
+            for row in payload['rows']:
+                old_digest.update(row.encode());old_digest.update(b'\n')
+                leaves.append(hashlib.sha256(canonical_record(row)).digest());count+=1
+        # Preserve and verify the original byte-exact transfer before normalizing comparison.
+        if spec.get('hash_method') not in (None,'ordered-row-text-v1'):
+            raise ValueError('Recovery expects the original completed export')
+        if count!=spec['rows'] or old_digest.hexdigest()!=spec['sha256']:
+            raise ValueError('Original staged export integrity failure')
+        digest=hashlib.sha256()
+        for leaf in sorted(leaves):digest.update(leaf)
+        spec['sha256']=digest.hexdigest();spec['hash_method']='canonical-json-decimal-row-sha256-v1'
+    manifest['recovered_from']=original
+    base=objects.write(manifest);state=dict(version=1,base=base,events=[])
+    local=local_connection()
+    try:
+        restored,references=verify_local(local,state,objects)
+        head.write(state)
+        report=dict(status='recovered_export_verified',tables={t:{k:v[k] for k in ('rows','sha256')}
+                    for t,v in restored['tables'].items()},verified_external_references=references)
+        print(json.dumps(report,sort_keys=True),flush=True)
+        return report
+    finally:local.close()
 
 
 def verify():
@@ -110,10 +168,10 @@ def drop_source():
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode',choices=('export','verify','compact','drop'))
+    parser.add_argument('mode',choices=('export','recover','verify','compact','drop'))
     args=parser.parse_args()
     if args.mode=='compact':compact()
-    else:globals()[{'export':'export','verify':'verify','drop':'drop_source'}[args.mode]]()
+    else:globals()[{'export':'export','recover':'recover_export','verify':'verify','drop':'drop_source'}[args.mode]]()
 
 
 if __name__=='__main__':main()

@@ -49,7 +49,7 @@ jobs:
           import json
           import os
           from pathlib import Path
-          from maintenance.migrate_research_tables import export, verify, compact, drop_source
+          from maintenance.migrate_research_tables import export, recover_export, verify, compact, drop_source
           request=json.loads(Path('config/r2_full_migration_request.json').read_text())
           mode=request['mode']
           if mode=='drop' and os.environ['GITHUB_REF']!='refs/heads/main':
@@ -57,7 +57,7 @@ jobs:
           if mode=='paused':
               print('Full table migration paused')
           else:
-              operations={'export':export,'verify':verify,'compact':compact,'drop':drop_source}
+              operations={'export':export,'recover':recover_export,'verify':verify,'compact':compact,'drop':drop_source}
               if mode not in operations:raise SystemExit('Unknown migration phase')
               operations[mode]()
               if mode=='drop':

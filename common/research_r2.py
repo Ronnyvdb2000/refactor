@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+from decimal import Decimal
 from pathlib import Path
 
 import psycopg2
@@ -99,15 +100,35 @@ def row_stream(conn, table, batch=500):
             yield [r[0] for r in rows]
 
 
-def fingerprint(conn, table, method='sorted-row-sha256-v1'):
+def canonical_record(row):
+    """Canonical JSON values without losing any decimal digits or depending on formatting."""
+    def encode(value):
+        if value is None:return 'null'
+        if value is True:return 'true'
+        if value is False:return 'false'
+        if isinstance(value,Decimal):
+            if not value.is_finite():raise ValueError('Nonfinite JSON number')
+            sign,digits,exponent=value.as_tuple();digits=list(digits)
+            if not any(digits):return '0e0'
+            while len(digits)>1 and digits[-1]==0:digits.pop();exponent+=1
+            return ('-' if sign else '')+''.join(map(str,digits))+'e'+str(exponent)
+        if isinstance(value,str):return json.dumps(value,ensure_ascii=True)
+        if isinstance(value,list):return '['+','.join(encode(v) for v in value)+']'
+        if isinstance(value,dict):return '{'+','.join(encode(k)+':'+encode(value[k]) for k in sorted(value))+'}'
+        raise ValueError('Unsupported JSON value')
+    return encode(json.loads(row,parse_float=Decimal,parse_int=Decimal)).encode()
+
+
+def fingerprint(conn, table, method='canonical-json-decimal-row-sha256-v1'):
     digest = hashlib.sha256(); count = 0; leaves = []
     for rows in row_stream(conn, table):
         for row in rows:
-            if method == 'sorted-row-sha256-v1': leaves.append(hashlib.sha256(row.encode()).digest())
+            if method == 'canonical-json-decimal-row-sha256-v1': leaves.append(hashlib.sha256(canonical_record(row)).digest())
+            elif method == 'sorted-row-sha256-v1': leaves.append(hashlib.sha256(row.encode()).digest())
             elif method == 'ordered-row-text-v1': digest.update(row.encode()); digest.update(b'\n')
             else: raise ValueError('Unknown row fingerprint method')
             count += 1
-    if method == 'sorted-row-sha256-v1':
+    if method in ('sorted-row-sha256-v1','canonical-json-decimal-row-sha256-v1'):
         for leaf in sorted(leaves): digest.update(leaf)
     return {'rows': count, 'sha256': digest.hexdigest()}
 
@@ -121,11 +142,11 @@ def export_base(conn, objects=None):
         batch = 1 if table == 'research_backtests' else 500
         for rows in row_stream(conn, table, batch):
             for row in rows:
-                leaves.append(hashlib.sha256(row.encode()).digest()); count += 1
+                leaves.append(hashlib.sha256(canonical_record(row)).digest()); count += 1
             chunks.append(objects.write({'table': table, 'rows': rows}))
         for leaf in sorted(leaves): digest.update(leaf)
         manifest['tables'][table] = {'rows': count, 'sha256': digest.hexdigest(), 'chunks': chunks,
-                                     'hash_method': 'sorted-row-sha256-v1'}
+                                     'hash_method': 'canonical-json-decimal-row-sha256-v1'}
         print(json.dumps({'exported_table': table, 'rows': count, 'chunks': len(chunks)}), flush=True)
     return objects.write(manifest), manifest
 
@@ -181,7 +202,8 @@ def restore(conn, state, objects=None):
             with conn.cursor() as cur:
                 for row in payload['rows']:
                     put_row(cur, table, row)
-                    if method == 'sorted-row-sha256-v1': leaves.append(hashlib.sha256(row.encode()).digest())
+                    if method == 'canonical-json-decimal-row-sha256-v1': leaves.append(hashlib.sha256(canonical_record(row)).digest())
+                    elif method == 'sorted-row-sha256-v1': leaves.append(hashlib.sha256(row.encode()).digest())
                     elif method == 'ordered-row-text-v1': digest.update(row.encode()); digest.update(b'\n')
                     else: raise ValueError('Unknown row fingerprint method')
                     count += 1
@@ -190,7 +212,7 @@ def restore(conn, state, objects=None):
         if count != spec['rows'] or digest.hexdigest() != spec['sha256']:
             raise ValueError('Archive rows/hash mismatch')
         if fingerprint(conn, table, method) != {k: spec[k] for k in ('rows', 'sha256')}:
-            raise ValueError('Native PostgreSQL restore differs from source')
+            raise ValueError('Native PostgreSQL restore differs from source: '+table)
         conn.commit()
     for ref in state['events']:
         for change in objects.read(ref)['changes']:

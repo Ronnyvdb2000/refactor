@@ -63,3 +63,10 @@ Oude workflows voor losse blobmigratie en duplicatenarchieven worden uitgeschake
 De resterende Supabase-grootte wordt na verwijdering opnieuw gemeten; een database
 onder 500 MB is niet gegarandeerd. De migratieexport schrijft niets naar Supabase;
 alleen de laatste, gecontroleerde DROP verwijdert de drie opgegeven tabellen.
+
+De herstelhash vergelijkt JSON-inhoud met volledige decimale precisie. Alleen
+representatieverschillen (witruimte, sleutelvolgorde en equivalente numerieke
+schrijfwijzen) worden geneutraliseerd. De originele PostgreSQL-JSON-tekst blijft
+ongewijzigd in de exportchunks. Een voltooide export met een eerdere bytevergelijking
+kan uit R2 opnieuw worden gecontroleerd zonder Supabase opnieuw te belasten; de
+oorspronkelijke transferhashes worden daarbij eerst gecontroleerd.
