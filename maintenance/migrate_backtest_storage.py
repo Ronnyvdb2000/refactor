@@ -47,7 +47,8 @@ def migrate(conn, run_key, mode='inventory', limit=100):
         # Never overwrite a concurrent writer. Configuration/results/timestamps stay frozen.
         try:
             with conn.cursor() as cur:
-                cur.execute('BEGIN READ WRITE')
+                # psycopg2 starts BEGIN implicitly; set this transaction before its first query.
+                cur.execute('SET TRANSACTION READ WRITE')
                 cur.execute("SET LOCAL lock_timeout='5s'")
                 cur.execute("SET LOCAL statement_timeout='30s'")
                 if kind == 'snapshot':

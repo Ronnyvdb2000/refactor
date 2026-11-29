@@ -137,6 +137,9 @@ def test_inventory_and_copy_do_not_modify_database(backend,snapshot):
 def test_apply_batches_and_restore_preserve_frozen_data(backend,snapshot):
     db=DB(snapshot);original=copy.deepcopy(db.cache)
     assert migrate(db,'frozen',mode='apply',limit=1)['changed_rows']==2
+    assert 'SET TRANSACTION READ WRITE' in db.sql
+    assert 'BEGIN READ WRITE' not in db.sql
+    assert not any('default_transaction_read_only' in sql for sql in db.sql)
     assert storage.MARKER in db.cache['ABC'] and 'bars' in db.cache['DEF']
     assert migrate(db,'frozen',mode='apply',limit=1)['changed_rows']==1
     assert migrate(db,'frozen',mode='apply',limit=1)['changed_rows']==0
