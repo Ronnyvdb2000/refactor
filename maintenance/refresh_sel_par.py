@@ -98,11 +98,35 @@ def get_runs(repository, token, cutoff):
     raise RuntimeError('Meer dan 3000 runs; broncontrole is niet volledig')
 
 
+def durable_source_runs(runs):
+    """A successful batch is not a completed scan. Fail closed on ledger errors."""
+    import psycopg2
+    with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT origin_run_id,status,updated_at::date, "
+                        "(SELECT min(observed_at)::date FROM public.source_bot_items i WHERE i.cycle_id=c.cycle_id) "
+                        "FROM public.source_bot_cycles c")
+            states = {str(row[0]): row[1:] for row in cur.fetchall()}
+    result = []
+    for run in runs:
+        row = dict(run)
+        if str(row['id']) in states:
+            status, last_day, first_day = states[str(row['id'])]
+            if status in ('paused', 'running', 'publishing'):
+                row.update(status='in_progress', conclusion=None)
+            elif status == 'needs_review' or first_day != last_day:
+                row.update(status='completed', conclusion='failure')
+            else:
+                row.update(status='completed', conclusion='success')
+        result.append(row)
+    return result
+
+
 def wait_for_sources(repository, token, cutoff, wait_minutes):
     deadline = time.monotonic() + wait_minutes * 60
     config = sources()
     while True:
-        report = readiness(config, get_runs(repository, token, cutoff), cutoff)
+        report = readiness(config, durable_source_runs(get_runs(repository, token, cutoff)), cutoff)
         if not report['missing'] and not report['active']:
             return report
         print(json.dumps(report), flush=True)

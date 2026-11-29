@@ -1,0 +1,35 @@
+name: Source bot progress tests
+on:
+  pull_request:
+    paths: ['maintenance/source_bot*.py', 'maintenance/refresh_sel_par.py', 'migrations/source_bot_progress.sql', 'tests/test_source_bot_progress.py', 'tests/test_01hoogl.py', 'tests/test_01beurssign.py', 'requirements-source-bots.txt', '.github/workflows/run_01hoogl_full.yml', '.github/workflows/run_01beurssignfull.yml', '.github/workflows/source_bot*.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: source-bot-tests-${{ github.ref }}
+  queue: max
+  cancel-in-progress: false
+jobs:
+  test:
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: source_bot_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements-source-bots.txt pytest==8.4.2 pyyaml==6.0.3
+      - run: psql "$SOURCE_BOT_TEST_DB_URL" -c "CREATE ROLE anon; CREATE ROLE authenticated;"
+        env:
+          SOURCE_BOT_TEST_DB_URL: postgresql://postgres:test@localhost:5432/source_bot_test
+      - run: python -m pytest tests/test_source_bot_progress.py tests/test_sel_par_refresh.py tests/test_01hoogl.py tests/test_01beurssign.py -q
+        env:
+          SOURCE_BOT_TEST_DB_URL: postgresql://postgres:test@localhost:5432/source_bot_test

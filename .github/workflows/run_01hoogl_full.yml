@@ -5,6 +5,12 @@ on:
     # Vrijdag 23:00 UTC (zaterdag 00:00/01:00 in België).
     - cron: "0 23 * * 5"
   workflow_dispatch:
+    inputs:
+      cycle_id:
+        description: "Bestaande cyclus hervatten; leeg maakt een nieuwe cyclus"
+        type: string
+        required: false
+        default: ""
 
 concurrency:
   queue: max
@@ -29,9 +35,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install yfinance pandas numpy requests python-dotenv psycopg2-binary
+      - run: python -m pip install -r requirements-source-bots.txt
       - name: Run bot_01hoogl (full scan, a-lijsten, strenger)
         env:
+          SOURCE_CYCLE_ID: ${{ inputs.cycle_id }}
           PYTHONUNBUFFERED: "1"
    #       TELEGRAM_TOKEN:   ${{ secrets.TELEGRAM_TOKEN }}
    #       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -39,4 +46,4 @@ jobs:
           EMAIL_PASS:       ${{ secrets.EMAIL_PASS }}
           EMAIL_RECEIVER:   ${{ secrets.EMAIL_RECEIVER }}
           SUPABASE_DB_URL:  ${{ secrets.SUPABASE_DB_URL }}
-        run: python -m strats.bot_01hoogl full
+        run: python -m maintenance.source_bot hoogl --cycle "$SOURCE_CYCLE_ID"

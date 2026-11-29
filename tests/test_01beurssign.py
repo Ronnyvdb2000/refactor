@@ -261,13 +261,17 @@ class Tests(unittest.TestCase):
             step=job['steps'][-1];env=step['env']
             self.assertIn('EMAIL_PASS',env);self.assertIn('SUPABASE_DB_URL',env)
             installs = [step.get('run', '') for step in job['steps'] if 'pip install' in step.get('run', '')]
-            self.assertTrue(any('scikit-learn' in command.split() for command in installs))
+            if mode == 'full':
+                self.assertTrue(any('-r requirements-source-bots.txt' in command for command in installs))
+            else:
+                self.assertTrue(any('scikit-learn' in command.split() for command in installs))
             preflight = [step for step in job['steps'] if step.get('name') == 'Controleer Yahoo-repair dependency']
             self.assertEqual(preflight[0]['run'], 'python -c "from sklearn.cluster import DBSCAN"')
 
             self.assertNotIn('TELEGRAM_TOKEN', env)
             self.assertNotIn('TELEGRAM_CHAT_ID', env)
-            self.assertEqual(step['run'],f'python -m strats.bot_01beurssign {mode}')
+            expected = 'python -m maintenance.source_bot beurssign --cycle "$SOURCE_CYCLE_ID"' if mode == 'full' else f'python -m strats.bot_01beurssign {mode}'
+            self.assertEqual(step['run'], expected)
             self.assertFalse(doc['concurrency']['cancel-in-progress'])
 
     def test_candidate_count_not_capped(self):

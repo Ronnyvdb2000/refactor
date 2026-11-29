@@ -1,0 +1,127 @@
+import importlib
+import math
+import os
+from dataclasses import dataclass
+from types import SimpleNamespace
+
+import pytest
+
+from maintenance.source_bot import collect, decode, encode
+
+
+def test_float_roundtrip():
+    original = {'x': [float('nan'), float('inf'), -float('inf'), 1.2345678901234567]}
+    restored = decode(encode(original))['x']
+    assert math.isnan(restored[0])
+    assert restored[1:] == original['x'][1:]
+
+
+@pytest.fixture
+def database():
+    url = os.getenv('SOURCE_BOT_TEST_DB_URL')
+    if not url:
+        pytest.skip('native PostgreSQL test URL required')
+    import psycopg2
+    from pathlib import Path
+    conn = psycopg2.connect(url)
+    with conn.cursor() as cur:
+        cur.execute('DROP TABLE IF EXISTS public.source_bot_events, public.source_bot_items, public.source_bot_cycles')
+        cur.execute('DROP FUNCTION IF EXISTS public.record_source_bot_event()')
+        cur.execute(Path('migrations/source_bot_progress.sql').read_text())
+    conn.commit()
+    yield conn
+    conn.close()
+
+
+@dataclass
+class Signal:
+    ticker: str
+    value: float
+
+
+def test_resume_without_refetch_or_early_publication(database, monkeypatch):
+    monkeypatch.setenv('GITHUB_RUN_ID', '42')
+    monkeypatch.setenv('GITHUB_SHA', 'abc')
+    calls, publications = [], []
+    module = SimpleNamespace(MODUS_CFG={'full': {'bestand_suffix': 'a'}},
+        bouw_bestandslijst=lambda suffix: ['test'],
+        load_tickers_from_file=lambda filename: ['A', 'B', 'C'],
+        HooglSignaal=Signal)
+    def analyse(ticker, cfg, fx_cache):
+        calls.append(ticker)
+        return Signal(ticker, float('nan')), False
+    module.analyse_met_herpoging = analyse
+    module.run_engine = lambda mode: publications.append(mode)
+    assert collect(database, 'hoogl', 'cycle', module, batch_size=2, delay=0) is None
+    assert calls == ['A', 'B'] and not publications
+    with database.cursor() as cur:
+        cur.execute("UPDATE public.source_bot_cycles SET next_allowed_at=now()")
+    database.commit()
+    assert collect(database, 'hoogl', 'cycle', module, delay=0)
+    assert calls == ['A', 'B', 'C'] and publications == ['full']
+    assert collect(database, 'hoogl', 'cycle', module, delay=0) is None
+    assert publications == ['full']
+
+
+def test_throttled_item_retried(database, monkeypatch):
+    monkeypatch.setenv('GITHUB_RUN_ID', '42')
+    monkeypatch.setenv('GITHUB_SHA', 'abc')
+    module = SimpleNamespace(MODUS_CFG={'full': {'bestand_suffix': 'a'}},
+        bouw_bestandslijst=lambda suffix: ['test'], load_tickers_from_file=lambda f: ['A'],
+        analyse_met_herpoging=lambda *a, **kw: (None, True), run_engine=lambda mode: pytest.fail('early publish'))
+    collect(database, 'hoogl', 'cycle', module, delay=0)
+    with database.cursor() as cur:
+        cur.execute('SELECT status,processed,total FROM public.source_bot_cycles')
+        assert cur.fetchone() == ('paused', 0, 1)
+
+
+def test_publication_failure_requires_review(database, monkeypatch):
+    monkeypatch.setenv('GITHUB_RUN_ID', '42')
+    monkeypatch.setenv('GITHUB_SHA', 'abc')
+    def fail(mode):
+        raise RuntimeError('uncertain notification')
+    module = SimpleNamespace(MODUS_CFG={'full': {'bestand_suffix': 'a'}},
+        bouw_bestandslijst=lambda suffix: ['test'], load_tickers_from_file=lambda f: ['A'],
+        analyse_met_herpoging=lambda *a, **kw: (None, False), HooglSignaal=Signal, run_engine=fail)
+    with pytest.raises(RuntimeError, match='uncertain'):
+        collect(database, 'hoogl', 'cycle', module, delay=0)
+    with database.cursor() as cur:
+        cur.execute('SELECT status FROM public.source_bot_cycles')
+        assert cur.fetchone()[0] == 'needs_review'
+    with pytest.raises(RuntimeError, match='beschikbaar'):
+        collect(database, 'hoogl', 'cycle', module, delay=0)
+
+
+def test_paused_batch_cannot_release_source(database, monkeypatch):
+    from maintenance.refresh_sel_par import durable_source_runs
+    monkeypatch.setenv('SUPABASE_DB_URL', os.environ['SOURCE_BOT_TEST_DB_URL'])
+    monkeypatch.setenv('GITHUB_RUN_ID', '42')
+    monkeypatch.setenv('GITHUB_SHA', 'abc')
+    module = SimpleNamespace(MODUS_CFG={'full': {'bestand_suffix': 'a'}},
+        bouw_bestandslijst=lambda suffix: ['test'], load_tickers_from_file=lambda f: ['A'],
+        analyse_met_herpoging=lambda *a, **kw: (None, True))
+    collect(database, 'hoogl', 'cycle', module, delay=0)
+    rows = durable_source_runs([dict(id=42, status='completed', conclusion='success')])
+    assert rows[0]['status'] == 'in_progress'
+    with database.cursor() as cur:
+        cur.execute("SELECT count(*) FROM public.source_bot_events WHERE new_status='paused'")
+        assert cur.fetchone()[0] >= 2
+
+
+def test_controller_reserves_dispatch_window(database, monkeypatch):
+    from maintenance.source_bot_dispatch import dispatch
+    monkeypatch.setenv('GITHUB_RUN_ID', '42')
+    monkeypatch.setenv('GITHUB_SHA', 'abc')
+    module = SimpleNamespace(MODUS_CFG={'full': {'bestand_suffix': 'a'}},
+        bouw_bestandslijst=lambda suffix: ['test'], load_tickers_from_file=lambda f: ['A'],
+        analyse_met_herpoging=lambda *a, **kw: (None, True))
+    collect(database, 'hoogl', 'cycle', module, delay=0)
+    with database.cursor() as cur:
+        cur.execute('UPDATE public.source_bot_cycles SET next_allowed_at=now()')
+    database.commit()
+    from unittest.mock import MagicMock
+    opener = MagicMock()
+    opener.return_value.__enter__.return_value.status = 204
+    assert dispatch(database, 'owner/repo', 'unused', 'abc', opener)
+    assert not dispatch(database, 'owner/repo', 'unused', 'abc', opener)
+    assert opener.call_count == 1
