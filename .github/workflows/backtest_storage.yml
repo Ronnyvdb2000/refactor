@@ -20,6 +20,7 @@ permissions:
 concurrency:
   group: backtest-storage-migration
   cancel-in-progress: false
+  queue: max
 jobs:
   migrate:
     if: github.ref == 'refs/heads/main'

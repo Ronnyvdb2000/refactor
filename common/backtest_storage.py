@@ -140,3 +140,19 @@ def snapshot_json(value):
 def cache_json(value):
     from psycopg2.extras import Json
     return Json(pack_cache(value))
+
+
+def copy_cache(cursor, target_run, source_run):
+    """Reuse references; offload inline parent data when R2 writes are enabled."""
+    if not enabled():
+        cursor.execute('INSERT INTO public.research_backtest_cache(run_key,ticker,data) '
+                       'SELECT %s,ticker,data FROM public.research_backtest_cache WHERE run_key=%s',
+                       (target_run, source_run))
+        return
+    cursor.execute('SELECT ticker,data FROM public.research_backtest_cache WHERE run_key=%s',
+                   (source_run,))
+    rows = cursor.fetchall()
+    for row in rows:
+        ticker, value = (row['ticker'], row['data']) if hasattr(row, 'keys') else row
+        cursor.execute('INSERT INTO public.research_backtest_cache(run_key,ticker,data) VALUES(%s,%s,%s)',
+                       (target_run, ticker, cache_json(value)))

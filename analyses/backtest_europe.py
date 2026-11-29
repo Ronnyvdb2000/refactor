@@ -1,5 +1,5 @@
 """European A Parameter reconstruction: EUR portfolios and shared European sessions."""
-from common.backtest_storage import hydrate_cache, snapshot_json, cache_json
+from common.backtest_storage import copy_cache, hydrate_cache, snapshot_json, cache_json
 from common.costs import execution_defaults, execution_rates, FX_BPS_PER_SIDE
 from datetime import date,datetime,timedelta,timezone
 import hashlib
@@ -192,9 +192,7 @@ def run(conn,key,horizon=10,provider=native.fetch):
                 selection={**parent['selection_snapshot'],'plans':None}
                 cur.execute('INSERT INTO public.research_backtests(run_key,source_sha,config,selection_snapshot) '
                             'VALUES(%s,%s,%s,%s)',(key,os.getenv('GITHUB_SHA'),Json(config),snapshot_json(selection)))
-                cur.execute('INSERT INTO public.research_backtest_cache(run_key,ticker,data) '
-                            'SELECT %s,ticker,data FROM public.research_backtest_cache WHERE run_key=%s',
-                            (key,parent['run_key']))
+                copy_cache(cur,key,parent['run_key'])
             else:
                 selection=existing['selection_snapshot']
             cur.execute('SELECT ticker,data FROM public.research_backtest_cache WHERE run_key=%s',(key,))

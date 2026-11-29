@@ -191,3 +191,24 @@ def test_sdk_supports_immutable_put_and_credentials_are_lazy(monkeypatch):
     assert 'IfNoneMatch' in client.meta.service_model.operation_model('PutObject').input_shape.members
     monkeypatch.setenv('BACKTEST_STORAGE_BACKEND','typo')
     with pytest.raises(ValueError,match='Unknown'):storage.pack_cache({'bars':[]})
+
+
+def test_parent_copy_obeys_backend_and_reuses_references(backend,monkeypatch):
+    class CopyCursor:
+        def __init__(self,rows):self.rows=rows;self.commands=[]
+        def execute(self,sql,params):self.commands.append((sql,params))
+        def fetchall(self):return self.rows
+    inline={'bars':[]}
+    ref=storage.pack_cache(inline,force=True)
+    cur=CopyCursor([])
+    storage.copy_cache(cur,'child','parent')
+    assert len(cur.commands)==1 and 'SELECT %s,ticker,data' in cur.commands[0][0]
+    monkeypatch.setenv('BACKTEST_STORAGE_BACKEND','r2')
+    # Both RealDictCursor and a normal cursor are used by callers.
+    for rows in [[('A',inline),('B',ref)],
+                 [dict(ticker='A',data=inline),dict(ticker='B',data=ref)]]:
+        cur=CopyCursor(rows)
+        storage.copy_cache(cur,'child','parent')
+        assert len(cur.commands)==3
+        assert cur.commands[1][1][2].adapted==ref
+        assert cur.commands[2][1][2].adapted==ref

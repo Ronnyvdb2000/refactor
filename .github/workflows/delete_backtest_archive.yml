@@ -10,6 +10,7 @@ permissions:
 concurrency:
   group: delete-selected-backtest-archive
   cancel-in-progress: false
+  queue: max
 jobs:
   delete:
     if: github.ref == 'refs/heads/main'

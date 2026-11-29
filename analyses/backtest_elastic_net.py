@@ -1,5 +1,5 @@
 """Isolated Elastic Net walk-forward regression on frozen matched ML inputs."""
-from common.backtest_storage import hydrate_cache, snapshot_json
+from common.backtest_storage import copy_cache, hydrate_cache, snapshot_json
 import hashlib
 import json
 import os
@@ -144,9 +144,7 @@ def run(conn,key,horizon=10):
             if not existing:
                 cur.execute('INSERT INTO public.research_backtests(run_key,source_sha,config,selection_snapshot) VALUES(%s,%s,%s,%s)',
                             (key,os.getenv('GITHUB_SHA'),Json(config),snapshot_json(parent['selection_snapshot'])))
-                cur.execute('INSERT INTO public.research_backtest_cache(run_key,ticker,data) '
-                            'SELECT %s,ticker,data FROM public.research_backtest_cache WHERE run_key=%s',
-                            (key,parent['run_key']))
+                copy_cache(cur,key,parent['run_key'])
             cur.execute('SELECT ticker,data FROM public.research_backtest_cache WHERE run_key=%s',(key,))
             cache={r['ticker']:hydrate_cache(r['data']) for r in cur.fetchall()}
         conn.commit()  # Freeze source data/quotes before any fitting.

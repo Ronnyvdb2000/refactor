@@ -1,5 +1,5 @@
 """Matched European ML experiment on the frozen EUR parameter-study source."""
-from common.backtest_storage import hydrate_cache, snapshot_json
+from common.backtest_storage import copy_cache, hydrate_cache, snapshot_json
 from importlib import import_module
 from pathlib import Path
 from common.reproducibility import source_fingerprint
@@ -193,8 +193,7 @@ def run(conn,key,horizon=10,source_key=None):
                 selection=parent['selection_snapshot']
                 cur.execute('INSERT INTO public.research_backtests(run_key,source_sha,config,selection_snapshot) '
                             'VALUES(%s,%s,%s,%s)',(key,os.getenv('GITHUB_SHA'),Json(config),snapshot_json(selection)))
-                cur.execute('INSERT INTO public.research_backtest_cache(run_key,ticker,data) '
-                            'SELECT %s,ticker,data FROM public.research_backtest_cache WHERE run_key=%s',(key,parent['run_key']))
+                copy_cache(cur,key,parent['run_key'])
             cur.execute('SELECT ticker,data FROM public.research_backtest_cache WHERE run_key=%s',(key,))
             saved={r['ticker']:hydrate_cache(r['data']) for r in cur.fetchall()}
         conn.commit()
