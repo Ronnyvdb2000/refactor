@@ -19,7 +19,8 @@ De regelworkflow vraagt elke 15 minuten maximaal één hervatting aan. Een batch
 rust minimaal 15 minuten, Yahoo-limiet minimaal een uur. Eén seconde extra rust
 per nieuwe analyse; bestaande botwachttijden blijven geldig. Het claimen van een
 cyclus gebeurt atomair; dubbele starts weigeren. De regelworkflow reserveert een
-venster van 30 minuten voor dispatch, ook bij een onzekere API-bevestiging.
+venster van 30 minuten voor dispatch via detail/updated_at, ook bij een onzekere
+API-bevestiging. Dit verandert next_allowed_at niet: de worker mag direct starten.
 GitHub kan geplande runs vertragen; next_allowed_at is een ondergrens.
 
 Een andere commit of gewijzigd universum/configuratie weigert hervatting. Controleer

@@ -9,12 +9,12 @@ from maintenance.source_bot import BOTS
 def dispatch(conn, repository, token, sha, opener=urlopen):
     with conn.cursor() as cur:
         # Reserve a dispatch window transactionally before contacting GitHub.
-        cur.execute("SELECT cycle_id,bot FROM public.source_bot_cycles WHERE status='paused' AND next_allowed_at<=now() AND source_sha=%s ORDER BY updated_at FOR UPDATE SKIP LOCKED LIMIT 1", (sha,))
+        cur.execute("SELECT cycle_id,bot FROM public.source_bot_cycles WHERE status='paused' AND next_allowed_at<=now() AND source_sha=%s AND NOT (detail='Hervatting aangevraagd' AND updated_at > now()-interval '30 minutes') ORDER BY updated_at FOR UPDATE SKIP LOCKED LIMIT 1", (sha,))
         row = cur.fetchone()
         if not row:
             return False
         cycle, bot = row
-        cur.execute("UPDATE public.source_bot_cycles SET next_allowed_at=now()+interval '30 minutes',detail='Hervatting aangevraagd',updated_at=now() WHERE cycle_id=%s", (cycle,))
+        cur.execute("UPDATE public.source_bot_cycles SET detail='Hervatting aangevraagd',updated_at=now() WHERE cycle_id=%s", (cycle,))
     conn.commit()
     request = Request(f'https://api.github.com/repos/{repository}/actions/workflows/{BOTS[bot][1]}/dispatches',
                       data=json.dumps({'ref': 'main', 'inputs': {'cycle_id': cycle}}).encode(),
