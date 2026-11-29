@@ -1,7 +1,7 @@
 name: Source bot progress tests
 on:
   pull_request:
-    paths: ['maintenance/source_bot*.py', 'maintenance/refresh_sel_par.py', 'migrations/source_bot_progress.sql', 'tests/test_source_bot_progress.py', '.github/workflows/source_bot*.yml']
+    paths: ['maintenance/source_bot*.py', 'maintenance/refresh_sel_par.py', 'migrations/source_bot_progress.sql', 'tests/test_source_bot_progress.py', 'tests/test_01hoogl.py', 'tests/test_01beurssign.py', 'requirements-source-bots.txt', '.github/workflows/run_01hoogl_full.yml', '.github/workflows/run_01beurssignfull.yml', '.github/workflows/source_bot*.yml']
   workflow_dispatch:
 permissions:
   contents: read
