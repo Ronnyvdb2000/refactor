@@ -191,3 +191,28 @@ def test_controller_waits_for_short_batch_pause(database):
     assert controller(database, 'owner/repo', 'unused', 'abc', opener=opener,
                       clock=lambda: elapsed[0], sleep=sleep) == 1
     assert elapsed[0] == 30
+
+
+def test_explicit_wake_uses_dispatch_without_database():
+    import json
+    from unittest.mock import MagicMock
+    from maintenance.source_bot_dispatch import wake
+    opener = MagicMock()
+    opener.return_value.__enter__.return_value.status = 204
+    wake('owner/repo', 'unused', opener)
+    request = opener.call_args.args[0]
+    assert request.full_url.endswith('/source_bot_controller.yml/dispatches')
+    assert request.method == 'POST'
+    assert json.loads(request.data) == {'ref': 'main'}
+
+
+def test_full_workflows_explicitly_wake_controller():
+    from pathlib import Path
+    import yaml
+    for filename in ('run_01hoogl_full.yml', 'run_01beurssignfull.yml'):
+        doc = yaml.load((Path('.github/workflows') / filename).read_text(), Loader=yaml.BaseLoader)
+        job = next(iter(doc['jobs'].values()))
+        assert job['permissions']['actions'] == 'write'
+        step = job['steps'][-1]
+        assert step['run'] == 'python -m maintenance.source_bot_dispatch --wake'
+        assert "always()" in step['if'] and "refs/heads/main" in step['if']

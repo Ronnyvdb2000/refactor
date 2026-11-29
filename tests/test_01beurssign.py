@@ -258,7 +258,7 @@ class Tests(unittest.TestCase):
         for name,mode in [('run_01beurssign.yml','live'),('run_01beurssignfull.yml','full')]:
             doc=yaml.safe_load((Path(__file__).resolve().parents[1]/'.github/workflows'/name).read_text())
             job=next(iter(doc['jobs'].values()))
-            step=job['steps'][-1];env=step['env']
+            step=next((s for s in job['steps'] if 'python -m maintenance.source_bot ' in s.get('run','')), job['steps'][-1]);env=step['env']
             self.assertIn('EMAIL_PASS',env);self.assertIn('SUPABASE_DB_URL',env)
             installs = [step.get('run', '') for step in job['steps'] if 'pip install' in step.get('run', '')]
             if mode == 'full':

@@ -188,7 +188,7 @@ class Tests(unittest.TestCase):
         import yaml
         for filename,mode in [('run_01hoogl.yml','live'),('run_01hoogl_full.yml','full')]:
             doc=yaml.safe_load((Path(__file__).resolve().parents[1]/'.github/workflows'/filename).read_text())
-            job=next(iter(doc['jobs'].values()));step=job['steps'][-1]
+            job=next(iter(doc['jobs'].values()));step=next((s for s in job['steps'] if 'python -m maintenance.source_bot ' in s.get('run','')), job['steps'][-1])
             expected = 'python -m maintenance.source_bot hoogl --cycle "$SOURCE_CYCLE_ID"' if mode == 'full' else f'python -m strats.bot_01hoogl {mode}'
             self.assertEqual(step['run'], expected)
             self.assertIn('SUPABASE_DB_URL',step['env']);self.assertIn('EMAIL_PASS',step['env'])

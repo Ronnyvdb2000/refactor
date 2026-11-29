@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 300
     permissions:
       contents: read
+      actions: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,3 +46,8 @@ jobs:
           EMAIL_RECEIVER:   ${{ secrets.EMAIL_RECEIVER }}
           SUPABASE_DB_URL:  ${{ secrets.SUPABASE_DB_URL }}
         run: python -m maintenance.source_bot beurssign --cycle "$SOURCE_CYCLE_ID"
+      - name: Vraag volgende regelcontrole aan
+        if: ${{ always() && github.ref == 'refs/heads/main' }}
+        run: python -m maintenance.source_bot_dispatch --wake
+        env:
+          GH_TOKEN: ${{ github.token }}
