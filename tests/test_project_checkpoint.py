@@ -160,4 +160,8 @@ def test_native_no_verified_manifest_after_restore_failure(native, objects, monk
     monkeypatch.setattr(project, 'verify_restore', Mock(side_effect=ValueError('mismatch')))
     with pytest.raises(ValueError, match='mismatch'):
         project.export_and_verify(source_dsn, local_dsn)
-    assert not any('/manifests/' in key for key in objects.client.data)
+    manifests = [objects.read({'_backtest_object': dict(version=1, bucket=objects.bucket,
+                     key=key, sha256=key.split('/')[-1].split('.')[0],
+                     raw_bytes=len(__import__('gzip').decompress(body)))})
+                 for key, body in objects.client.data.items() if '/manifests/' in key]
+    assert manifests and all(value['phase'] == 'unverified' for value in manifests)

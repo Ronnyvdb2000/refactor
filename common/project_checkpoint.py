@@ -213,6 +213,11 @@ def verify_restore(path, dsn, expected, schema):
         actual_schema = schema_signature(conn)
         if actual_schema != schema:
             differences = [key for key in schema if schema[key] != actual_schema.get(key)]
+            if 'constraints' in differences:
+                expected_constraints = {tuple(item) for item in schema['constraints']}
+                actual_constraints = {tuple(item) for item in actual_schema['constraints']}
+                print('Constraint source-only: ' + repr(sorted(expected_constraints - actual_constraints)), flush=True)
+                print('Constraint restored-only: ' + repr(sorted(actual_constraints - expected_constraints)), flush=True)
             raise ValueError('Restored schema differs: ' + ','.join(differences))
         if table_names(conn) != sorted(expected):
             raise ValueError('Restored table inventory differs')
@@ -246,6 +251,10 @@ def export_and_verify(source_dsn, local_dsn):
         reference = upload(objects, dump)
         downloaded = Path(temp) / 'restored.dump'
         download(objects, reference, downloaded)
+        staged = objects.write(dict(version=1, phase='unverified', dump=reference,
+                                    tables=tables, schema=schema,
+                                    source_run=os.getenv('GITHUB_RUN_ID', 'local')))
+        print('Staged checkpoint reference: ' + repr(staged), flush=True)
         verify_restore(downloaded, local_dsn, tables, schema)
         # Publish only an immutable verified manifest; never replace the production head here.
         manifest = dict(version=1, phase='shadow_verified', dump=reference,
