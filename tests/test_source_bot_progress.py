@@ -125,3 +125,17 @@ def test_controller_reserves_dispatch_window(database, monkeypatch):
     assert dispatch(database, 'owner/repo', 'unused', 'abc', opener)
     assert not dispatch(database, 'owner/repo', 'unused', 'abc', opener)
     assert opener.call_count == 1
+
+    # Reservation must suppress duplicate dispatch, without blocking the worker.
+    with database.cursor() as cur:
+        cur.execute('SELECT next_allowed_at<=now() FROM public.source_bot_cycles')
+        assert cur.fetchone()[0] is True
+    module.analyse_met_herpoging = lambda *a, **kw: (None, False)
+    module.HooglSignaal = Signal
+    module.run_engine = MagicMock()
+    monkeypatch.setenv('GITHUB_RUN_ID', '43')
+    assert collect(database, 'hoogl', 'cycle', module, delay=0)
+    module.run_engine.assert_called_once_with('full')
+    with database.cursor() as cur:
+        cur.execute('SELECT status,processed,last_run_id FROM public.source_bot_cycles')
+        assert cur.fetchone() == ('completed', 1, '43')
