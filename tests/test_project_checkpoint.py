@@ -1,0 +1,209 @@
+"""Checkpoint tests include a real pg_dump/R2/pg_restore round trip in CI."""
+import hashlib
+import io
+import os
+from pathlib import Path
+from unittest.mock import Mock
+
+import psycopg2
+from psycopg2.extensions import make_dsn
+import pytest
+from common import project_checkpoint as project
+
+
+class MemoryS3:
+    def __init__(self):
+        self.data = {}
+
+    def upload_file(self, path, bucket, key, **kwargs):
+        self.data[key] = Path(path).read_bytes()
+
+    def put_object(self, Bucket, Key, Body, **kwargs):
+        self.data[Key] = Body
+
+    def get_object(self, Bucket, Key):
+        return {'Body': io.BytesIO(self.data[Key])}
+
+
+@pytest.fixture
+def objects():
+    return project.R2Store(MemoryS3(), 'private-test', project.PREFIX + '/manifests')
+
+
+def test_roundtrip_checks_stored_bytes(objects, tmp_path):
+    original = tmp_path / 'input.dump'
+    original.write_bytes(b'PGDMP' + os.urandom(2 * 1024 * 1024))
+    reference = project.upload(objects, original)
+    restored = tmp_path / 'output.dump'
+    project.download(objects, reference, restored)
+    assert restored.read_bytes() == original.read_bytes()
+    objects.client.data[reference['key']] = b'corrupt'
+    with pytest.raises(ValueError, match='checksum'):
+        project.download(objects, reference, restored)
+
+
+def test_oversized_download_stops(objects, tmp_path):
+    content = b'dump'
+    digest = hashlib.sha256(content).hexdigest()
+    ref = dict(sha256=digest, bytes=4, key=f'{project.PREFIX}/dumps/{digest}.dump')
+    objects.client.data[ref['key']] = content + b'extra'
+    with pytest.raises(ValueError, match='declared size'):
+        project.download(objects, ref, tmp_path / 'invalid.dump')
+
+
+@pytest.mark.parametrize('dsn', [
+    'postgresql://user:pass@production.example/project_r2_verify',
+    'postgresql://user:pass@localhost/postgres',
+    'host=localhost hostaddr=203.0.113.5 dbname=project_r2_verify',
+])
+def test_restore_rejects_other_databases(dsn):
+    with pytest.raises(ValueError, match='isolated'):
+        project.validate_local(dsn)
+
+
+def test_credentials_are_not_command_arguments(monkeypatch):
+    called = Mock(return_value=Mock(returncode=0))
+    monkeypatch.setattr(project.subprocess, 'run', called)
+    monkeypatch.setenv('PGSERVICE', 'untrusted-service')
+    project.run_pg(['pg_dump', '--schema=public'],
+                   'postgresql://writer:private-password@source.example/postgres?sslmode=require', readonly=True)
+    args, kwargs = called.call_args
+    assert 'private-password' not in str(args)
+    assert kwargs['env']['PGPASSWORD'] == 'private-password'
+    assert 'PGSERVICE' not in kwargs['env']
+    assert 'default_transaction_read_only=on' in kwargs['env']['PGOPTIONS']
+
+
+def test_command_failure_does_not_expose_credentials(monkeypatch):
+    monkeypatch.setattr(project.subprocess, 'run', Mock(return_value=Mock(
+        returncode=1, stderr=b'password=private-password connection failed')))
+    with pytest.raises(RuntimeError, match='pg_dump failed with exit code 1') as error:
+        project.run_pg(['pg_dump'], 'postgresql://u:private-password@source/db', readonly=True)
+    assert 'private-password' not in str(error.value)
+
+
+def test_catalogue_order_does_not_change_constraint_meaning():
+    schema = dict(columns=[['t', 'first'], ['t', 'second']],
+                  constraints=[['sel_par', 'pk', 'PRIMARY KEY (id)'],
+                               ['selecties', 'pk', 'PRIMARY KEY (id)']])
+    reordered = {**schema, 'constraints': list(reversed(schema['constraints']))}
+    assert project.normalize_catalogue(schema) == project.normalize_catalogue(reordered)
+    changed = {**schema, 'constraints': [['sel_par', 'pk', 'PRIMARY KEY (other)']]}
+    assert project.normalize_catalogue(schema) != project.normalize_catalogue(changed)
+    changed_columns = {**schema, 'columns': list(reversed(schema['columns']))}
+    assert project.normalize_catalogue(schema) != project.normalize_catalogue(changed_columns)
+
+
+@pytest.fixture
+def native():
+    dsn = os.getenv('LOCAL_PROJECT_VERIFY_DB_URL')
+    if not dsn:
+        pytest.skip('Requires the dedicated PostgreSQL service and PostgreSQL 17 clients')
+    project.validate_local(dsn)
+    admin = psycopg2.connect(make_dsn(dsn, dbname='postgres'))
+    admin.autocommit = True
+    with admin.cursor() as cur:
+        cur.execute('DROP DATABASE IF EXISTS project_r2_source WITH (FORCE)')
+        cur.execute('CREATE DATABASE project_r2_source')
+    local = psycopg2.connect(dsn)
+    with local, local.cursor() as cur:
+        cur.execute('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
+    local.close()
+    source_dsn = make_dsn(dsn, dbname='project_r2_source')
+    source = psycopg2.connect(source_dsn)
+    with source, source.cursor() as cur:
+        cur.execute('''
+            CREATE TABLE public.parent(id bigserial PRIMARY KEY, precise numeric, score double precision, payload jsonb);
+            CREATE TABLE public.child(id integer PRIMARY KEY, parent_id bigint REFERENCES public.parent(id));
+            CREATE TABLE public.empty_table(id integer);
+            INSERT INTO public.parent(precise,score,payload) VALUES
+                (0.123456789012345678901234567890,0.12345678901234568,'{"unicode":"é中","nested":[1,true,null]}');
+            INSERT INTO public.child VALUES(1,1);
+            ALTER TABLE public.parent ENABLE ROW LEVEL SECURITY;
+            CREATE POLICY private ON public.parent USING(false);
+            CREATE FUNCTION public.unchanged() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN RETURN NEW; END $$;
+            CREATE TRIGGER intact BEFORE UPDATE ON public.parent
+                FOR EACH ROW EXECUTE FUNCTION public.unchanged();
+        ''')
+    source.close()
+    yield source_dsn, dsn
+    with admin.cursor() as cur:
+        cur.execute('DROP DATABASE project_r2_source WITH (FORCE)')
+    admin.close()
+
+
+def test_native_full_checkpoint_roundtrip(native, objects, monkeypatch):
+    source_dsn, local_dsn = native
+    monkeypatch.setattr(project, 'object_store', lambda: objects)
+    report = project.export_and_verify(source_dsn, local_dsn)
+    assert report['status'] == 'project_snapshot_restore_verified'
+    assert report['tables']['empty_table']['rows'] == 0
+    assert report['production_backend'] == 'supabase'
+    assert report['source_modified'] is False
+    with project.snapshot_connection(local_dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute('SELECT precise::text FROM public.parent')
+            assert cur.fetchone()[0] == '0.123456789012345678901234567890'
+    sequence_conn = psycopg2.connect(local_dsn)
+    try:
+        with sequence_conn, sequence_conn.cursor() as cur:
+            cur.execute("SELECT nextval('public.parent_id_seq')")
+            assert cur.fetchone()[0] == 2
+    finally:
+        sequence_conn.close()
+    with project.snapshot_connection(source_dsn) as conn:
+        assert project.fingerprint(conn, 'parent') == report['tables']['parent']
+
+
+def test_native_restore_rejects_nonempty_target(native, tmp_path):
+    _, local_dsn = native
+    conn = psycopg2.connect(local_dsn)
+    with conn, conn.cursor() as cur:
+        cur.execute('CREATE TABLE keep_me(id integer)')
+    conn.close()
+    with pytest.raises(ValueError, match='empty'):
+        project.verify_restore(tmp_path / 'not-used.dump', local_dsn, {}, {})
+
+
+def test_native_failed_restore_stays_unverified_until_recovery(native, objects, monkeypatch):
+    source_dsn, local_dsn = native
+    monkeypatch.setattr(project, 'object_store', lambda: objects)
+    original_restore = project.verify_restore
+    monkeypatch.setattr(project, 'verify_restore', Mock(side_effect=ValueError('mismatch')))
+    with pytest.raises(ValueError, match='mismatch'):
+        project.export_and_verify(source_dsn, local_dsn)
+    import gzip
+    references = [{'_backtest_object': dict(version=1, bucket=objects.bucket,
+                  key=key, sha256=key.split('/')[-1].split('.')[0],
+                  raw_bytes=len(gzip.decompress(body)))}
+                  for key, body in objects.client.data.items() if '/manifests/' in key]
+    manifests = [objects.read(reference) for reference in references]
+    assert manifests and all(value['phase'] == 'unverified' for value in manifests)
+    monkeypatch.setattr(project, 'verify_restore', original_restore)
+    report = project.recover_and_verify(references[0], local_dsn)
+    verified = objects.read(report['manifest'])
+    assert verified['phase'] == 'shadow_verified'
+    assert verified['recovered_from'] == references[0]
+    assert verified['dump'] == manifests[0]['dump']
+    assert report['tables']['parent']['rows'] == 1
+
+
+def test_native_pooler_ignored_startup_options_do_not_round_floats(native, objects, monkeypatch):
+    source_dsn, local_dsn = native
+    original_connect = psycopg2.connect
+    conn = original_connect(source_dsn)
+    with conn, conn.cursor() as cur:
+        cur.execute('ALTER DATABASE project_r2_source SET extra_float_digits=0')
+    conn.close()
+    def pooler_connect(dsn, **kwargs):
+        kwargs.pop('options', None)
+        return original_connect(dsn, **kwargs)
+    monkeypatch.setattr(project.psycopg2, 'connect', pooler_connect)
+    monkeypatch.setattr(project, 'object_store', lambda: objects)
+    report = project.export_and_verify(source_dsn, local_dsn)
+    assert report['status'] == 'project_snapshot_restore_verified'
+    with project.snapshot_connection(local_dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute('SELECT score::text FROM public.parent')
+            assert cur.fetchone()[0] == '0.12345678901234568'

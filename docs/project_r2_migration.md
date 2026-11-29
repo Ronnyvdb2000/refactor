@@ -1,0 +1,124 @@
+# Alle projectgegevens naar R2: uitvoering en overgang
+
+Doel: Supabase voor dit project vervangen. R2 bewaart de gegevens blijvend;
+GitHub Actions krijgt tijdelijke PostgreSQL voor de bestaande SQL, functies,
+triggers, constraints en transacties. De bestaande backtestopslag blijft apart
+onder backtests/v1 staan en blijft tijdens de overgang bruikbaar.
+
+## Huidige inventaris, 29 november 2026
+
+31 resterende public-projecttabellen. De drie oude featuretabellen en twee
+oktoberback-ups zijn al verwijderd. De resterende database is circa 575 MB.
+De belangrijkste projecttabellen zijn:
+
+| Groep | Tabellen | Gebruikers |
+| --- | --- | --- |
+| Selectie en kenmerken | selecties, sel_par, selecties_onderzoek_strategie_bron, sel_par_runs | strategiebots, verrijking, modelinvoer |
+| Training en scores | ml_runs, ml_params, ml_scores, model_metrics, xgboost_runs, xgboost_scores, xgboost_prediction_log, meta_model_models, meta_model_scores, meta_label_scores, xlightgbm_signalen | modellen en scorers |
+| Evaluatie | ml_eval, ml_outcomes, ml_compare, evaluation_logs, weekly_toppers, weekly_topper_parameters | dagelijkse en wekelijkse analyses |
+| Proeven | paper_trials, paper_batches, paper_prices, paper_nav, paper_reports, paper_notices, research_basket_log, research_filter_ab_cycles, research_filter_ab_observations, research_filter_ab_notices | paperproeven, simulatie en filterstudie |
+
+Er zijn tientallen rechtstreekse databaseverbindingen en ongeveer negentig
+workflowbestanden. Een verbinding omzetten zonder schrijvers, planning en
+commitgedrag te wijzigen is daarom geen complete migratie.
+
+## Fase 1 — volledige geïsoleerde herstelproef
+
+common/project_checkpoint.py maakt een consistente pg_dump van uitsluitend
+public in dezelfde geëxporteerde repeatable-read snapshot als de inhoudscontrole.
+De bronverbinding en pg_dump zijn alleen-lezen. Credentials staan niet in argv
+of de rapporten. Het dumpbestand wordt gestreamd naar R2 onder een inhoudshash;
+alle bytes worden teruggelezen en op SHA-256 en grootte gecontroleerd.
+
+Een lege, afgeschermde PostgreSQL 17 op de runner herstelt de gedownloade kopie.
+Alle tabelnamen, aantallen en volledige decimale inhoudshashes moeten kloppen.
+Ook kolommen/defaults, constraints, indexes, functies, triggers, RLS, policies
+en sequentiedefinities worden vergeleken. De echte native test controleert ook
+de voortzetting van een serial-sequentie. Fouten publiceren geen geverifieerd
+manifest. Alleen het kleine verificatierapport wordt een Actions-artifact;
+private dumps gaan niet naar git of GitHub-artifacts.
+
+Dit is een schaduwkopie, geen vervanging van productie. Er wordt geen productie-
+head gewijzigd en niets uit Supabase verwijderd. Auth, Storage en systeemschemas
+van Supabase worden niet meegenomen; eventuele externe gebruikers daarvan moeten
+vóór een volledige uitschakeling afzonderlijk worden geïnventariseerd.
+
+## Fase 2 — één gedeelde databaseverbinding en duurzame commits
+
+Introduceer een expliciete centrale connection factory met Supabase als huidige
+default. Verplaats de rechtstreekse connecties van actieve applicaties daarheen;
+geen globale monkeypatch of stilzwijgende terugval. CI moet achtergebleven
+rechtstreekse productieverbindingen afwijzen, met expliciete uitzonderingen voor
+export, herstel en tests.
+
+Productiecompatibiliteit vereist ook dezelfde tekstsorteerregels. De bron gebruikt
+ICU en-US (collationversie 153.121); de standaard PostgreSQL-service gebruikt libc.
+De volgorde van catalogusobjecten is geen schemaverschil, maar sorteergedrag van
+modelqueries moet vóór productie afzonderlijk worden gelijkgetrokken en getest.
+
+De R2-variant moet zowel expliciete commit als contextmanager-commit bewaren vóór
+de aanroeper succes krijgt. Rollback publiceert niets. Een onzekere publicatie
+wordt op transactie-ID gereconcilieerd; geen blinde herhaling. Een opslagfout
+maakt de runner ongeschikt voor verdere schrijfacties en de workflow zichtbaar
+mislukt, ook wanneer een bestaande bot een fout probeert op te vangen.
+
+Transactiejournals moeten insert/update/delete, SQL-functies, sequenties en alle
+gebruikte sleutels correct behouden. Autocommit, schemawijzigingen en alternatieve
+schrijfroutes moeten óf expliciet ondersteund óf zichtbaar geweigerd worden.
+Een job-eind-upload alleen is onvoldoende: een crash na een melding zou anders
+al bevestigde updates verliezen.
+
+## Fase 3 — workflows groep voor groep
+
+1. Selectiebots en centrale selectieopslag.
+2. sel_par-verrijking, inputmanifesten en scoringsmarkeringen.
+3. Training, modelarchief, scores en uitkomsten.
+4. Paperproeven, Telegramclaims, filterstudie en onderzoeksmandjes.
+5. Read-only analyses en de bestaande R2-backtests die nog sel_par lezen.
+
+Eerst vergelijken met onveranderde broninvoer, zonder nieuwe Telegram/e-mail-
+berichten, koersfetches of modeltraining in de controleproeven. Daarna één
+gecontroleerde echte schrijver en een volledige ketencyclus.
+
+De eerste correcte schrijversversie gebruikt één gedeeld slot voor een mutable
+projectcheckpoint plus conditionele R2-head-updates. Een verloren slot/ETag stopt
+de schrijver. Het slot wordt niet vastgehouden terwijl een workflow wacht op een
+andere workflow die hetzelfde slot nodig heeft. Bestaande providerwachtrijen
+blijven afzonderlijk. Meet herstel-, reken-, wacht- en publicatietijd; controleer
+of alle geplande dagelijkse jobs binnen de cyclus passen. Indien dit niet past,
+moeten bots eerst onafhankelijke append-only intakebatches krijgen; brede
+parallelle schrijvers niet ongecontroleerd aanzetten.
+
+## Fase 4 — opslaggroei begrenzen
+
+Voordat dagelijkse productie publiceert: maak een bereikbaarheidsregister en
+bewaardefinitie. Houd het actuele checkpoint en alle nog benodigde journalen,
+behoud een gecontroleerd vorig herstelpunt en een beperkt aantal dagelijkse
+herstelpunten. Proefbeslissingen en unieke historische waarnemingen zitten in de
+actuele database en worden niet als oude back-up verwijderd.
+
+Ruim uitsluitend objecten op die door geen behouden checkpoint of journal worden
+bereikt, na een wachttijd en een geverifieerde nieuwere kopie. Eerst een dry-run-
+rapport; herstelcontrole en mislukte opslag blokkeren opruiming. De bestaande
+backtestreferenties vallen buiten de projectopruiming. Meet R2-bytes en operaties;
+stel een configureerbare bovengrens en zichtbare melding in. De inbegrepen R2-
+hoeveelheden zijn geen harde kostenstop en groeien niet onbeperkt gratis mee.
+
+## Fase 5 — definitieve omschakeling
+
+Alle actieve workflows gebruiken R2, een volledige dagelijkse keten is geslaagd,
+herstart/crash/conflictproeven zijn geslaagd en herstel naar een lege runner werkt.
+Leg de laatste consistentiegrens vast, controleer alle bronrijen opnieuw en sta
+geen nieuwe Supabase-schrijvers toe tijdens de overdracht. Pas daarna mogen de
+projecttabellen weg. Het Supabase-project zelf wordt pas gesloten nadat resterende
+Auth/Storage/externe gebruikers zijn uitgesloten en een actuele herstelkopie is
+bevestigd. Oude secrets pas daarna verwijderen.
+
+## Acceptatiecriteria
+
+- Geen verlies, stille overschrijving of dubbele verwerking bij bots, herstarts,
+  parallelle workflows of onzekere R2-antwoorden.
+- Dezelfde modelinvoer, scores, portefeuilleberekeningen en paperhistorie.
+- Geen melding vóór duurzame opslag; geen testmeldingen naar bestaande ontvangers.
+- Dagelijkse planning blijft haalbaar en opslaggroei is begrensd.
+- Alle projectlezers werken zonder Supabase; rollback/herstel is aantoonbaar.
