@@ -1,4 +1,6 @@
 {
-  "mode": "verify",
-  "request_id": "project-full-precision-shadow-20261129-7"
+  "mode": "paused",
+  "request_id": "project-shadow-verified-20261129",
+  "verified_run": 46269115441,
+  "verified_manifest_sha256": "5f17783a8856ff73ec4fdbb65b5b1d5b3e3a67edec2cc439d94917a19274cda3"
 }
