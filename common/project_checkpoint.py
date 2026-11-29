@@ -139,7 +139,7 @@ def fingerprint(conn, table):
     """Compare full-precision JSON values independent of row order and JSON formatting."""
     leaves = []
     with conn.cursor(name='project_snapshot_rows') as cur:
-        cur.itersize = 100
+        cur.itersize = 1000
         cur.execute(sql.SQL('SELECT row_to_json(t)::text FROM public.{} t').format(sql.Identifier(table)))
         for row in cur:
             leaves.append(hashlib.sha256(canonical_record(row[0])).digest())
@@ -194,6 +194,15 @@ def snapshot_connection(dsn):
                            options='-c timezone=UTC -c extra_float_digits=3')
     conn.set_session(readonly=True, isolation_level='REPEATABLE READ')
     try:
+        # Transaction poolers can ignore startup options. Enforce serialization
+        # in the actual transaction used for fingerprints, not only at connect.
+        with conn.cursor() as cur:
+            cur.execute("SET LOCAL TIME ZONE 'UTC'")
+            cur.execute("SET LOCAL extra_float_digits=3")
+            cur.execute("SET LOCAL DateStyle='ISO, YMD'")
+            cur.execute("SELECT current_setting('extra_float_digits'),current_setting('TimeZone')")
+            if cur.fetchone() != ('3', 'UTC'):
+                raise ValueError('PostgreSQL snapshot serialization contract not applied')
         yield conn
     finally:
         conn.rollback()

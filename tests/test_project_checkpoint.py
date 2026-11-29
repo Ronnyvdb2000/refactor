@@ -113,11 +113,11 @@ def native():
     source = psycopg2.connect(source_dsn)
     with source, source.cursor() as cur:
         cur.execute('''
-            CREATE TABLE public.parent(id bigserial PRIMARY KEY, precise numeric, payload jsonb);
+            CREATE TABLE public.parent(id bigserial PRIMARY KEY, precise numeric, score double precision, payload jsonb);
             CREATE TABLE public.child(id integer PRIMARY KEY, parent_id bigint REFERENCES public.parent(id));
             CREATE TABLE public.empty_table(id integer);
-            INSERT INTO public.parent(precise,payload) VALUES
-                (0.123456789012345678901234567890,'{"unicode":"é中","nested":[1,true,null]}');
+            INSERT INTO public.parent(precise,score,payload) VALUES
+                (0.123456789012345678901234567890,0.12345678901234568,'{"unicode":"é中","nested":[1,true,null]}');
             INSERT INTO public.child VALUES(1,1);
             ALTER TABLE public.parent ENABLE ROW LEVEL SECURITY;
             CREATE POLICY private ON public.parent USING(false);
@@ -187,3 +187,23 @@ def test_native_failed_restore_stays_unverified_until_recovery(native, objects, 
     assert verified['recovered_from'] == references[0]
     assert verified['dump'] == manifests[0]['dump']
     assert report['tables']['parent']['rows'] == 1
+
+
+def test_native_pooler_ignored_startup_options_do_not_round_floats(native, objects, monkeypatch):
+    source_dsn, local_dsn = native
+    original_connect = psycopg2.connect
+    conn = original_connect(source_dsn)
+    with conn, conn.cursor() as cur:
+        cur.execute('ALTER DATABASE project_r2_source SET extra_float_digits=0')
+    conn.close()
+    def pooler_connect(dsn, **kwargs):
+        kwargs.pop('options', None)
+        return original_connect(dsn, **kwargs)
+    monkeypatch.setattr(project.psycopg2, 'connect', pooler_connect)
+    monkeypatch.setattr(project, 'object_store', lambda: objects)
+    report = project.export_and_verify(source_dsn, local_dsn)
+    assert report['status'] == 'project_snapshot_restore_verified'
+    with project.snapshot_connection(local_dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute('SELECT score::text FROM public.parent')
+            assert cur.fetchone()[0] == '0.12345678901234568'
