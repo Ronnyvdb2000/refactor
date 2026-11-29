@@ -99,11 +99,16 @@ def row_stream(conn, table, batch=500):
             yield [r[0] for r in rows]
 
 
-def fingerprint(conn, table):
-    digest = hashlib.sha256(); count = 0
+def fingerprint(conn, table, method='sorted-row-sha256-v1'):
+    digest = hashlib.sha256(); count = 0; leaves = []
     for rows in row_stream(conn, table):
         for row in rows:
-            digest.update(row.encode()); digest.update(b'\n'); count += 1
+            if method == 'sorted-row-sha256-v1': leaves.append(hashlib.sha256(row.encode()).digest())
+            elif method == 'ordered-row-text-v1': digest.update(row.encode()); digest.update(b'\n')
+            else: raise ValueError('Unknown row fingerprint method')
+            count += 1
+    if method == 'sorted-row-sha256-v1':
+        for leaf in sorted(leaves): digest.update(leaf)
     return {'rows': count, 'sha256': digest.hexdigest()}
 
 
@@ -111,14 +116,16 @@ def export_base(conn, objects=None):
     objects = objects or store()
     manifest = {'version': 1, 'tables': {}}
     for table in TABLES:
-        digest = hashlib.sha256(); count = 0; chunks = []
+        digest = hashlib.sha256(); count = 0; chunks = []; leaves = []
         # A snapshot row can be large; never accumulate all snapshots in memory.
         batch = 1 if table == 'research_backtests' else 500
         for rows in row_stream(conn, table, batch):
             for row in rows:
-                digest.update(row.encode()); digest.update(b'\n'); count += 1
+                leaves.append(hashlib.sha256(row.encode()).digest()); count += 1
             chunks.append(objects.write({'table': table, 'rows': rows}))
-        manifest['tables'][table] = {'rows': count, 'sha256': digest.hexdigest(), 'chunks': chunks}
+        for leaf in sorted(leaves): digest.update(leaf)
+        manifest['tables'][table] = {'rows': count, 'sha256': digest.hexdigest(), 'chunks': chunks,
+                                     'hash_method': 'sorted-row-sha256-v1'}
         print(json.dumps({'exported_table': table, 'rows': count, 'chunks': len(chunks)}), flush=True)
     return objects.write(manifest), manifest
 
@@ -165,7 +172,8 @@ def restore(conn, state, objects=None):
     if base.get('version') != 1 or set(base.get('tables', {})) != set(TABLES):
         raise ValueError('Invalid base manifest')
     for table in TABLES:
-        spec = base['tables'][table]; digest = hashlib.sha256(); count = 0
+        spec = base['tables'][table]; digest = hashlib.sha256(); count = 0; leaves = []
+        method = spec.get('hash_method', 'ordered-row-text-v1')
         for ref in spec['chunks']:
             payload = objects.read(ref)
             if payload['table'] != table:
@@ -173,11 +181,15 @@ def restore(conn, state, objects=None):
             with conn.cursor() as cur:
                 for row in payload['rows']:
                     put_row(cur, table, row)
-                    digest.update(row.encode()); digest.update(b'\n'); count += 1
+                    if method == 'sorted-row-sha256-v1': leaves.append(hashlib.sha256(row.encode()).digest())
+                    elif method == 'ordered-row-text-v1': digest.update(row.encode()); digest.update(b'\n')
+                    else: raise ValueError('Unknown row fingerprint method')
+                    count += 1
             conn.commit()
+        for leaf in sorted(leaves): digest.update(leaf)
         if count != spec['rows'] or digest.hexdigest() != spec['sha256']:
             raise ValueError('Archive rows/hash mismatch')
-        if fingerprint(conn, table) != {k: spec[k] for k in ('rows', 'sha256')}:
+        if fingerprint(conn, table, method) != {k: spec[k] for k in ('rows', 'sha256')}:
             raise ValueError('Native PostgreSQL restore differs from source')
         conn.commit()
     for ref in state['events']:

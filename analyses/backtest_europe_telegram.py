@@ -1,4 +1,5 @@
 """EUR report using the existing durable, deduplicated notification transport."""
+from common.research_r2 import connect as research_connect
 import os
 
 from analyses.backtest_telegram import notify
@@ -51,7 +52,7 @@ def main():
     import psycopg2
     horizon=horizon_days(os.getenv('BACKTEST_HORIZON','10'))
     key=f'a_par_europe_{horizon}d:'+os.environ['GITHUB_RUN_ID']
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
+    with research_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         count=notify(conn,key,os.getenv('TELEGRAM_TOKEN'),os.getenv('TELEGRAM_CHAT_ID'),formatter=message)
     print(f'Europa: {count} nieuwe Telegramberichten bevestigd.')
 

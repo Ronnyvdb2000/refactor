@@ -1,4 +1,5 @@
 """Send a durable, deduplicated summary of one explicit historical backtest run."""
+from common.research_r2 import connect as research_connect
 import hashlib
 import os
 from pathlib import Path
@@ -130,7 +131,7 @@ def main():
     token, chat = os.getenv('TELEGRAM_TOKEN', ''), os.getenv('TELEGRAM_CHAT_ID', '')
     if not token or not chat:
         raise SystemExit('Telegraminstellingen ontbreken; backtestresultaten blijven in Supabase')
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=20) as conn:
+    with research_connect(os.environ['SUPABASE_DB_URL'], connect_timeout=20) as conn:
         with conn.cursor() as cur:
             cur.execute((Path(__file__).resolve().parents[1] / 'maintenance/sql/backtest_notices.sql').read_text())
         conn.commit()

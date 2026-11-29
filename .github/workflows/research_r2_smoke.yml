@@ -1,0 +1,44 @@
+name: Backtest - R2 workflow herstelproef
+on:
+  push:
+    branches: [main, 'codex/full-backtest-r2']
+    paths: ['config/r2_research_smoke_request.json']
+permissions:
+  contents: read
+concurrency:
+  group: research-r2-store
+  cancel-in-progress: false
+  queue: max
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: runner-only
+          POSTGRES_DB: backtest_research
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      RESEARCH_TABLE_BACKEND: r2
+      LOCAL_BACKTEST_DB_URL: postgresql://postgres:runner-only@127.0.0.1:5432/backtest_research
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-paper.txt
+      - name: Herstel en herbereken uitsluitend bevroren beslissingen
+        run: python -m maintenance.research_r2_smoke

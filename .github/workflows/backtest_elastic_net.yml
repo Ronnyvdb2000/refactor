@@ -7,10 +7,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: matched-historical-ml-backtest
+  group: research-r2-store
   cancel-in-progress: false
   queue: max
 env:
+  LOCAL_BACKTEST_DB_URL: postgresql://postgres:runner-only@127.0.0.1:5432/backtest_research
   BACKTEST_STORAGE_BACKEND: ${{ vars.BACKTEST_STORAGE_BACKEND }}
   R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
   R2_BUCKET: ${{ secrets.R2_BUCKET }}
@@ -26,6 +27,17 @@ jobs:
       matrix:
         horizon: [5, 10, 20, 30, 60]
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: runner-only
+          POSTGRES_DB: backtest_research
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
     timeout-minutes: 40
     env:
       BACKTEST_HORIZON: ${{ matrix.horizon }}
@@ -50,3 +62,6 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python -m analyses.backtest_telegram
+      - name: Verdicht het duurzame R2 checkpoint
+        if: ${{ !cancelled() }}
+        run: python -m maintenance.migrate_research_tables compact

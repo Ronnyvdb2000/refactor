@@ -7,10 +7,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: factor-evaluation
+  group: research-r2-store
   queue: max
   cancel-in-progress: false
 env:
+  LOCAL_BACKTEST_DB_URL: postgresql://postgres:runner-only@127.0.0.1:5432/backtest_research
   BACKTEST_STORAGE_BACKEND: ${{ vars.BACKTEST_STORAGE_BACKEND }}
   R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
   R2_BUCKET: ${{ secrets.R2_BUCKET }}
@@ -19,6 +20,17 @@ env:
 jobs:
   evaluate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: runner-only
+          POSTGRES_DB: backtest_research
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -40,3 +52,6 @@ jobs:
           path: results/factor_evaluation/
           if-no-files-found: error
           retention-days: 90
+      - name: Verdicht het duurzame R2 checkpoint
+        if: ${{ !cancelled() }}
+        run: python -m maintenance.migrate_research_tables compact

@@ -3,6 +3,7 @@
 Decisions/weights are frozen before fetching execution proxies. Adjusted Yahoo
 OHLC are a total-return research proxy, not contemporaneous executable prices.
 """
+from common.research_r2 import connect as research_connect
 from common.backtest_storage import hydrate_cache, hydrate_snapshot, snapshot_json, cache_json
 from common.costs import execution_defaults, execution_rates, FX_BPS_PER_SIDE
 from datetime import date, datetime, timedelta, timezone
@@ -326,7 +327,7 @@ def main():
     import psycopg2
     horizon=horizon_days(os.getenv('BACKTEST_HORIZON','10'))
     key=f'a_par_{horizon}d:'+os.getenv('GITHUB_RUN_ID',datetime.now(timezone.utc).isoformat())
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
+    with research_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         source=os.getenv('BACKTEST_SOURCE','fresh')
         if source=='cached':
             from analyses.backtest_replay import run_cached

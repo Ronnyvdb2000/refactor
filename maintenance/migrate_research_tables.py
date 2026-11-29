@@ -11,7 +11,7 @@ from common.research_r2 import (ROOT, TABLES, Head, export_base, local_connectio
 
 
 def source_connection():
-    conn=psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=30,options='-c timezone=UTC')
+    conn=psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=30,options='-c timezone=UTC -c enable_sort=off -c max_parallel_workers_per_gather=0')
     conn.set_session(readonly=True,isolation_level='REPEATABLE READ')
     return conn
 
@@ -81,7 +81,7 @@ def drop_source():
             cur.execute('LOCK TABLE public.research_backtests,public.research_backtest_cache,'
                         'public.research_backtest_notices IN ACCESS EXCLUSIVE MODE')
             for table in TABLES:
-                actual=fingerprint(source,table)
+                actual=fingerprint(source,table,manifest['tables'][table].get('hash_method','ordered-row-text-v1'))
                 expected={k:manifest['tables'][table][k] for k in ('rows','sha256')}
                 if actual!=expected:raise ValueError('Locked source differs from R2 export: '+table)
             # Reject a changed R2 head and unexpected dependencies; never use CASCADE here.
