@@ -63,3 +63,15 @@ Geen hogere Yahoo-concurrentie: beide workers delen refactor-yahoo-full.
 Meerdaagse voltooiing wordt nog steeds niet automatisch vrijgegeven als één
 dagcohort voor modellen. Deze wijziging versnelt verzameling en maakt planning
 zichtbaar; ze herstelt geen historische dagmanifesten.
+
+
+## Expliciet vervolg na automatisch gestarte batches
+
+Na elke full-worker vraagt een always-stap de controller expliciet aan via
+workflow_dispatch. Hiervoor hebben alleen deze twee full-jobs actions:write.
+De stap leest geen database en publiceert geen resultaten. De controller bepaalt
+nog steeds of een cyclus echt mag starten, en dispatch-reserveringen voorkomen
+dubbele starts als ook een geplande of workflow_run-controle plaatsvindt.
+GitHub beperkt vervolg-events van runs gestart met GITHUB_TOKEN; daarom vertrouwen
+we voor de keten niet uitsluitend op workflow_run. De vijfminutenplanning is vangnet.
+Zie https://docs.github.com/en/actions/concepts/security/github_token .

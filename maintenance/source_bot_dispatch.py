@@ -1,4 +1,5 @@
 """Resume due paused cycles; this controller never declares a cycle completed."""
+import argparse
 import json
 import time
 from pathlib import Path
@@ -70,7 +71,26 @@ def controller(conn, repository, token, sha, *, watch_seconds=180,
     return total
 
 
+def wake(repository, token, opener=urlopen):
+    """Use the explicit dispatch event supported for workflow-created runs."""
+    request = Request(f'https://api.github.com/repos/{repository}/actions/workflows/source_bot_controller.yml/dispatches',
+                      data=json.dumps({'ref': 'main'}).encode(),
+                      headers={'Authorization': 'Bearer ' + token,
+                               'Accept': 'application/vnd.github+json',
+                               'Content-Type': 'application/json'}, method='POST')
+    with opener(request, timeout=30) as response:
+        if response.status != 204:
+            raise RuntimeError('GitHub heeft de regelcontrole niet bevestigd')
+    print('Volgende regelcontrole aangevraagd', flush=True)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--wake', action='store_true')
+    args = parser.parse_args()
+    if args.wake:
+        wake(os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'])
+        return
     import psycopg2
     with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
         controller(conn, os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'], os.environ['GITHUB_SHA'])
