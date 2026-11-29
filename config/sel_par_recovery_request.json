@@ -1,5 +1,8 @@
 {
-  "request_id": "20261129-recover-stored-selections-26-27",
+  "request_id": "20261129-recover-stored-selections-26-27-storage-retry1",
   "mode": "historical_stage_only",
-  "cutoffs": ["2026-11-26", "2026-11-27"]
+  "cutoffs": [
+    "2026-11-26",
+    "2026-11-27"
+  ]
 }

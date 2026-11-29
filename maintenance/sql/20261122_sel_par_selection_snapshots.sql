@@ -10,4 +10,6 @@ WITH snapshots AS (
  GROUP BY p.ticker,p.datum
 )
 UPDATE public.sel_par p SET strategie_details=x.details
-FROM snapshots x WHERE x.ticker=p.ticker AND x.datum=p.datum;
+FROM snapshots x
+WHERE x.ticker=p.ticker AND x.datum=p.datum
+  AND p.strategie_details IS DISTINCT FROM x.details;

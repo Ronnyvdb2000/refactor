@@ -84,3 +84,9 @@ def test_recovery_workflow_never_publishes_a_scoring_manifest():
     assert data['permissions']=={'contents':'read','actions':'read'}
     assert data['on']['push']['paths']==['config/sel_par_recovery_request.json']
     assert 'feature-build-manifest' not in path.read_text()
+
+
+def test_strategy_snapshot_update_does_not_rewrite_identical_json():
+    root=Path(__file__).resolve().parents[1]
+    sql=(root/'maintenance/sql/20261122_sel_par_selection_snapshots.sql').read_text()
+    assert 'p.strategie_details IS DISTINCT FROM x.details' in sql
