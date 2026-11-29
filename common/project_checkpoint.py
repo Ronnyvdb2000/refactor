@@ -198,6 +198,14 @@ def verify_restore(path, dsn, expected, schema):
     with snapshot_connection(dsn) as conn:
         if table_names(conn):
             raise ValueError('Restore database must be empty')
+    # pg_dump contains CREATE SCHEMA public. Remove only the empty local schema;
+    # RESTRICT also rejects unexpected functions, views or other existing objects.
+    local = psycopg2.connect(dsn, connect_timeout=30)
+    try:
+        with local, local.cursor() as cur:
+            cur.execute('DROP SCHEMA IF EXISTS public RESTRICT')
+    finally:
+        local.close()
     with open(path, 'rb') as stream:
         run_pg(['pg_restore', '--exit-on-error', '--no-owner', '--no-acl',
                 '--dbname=project_r2_verify'], dsn, readonly=False, stdin=stream)
