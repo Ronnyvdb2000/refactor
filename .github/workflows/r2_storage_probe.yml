@@ -1,0 +1,59 @@
+name: Backtest - beperkte R2 kopieproef
+on:
+  push:
+    branches: ['codex/r2-backtest-storage']
+    paths: ['.github/workflows/r2_storage_probe.yml']
+permissions:
+  contents: read
+concurrency:
+  group: r2-backtest-copy-probe
+  cancel-in-progress: false
+  queue: max
+jobs:
+  copy-probe:
+    if: github.ref == 'refs/heads/codex/r2-backtest-storage'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-model-io.txt -r requirements-object-storage.txt
+      - name: Controleer beperkte kopie met alleen-lezen databasetransacties
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import psycopg2
+          from maintenance.migrate_backtest_storage import migrate
+          names = ('SUPABASE_DB_URL', 'R2_ENDPOINT_URL', 'R2_BUCKET',
+                   'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY')
+          missing = [name for name in names if not os.environ.get(name)]
+          if missing:
+              raise SystemExit('Ontbrekende repository secrets: ' + ', '.join(missing))
+          with psycopg2.connect(os.environ['SUPABASE_DB_URL']) as conn:
+              conn.set_session(readonly=True)
+              with conn.cursor() as cur:
+                  cur.execute("SELECT run_key FROM public.research_backtests "
+                      "WHERE status='complete' AND selection_snapshot ? 'raw_frame' "
+                      "AND selection_snapshot ? 'metadata' "
+                      "ORDER BY pg_column_size(selection_snapshot),run_key LIMIT 1")
+                  row = cur.fetchone()
+              conn.rollback()
+              if not row:
+                  raise SystemExit('Geen afgeronde inline backtest beschikbaar voor kopieproef')
+              report = migrate(conn, row[0], mode='copy', limit=1)
+              if report['changed_rows'] != 0:
+                  raise SystemExit('Kopieproef mag geen databasewaarden vervangen')
+              print(json.dumps(report, sort_keys=True))
+              print('R2-upload en terugleescontrole geslaagd; database ongewijzigd.')
+          PY
