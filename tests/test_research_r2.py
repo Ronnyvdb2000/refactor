@@ -194,3 +194,13 @@ def test_snapshot_fingerprint_never_accumulates_all_large_rows(monkeypatch):
     research.fingerprint(None,'research_backtests')
     research.fingerprint(None,'research_backtest_cache')
     assert calls==[('research_backtests',1),('research_backtest_cache',500)]
+
+
+def test_workflow_proof_accepts_the_existing_frozen_cached_runs(native):
+    from maintenance.research_r2_smoke import select_source
+    from psycopg2.extras import RealDictCursor
+    with native.cursor(cursor_factory=RealDictCursor) as cur:
+        cur.execute("UPDATE public.research_backtests SET config='{\"mode\":\"historical_cached_replay\",\"horizon\":10}'")
+        row=select_source(cur)
+        assert row['run_key']=='native' and row['status']=='pending_final_period'
+    native.rollback()

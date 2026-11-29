@@ -6,16 +6,20 @@ from common.backtest_storage import hydrate_snapshot, hydrate_cache
 from psycopg2.extras import RealDictCursor
 
 
+def select_source(cur):
+    cur.execute("SELECT run_key,config,selection_snapshot,status,result FROM public.research_backtests "
+        "WHERE config->>'mode' IN ('historical_reconstruction','historical_cached_replay') "
+        "AND config->>'horizon'='10' AND status='pending_final_period' ORDER BY run_key LIMIT 1")
+    return cur.fetchone()
+
+
 def main():
     from analyses.backtest_parameter import evaluate, restore_inputs
     from maintenance.migrate_research_tables import source_connection
     source_conn=source_connection()
     try:
         with source_conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("SELECT run_key,config,selection_snapshot,status,result FROM public.research_backtests "
-                "WHERE config->>'mode'='historical_reconstruction' AND config->>'horizon'='10' "
-                "AND status='pending_final_period' ORDER BY run_key LIMIT 1")
-            baseline=cur.fetchone()
+            baseline=select_source(cur)
             if not baseline:raise ValueError('Frozen source missing')
             cur.execute('SELECT ticker,data FROM public.research_backtest_cache WHERE run_key=%s',(baseline['run_key'],))
             baseline_cache={r['ticker']:hydrate_cache(r['data']) for r in cur.fetchall()}
@@ -24,10 +28,7 @@ def main():
     with connect(os.environ['SUPABASE_DB_URL'],connect_timeout=30) as conn:
         conn.set_session(readonly=True,isolation_level='REPEATABLE READ')
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("SELECT run_key,config,selection_snapshot,status,result FROM public.research_backtests "
-                "WHERE config->>'mode'='historical_reconstruction' AND config->>'horizon'='10' "
-                "AND status='pending_final_period' ORDER BY run_key LIMIT 1")
-            source=cur.fetchone()
+            source=select_source(cur)
             if not source:raise ValueError('Frozen USD smoke-test source missing')
             frame,metadata=restore_inputs(source['selection_snapshot'])
             plans=source['selection_snapshot']['plans']
