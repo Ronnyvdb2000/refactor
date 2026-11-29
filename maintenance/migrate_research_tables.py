@@ -7,7 +7,7 @@ import psycopg2
 from psycopg2 import sql
 from common.backtest_storage import store, hydrate_snapshot, hydrate_cache
 from common.research_r2 import (ROOT, TABLES, Head, export_base, local_connection,
-    restore, fingerprint, backend, compact)
+    restore, fingerprint, backend, compact, runtime_code_hash, smoke_proof_head)
 
 
 def source_connection():
@@ -69,6 +69,11 @@ def drop_source():
     if backend()!='r2':raise ValueError('Deploy R2 readers before dropping source tables')
     head=Head();state,etag=head.read()
     if state['events']:raise ValueError('Compact R2 state before source deletion')
+    proof_state,_=smoke_proof_head().read()
+    proof=head.objects.read(proof_state['base'])
+    if (not proof.get('source_and_r2_identical') or proof.get('base')!=state['base']
+            or proof.get('runtime_code_hash')!=runtime_code_hash()):
+        raise ValueError('Matching deployed-code workflow smoke proof is required before deletion')
     local=local_connection();source=source_connection()
     try:
         manifest,_=verify_local(local,state,head.objects)

@@ -162,4 +162,7 @@ def test_workflow_is_serial_and_separates_notification_credentials():
     assert job['strategy']['max-parallel']=='1' and job['strategy']['fail-fast']=='false'
     calc=next(s for s in job['steps'] if s.get('id')=='backtest')
     assert not any(k.startswith('TELEGRAM') for k in calc['env'])
-    assert workflow['concurrency']['group']=='matched-historical-ml-backtest'
+    assert workflow['concurrency']['group']=='research-r2-store'
+    assert job['services']['postgres']['image']=='postgres:17'
+    assert 'LOCAL_BACKTEST_DB_URL' in workflow['env']
+

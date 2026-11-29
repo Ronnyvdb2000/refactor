@@ -155,3 +155,25 @@ def test_bulk_cache_copy_replays_with_native_foreign_keys(native,head,monkeypatc
             cur.execute("SELECT result->>'net' FROM public.research_backtests WHERE run_key='native'")
             assert cur.fetchone()[0]=='1.25'
     finally:conn.close()
+
+
+def test_source_connection_is_always_read_only(monkeypatch):
+    remote=MagicMock()
+    monkeypatch.setattr(research.psycopg2,'connect',lambda *a,**k:remote)
+    conn=object.__new__(research.ResearchConnection)
+    conn.remote=None;conn.dsn='source';conn.kwargs={}
+    assert conn.source() is remote
+    remote.set_session.assert_called_once_with(readonly=True)
+
+
+def test_native_failed_compare_and_swap_does_not_publish_changes(native,head,monkeypatch):
+    conn=connected(native,head,monkeypatch)
+    try:
+        state,etag=head.read()
+        other={**state,'writer':'other'}
+        head.write(other,etag)
+        with conn.cursor() as cur:cur.execute("UPDATE public.research_backtests SET result='{\"changed\":true}'")
+        with pytest.raises(ClientError):conn.commit()
+        assert conn.poisoned
+        assert head.read()[0]==other
+    finally:conn.close()
