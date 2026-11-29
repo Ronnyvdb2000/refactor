@@ -60,4 +60,18 @@ jobs:
               operations={'export':export,'verify':verify,'compact':compact,'drop':drop_source}
               if mode not in operations:raise SystemExit('Unknown migration phase')
               operations[mode]()
+              if mode=='drop':
+                  from common.research_r2 import connect, Head, TABLES
+                  head=Head();state,_=head.read();manifest=head.objects.read(state['base'])
+                  counts={}
+                  with connect(os.environ['SUPABASE_DB_URL']) as conn:
+                      with conn.cursor() as cur:
+                          for table in TABLES:
+                              cur.execute('SELECT count(*) FROM public.'+table)
+                              counts[table]=cur.fetchone()[0]
+                              if counts[table]!=manifest['tables'][table]['rows']:
+                                  raise ValueError('Post-drop reader count mismatch')
+                      if conn.remote is not None:
+                          raise ValueError('Post-drop research reader unexpectedly opened Supabase')
+                  print(json.dumps(dict(status='post_drop_r2_readers_verified',rows=counts)),flush=True)
           PY
