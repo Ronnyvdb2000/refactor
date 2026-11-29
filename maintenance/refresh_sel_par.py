@@ -3,7 +3,7 @@
 Only the research tables are written; TradingAgents Bridge is excluded.
 """
 import argparse
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -163,24 +163,49 @@ def release_input(conn, cutoff):
             raise RuntimeError('Dagregistratie ontbreekt; vrijgave teruggedraaid')
 
 
-def main():
+def write_report(payload):
+    output = Path('results/sel_par_refresh.json')
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(payload, indent=2, default=str) + '\n')
+
+
+def selection_cutoff(now, requested=None, stage_only=False):
+    yesterday = now.astimezone(timezone.utc).date() - timedelta(days=1)
+    cutoff = requested or yesterday
+    if cutoff > yesterday:
+        raise ValueError('Alleen afgesloten UTC-selectiedagen mogen worden verwerkt')
+    if cutoff != yesterday and not stage_only:
+        raise ValueError('Historisch herstel vereist --stage-only; geen live-vrijgave')
+    return cutoff
+
+
+def _run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--force', action='store_true')
     parser.add_argument('--require-sources', action='store_true')
     parser.add_argument('--wait-minutes', type=int, default=120)
     parser.add_argument('--max-tickers', type=int, default=2000)
+    parser.add_argument('--cutoff', type=date.fromisoformat)
+    parser.add_argument('--stage-only', action='store_true',
+                        help='Herstel opgeslagen invoer zonder manifest of live-vrijgave')
+    parser.add_argument('--seed-only', action='store_true',
+                        help='Alleen opgeslagen selecties overzetten; vereist --stage-only')
     args = parser.parse_args()
     if args.wait_minutes<0 or args.max_tickers<1:
         parser.error('Wachttijd moet >=0 zijn en max-tickers moet positief zijn')
+    if args.seed_only and not args.stage_only:
+        parser.error('--seed-only vereist --stage-only')
     # Workflow-created time is fixed so waiting across midnight cannot change cutoff.
     started = os.environ.get('REFRESH_STARTED_AT')
     now = datetime.fromisoformat(started.replace('Z', '+00:00')) if started else datetime.now(timezone.utc)
-    cutoff = now.astimezone(timezone.utc).date() - timedelta(days=1)
+    cutoff = selection_cutoff(now, args.cutoff, args.stage_only)
+    write_report(dict(status='checking_input',selecties_tot=cutoff,stage_only=args.stage_only))
     import psycopg2
     if not args.force:
         with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
             if completed_refresh(conn, cutoff):
-                release_input(conn, cutoff)
+                if not args.stage_only:
+                    release_input(conn, cutoff)
                 output = Path('results/sel_par_refresh.json')
                 output.parent.mkdir(exist_ok=True)
                 output.write_text(json.dumps({'status': 'already_completed', 'selecties_tot': cutoff.isoformat()}) + '\n')
@@ -188,6 +213,7 @@ def main():
                 return
     report = wait_for_sources(os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'],
                               cutoff, args.wait_minutes)
+    write_report(dict(status='checking_sources',selecties_tot=cutoff,stage_only=args.stage_only,bronruns=report))
     if args.require_sources and report['missing']:
         raise RuntimeError('Bronruns ontbreken nog; volgende herstelpoging wacht op dezelfde selectiedag')
     # A completed but failed strategy can have stored partial selections. Preserve
@@ -217,6 +243,10 @@ def main():
             # This is ordinary row enrichment; no production function/schema change.
             snapshot_sql = ROOT / 'maintenance/sql/20261122_sel_par_selection_snapshots.sql'
             cursor.execute(snapshot_sql.read_text())
+    if args.seed_only:
+        write_report(dict(result,status='historical_seeded_not_released',selecties_tot=cutoff,
+                          input_released=False,data_ready=False,bronruns=report))
+        return
     from maintenance.sel_par_direct import enrich
     with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
         # A session-level lock spans per-ticker commits and all provider calls.
@@ -247,8 +277,33 @@ def main():
             stream.write('### sel_par\n\n```json\n' + json.dumps(result, indent=2, default=str) + '\n```\n')
     if not result['enrichment']['complete_execution']:
         raise SystemExit('Onvolledige verrijking; opgeslagen voortgang blijft behouden, zie rapport')
+    if args.stage_only:
+        write_report(dict(result,status='historical_staged_not_released',selecties_tot=cutoff,
+                          input_released=False,data_ready=False))
+        print('Historische invoer bijgewerkt; geen manifest of live-scoring vrijgegeven',flush=True)
+        return
     with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
         release_input(conn, cutoff)
+
+
+def main():
+    # Early source/provider failures must leave an inspectable artifact too.
+    output = Path('results/sel_par_refresh.json')
+    output.unlink(missing_ok=True)
+    try:
+        return _run()
+    except (Exception, SystemExit) as exc:
+        if isinstance(exc, SystemExit) and exc.code in (0,None):
+            raise
+        payload = json.loads(output.read_text()) if output.exists() else {}
+        payload.update(status='failed',error_type=type(exc).__name__,error=str(exc)[:1000],
+                       failed_at=datetime.now(timezone.utc).isoformat())
+        write_report(payload)
+        summary=os.environ.get('GITHUB_STEP_SUMMARY')
+        if summary:
+            with open(summary,'a') as stream:
+                stream.write('### sel_par geblokkeerd\n\n```json\n'+json.dumps(payload,indent=2,default=str)+'\n```\n')
+        raise
 
 
 if __name__ == '__main__':

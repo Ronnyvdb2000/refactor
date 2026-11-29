@@ -1,5 +1,29 @@
 # Beperkt herstel van de dagelijkse sel_par-keten
 
+## Afgeschermd herstel van achterstallige selectiedagen
+
+De aparte workflow `sel_par - afgeschermd historisch herstel` leest
+`config/sel_par_recovery_request.json`. Een bewuste wijziging van dat verzoek
+start de workflow op main; een handmatige herhaling hervat hetzelfde verzoek.
+Eerst worden alle aangevraagde datums met de bestaande databasefunctie gezaaid.
+Daarna wordt één verrijkingspoging uitgevoerd tot de laatste aangevraagde datum.
+Zo blijven de opgeslagen selecties van beide dagen aanwezig als de provider
+tijdens de verrijking stopt. Het verzoek is beperkt tot zeven afgesloten dagen.
+
+De CLI-opties `--cutoff YYYY-MM-DD --stage-only` kunnen historische gegevens
+bijwerken, maar publiceren nooit een manifest of live-scoring. `--seed-only`
+vereist eveneens `--stage-only` en doet geen providerverzoeken. Ontbrekende en
+mislukte bronruns blijven zichtbaar; actuele scans worden niet gebruikt als
+bewijs voor ontbrekende historische waarnemingen. Bestaande scoringregistraties
+blijven behouden. Een reeds vrijgegeven dag wordt zonder force niet gewijzigd.
+
+Artifact `sel-par-historical-recovery-RUN-ATTEMPT` bevat de afzonderlijke
+zaairapporten, de laatste verrijkingspoging en de gezamenlijke status.
+`historical_staged_not_released` betekent nadrukkelijk geen geslaagde liveketen.
+Een providerstop laat de status `partial_or_blocked` achter; opgeslagen voortgang
+kan later met hetzelfde verzoek worden hervat. Ook reguliere refresh-fouten
+vóór de verrijking schrijven nu een foutartifact met cutoff en bronstatus.
+
 Dit geldt uitsluitend voor Ronnyvdb2000/refactor. Fantasie en refactor-lab zijn
 aparte repositories. Geen nieuwe tabellen, modellen of Telegraminstellingen.
 

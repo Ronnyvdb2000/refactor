@@ -1,0 +1,5 @@
+{
+  "request_id": "20261129-recover-stored-selections-26-27",
+  "mode": "historical_stage_only",
+  "cutoffs": ["2026-11-26", "2026-11-27"]
+}
