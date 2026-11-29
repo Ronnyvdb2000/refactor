@@ -23,10 +23,11 @@ jobs:
           --health-cmd "pg_isready -U postgres -d project_r2_verify"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      PROJECT_PG_CONTAINER: ${{ job.services.postgres.id }}
       LOCAL_PROJECT_VERIFY_DB_URL: postgresql://postgres:runner-only@127.0.0.1:5432/project_r2_verify
     steps:
       - uses: actions/checkout@v4
+      - name: Configure PostgreSQL service client
+        run: echo "PROJECT_PG_CONTAINER=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
