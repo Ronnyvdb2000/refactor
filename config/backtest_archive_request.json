@@ -1,0 +1,39 @@
+{
+  "request_id": "20261129-archive-eight-identical-parameter-copies",
+  "mode": "backup_only",
+  "pairs": [
+    {
+      "old_key": "a_par_20d:46115615800",
+      "keep_key": "a_par_20d:46127539375"
+    },
+    {
+      "old_key": "a_par_20d:46117427349",
+      "keep_key": "a_par_20d:46127539375"
+    },
+    {
+      "old_key": "a_par_30d:46117427349",
+      "keep_key": "a_par_30d:46127539375"
+    },
+    {
+      "old_key": "a_par_5d:46074262092",
+      "keep_key": "a_par_5d:46127539375"
+    },
+    {
+      "old_key": "a_par_5d:46115615800",
+      "keep_key": "a_par_5d:46127539375"
+    },
+    {
+      "old_key": "a_par_5d:46117427349",
+      "keep_key": "a_par_5d:46127539375"
+    },
+    {
+      "old_key": "a_par_60d:46115615800",
+      "keep_key": "a_par_60d:46127539375"
+    },
+    {
+      "old_key": "a_par_60d:46117427349",
+      "keep_key": "a_par_60d:46127539375"
+    }
+  ],
+  "max_payload_bytes": 110000000
+}
