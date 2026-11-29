@@ -1,1 +1,11 @@
-{"mode":"recover","request_id":"verify-existing-full-export-20261129-2"}
+{
+  "mode": "drop",
+  "request_id": "verified-full-r2-cutover-20261129",
+  "verified_archive_run": 46258601583,
+  "verified_portfolio_run": 46259852674,
+  "source_tables": [
+    "research_backtests",
+    "research_backtest_cache",
+    "research_backtest_notices"
+  ]
+}
