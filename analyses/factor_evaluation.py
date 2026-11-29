@@ -3,6 +3,7 @@
 Returns are percentages over the frozen horizon, never annualised or compounded
 across overlapping observations. Quantiles are assigned before seeing outcomes.
 """
+from common.backtest_storage import hydrate_cache
 from common.costs import (SIGNAL_ROUND_TRIP_BPS, GROSS_SIGNAL_ROUND_TRIP_BPS, ROUND_TRIP_SENSITIVITY_BPS, net_signal_pct)
 import hashlib
 import argparse
@@ -176,10 +177,10 @@ def build_report(conn,*,source_keys=(),as_of=None):
             if source['config']['mode']=='historical_europe_ml_comparison':
                 from analyses.europe_market import FX
                 requested.update(FX.values())
-            cur.execute("SELECT ticker,data || jsonb_build_object('bars',coalesce((SELECT jsonb_agg(b) "
-                "FROM jsonb_array_elements(coalesce(data->'bars','[]'::jsonb)) b WHERE b->>'day'=ANY(%s)),"
-                "'[]'::jsonb)) AS data FROM public.research_backtest_cache WHERE run_key=%s AND ticker=ANY(%s)",(days,key,sorted(requested)))
-            cache={r['ticker']:r['data'] for r in cur.fetchall()}
+            cur.execute("SELECT ticker,data FROM public.research_backtest_cache "
+                "WHERE run_key=%s AND ticker=ANY(%s)",(key,sorted(requested)))
+            cache={r['ticker']:hydrate_cache(r['data']) for r in cur.fetchall()}
+            cache={t:{**v,'bars':[b for b in v.get('bars',[]) if b['day'] in days]} for t,v in cache.items()}
         research[key]=dict(horizon=source['config']['horizon'],currency=source['config'].get('currency','USD'),
             models={name:diagnostics(rows) for name,rows in research_rows(source,cache,as_of=as_of).items()},
             existing_portfolio_metrics=source['result'].get('books',{}),

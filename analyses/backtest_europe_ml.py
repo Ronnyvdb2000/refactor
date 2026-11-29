@@ -1,4 +1,5 @@
 """Matched European ML experiment on the frozen EUR parameter-study source."""
+from common.backtest_storage import hydrate_cache, snapshot_json
 from importlib import import_module
 from pathlib import Path
 from common.reproducibility import source_fingerprint
@@ -191,11 +192,11 @@ def run(conn,key,horizon=10,source_key=None):
             else:
                 selection=parent['selection_snapshot']
                 cur.execute('INSERT INTO public.research_backtests(run_key,source_sha,config,selection_snapshot) '
-                            'VALUES(%s,%s,%s,%s)',(key,os.getenv('GITHUB_SHA'),Json(config),Json(selection)))
+                            'VALUES(%s,%s,%s,%s)',(key,os.getenv('GITHUB_SHA'),Json(config),snapshot_json(selection)))
                 cur.execute('INSERT INTO public.research_backtest_cache(run_key,ticker,data) '
                             'SELECT %s,ticker,data FROM public.research_backtest_cache WHERE run_key=%s',(key,parent['run_key']))
             cur.execute('SELECT ticker,data FROM public.research_backtest_cache WHERE run_key=%s',(key,))
-            saved={r['ticker']:r['data'] for r in cur.fetchall()}
+            saved={r['ticker']:hydrate_cache(r['data']) for r in cur.fetchall()}
         conn.commit()
         print(f'Europese ML-bron bevroren: {parent["run_key"]}; {len(saved)} koersreeksen.',flush=True)
         try:
@@ -207,7 +208,7 @@ def run(conn,key,horizon=10,source_key=None):
                 selection={**selection,**prepared,'comparison_plans_frozen':True}
                 with conn.cursor() as cur:
                     cur.execute('UPDATE public.research_backtests SET selection_snapshot=%s WHERE run_key=%s',
-                                (Json(selection),key))
+                                (snapshot_json(selection),key))
                 conn.commit()  # All model ranks are durable before EUR outcome evaluation.
             members={t for p in selection['plans'] for t in p['universe']}|{BENCHMARK}
             eur={t:convert(t,saved.get(t,{}),saved) for t in members}

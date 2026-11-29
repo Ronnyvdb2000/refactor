@@ -1,4 +1,5 @@
 """European A Parameter reconstruction: EUR portfolios and shared European sessions."""
+from common.backtest_storage import hydrate_cache, snapshot_json, cache_json
 from common.costs import execution_defaults, execution_rates, FX_BPS_PER_SIDE
 from datetime import date,datetime,timedelta,timezone
 import hashlib
@@ -190,14 +191,14 @@ def run(conn,key,horizon=10,provider=native.fetch):
             if not existing:
                 selection={**parent['selection_snapshot'],'plans':None}
                 cur.execute('INSERT INTO public.research_backtests(run_key,source_sha,config,selection_snapshot) '
-                            'VALUES(%s,%s,%s,%s)',(key,os.getenv('GITHUB_SHA'),Json(config),Json(selection)))
+                            'VALUES(%s,%s,%s,%s)',(key,os.getenv('GITHUB_SHA'),Json(config),snapshot_json(selection)))
                 cur.execute('INSERT INTO public.research_backtest_cache(run_key,ticker,data) '
                             'SELECT %s,ticker,data FROM public.research_backtest_cache WHERE run_key=%s',
                             (key,parent['run_key']))
             else:
                 selection=existing['selection_snapshot']
             cur.execute('SELECT ticker,data FROM public.research_backtest_cache WHERE run_key=%s',(key,))
-            saved={r['ticker']:r['data'] for r in cur.fetchall()}
+            saved={r['ticker']:hydrate_cache(r['data']) for r in cur.fetchall()}
         conn.commit()
         print(f'Europese bron bevroren: {len(saved)} koersreeksen uit {parent["run_key"]}.',flush=True)
         frame,metadata=native.restore_inputs(selection)
@@ -224,7 +225,7 @@ def run(conn,key,horizon=10,provider=native.fetch):
             with conn.cursor() as cur:
                 cur.execute('INSERT INTO public.research_backtest_cache(run_key,ticker,data) VALUES(%s,%s,%s) '
                             'ON CONFLICT(run_key,ticker) DO UPDATE SET data=EXCLUDED.data '
-                            "WHERE research_backtest_cache.data ? 'error'",(key,ticker,Json(value)))
+                            "WHERE research_backtest_cache.data ? 'error'",(key,ticker,cache_json(value)))
             conn.commit();saved[ticker]=value
             print(f'Europese aanvullende reeks {ticker}: '+('onbeschikbaar' if 'error' in value else 'vastgelegd'),flush=True)
             if stopped:
@@ -243,7 +244,7 @@ def run(conn,key,horizon=10,provider=native.fetch):
                     selection.update(prepare(rebuilt,dated,config['as_of'],horizon=horizon))
                     with conn.cursor() as cur:
                         cur.execute('UPDATE public.research_backtests SET selection_snapshot=%s WHERE run_key=%s',
-                                    (Json(selection),key))
+                                    (snapshot_json(selection),key))
                     conn.commit()  # All weights/ranks frozen before EUR execution evaluation.
                 converted={t:convert(t,saved.get(t,{}),saved) for t in [*euro,BENCHMARK]}
                 report=evaluate(selection['plans'],converted,config['as_of'],horizon)

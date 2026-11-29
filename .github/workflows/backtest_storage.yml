@@ -1,0 +1,53 @@
+name: Backtest - R2 opslagmigratie
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Inventory / verified copy / replace database values / restore inline
+        type: choice
+        options: [inventory, copy, apply, restore]
+        default: inventory
+      run_key:
+        description: Exact frozen run key (blank only for inventory)
+        type: string
+        required: false
+      limit:
+        description: Maximum cache rows in this batch (1-500)
+        type: number
+        default: 100
+permissions:
+  contents: read
+concurrency:
+  group: backtest-storage-migration
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      MIGRATION_MODE: ${{ inputs.mode }}
+      MIGRATION_RUN_KEY: ${{ inputs.run_key }}
+      MIGRATION_LIMIT: ${{ inputs.limit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-model-io.txt -r requirements-object-storage.txt
+      - name: Begrensde migratie zonder herberekening
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--mode "$MIGRATION_MODE" --limit "$MIGRATION_LIMIT")
+          if [[ -n "$MIGRATION_RUN_KEY" ]]; then
+            args+=(--run-key "$MIGRATION_RUN_KEY")
+          fi
+          python -m maintenance.migrate_backtest_storage "${args[@]}"

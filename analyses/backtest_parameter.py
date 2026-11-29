@@ -3,6 +3,7 @@
 Decisions/weights are frozen before fetching execution proxies. Adjusted Yahoo
 OHLC are a total-return research proxy, not contemporaneous executable prices.
 """
+from common.backtest_storage import hydrate_cache, hydrate_snapshot, snapshot_json, cache_json
 from common.costs import execution_defaults, execution_rates, FX_BPS_PER_SIDE
 from datetime import date, datetime, timedelta, timezone
 import hashlib
@@ -206,6 +207,7 @@ def fetch(ticker,start,end):
 
 
 def restore_inputs(selection):
+    selection=hydrate_snapshot(selection)
     frame=pd.read_json(StringIO(json.dumps(selection['raw_frame'])),orient='split')
     for column,kind in selection.get('dtypes',{}).items():
         if kind=='object':
@@ -238,7 +240,7 @@ def run(conn, key, as_of=None, provider=fetch, budget_minutes=40, horizon=10):
             selection=existing['selection_snapshot']
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute('SELECT ticker,data FROM public.research_backtest_cache WHERE run_key=%s',(key,))
-                saved={r['ticker']:r['data'] for r in cur.fetchall()}
+                saved={r['ticker']:hydrate_cache(r['data']) for r in cur.fetchall()}
         else:
             with conn.cursor() as cur:
                 cur.execute("SET LOCAL statement_timeout='10min'")
@@ -253,7 +255,7 @@ def run(conn, key, as_of=None, provider=fetch, budget_minutes=40, horizon=10):
             saved={}
             with conn.cursor() as cur:
                 cur.execute('INSERT INTO public.research_backtests(run_key,source_sha,config,selection_snapshot) VALUES(%s,%s,%s,%s)',
-                            (key,os.getenv('GITHUB_SHA'),Json(config),Json(selection)))
+                            (key,os.getenv('GITHUB_SHA'),Json(config),snapshot_json(selection)))
             conn.commit()  # Historical source inputs are frozen before any provider retrieval.
         frame,metadata=restore_inputs(selection)
         tickers=sorted(set(frame.ticker)|{'SPY'})
@@ -278,7 +280,7 @@ def run(conn, key, as_of=None, provider=fetch, budget_minutes=40, horizon=10):
             with conn.cursor() as cur:
                 cur.execute('INSERT INTO public.research_backtest_cache(run_key,ticker,data) VALUES(%s,%s,%s) '
                             'ON CONFLICT(run_key,ticker) DO UPDATE SET data=EXCLUDED.data '
-                            "WHERE research_backtest_cache.data ? 'error'",(key,t,Json(value)))
+                            "WHERE research_backtest_cache.data ? 'error'",(key,t,cache_json(value)))
             conn.commit()
             if stopped:
                 break
@@ -294,7 +296,7 @@ def run(conn, key, as_of=None, provider=fetch, budget_minutes=40, horizon=10):
             prepared=prepare(rebuilt,dated,as_of,horizon=horizon)
             selection.update(prepared)
             with conn.cursor() as cur:
-                cur.execute('UPDATE public.research_backtests SET selection_snapshot=%s WHERE run_key=%s',(Json(selection),key))
+                cur.execute('UPDATE public.research_backtests SET selection_snapshot=%s WHERE run_key=%s',(snapshot_json(selection),key))
             conn.commit()  # Freeze all ranks/weights before the execution evaluator sees future quotes.
         plans=selection['plans']
         result=evaluate(plans,saved,as_of,horizon)

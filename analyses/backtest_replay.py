@@ -1,4 +1,5 @@
 """Replay frozen selections or train another horizon from the same frozen inputs."""
+from common.backtest_storage import hydrate_cache, snapshot_json
 from psycopg2.extras import Json, RealDictCursor
 import hashlib
 from pathlib import Path
@@ -39,7 +40,7 @@ def run_cached(conn, key, horizon=10):
                     raise ValueError('Deze run verwijst naar een andere backtestdefinitie')
                 return dict(existing['result'], run_key=key)
             cur.execute('SELECT ticker,data FROM public.research_backtest_cache WHERE run_key=%s', (parent['run_key'],))
-            cache = {r['ticker']: r['data'] for r in cur.fetchall()}
+            cache = {r['ticker']: hydrate_cache(r['data']) for r in cur.fetchall()}
         selection = parent['selection_snapshot']
         if changed_horizon:
             frame,metadata=restore_inputs(selection)
@@ -61,7 +62,7 @@ def run_cached(conn, key, horizon=10):
         with conn.cursor() as cur:
             cur.execute('INSERT INTO public.research_backtests(run_key,source_sha,config,selection_snapshot,status,result) '
                         'VALUES(%s,%s,%s,%s,%s,%s)',
-                        (key, os.getenv('GITHUB_SHA'), Json(config), Json(selection), status, Json(result)))
+                        (key, os.getenv('GITHUB_SHA'), Json(config), snapshot_json(selection), status, Json(result)))
             cur.execute('INSERT INTO public.research_backtest_cache(run_key,ticker,data) '
                         'SELECT %s,ticker,data FROM public.research_backtest_cache WHERE run_key=%s',
                         (key, parent['run_key']))
@@ -72,3 +73,4 @@ def run_cached(conn, key, horizon=10):
         with conn.cursor() as cur:
             cur.execute('SELECT pg_advisory_unlock(741206,42)')
         conn.commit()
+

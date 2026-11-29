@@ -1,4 +1,5 @@
 """Isolated Elastic Net walk-forward regression on frozen matched ML inputs."""
+from common.backtest_storage import hydrate_cache, snapshot_json
 import hashlib
 import json
 import os
@@ -142,12 +143,12 @@ def run(conn,key,horizon=10):
                 return dict(existing['result'],run_key=key)
             if not existing:
                 cur.execute('INSERT INTO public.research_backtests(run_key,source_sha,config,selection_snapshot) VALUES(%s,%s,%s,%s)',
-                            (key,os.getenv('GITHUB_SHA'),Json(config),Json(parent['selection_snapshot'])))
+                            (key,os.getenv('GITHUB_SHA'),Json(config),snapshot_json(parent['selection_snapshot'])))
                 cur.execute('INSERT INTO public.research_backtest_cache(run_key,ticker,data) '
                             'SELECT %s,ticker,data FROM public.research_backtest_cache WHERE run_key=%s',
                             (key,parent['run_key']))
             cur.execute('SELECT ticker,data FROM public.research_backtest_cache WHERE run_key=%s',(key,))
-            cache={r['ticker']:r['data'] for r in cur.fetchall()}
+            cache={r['ticker']:hydrate_cache(r['data']) for r in cur.fetchall()}
         conn.commit()  # Freeze source data/quotes before any fitting.
         selection=existing['selection_snapshot'] if existing else parent['selection_snapshot']
         try:
@@ -177,7 +178,7 @@ def run(conn,key,horizon=10):
             snapshot=selection
         with conn.cursor() as cur:
             cur.execute('UPDATE public.research_backtests SET status=%s,result=%s,selection_snapshot=%s,updated_at=clock_timestamp() WHERE run_key=%s',
-                        (report['status'],Json(report),Json(snapshot),key))
+                        (report['status'],Json(report),snapshot_json(snapshot),key))
         conn.commit()
         return dict(report,run_key=key)
     finally:
