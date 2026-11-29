@@ -28,9 +28,9 @@ def test_batch_stops_when_frozen_state_differs(monkeypatch,changed,missing):
     with pytest.raises(ValueError):batch.run_batch(conn,dict(run_keys=['frozen'],cache_limit=1))
 
 
-@pytest.mark.parametrize('request',[{},dict(run_keys=['x','x']),dict(run_keys=['x'],cache_limit=0),
+@pytest.mark.parametrize('batch_request',[{},dict(run_keys=['x','x']),dict(run_keys=['x'],cache_limit=0),
                                     dict(run_keys=['x'],cache_limit=101)])
-def test_invalid_batch_cannot_write(monkeypatch,request):
+def test_invalid_batch_cannot_write(monkeypatch,batch_request):
     conn,operation=setup(monkeypatch)
-    with pytest.raises(ValueError):batch.run_batch(conn,request)
+    with pytest.raises(ValueError):batch.run_batch(conn,batch_request)
     operation.assert_not_called()
