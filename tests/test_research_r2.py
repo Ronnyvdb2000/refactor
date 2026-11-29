@@ -185,3 +185,12 @@ def test_canonical_record_preserves_precision_and_ignores_only_json_representati
     different='{"n":0.123456789012345678901234567891,"a":1,"text":"é"}'
     assert research.canonical_record(first)==research.canonical_record(same)
     assert research.canonical_record(first)!=research.canonical_record(different)
+
+
+def test_snapshot_fingerprint_never_accumulates_all_large_rows(monkeypatch):
+    calls=[]
+    def rows(conn,table,batch=500):calls.append((table,batch));return iter([])
+    monkeypatch.setattr(research,'row_stream',rows)
+    research.fingerprint(None,'research_backtests')
+    research.fingerprint(None,'research_backtest_cache')
+    assert calls==[('research_backtests',1),('research_backtest_cache',500)]

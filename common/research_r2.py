@@ -121,7 +121,7 @@ def canonical_record(row):
 
 def fingerprint(conn, table, method='canonical-json-decimal-row-sha256-v1'):
     digest = hashlib.sha256(); count = 0; leaves = []
-    for rows in row_stream(conn, table):
+    for rows in row_stream(conn, table, batch=1 if table=='research_backtests' else 500):
         for row in rows:
             if method == 'canonical-json-decimal-row-sha256-v1': leaves.append(hashlib.sha256(canonical_record(row)).digest())
             elif method == 'sorted-row-sha256-v1': leaves.append(hashlib.sha256(row.encode()).digest())
