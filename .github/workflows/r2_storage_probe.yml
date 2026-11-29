@@ -44,13 +44,13 @@ jobs:
               conn.set_session(readonly=True)
               with conn.cursor() as cur:
                   cur.execute("SELECT run_key FROM public.research_backtests "
-                      "WHERE status='complete' AND selection_snapshot ? 'raw_frame' "
+                      "WHERE status IN ('complete','pending_final_period') AND selection_snapshot ? 'raw_frame' "
                       "AND selection_snapshot ? 'metadata' "
                       "ORDER BY pg_column_size(selection_snapshot),run_key LIMIT 1")
                   row = cur.fetchone()
               conn.rollback()
               if not row:
-                  raise SystemExit('Geen afgeronde inline backtest beschikbaar voor kopieproef')
+                  raise SystemExit('Geen bevroren inline backtest beschikbaar voor kopieproef')
               report = migrate(conn, row[0], mode='copy', limit=1)
               if report['changed_rows'] != 0:
                   raise SystemExit('Kopieproef mag geen databasewaarden vervangen')
