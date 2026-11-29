@@ -1,7 +1,12 @@
 name: Resume paused source bots
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '3-58/5 * * * *'
+  workflow_run:
+    workflows:
+      - "Bot 01: FULL scanner (041-059) GARP onderwaardering (Hoogland) — wekelijks"
+      - "Bot 01: BeursSignalen-methodiek nagebouwd (a-lijsten, VOLLEDIG universum) — wekelijks"
+    types: [completed]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,8 +17,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   resume:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

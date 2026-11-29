@@ -1,5 +1,7 @@
 """Resume due paused cycles; this controller never declares a cycle completed."""
 import json
+import time
+from pathlib import Path
 import os
 from urllib.request import Request, urlopen
 
@@ -9,7 +11,7 @@ from maintenance.source_bot import BOTS
 def dispatch(conn, repository, token, sha, opener=urlopen):
     with conn.cursor() as cur:
         # Reserve a dispatch window transactionally before contacting GitHub.
-        cur.execute("SELECT cycle_id,bot FROM public.source_bot_cycles WHERE status='paused' AND next_allowed_at<=now() AND source_sha=%s AND NOT (detail='Hervatting aangevraagd' AND updated_at > now()-interval '30 minutes') ORDER BY updated_at FOR UPDATE SKIP LOCKED LIMIT 1", (sha,))
+        cur.execute("SELECT cycle_id,bot FROM public.source_bot_cycles WHERE status='paused' AND next_allowed_at<=now() AND source_sha=%s AND NOT EXISTS (SELECT 1 FROM public.source_bot_cycles b WHERE b.detail LIKE 'Yahoo-limiet%%' AND b.next_allowed_at>now()) AND NOT (detail='Hervatting aangevraagd' AND updated_at > now()-interval '30 minutes') ORDER BY updated_at FOR UPDATE SKIP LOCKED LIMIT 1", (sha,))
         row = cur.fetchone()
         if not row:
             return False
@@ -27,10 +29,51 @@ def dispatch(conn, repository, token, sha, opener=urlopen):
     return True
 
 
+def report(conn):
+    with conn.cursor() as cur:
+        cur.execute("SELECT bot,status,processed,total,next_allowed_at,detail FROM public.source_bot_cycles ORDER BY bot,updated_at DESC")
+        rows = cur.fetchall()
+    lines = ['| Bot | Status | Verwerkt | Mag hervatten vanaf | Reden |',
+             '|---|---|---:|---|---|']
+    for bot, status, processed, total, due, detail in rows:
+        # All values are operational metadata, never credentials or raw market data.
+        reason = detail.replace('|', '/').replace('\n', ' ')
+        lines.append(f'| {bot} | {status} | {processed}/{total} | {due.isoformat()} | {reason} |')
+    summary = '\n'.join(lines) + '\n'
+    print(summary, flush=True)
+    if os.getenv('GITHUB_STEP_SUMMARY'):
+        with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a') as stream:
+            stream.write(summary)
+
+
+def controller(conn, repository, token, sha, *, watch_seconds=180,
+               opener=urlopen, clock=time.monotonic, sleep=time.sleep):
+    deadline = clock() + watch_seconds
+    total = 0
+    while True:
+        # At most one open cycle per bot; dispatch both eligible bots in one pass.
+        for _ in BOTS:
+            if dispatch(conn, repository, token, sha, opener):
+                total += 1
+            else:
+                break
+        if total or clock() >= deadline:
+            break
+        with conn.cursor() as cur:
+            cur.execute("SELECT EXISTS(SELECT 1 FROM public.source_bot_cycles WHERE status='paused' AND source_sha=%s AND next_allowed_at>now() AND next_allowed_at<=now()+interval '3 minutes' AND detail<>'Hervatting aangevraagd') AND NOT EXISTS(SELECT 1 FROM public.source_bot_cycles WHERE detail LIKE 'Yahoo-limiet%%' AND next_allowed_at>now())", (sha,))
+            wait = cur.fetchone()[0]
+        conn.commit()
+        if not wait:
+            break
+        sleep(min(30, max(0, deadline-clock())))
+    report(conn)
+    return total
+
+
 def main():
     import psycopg2
     with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
-        dispatch(conn, os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'], os.environ['GITHUB_SHA'])
+        controller(conn, os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'], os.environ['GITHUB_SHA'])
 
 
 if __name__ == '__main__':

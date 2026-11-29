@@ -39,7 +39,7 @@ def key(ticker, us):
     return json.dumps([ticker, us], separators=(',', ':'))
 
 
-def collect(conn, bot, cycle, module, batch_size=100, delay=1.0):
+def collect(conn, bot, cycle, module, batch_size=200, delay=1.0):
     from psycopg2.extras import Json
     run = os.environ['GITHUB_RUN_ID']
     sha = os.environ['GITHUB_SHA']
@@ -68,6 +68,12 @@ def collect(conn, bot, cycle, module, batch_size=100, delay=1.0):
             return None
         if status != 'paused' or due > datetime.now(timezone.utc):
             raise RuntimeError('Cyclus nog niet beschikbaar voor hervatting')
+        cur.execute("SELECT max(next_allowed_at) FROM public.source_bot_cycles WHERE detail LIKE 'Yahoo-limiet%' AND next_allowed_at>now()")
+        provider_due = cur.fetchone()[0]
+        if provider_due is not None:
+            print(f'Yahoo-rust geldt voor beide bots tot {provider_due.isoformat()}', flush=True)
+            conn.commit()
+            return None
         items = {}
         for filename, tickers in universe.items():
             us = module.is_us_beurs(filename) if bot == 'beurssign' else False
@@ -76,6 +82,7 @@ def collect(conn, bot, cycle, module, batch_size=100, delay=1.0):
         cur.execute("UPDATE public.source_bot_cycles SET status='running',total=%s,last_run_id=%s,updated_at=now() WHERE cycle_id=%s", (len(items), run, cycle))
     conn.commit()
     def state(status, detail='', cooldown=0):
+        print(f'{cycle}: {status}; {detail}; rust {cooldown}s', flush=True)
         with conn.cursor() as cur:
             cur.execute("UPDATE public.source_bot_cycles SET status=%s,detail=%s,next_allowed_at=now()+(%s * interval '1 second'),updated_at=now(),processed=(SELECT count(*) FROM public.source_bot_items WHERE cycle_id=%s) WHERE cycle_id=%s", (status, detail, cooldown, cycle, cycle))
         conn.commit()
@@ -83,13 +90,14 @@ def collect(conn, bot, cycle, module, batch_size=100, delay=1.0):
         with conn.cursor() as cur:
             cur.execute('SELECT item_key,payload FROM public.source_bot_items WHERE cycle_id=%s', (cycle,))
             cached = dict(cur.fetchall())
+        print(f'{cycle}: hervat vanaf {len(cached)}/{len(items)}; maximaal {batch_size} nieuwe analyses', flush=True)
         added = 0
         fx_cache = {}
         for item, (ticker, us) in items.items():
             if item in cached:
                 continue
             if added >= batch_size:
-                state('paused', 'Batch afgerond', 900)
+                state('paused', 'Batch afgerond', 120)
                 return None
             try:
                 if bot == 'hoogl':
@@ -114,6 +122,8 @@ def collect(conn, bot, cycle, module, batch_size=100, delay=1.0):
             conn.commit()
             cached[item] = payload
             added += 1
+            if added % 25 == 0:
+                print(f'{cycle}: {len(cached)}/{len(items)} opgeslagen', flush=True)
             time.sleep(delay)
         state('publishing', 'Verzameling volledig; publicatie gestart')
         cls = getattr(module, BOTS[bot][2])
