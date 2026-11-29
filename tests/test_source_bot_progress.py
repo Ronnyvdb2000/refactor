@@ -139,3 +139,55 @@ def test_controller_reserves_dispatch_window(database, monkeypatch):
     with database.cursor() as cur:
         cur.execute('SELECT status,processed,last_run_id FROM public.source_bot_cycles')
         assert cur.fetchone() == ('completed', 1, '43')
+
+
+def seed_cycle(conn, cycle, bot, detail='Batch afgerond', delay=0):
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO public.source_bot_cycles(cycle_id,bot,status,origin_run_id,source_sha,universe,config_hash,total,last_run_id,detail,next_allowed_at) VALUES (%s,%s,'paused','42','abc','{}','hash',100,'42',%s,now()+(%s * interval '1 second'))", (cycle, bot, detail, delay))
+    conn.commit()
+
+
+def test_controller_dispatches_both_due_bots_once(database, capsys):
+    from maintenance.source_bot_dispatch import controller
+    from unittest.mock import MagicMock
+    seed_cycle(database, 'a', 'hoogl')
+    seed_cycle(database, 'b', 'beurssign')
+    opener = MagicMock()
+    opener.return_value.__enter__.return_value.status = 204
+    assert controller(database, 'owner/repo', 'unused', 'abc', opener=opener) == 2
+    assert controller(database, 'owner/repo', 'unused', 'abc', opener=opener) == 0
+    assert opener.call_count == 2
+    assert '| hoogl |' in capsys.readouterr().out
+
+
+def test_yahoo_cooldown_blocks_both_dispatch_and_worker(database, monkeypatch):
+    from maintenance.source_bot_dispatch import controller
+    from unittest.mock import MagicMock
+    seed_cycle(database, 'blocked', 'beurssign', 'Yahoo-limiet bij TEST', 3600)
+    opener = MagicMock()
+    assert controller(database, 'owner/repo', 'unused', 'abc', opener=opener) == 0
+    opener.assert_not_called()
+    monkeypatch.setenv('GITHUB_RUN_ID', '43')
+    monkeypatch.setenv('GITHUB_SHA', 'abc')
+    module = SimpleNamespace(MODUS_CFG={'full': {'bestand_suffix': 'a'}},
+        bouw_bestandslijst=lambda suffix: ['test'], load_tickers_from_file=lambda f: ['A'],
+        analyse_met_herpoging=MagicMock(side_effect=AssertionError('Yahoo must rest')))
+    assert collect(database, 'hoogl', 'waiting', module, delay=0) is None
+    module.analyse_met_herpoging.assert_not_called()
+
+
+def test_controller_waits_for_short_batch_pause(database):
+    from maintenance.source_bot_dispatch import controller
+    from unittest.mock import MagicMock
+    seed_cycle(database, 'a', 'hoogl', delay=60)
+    elapsed = [0]
+    def sleep(seconds):
+        elapsed[0] += seconds
+        with database.cursor() as cur:
+            cur.execute('UPDATE public.source_bot_cycles SET next_allowed_at=now()')
+        database.commit()
+    opener = MagicMock()
+    opener.return_value.__enter__.return_value.status = 204
+    assert controller(database, 'owner/repo', 'unused', 'abc', opener=opener,
+                      clock=lambda: elapsed[0], sleep=sleep) == 1
+    assert elapsed[0] == 30
