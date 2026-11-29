@@ -1,11 +1,6 @@
 {
-  "mode": "drop",
-  "request_id": "verified-full-r2-cutover-20261129",
-  "verified_archive_run": 46258601583,
-  "verified_portfolio_run": 46259852674,
-  "source_tables": [
-    "research_backtests",
-    "research_backtest_cache",
-    "research_backtest_notices"
-  ]
+  "mode": "paused",
+  "request_id": "full-r2-cutover-completed-20261129",
+  "completed_run": 46260602740,
+  "database_bytes_after": 623840403
 }
