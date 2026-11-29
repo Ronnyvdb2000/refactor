@@ -1,4 +1,12 @@
 {
-  "mode": "verify",
-  "request_id": "project-full-shadow-20261129-5"
+  "mode": "recover",
+  "request_id": "project-shadow-restore-existing-20261129-6",
+  "staged_reference": {
+    "_backtest_object": {
+      "version": 1,
+      "key": "project/v1/manifests/83/83d46b58e8c1c517a709200e37101080823d59db481046170e20b2a6e7170cfd.json.gz",
+      "sha256": "83d46b58e8c1c517a709200e37101080823d59db481046170e20b2a6e7170cfd",
+      "raw_bytes": 291718
+    }
+  }
 }

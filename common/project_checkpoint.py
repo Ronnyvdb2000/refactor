@@ -280,6 +280,8 @@ def recover_and_verify(staged_reference, local_dsn):
     """Recheck an immutable staged snapshot without rereading or modifying its source."""
     validate_local(local_dsn)
     objects = object_store()
+    staged_reference = {key: dict(value) for key, value in staged_reference.items()}
+    staged_reference['_backtest_object'].setdefault('bucket', objects.bucket)
     staged = objects.read(staged_reference)
     if staged.get('version') != 1 or staged.get('phase') != 'unverified':
         raise ValueError('Expected an explicitly unverified project checkpoint')
