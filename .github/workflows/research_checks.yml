@@ -2,9 +2,9 @@ name: Research principles checks
 on:
   push:
     branches: [main]
-    paths: ['research/**', 'config/research.json', 'tests/test_research_followup.py', 'tests/test_research.py', 'tests/test_research_telegram.py', 'tests/test_research_database.py', 'tests/test_research_integration.py', 'combiners/a_trade_combi.py', 'tests/test_combiners.py', '.github/workflows/research_checks.yml', '.github/workflows/research_simulation.yml', '.github/workflows/research_evaluation.yml']
+    paths: ['requirements*.txt', 'maintenance/check_numerical_environment.py', 'research/**', 'config/research.json', 'tests/test_research_followup.py', 'tests/test_research.py', 'tests/test_research_telegram.py', 'tests/test_research_database.py', 'tests/test_research_integration.py', 'combiners/a_trade_combi.py', 'tests/test_combiners.py', '.github/workflows/research_checks.yml', '.github/workflows/research_simulation.yml', '.github/workflows/research_evaluation.yml']
   pull_request:
-    paths: ['research/**', 'config/research.json', 'tests/test_research_followup.py', 'tests/test_research.py', 'tests/test_research_telegram.py', 'tests/test_research_database.py', 'tests/test_research_integration.py', 'combiners/a_trade_combi.py', 'tests/test_combiners.py', '.github/workflows/research_checks.yml', '.github/workflows/research_simulation.yml', '.github/workflows/research_evaluation.yml']
+    paths: ['requirements*.txt', 'maintenance/check_numerical_environment.py', 'research/**', 'config/research.json', 'tests/test_research_followup.py', 'tests/test_research.py', 'tests/test_research_telegram.py', 'tests/test_research_database.py', 'tests/test_research_integration.py', 'combiners/a_trade_combi.py', 'tests/test_combiners.py', '.github/workflows/research_checks.yml', '.github/workflows/research_simulation.yml', '.github/workflows/research_evaluation.yml']
   workflow_dispatch:
     inputs:
       signals_json:
@@ -26,7 +26,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install pytest pyyaml numpy pandas scipy requests psycopg2-binary yfinance python-dotenv
+      - run: python -m pip install -r requirements-ci.txt
+      - name: Verify installed numerical contract
+        run: |
+          python -m pip check
+          python -m maintenance.check_numerical_environment
       - name: Offline tests
         id: tests
         run: python -m pytest tests/test_research.py tests/test_research_telegram.py tests/test_research_database.py tests/test_research_integration.py tests/test_research_followup.py tests/test_combiners.py -q

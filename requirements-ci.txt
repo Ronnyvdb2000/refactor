@@ -1,0 +1,7 @@
+# Offline CI shares the pinned model/backtest numerical environment.
+-r requirements-paper.txt
+-r requirements-ml-research.txt
+pytest>=8,<10
+PyYAML>=6,<7
+vaderSentiment==3.3.2
+python-dotenv>=1,<2

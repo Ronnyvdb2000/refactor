@@ -1,44 +1,9 @@
 name: Repository layout and workflow checks
 on:
+  # Run the complete suite for every main push and PR; no path-filter blind spots.
   push:
     branches: [main]
-    paths:
-      - 'tests/**'
-      - 'models/**'
-      - 'data/**'
-      - 'common/io.py'
-      - 'scripts/**'
-      - 'strats/**'
-      - 'weekly/**'
-      - 'common/model_inputs.py'
-      - 'common/feature_pipeline.py'
-      - 'common/sel_par_inputs.py'
-      - 'tests/test_sel_par_inputs.py'
-      - 'common/xgboost_evaluation.py'
-      - 'analyses/evaluate_xgboost.py'
-      - 'tests/test_xgboost_evaluation.py'
-      - 'tests/test_feature_pipeline.py'
-      - 'tests/test_generieke_technicals.py'
-      - 'common/model_quality_gate.py'
-      - 'common/model_publication.py'
-      - 'tests/test_model_publication.py'
-      - 'common/lightgbm_v2_preflight.py'
-      - 'maintenance/patch_xgboost_quality.py'
-      - 'tests/test_catboost.py'
-      - 'requirements*.txt'
-      - 'common/model_definitions.py'
-      - 'common/costs.py'
-      - 'tests/test_model*.py'
-      - 'tests/test_lightgbm_v2_preflight.py'
-      - 'tests/test_patch_xgboost_quality.py'
-      - '.github/workflows/**'
   pull_request:
-    paths:
-      - 'models/**'
-      - 'common/**'
-      - 'maintenance/patch_xgboost_quality.py'
-      - 'tests/**'
-      - '.github/workflows/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -65,7 +30,11 @@ jobs:
               raise SystemExit(1)
           PY
       - name: Install offline test dependencies
-        run: python -m pip install pytest pyyaml vaderSentiment==3.3.2 -r requirements-analysis.txt -r requirements-ml-research.txt
+        run: python -m pip install -r requirements-ci.txt
+      - name: Verify installed numerical contract
+        run: |
+          python -m pip check
+          python -m maintenance.check_numerical_environment
       - name: Test imports, paths, serialization and model guards
         run: >-
           python -m pytest tests/test_model_layout.py tests/test_model_inputs.py
@@ -89,7 +58,6 @@ jobs:
         run: python -m pytest tests/test_xgboost_evaluation.py -q
       - name: Test fixed prospective paper portfolio
         run: |
-          python -m pip install exchange-calendars==4.13.3
           python -m pytest tests/test_paper_trial.py -q
       - name: Run complete offline test suite
         run: python -m pytest tests -q
@@ -123,4 +91,3 @@ jobs:
                           subprocess.run(['bash', '-n'], input=source, text=True, check=True)
               print(f'YAML/shell OK: {name}')
           PY
-
