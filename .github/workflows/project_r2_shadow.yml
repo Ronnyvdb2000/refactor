@@ -56,6 +56,7 @@ jobs:
           from maintenance.project_r2_shadow import main
           request=json.loads(Path('config/project_r2_shadow_request.json').read_text())
           if request['mode']=='verify': main()
+          elif request['mode']=='recover': main(request['staged_reference'])
           elif request['mode']=='paused': print('Project shadow export paused')
           else: raise ValueError('Unknown shadow mode')
           PY

@@ -51,6 +51,11 @@ geen globale monkeypatch of stilzwijgende terugval. CI moet achtergebleven
 rechtstreekse productieverbindingen afwijzen, met expliciete uitzonderingen voor
 export, herstel en tests.
 
+Productiecompatibiliteit vereist ook dezelfde tekstsorteerregels. De bron gebruikt
+ICU en-US (collationversie 153.121); de standaard PostgreSQL-service gebruikt libc.
+De volgorde van catalogusobjecten is geen schemaverschil, maar sorteergedrag van
+modelqueries moet vóór productie afzonderlijk worden gelijkgetrokken en getest.
+
 De R2-variant moet zowel expliciete commit als contextmanager-commit bewaren vóór
 de aanroeper succes krijgt. Rollback publiceert niets. Een onzekere publicatie
 wordt op transactie-ID gereconcilieerd; geen blinde herhaling. Een opslagfout

@@ -1,6 +1,7 @@
 """Verified project snapshots. This module never switches or deletes the source."""
 from contextlib import contextmanager
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -148,6 +149,13 @@ def fingerprint(conn, table):
     return dict(rows=len(leaves), sha256=digest.hexdigest())
 
 
+def normalize_catalogue(schema):
+    # Catalogue rows describe sets of objects; their order depends on the database
+    # collation/provider. Column position remains strict and is never reordered.
+    return {key: (rows if key == 'columns' else sorted(rows, key=lambda row: json.dumps(row)))
+            for key, rows in schema.items()}
+
+
 def schema_signature(conn):
     """Include columns, defaults, constraints, indexes, functions, policies and triggers."""
     queries = {
@@ -177,7 +185,7 @@ def schema_signature(conn):
         for name, query in queries.items():
             cur.execute(query)
             result[name] = [list(row) for row in cur.fetchall()]
-    return result
+    return normalize_catalogue(result)
 
 
 @contextmanager
@@ -211,6 +219,7 @@ def verify_restore(path, dsn, expected, schema):
                 '--dbname=project_r2_verify'], dsn, readonly=False, stdin=stream)
     with snapshot_connection(dsn) as conn:
         actual_schema = schema_signature(conn)
+        schema = normalize_catalogue(schema)
         if actual_schema != schema:
             differences = [key for key in schema if schema[key] != actual_schema.get(key)]
             if 'constraints' in differences:
@@ -265,3 +274,24 @@ def export_and_verify(source_dsn, local_dsn):
         return dict(status='project_snapshot_restore_verified', manifest=manifest_ref,
                     dump_bytes=reference['bytes'], tables=tables,
                     production_backend='supabase', source_modified=False)
+
+
+def recover_and_verify(staged_reference, local_dsn):
+    """Recheck an immutable staged snapshot without rereading or modifying its source."""
+    validate_local(local_dsn)
+    objects = object_store()
+    staged = objects.read(staged_reference)
+    if staged.get('version') != 1 or staged.get('phase') != 'unverified':
+        raise ValueError('Expected an explicitly unverified project checkpoint')
+    with tempfile.TemporaryDirectory() as temp:
+        dump = Path(temp) / 'project.dump'
+        download(objects, staged['dump'], dump)
+        tables = verify_restore(dump, local_dsn, staged['tables'], staged['schema'])
+    verified = {**staged, 'phase': 'shadow_verified', 'recovered_from': staged_reference,
+                'production_backend': 'supabase', 'source_modified': False,
+                'verification_sha': os.getenv('GITHUB_SHA', 'local'),
+                'verification_run': os.getenv('GITHUB_RUN_ID', 'local')}
+    reference = objects.write(verified)
+    return dict(status='project_snapshot_restore_verified', manifest=reference,
+                dump_bytes=staged['dump']['bytes'], tables=tables,
+                production_backend='supabase', source_modified=False)

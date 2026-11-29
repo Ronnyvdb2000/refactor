@@ -82,6 +82,18 @@ def test_command_failure_does_not_expose_credentials(monkeypatch):
     assert 'private-password' not in str(error.value)
 
 
+def test_catalogue_order_does_not_change_constraint_meaning():
+    schema = dict(columns=[['t', 'first'], ['t', 'second']],
+                  constraints=[['sel_par', 'pk', 'PRIMARY KEY (id)'],
+                               ['selecties', 'pk', 'PRIMARY KEY (id)']])
+    reordered = {**schema, 'constraints': list(reversed(schema['constraints']))}
+    assert project.normalize_catalogue(schema) == project.normalize_catalogue(reordered)
+    changed = {**schema, 'constraints': [['sel_par', 'pk', 'PRIMARY KEY (other)']]}
+    assert project.normalize_catalogue(schema) != project.normalize_catalogue(changed)
+    changed_columns = {**schema, 'columns': list(reversed(schema['columns']))}
+    assert project.normalize_catalogue(schema) != project.normalize_catalogue(changed_columns)
+
+
 @pytest.fixture
 def native():
     dsn = os.getenv('LOCAL_PROJECT_VERIFY_DB_URL')
@@ -154,14 +166,24 @@ def test_native_restore_rejects_nonempty_target(native, tmp_path):
         project.verify_restore(tmp_path / 'not-used.dump', local_dsn, {}, {})
 
 
-def test_native_no_verified_manifest_after_restore_failure(native, objects, monkeypatch):
+def test_native_failed_restore_stays_unverified_until_recovery(native, objects, monkeypatch):
     source_dsn, local_dsn = native
     monkeypatch.setattr(project, 'object_store', lambda: objects)
+    original_restore = project.verify_restore
     monkeypatch.setattr(project, 'verify_restore', Mock(side_effect=ValueError('mismatch')))
     with pytest.raises(ValueError, match='mismatch'):
         project.export_and_verify(source_dsn, local_dsn)
-    manifests = [objects.read({'_backtest_object': dict(version=1, bucket=objects.bucket,
-                     key=key, sha256=key.split('/')[-1].split('.')[0],
-                     raw_bytes=len(__import__('gzip').decompress(body)))})
-                 for key, body in objects.client.data.items() if '/manifests/' in key]
+    import gzip
+    references = [{'_backtest_object': dict(version=1, bucket=objects.bucket,
+                  key=key, sha256=key.split('/')[-1].split('.')[0],
+                  raw_bytes=len(gzip.decompress(body)))}
+                  for key, body in objects.client.data.items() if '/manifests/' in key]
+    manifests = [objects.read(reference) for reference in references]
     assert manifests and all(value['phase'] == 'unverified' for value in manifests)
+    monkeypatch.setattr(project, 'verify_restore', original_restore)
+    report = project.recover_and_verify(references[0], local_dsn)
+    verified = objects.read(report['manifest'])
+    assert verified['phase'] == 'shadow_verified'
+    assert verified['recovered_from'] == references[0]
+    assert verified['dump'] == manifests[0]['dump']
+    assert report['tables']['parent']['rows'] == 1
