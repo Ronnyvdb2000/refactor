@@ -1,0 +1,48 @@
+name: Verwijder gekozen backtest-back-uparchief
+on:
+  push:
+    branches: [main]
+    paths: ['config/delete_backtest_archive_request.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: delete-selected-backtest-archive
+  cancel-in-progress: false
+jobs:
+  delete:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verwijder uitsluitend het aangewezen back-uparchive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          from urllib.request import Request,urlopen
+          from urllib.error import HTTPError
+          request=json.loads(Path('config/delete_backtest_archive_request.json').read_text())
+          assert request=={'artifact_id':15295633269,'run_id':46226409516,'name':'backtest-duplicate-backup-46226409516'}
+          assert os.environ['GITHUB_REPOSITORY']=='Ronnyvdb2000/refactor'
+          url='https://api.github.com/repos/Ronnyvdb2000/refactor/actions/artifacts/15295633269'
+          headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}
+          try:
+              with urlopen(Request(url,headers=headers),timeout=30) as response:
+                  artifact=json.load(response)
+          except HTTPError as exc:
+              if exc.code!=404:raise
+              print('Aangewezen back-uparchief is al verwijderd')
+          else:
+              assert artifact['id']==request['artifact_id'] and artifact['name']==request['name']
+              assert artifact['workflow_run']['id']==request['run_id']
+              with urlopen(Request(url,headers=headers,method='DELETE'),timeout=30) as response:
+                  assert response.status==204
+              print('Aangewezen back-uparchief verwijderd; andere artifacts behouden')
+          PY
