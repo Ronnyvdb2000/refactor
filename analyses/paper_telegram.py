@@ -153,7 +153,7 @@ def main():
     import psycopg2
     token, chat = os.getenv('TELEGRAM_TOKEN',''),os.getenv('TELEGRAM_CHAT_ID','')
     if not token or not chat:
-        raise SystemExit('Telegraminstellingen ontbreken; resultaten staan in Supabase')
+        raise SystemExit('Telegraminstellingen ontbreken; resultaten zijn wel opgeslagen')
     with project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         count = notify(conn,token,chat)
     print(f'Paperproef: {count} nieuwe Telegramberichten bevestigd.')

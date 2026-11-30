@@ -11,6 +11,7 @@ from common.backtest_storage import R2Store,store,MARKER
 from common.project_journal import Journal
 from common.project_runtime import prepared
 from common.project_storage_usage import inventory,usage,require_capacity
+from common.project_configuration import backend
 
 DEFAULT_MAX_PROJECT_BYTES = 4 * 1024**3
 
@@ -68,6 +69,7 @@ def main():
                         help='Verify and publish a fresh checkpoint after the worker finishes')
     args = parser.parse_args()
     config = json.loads(Path(args.config).read_text())
+    backend(config)  # Reject blocked production activation before any storage access.
     if config.get('backend') != 'r2' or os.getenv('PROJECT_DB_BACKEND') != 'r2':
         raise RuntimeError('Runner requires explicit R2 configuration; no backend fallback')
     threshold = config.get('compact_after_transactions',0)

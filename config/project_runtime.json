@@ -3,5 +3,6 @@
   "namespace": "project/v1",
   "checkpoint_reference": null,
   "compact_after_transactions": 5000,
-  "max_project_bytes": 4294967296
+  "max_project_bytes": 4294967296,
+  "production_activation": "blocked"
 }
