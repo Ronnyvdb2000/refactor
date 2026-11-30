@@ -250,3 +250,38 @@ def test_native_observer_cannot_write_to_source(native,objects):
     with pytest.raises(psycopg2.errors.ReadOnlySqlTransaction):
         project.export_and_verify(source_dsn,local_dsn,objects=objects,observer=observe)
     assert objects.client.data == {}
+
+
+def test_native_reference_inventory_matches_restored_embedded_json(native, objects):
+    import json
+    source_dsn, local_dsn = native
+    conn = psycopg2.connect(source_dsn)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute('UPDATE public.parent SET payload=%s::jsonb',
+                        (json.dumps({'archive':json.dumps({'checkpoint':'a'*64,
+                            'path':'project/v1/probes/123/head.json'})}),))
+    finally:conn.close()
+    report = project.export_and_verify(source_dsn,local_dsn,objects=objects)
+    manifest = objects.read(report['manifest'])
+    audit = manifest['reference_inventory']
+    assert audit['rows'] == sum(t['rows'] for t in report['tables'].values())
+    assert audit['paths'] == ['project/v1/probes/123/head.json']
+    assert audit['checkpoints'] == ['a'*64]
+    assert audit['requires_resolution'] is True
+
+
+def test_native_recovery_rejects_forged_reference_inventory(native, objects, monkeypatch):
+    source_dsn, local_dsn = native
+    report = project.export_and_verify(source_dsn,local_dsn,objects=objects)
+    manifest = objects.read(report['manifest'])
+    manifest['phase'] = 'unverified'
+    manifest['reference_inventory']['rows'] += 1
+    staged = objects.write(manifest)
+    conn = psycopg2.connect(local_dsn)
+    try:
+        with conn,conn.cursor() as cur:cur.execute('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
+    finally:conn.close()
+    monkeypatch.setattr(project,'object_store',lambda:objects)
+    with pytest.raises(ValueError,match='reference inventory differs'):
+        project.recover_and_verify(staged,local_dsn)

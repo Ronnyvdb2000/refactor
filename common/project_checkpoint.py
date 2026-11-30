@@ -224,7 +224,7 @@ def sequence_states(conn):
     return result
 
 
-def verify_restore(path, dsn, expected, schema, *, sequences=None):
+def verify_restore(path, dsn, expected, schema, *, sequences=None, reference_inventory=None):
     validate_local(dsn)
     # Require a pristine service, never clean/drop an existing database for a test.
     with snapshot_connection(dsn) as conn:
@@ -256,12 +256,16 @@ def verify_restore(path, dsn, expected, schema, *, sequences=None):
             raise ValueError('Restored schema differs: ' + ','.join(differences))
         if table_names(conn) != sorted(expected):
             raise ValueError('Restored table inventory differs')
+        from common.project_provenance import ReferenceInventory
+        references = ReferenceInventory() if reference_inventory is not None else None
         actual = {}
         for table in expected:
-            actual[table] = fingerprint(conn, table)
+            actual[table] = fingerprint(conn, table, references=references)
             if actual[table] != expected[table]:
                 raise ValueError('Restored rows differ: ' + table)
             print(f'Verified restored table: {table} ({actual[table]["rows"]} rows)', flush=True)
+        if references is not None and references.report() != reference_inventory:
+            raise ValueError('Restored project reference inventory differs')
     return actual
 
 
@@ -310,7 +314,8 @@ def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_b
         if observed is not None:staged_value['observed_queries'] = observed
         staged = objects.write(staged_value)
         print('Staged checkpoint reference: ' + repr(staged), flush=True)
-        verify_restore(downloaded, local_dsn, tables, schema,sequences=sequences)
+        verify_restore(downloaded, local_dsn, tables, schema,sequences=sequences,
+                       reference_inventory=references.report())
         if observer is not None:
             with snapshot_connection(local_dsn) as target:
                 if observer(target) != observed:
@@ -349,7 +354,8 @@ def recover_and_verify(staged_reference, local_dsn, *, observer=None):
         dump = Path(temp) / 'project.dump'
         download(objects, staged['dump'], dump)
         tables = verify_restore(dump, local_dsn, staged['tables'], staged['schema'],
-                                sequences=staged.get('sequence_states'))
+                                sequences=staged.get('sequence_states'),
+                                reference_inventory=staged.get('reference_inventory'))
         if 'observed_queries' in staged:
             with snapshot_connection(local_dsn) as target:
                 if observer(target) != staged['observed_queries']:

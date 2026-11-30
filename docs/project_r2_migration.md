@@ -507,3 +507,11 @@ De bestaande onvolledige referentieregistratie blijft eveneens blokkerend.
 Een volledige resolver voor gedeelde productie-/probeverwijzingen en een
 gecoördineerde verwijderproef moeten nog volgen. Er worden geen objecten gewist
 en de productiebackend blijft Supabase.
+
+Herstel berekent de verwijzingsinventaris opnieuw uit de herstelde publieke
+rijen en vergelijkt die exact met het manifest. Dit geldt ook voor herstel
+van voorlopige checkpoints. Oudere checkpoints zonder inventaris blijven
+herstelbaar, maar geven geen toestemming tot opruimen. Lokaal zijn 30 tests
+geslaagd met echte PostgreSQL-dump/herstel, inclusief ingebedde JSON-verwijzingen
+en afwijzing van een foutieve inventaris. De vijf GitHub-controles voor
+voorafgaande commit `9764d27` zijn eveneens geslaagd.
