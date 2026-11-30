@@ -74,3 +74,46 @@ def test_native_reinstall_keeps_pending_history(db):
     before = pending(db)
     install(db)
     assert pending(db) == before
+
+
+def test_native_r2_roundtrip_replays_exact_rows_and_rejects_wrong_base(db):
+    from common.backtest_storage import R2Store
+    from common.project_journal import Journal
+    from common.project_replay import replay
+    from test_project_journal import MemoryS3
+    from uuid import uuid4
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO capture_probe VALUES(1,0.123456789012345678901234567890,'é中')")
+        cur.execute("UPDATE capture_probe SET note='changed' WHERE id=1")
+        cur.execute("INSERT INTO capture_probe VALUES(2,4,'delete me')")
+        cur.execute('DELETE FROM capture_probe WHERE id=2')
+        cur.execute('SELECT row_to_json(t)::text FROM capture_probe t ORDER BY id')
+        expected = cur.fetchall()
+    changes = pending(db)
+    journal = Journal(R2Store(MemoryS3(), 'private-test', 'project/v1/transactions'))
+    initial = journal.initialize('a'*64)
+    published, _ = journal.append(*initial, str(uuid4()), {'changes': changes})
+    restored = journal.transaction(published)['payload']['changes']
+    db.rollback()  # Simulates restoring the unchanged empty checkpoint.
+    assert pending(db) == []
+    replay(db, restored)
+    with db.cursor() as cur:
+        cur.execute('SELECT row_to_json(t)::text FROM capture_probe t ORDER BY id')
+        assert cur.fetchall() == expected
+    with pytest.raises((ValueError, psycopg2.Error)):
+        replay(db, restored)  # A chain cannot be blindly applied twice.
+    db.rollback()
+    assert pending(db) == []
+
+
+def test_native_replay_rejects_business_triggers_before_writing(db):
+    from common.project_replay import replay
+    with db.cursor() as cur:
+        cur.execute('CREATE TRIGGER another_capture AFTER INSERT ON capture_probe '
+                    'FOR EACH ROW EXECUTE FUNCTION project_r2_internal.capture_row()')
+    with pytest.raises(ValueError, match='business triggers'):
+        replay(db, [dict(schema='public',table='capture_probe',operation='INSERT',old=None,
+                         new='{"id":1,"amount":3,"note":"a"}')])
+    with db.cursor() as cur:
+        cur.execute('SELECT count(*) FROM capture_probe')
+        assert cur.fetchone()[0] == 0

@@ -170,3 +170,17 @@ vóór SQL geweigerd. Native CI controleert transacties en numerieke precisie.
 Deze registratie is nog niet gekoppeld aan R2-publicatie of SQL-replay. DDL,
 nieuwe tabellen, sequentiestanden en beperking van alternatieve schrijfroutes
 blijven expliciete blokkerende integratiepunten.
+
+### Eerste herstelproef via R2-transacties (PR36)
+
+`common/project_replay.py` past geregistreerde rijen alleen toe in de geïsoleerde
+verificatiedatabase. UPDATE/DELETE vereisen exact één overeenkomstige oude rij;
+INSERT/UPDATE moeten exact de verwachte nieuwe rij opleveren. Getallen blijven
+PostgreSQL-JSON-tekst. De native proef schrijft via de R2-clientinterface, leest
+het logboek terug, herstelt de lege beginstand en vergelijkt alle eindrijen.
+Dubbele toepassing en een afwijkende beginstand worden geweigerd. De CI-client
+is in-memory; dit is geen nieuwe live R2-herstelproef.
+
+Deze eerste replay weigert foreign keys en andere business-triggers. Integratie
+met bestaande projectconstraints, sequenties, schemawijzigingen, commitbevestiging
+en capture-vrij herstel blijft nodig. Er is nog geen productiekoppeling.
