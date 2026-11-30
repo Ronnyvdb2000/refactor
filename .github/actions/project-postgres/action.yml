@@ -9,6 +9,19 @@ runs:
         set -euo pipefail
         test "$(lsb_release -sc)" = noble
         if [ ! -x /usr/lib/postgresql/17/bin/postgres ]; then
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail --silent --show-error --location \
+            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          project_pg_fingerprint="$(gpg --show-keys --with-colons /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc | awk -F: '$1=="fpr" { print $10; exit }')"
+          test "$project_pg_fingerprint" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+          sudo tee /etc/apt/sources.list.d/project-pgdg.sources >/dev/null <<'PGDG'
+        Types: deb
+        URIs: https://apt.postgresql.org/pub/repos/apt
+        Suites: noble-pgdg
+        Components: main
+        Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+        PGDG
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends postgresql-17 postgresql-client-17
         fi
