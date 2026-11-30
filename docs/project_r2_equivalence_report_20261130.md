@@ -93,3 +93,6 @@ paper-engineovergang en echte workflowactivering blijven open.
 Supabase is alleen gelezen; productie is niet omgeschakeld. Er zijn geen
 bronrijen of R2-objecten verwijderd, geen beursaanvragen gedaan en geen
 notificaties verstuurd. Het proefverzoek is na succes opnieuw gepauzeerd.
+
+Vervolg: [de uitgebreide proef](project_r2_extended_model_report_20261130.md)
+heeft inmiddels ook parameterhorizons 5d/20d en numerieke meta-inferentie bewezen.

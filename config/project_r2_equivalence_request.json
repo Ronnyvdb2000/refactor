@@ -1,11 +1,12 @@
 {
-  "mode": "verify",
+  "mode": "paused",
   "request_id": "all-parameter-horizons-and-frozen-meta-20261130",
   "previous_failed_run": "46507675466",
   "setup_failed_runs": [
     "46508367709",
     "46508623612"
   ],
-  "last_verified_run": "46508907608",
-  "verified_checkpoint": "0a65b8d9df1dca2c536e4d05db9dbd658fd6451a6ac79c7cf8fcd6664f610638"
+  "last_verified_run": "46513965108",
+  "verified_checkpoint": "013bc6ba82cc325da5ff43a1282c3584626cdaa3f8096486f26e517136fbeac2",
+  "last_verified_scope": "all-parameter-horizons-and-frozen-meta"
 }

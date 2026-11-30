@@ -484,3 +484,9 @@ De echte query-/inferentieproef is geslaagd op een PostgreSQL 17-runner met
 passende ICU-versie 153.121. Zie [het vergelijkingsrapport](project_r2_equivalence_report_20261130.md)
 voor aantallen, gebruikte archieven en de nog onbewezen onderdelen. Het
 proefverzoek is opnieuw gepauzeerd; productie gebruikt nog Supabase.
+
+De vervolgproef dekt nu alle vijf parameterhorizons en het opgeslagen meta-model;
+zie [het uitgebreide modelrapport](project_r2_extended_model_report_20261130.md).
+De paper-dispatcher gebruikt de gedeelde factory, met een gecontroleerde
+voorbereide workflowroute en expliciete productieblokkering; zie
+[het paper-routerapport](project_r2_paper_route_20261130.md). Productie is nog niet omgezet.
