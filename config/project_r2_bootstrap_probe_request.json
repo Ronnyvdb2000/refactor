@@ -1,5 +1,5 @@
 {
-  "mode": "paused",
+  "mode": "verify",
   "checkpoint_reference": {
     "_backtest_object": {
       "version": 1,
@@ -8,5 +8,6 @@
       "raw_bytes": 299054
     }
   },
-  "last_verified_run": "46362854398"
+  "last_verified_run": "46362854398",
+  "purpose": "verify-compaction-and-new-head-restart-20261130"
 }
