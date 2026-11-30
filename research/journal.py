@@ -1,4 +1,5 @@
 """Append-only basket archive; repeat publications keep the first timestamp."""
+from common.project_db import connect as project_connect
 import hashlib
 import json
 import os
@@ -44,7 +45,7 @@ def archive(result):
     import psycopg2
     conn = None
     try:
-        conn = psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=20)
+        conn = project_connect(os.environ['SUPABASE_DB_URL'], connect_timeout=20)
         with conn:
             with conn.cursor() as cur:
                 cur.execute("SET LOCAL statement_timeout = '30s'")

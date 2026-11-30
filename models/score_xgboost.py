@@ -68,6 +68,7 @@ Wijzigingen v1.3 (2026-10-06):
   hulpfunctie bouw_telegram_bericht() zodat de opmaak los staat
   van het verzenden.
 """
+from common.project_db import connect as project_connect
 from common.model_definitions import (ML_FEATURES, RELATIVE_ML_FEATURES, ML_HORIZONS, TOP_SCORE_FRACTION, BASELINE_FEATURE)
 
 from common.sel_par_inputs import sel_par_query, input_columns
@@ -372,7 +373,7 @@ def open_database():
 
     try:
 
-        conn = psycopg2.connect(
+        conn = project_connect(
             SUPABASE_DB_URL,
             connect_timeout=20,
         )

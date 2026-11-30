@@ -3,6 +3,7 @@
 Never compounds overlapping daily baskets. No retrospective row is promoted to a
 prospective forecast. Missing outcomes keep the entire cohort incomplete.
 """
+from common.project_db import connect as project_connect
 from common.costs import (SIGNAL_ROUND_TRIP_BPS, GROSS_SIGNAL_ROUND_TRIP_BPS, ROUND_TRIP_SENSITIVITY_BPS, net_signal_pct)
 import argparse
 from datetime import datetime, timezone
@@ -205,7 +206,7 @@ def main():
     if not math.isfinite(args.cost_bps) or args.cost_bps<0:
         parser.error('Kostenscenario moet eindig en niet negatief zijn')
     import psycopg2
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
+    with project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         result=run(conn,cost_bps=args.cost_bps)
     print('Modelbeoordeling opgeslagen in Supabase:',result)
     summary=os.getenv('GITHUB_STEP_SUMMARY')

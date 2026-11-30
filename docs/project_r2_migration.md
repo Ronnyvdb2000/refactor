@@ -128,3 +128,15 @@ bevestigd. Oude secrets pas daarna verwijderen.
 - Geen melding vóór duurzame opslag; geen testmeldingen naar bestaande ontvangers.
 - Dagelijkse planning blijft haalbaar en opslaggroei is begrensd.
 - Alle projectlezers werken zonder Supabase; rollback/herstel is aantoonbaar.
+
+### Uitbreiding gedeelde verbinding (PR36)
+
+Ook de directe verbindingen van modellen, metamodellen, combiners, analyses,
+weekly-opslag en researchlezers gebruiken de factory. De bestaande R2-researchadapter
+blijft afzonderlijk. Export-, herstel- en archiveringsprogramma’s blijven expliciete
+bronverbindingen gebruiken. De oude generieke featurebouwers worden niet gereactiveerd.
+
+De twee bevroren paper-engines blijven bytegewijs intact: hun bronhash behoort tot
+het vastgelegde proefprotocol. Hun omzetting vereist een afzonderlijke proefversie
+of een expliciete overgang van bestaande mandjes; ze zijn nog geen R2-lezers.
+Een CI-controle bewaakt de overige applicatiemappen tegen directe verbindingen.

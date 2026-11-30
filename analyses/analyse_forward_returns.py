@@ -39,6 +39,7 @@ Env vars:
   FDR_ALPHA           - Benjamini-Hochberg alpha (default 0.05, zelfde
                         als bot_01repititief na de verstrenging)
 """
+from common.project_db import connect as project_connect
 
 from common.sel_par_inputs import sel_par_query
 
@@ -188,7 +189,7 @@ def main():
         print("FOUT: SUPABASE_DB_URL ontbreekt.", file=sys.stderr)
         sys.exit(1)
 
-    conn = psycopg2.connect(SUPABASE_DB_URL)
+    conn = project_connect(SUPABASE_DB_URL)
     try:
         df = haal_gelabelde_data(conn)
         print(f"{len(df)} gelabelde (ticker, datum, strategie)-rijen opgehaald uit de JOIN.")

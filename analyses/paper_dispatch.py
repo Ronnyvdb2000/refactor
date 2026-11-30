@@ -1,4 +1,5 @@
 """Operational date gate; the immutable paper execution and protocol stay intact."""
+from common.project_db import connect as project_connect
 from datetime import datetime, timezone
 import os
 
@@ -36,7 +37,7 @@ def main():
     import psycopg2
     from analyses import paper_trial as engine
     TRIAL, calculate = engine.TRIAL, engine.main
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
+    with project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         with conn.cursor() as cur:
             cur.execute('SELECT protocol FROM public.paper_trials WHERE id=%s', (TRIAL,))
             row = cur.fetchone()

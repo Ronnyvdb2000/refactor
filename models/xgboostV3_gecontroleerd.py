@@ -11,6 +11,7 @@ LET OP: bij een eerste publicatie wordt het model op de embargo-veilige
 trainingsperiode getraind. De testperiode wordt NIET in het productiemodel
 opgenomen. Vergelijking met het bestaande model gebruikt exact dezelfde test.
 """
+from common.project_db import connect as project_connect
 from common.model_definitions import (ML_FEATURES, RELATIVE_ML_FEATURES, ML_HORIZONS, TOP_SCORE_FRACTION, BASELINE_FEATURE)
 
 from common.temporal_contract import purge_before
@@ -276,7 +277,7 @@ def main():
     if not url:
         raise RuntimeError('SUPABASE_DB_URL ontbreekt')
     import psycopg2
-    conn = psycopg2.connect(url)
+    conn = project_connect(url)
     try:
         df = pd.read_sql(sel_par_query(JOIN_QUERY), conn)
         print(f'Dataset: {len(df)} rijen, {df.datum.nunique()} datums')

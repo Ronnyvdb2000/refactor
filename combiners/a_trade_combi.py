@@ -6,6 +6,7 @@ a_trade_combi.py — GEWOGEN KWALITEITSSCORE x VOLATILITEIT v2.0
 Refactor: gebruikt nu common/ voor alle gedeelde bouwstenen.
 Heuristische gewichten uit gemiddelde/spreiding van forward returns per selectiedatum.
 """
+from common.project_db import connect as project_connect
 
 from common.sel_par_inputs import sel_par_query
 
@@ -243,7 +244,7 @@ def herbereken_gewichten() -> Dict[str, float]:
     """
 
     try:
-        with psycopg2.connect(db_url, connect_timeout=15) as conn:
+        with project_connect(db_url, connect_timeout=15) as conn:
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                 cur.execute(sel_par_query(query), {"strats": db_namen, "cutoff": cutoff})
                 rows = cur.fetchall()

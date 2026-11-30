@@ -81,6 +81,7 @@ WIJZIGINGEN:
 """
 
 from __future__ import annotations
+from common.project_db import connect as project_connect
 
 import argparse
 import html
@@ -884,7 +885,7 @@ def main(argv: list[str] | None = None) -> int:
 
     conn = None
     try:
-        conn = psycopg2.connect(SUPABASE_DB_URL)
+        conn = project_connect(SUPABASE_DB_URL)
         _set_session_timeout(conn, cfg.statement_timeout_ms)
 
         min_datum = _bereken_benodigde_startdatum(cfg)

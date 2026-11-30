@@ -1,7 +1,7 @@
 name: Source bot progress tests
 on:
   pull_request:
-    paths: ['common/project_db.py', 'common/db_logger.py', 'tests/test_project_db.py', 'maintenance/source_bot*.py', 'common/source_manifest.py', 'common/run_manifest.py', 'maintenance/sel_par_direct.py', 'migrations/source_bot_manifests.sql', 'tests/test_source_manifest.py', 'tests/test_run_manifest.py', 'tests/test_sel_par_inputs.py', 'maintenance/refresh_sel_par.py', 'migrations/source_bot_progress.sql', 'tests/test_source_bot_progress.py', 'tests/test_01hoogl.py', 'tests/test_01beurssign.py', 'requirements-source-bots.txt', '.github/workflows/run_01hoogl_full.yml', '.github/workflows/run_01beurssignfull.yml', '.github/workflows/source_bot*.yml']
+    paths: ['common/project_db.py', 'common/db_logger.py', 'tests/test_project_db.py', 'tests/test_project_db_boundary.py', 'maintenance/source_bot*.py', 'common/source_manifest.py', 'common/run_manifest.py', 'maintenance/sel_par_direct.py', 'migrations/source_bot_manifests.sql', 'tests/test_source_manifest.py', 'tests/test_run_manifest.py', 'tests/test_sel_par_inputs.py', 'maintenance/refresh_sel_par.py', 'migrations/source_bot_progress.sql', 'tests/test_source_bot_progress.py', 'tests/test_01hoogl.py', 'tests/test_01beurssign.py', 'requirements-source-bots.txt', '.github/workflows/run_01hoogl_full.yml', '.github/workflows/run_01beurssignfull.yml', '.github/workflows/source_bot*.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,6 +30,6 @@ jobs:
       - run: psql "$SOURCE_BOT_TEST_DB_URL" -c "CREATE ROLE anon; CREATE ROLE authenticated;"
         env:
           SOURCE_BOT_TEST_DB_URL: postgresql://postgres:test@localhost:5432/source_bot_test
-      - run: python -m pytest tests/test_project_db.py tests/test_source_manifest.py tests/test_source_bot_progress.py tests/test_run_manifest.py tests/test_sel_par_inputs.py tests/test_sel_par_refresh.py tests/test_01hoogl.py tests/test_01beurssign.py -q
+      - run: python -m pytest tests/test_project_db.py tests/test_project_db_boundary.py tests/test_source_manifest.py tests/test_source_bot_progress.py tests/test_run_manifest.py tests/test_sel_par_inputs.py tests/test_sel_par_refresh.py tests/test_01hoogl.py tests/test_01beurssign.py -q
         env:
           SOURCE_BOT_TEST_DB_URL: postgresql://postgres:test@localhost:5432/source_bot_test

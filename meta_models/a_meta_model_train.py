@@ -7,6 +7,7 @@ Refactor: gebruikt nu common/ voor alle gedeelde bouwstenen.
 Haalt de data op, traint de Ridge-regressie en schrijft de scaler
 en coëfficiënten naar Supabase (tabel meta_model_models).
 """
+from common.project_db import connect as project_connect
 
 from common.temporal_contract import purge_before, input_fingerprint, label_column
 from common.feature_pipeline import load_feature_context
@@ -110,7 +111,7 @@ def main():
         sys.exit(1)
 
     features = list(MODEL_FEATURES)
-    conn = psycopg2.connect(SUPABASE_DB_URL)
+    conn = project_connect(SUPABASE_DB_URL)
     try:
         df = haal_training_data(conn, features)
         print(f"{len(df)} rijen opgehaald.")

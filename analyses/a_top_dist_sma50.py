@@ -6,6 +6,7 @@ a_top_dist_sma50.py — AD HOC OPZOEKTOOL v2.0
 Refactor: gebruikt nu common/ voor alle gedeelde bouwstenen.
 Toont de tickers met de laagste pct_from_ma50 uit generieke_technicals.
 """
+from common.project_db import connect as project_connect
 
 from common.sel_par_inputs import sel_par_query
 
@@ -27,7 +28,7 @@ def _get_connection():
     db_url = os.environ.get("SUPABASE_DB_URL", "").strip().strip('"').strip("'")
     if not db_url:
         sys.exit("Fout: env var SUPABASE_DB_URL is niet gezet.")
-    return psycopg2.connect(db_url)
+    return project_connect(db_url)
 
 def haal_recente_technicals(conn, dagen: int) -> pd.DataFrame:
     sinds = (date.today() - timedelta(days=dagen)).isoformat()

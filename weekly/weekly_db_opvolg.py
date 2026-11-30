@@ -1,4 +1,5 @@
 """Weekly databaseopslag met herhaalbare snapshots en ranks op historische peildatum."""
+from common.project_db import connect as project_connect
 
 import os
 import math
@@ -25,7 +26,7 @@ def _get_connection():
             f"{_DB_URL_ENV} lijkt geen geldige connectiestring: moet beginnen "
             f"met 'postgresql://' of 'postgres://'."
         )
-    return psycopg2.connect(db_url, connect_timeout=15)
+    return project_connect(db_url, connect_timeout=15)
 
 
 def _sanitize(value):

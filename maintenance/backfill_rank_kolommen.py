@@ -27,6 +27,7 @@ Gebruik:
     python -m maintenance.backfill_rank_kolommen --apply      # voert de UPDATE's effectief uit
     python -m maintenance.backfill_rank_kolommen --apply --limiet-preview 50
 """
+from common.project_db import connect as project_connect
 
 import argparse
 import json
@@ -50,7 +51,7 @@ def _get_connection():
         sys.exit(f"Fout: env var {_DB_URL_ENV} ontbreekt.")
     if not (db_url.startswith("postgresql://") or db_url.startswith("postgres://")):
         sys.exit(f"Fout: {_DB_URL_ENV} lijkt geen geldige connectiestring.")
-    return psycopg2.connect(db_url)
+    return project_connect(db_url)
 
 
 def haal_kandidaten(conn):

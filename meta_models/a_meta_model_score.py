@@ -7,6 +7,7 @@ Refactor: gebruikt nu common/ voor alle gedeelde bouwstenen.
 Leest het laatste model, scoort de laatste selectiedatum en schrijft
 naar meta_model_scores. Stuurt een Telegram-bericht met de top 10.
 """
+from common.project_db import connect as project_connect
 
 from common.sel_par_inputs import sel_par_query
 
@@ -181,7 +182,7 @@ def main():
         print("FOUT: SUPABASE_DB_URL ontbreekt.", file=sys.stderr)
         sys.exit(1)
 
-    conn = psycopg2.connect(SUPABASE_DB_URL)
+    conn = project_connect(SUPABASE_DB_URL)
     try:
         model_row = haal_laatste_model(conn)
         if model_row is None:

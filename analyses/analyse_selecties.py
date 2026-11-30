@@ -49,6 +49,7 @@ Wijziging (2026-09-21): twee extra guards toegevoegd n.a.v. de analyse van
    blijft ongewijzigd werken op de ruwe (niet-gededupliceerde) data, zodat
    het zijn diagnostische functie behoudt.
 """
+from common.project_db import connect as project_connect
 
 import argparse
 import os
@@ -79,7 +80,7 @@ def haal_selecties_op(sinds: str | None, strategie: str | None) -> pd.DataFrame:
         params.append(strategie)
     query += " ORDER BY datum ASC"
 
-    with psycopg2.connect(db_url) as conn:
+    with project_connect(db_url) as conn:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute(query, params)
             rows = cur.fetchall()

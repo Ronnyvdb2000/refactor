@@ -3,6 +3,7 @@
 Caller supplies the complete scored cohort BEFORE inspecting future outcomes.
 An identical run key is idempotent; a changed payload under that key is rejected.
 """
+from common.project_db import connect as project_connect
 import hashlib
 import json
 import math
@@ -145,7 +146,7 @@ def archive_candidate(frame, *, model, version, horizon, target, train, features
     from .temporal_contract import input_fingerprint, overlap_report
     from .feature_pipeline import load_feature_context
     importance=pd.DataFrame({'parameter':features,'importance':estimator.feature_importances_})
-    with psycopg2.connect(db,connect_timeout=20) as conn:
+    with project_connect(db,connect_timeout=20) as conn:
         frame=frame.copy()
         with conn.cursor() as cur:
             cur.execute('SELECT ticker,selectiedatum,koers_selectiedatum FROM public.sel_par '

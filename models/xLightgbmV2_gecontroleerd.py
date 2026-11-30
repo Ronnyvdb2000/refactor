@@ -6,6 +6,7 @@ Gebruikt dezelfde 11 features, horizonlabels en standaard excess-target als
 xLightgbmV2.py. Bewaart kandidaatbestanden in models/lightgbmV2_controle/ en testvoorspellingen
 in het Supabase-modelarchief. Geen notificaties of productiepromotie.
 """
+from common.project_db import connect as project_connect
 from common.model_definitions import (ML_FEATURES, RELATIVE_ML_FEATURES, ML_HORIZONS, TOP_SCORE_FRACTION, BASELINE_FEATURE)
 
 from common.temporal_contract import purge_before, purged_training, valid_labels, overlap_report, input_fingerprint
@@ -201,7 +202,7 @@ def main():
         db_url = os.environ.get('SUPABASE_DB_URL')
         if not db_url:
             parser.error('SUPABASE_DB_URL ontbreekt')
-        conn = psycopg2.connect(db_url)
+        conn = project_connect(db_url)
         try:
             df = pd.read_sql_query(sel_par_query(SQL), conn)
         finally:

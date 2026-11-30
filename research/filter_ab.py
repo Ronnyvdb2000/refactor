@@ -3,6 +3,7 @@
 No production universe writes, trades, retrospective fundamentals or fake returns.
 The existing strategies and parameter portfolios are not replaced by this census.
 """
+from common.project_db import connect as project_connect
 from common.costs import execution_defaults, execution_rates, FX_BPS_PER_SIDE
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -146,7 +147,7 @@ class Recorder:
     @classmethod
     def open(cls,*args,**kwargs):
         import psycopg2
-        conn=psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20)
+        conn=project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20)
         try:
             return cls(conn,*args,**kwargs)
         except Exception:
@@ -222,7 +223,7 @@ def notify():
     if not token or not chat:
         raise ValueError('Telegraminstellingen ontbreken')
     run_id=os.getenv('FILTER_AB_RUN_ID') or os.environ['GITHUB_RUN_ID'];key=f'filter_ab:v{STUDY_VERSION}:'+run_id
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
+    with project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute('SELECT venue,mode,status,result FROM public.research_filter_ab_cycles WHERE cycle_key LIKE %s ORDER BY venue',
                         (key+':%',))

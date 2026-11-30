@@ -41,6 +41,7 @@ Gebruik:
     python -m analyses.analyseer_forward_correlaties --csv rapport.csv
     python -m analyses.analyseer_forward_correlaties --telegram --email
 """
+from common.project_db import connect as project_connect
 
 import argparse
 import os
@@ -84,7 +85,7 @@ def _get_connection():
     db_url = os.environ.get("SUPABASE_DB_URL", "").strip().strip('"').strip("'")
     if not db_url:
         sys.exit("Fout: env var SUPABASE_DB_URL is niet gezet.")
-    return psycopg2.connect(db_url)
+    return project_connect(db_url)
 
 
 def haal_parameters(conn) -> pd.DataFrame:

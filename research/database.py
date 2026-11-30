@@ -1,4 +1,5 @@
 """Read-only adapter for an adjusted-close USD selection basket."""
+from common.project_db import connect as project_connect
 from datetime import date, timedelta
 import os
 
@@ -60,7 +61,7 @@ def load_basket(*, today=None, max_age_days=7):
     if not url:
         raise RuntimeError('SUPABASE_DB_URL ontbreekt')
     try:
-        conn = psycopg2.connect(url, connect_timeout=15)
+        conn = project_connect(url, connect_timeout=15)
         try:
             conn.set_session(readonly=True, autocommit=False)
             with conn.cursor(cursor_factory=RealDictCursor) as cur:

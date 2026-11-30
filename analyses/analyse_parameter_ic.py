@@ -23,6 +23,7 @@ Output:
   results/parameter_ic_matrix.json   (parameters x horizons)
   Console: top-10 per horizon
 """
+from common.project_db import connect as project_connect
 from common.horizons import SUPPORTED_HORIZONS
 
 from common.sel_par_inputs import sel_par_query
@@ -142,7 +143,7 @@ def main():
         sys.exit("SUPABASE_DB_URL ontbreekt")
 
     print("Data ophalen...")
-    with psycopg2.connect(db_url) as conn:
+    with project_connect(db_url) as conn:
         df = get_data(conn)
     print(f"{len(df):,} rijen | {df['datum'].nunique()} datums | "
           f"{df['ticker'].nunique()} tickers\n")

@@ -1,4 +1,5 @@
 """Beste Signaal: unieke strategiefamilies in een recent venster, met coherente XGBoost-snapshot."""
+from common.project_db import connect as project_connect
 
 import argparse
 import os
@@ -48,7 +49,7 @@ def haal_xgboost_scores_op(lookback_days):
     SELECT e.ticker,e.score,e.datum,e.model_versie,
            row_number() OVER(ORDER BY e.score DESC,e.ticker) AS beste_rang
     FROM eligible e JOIN snapshot s USING(datum,model_versie)"""
-    with psycopg2.connect(SUPABASE_DB_URL, connect_timeout=15) as conn:
+    with project_connect(SUPABASE_DB_URL, connect_timeout=15) as conn:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute(
                 query,

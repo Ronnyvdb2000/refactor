@@ -1,4 +1,5 @@
 """Manual CatBoost candidate evaluation; no production scoring; test archive in Supabase."""
+from common.project_db import connect as project_connect
 
 from common.temporal_contract import label_column, overlap_report, input_fingerprint
 from common.sel_par_inputs import sel_par_query
@@ -196,7 +197,7 @@ def run(df, horizons, target_mode, outdir=OUT):
 
 def load_database(db_url):
     import psycopg2
-    conn = psycopg2.connect(db_url, connect_timeout=20)
+    conn = project_connect(db_url, connect_timeout=20)
     try:
         conn.set_session(readonly=True)
         with conn.cursor() as cursor:

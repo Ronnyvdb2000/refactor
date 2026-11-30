@@ -9,6 +9,7 @@ CSV vereist: ticker, datum, 11 FEATURE_COLUMNS en fwd_ret_10d/30d/60d.
 --database leest dezelfde technische indicatoren en gededupliceerde forward
 returns als xLightgbmV2.py. Geen schrijfacties naar Supabase.
 """
+from common.project_db import connect as project_connect
 
 from common.horizons import calendar_embargo
 from common.temporal_contract import purged_training, label_column
@@ -105,7 +106,7 @@ def main():
         url = os.environ.get("SUPABASE_DB_URL")
         if not url:
             parser.error("SUPABASE_DB_URL ontbreekt")
-        with psycopg2.connect(url) as conn:
+        with project_connect(url) as conn:
             df = pd.read_sql_query(sel_par_query(SQL), conn)
     report = {"source_rows": len(df), "horizons": [diagnose(df, h, args.target) for h in HORIZONS]}
     output = json.dumps(report, ensure_ascii=False, indent=2)

@@ -1,4 +1,5 @@
 """Fixed-horizon follow-up of archived baskets, not a stop-order backtest."""
+from common.project_db import connect as project_connect
 import argparse
 from collections import Counter
 from datetime import datetime, timezone, timedelta
@@ -139,7 +140,7 @@ def main():
     args = parser.parse_args()
     import psycopg2
     from .journal import load
-    conn = psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=20)
+    conn = project_connect(os.environ['SUPABASE_DB_URL'], connect_timeout=20)
     try:
         rows = load(conn)
     finally:
