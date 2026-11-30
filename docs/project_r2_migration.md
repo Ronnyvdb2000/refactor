@@ -490,3 +490,20 @@ zie [het uitgebreide modelrapport](project_r2_extended_model_report_20261130.md)
 De paper-dispatcher gebruikt de gedeelde factory, met een gecontroleerde
 voorbereide workflowroute en expliciete productieblokkering; zie
 [het paper-routerapport](project_r2_paper_route_20261130.md). Productie is nog niet omgezet.
+
+
+### Verwijzingscontrole vóór bewaarbeleid (30 november 2026)
+
+Nieuwe checkpoints bevatten een `reference_inventory` uit dezelfde MVCC-snapshot
+als de rijvingerafdrukken en dump. De scan telt alle publieke rijen en registreert
+R2-projectpaden en expliciete checkpoint-hashes, ook in JSON-tekstvelden, zonder
+andere rijwaarden in het rapport op te nemen. Zowel het voorlopige als het
+geverifieerde manifest bevat deze inventaris; herstel bewaart de inventaris.
+
+Het opruimplan weigert kandidaten als een bereikbaar checkpoint deze controle
+mist, de telling afwijkt, of gevonden verwijzingen nog moeten worden opgelost.
+Dit is een conservatieve extra blokkering, geen voltooide garbage collector.
+De bestaande onvolledige referentieregistratie blijft eveneens blokkerend.
+Een volledige resolver voor gedeelde productie-/probeverwijzingen en een
+gecoördineerde verwijderproef moeten nog volgen. Er worden geen objecten gewist
+en de productiebackend blijft Supabase.

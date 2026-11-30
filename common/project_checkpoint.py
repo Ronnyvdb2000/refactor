@@ -136,13 +136,14 @@ def table_names(conn):
         return [row[0] for row in cur.fetchall()]
 
 
-def fingerprint(conn, table):
+def fingerprint(conn, table, *, references=None):
     """Compare full-precision JSON values independent of row order and JSON formatting."""
     leaves = []
     with conn.cursor(name='project_snapshot_rows') as cur:
         cur.itersize = 1000
         cur.execute(sql.SQL('SELECT row_to_json(t)::text FROM public.{} t').format(sql.Identifier(table)))
         for row in cur:
+            if references is not None:references.observe(row[0])
             leaves.append(hashlib.sha256(canonical_record(row[0])).digest())
     digest = hashlib.sha256()
     for leaf in sorted(leaves):
@@ -286,9 +287,11 @@ def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_b
             # exclusive writer lease with every application connection closed.
             # Only that path adds exact sequence-state verification.
             sequences = sequence_states(source) if include_internal else None
+            from common.project_provenance import ReferenceInventory
+            references = ReferenceInventory()
             tables = {}
             for table in table_names(source):
-                tables[table] = fingerprint(source, table)
+                tables[table] = fingerprint(source, table, references=references)
                 print(f'Captured source table: {table} ({tables[table]["rows"]} rows)', flush=True)
             with open(dump, 'wb') as stream:
                 internal = ['--schema=project_r2_internal','--exclude-table-data=project_r2_internal.*'] if include_internal else []
@@ -300,6 +303,7 @@ def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_b
         download(objects, reference, downloaded)
         staged_value = dict(version=1,phase='unverified',dump=reference,
                             tables=tables,schema=schema,production_backend=source_backend,
+                            reference_inventory=references.report(),
                             database_locale=locale,
                             source_run=os.getenv('GITHUB_RUN_ID','local'))
         if sequences is not None:staged_value['sequence_states'] = sequences
@@ -316,6 +320,7 @@ def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_b
                         tables=tables, schema=schema, source_sha=os.getenv('GITHUB_SHA', 'local'),
                         source_run=os.getenv('GITHUB_RUN_ID', 'local'),
                         production_backend=source_backend, source_modified=False)
+        manifest['reference_inventory'] = references.report()
         manifest['database_locale'] = locale
         if observed is not None:manifest['observed_queries'] = observed
         if sequences is not None:manifest['sequence_states'] = sequences

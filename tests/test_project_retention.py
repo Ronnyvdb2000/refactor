@@ -19,7 +19,9 @@ def setup():
         key = 'project/v1/dumps/'+digest+'.dump'
         client.put_object(Bucket='private-test',Key=key,Body=content)
         roots.append(checkpoints.write(dict(version=1,phase='shadow_verified',
-                     dump=dict(key=key,sha256=digest,bytes=len(content)))))
+                     dump=dict(key=key,sha256=digest,bytes=len(content)),
+                     reference_inventory=dict(version=1,scope='public_snapshot_rows',rows=0,
+                                              paths=[],checkpoints=[],requires_resolution=False))))
     journal = Journal(R2Store(client,'private-test','project/v1/transactions'))
     state = journal.initialize(roots[-1][MARKER]['sha256'])
     large = json.dumps({'universe':['T'+str(i) for i in range(14000)]})
@@ -81,3 +83,19 @@ def test_concurrent_head_change_clears_candidates():
     result = plan(journal,checkpoints,registry,moving_inventory(),now)
     assert result['status'] == 'blocked_head_changed'
     assert result['candidates'] == []
+
+
+def test_legacy_or_referenced_checkpoint_blocks_candidates():
+    client,checkpoints,journal,registry,now = setup()
+    root = checkpoints.read(registry['retained_checkpoints'][0])
+    for audit in (None, dict(version=1,scope='public_snapshot_rows',rows=0,
+                            paths=['project/v1/manifests/ab/example'],checkpoints=[],
+                            requires_resolution=True)):
+        changed = dict(root)
+        if audit is None:changed.pop('reference_inventory')
+        else:changed['reference_inventory'] = audit
+        replacement = checkpoints.write(changed)
+        changed_registry = {**registry,'retained_checkpoints':[replacement,registry['retained_checkpoints'][1]]}
+        result = plan(journal,checkpoints,changed_registry,inventory(client,now),now)
+        assert result['status'] == 'blocked_checkpoint_provenance'
+        assert result['candidates'] == []

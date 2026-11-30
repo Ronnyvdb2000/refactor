@@ -26,6 +26,7 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
         raise ValueError('Current and previous verified recovery points are required')
     reachable, dumps, root_hashes = set(),{},set()
     phases = {}
+    audit_blockers = set()
 
     def manifest(reference, *, root=False):
         spec = reference[MARKER]
@@ -39,6 +40,14 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
             raise ValueError('Unknown checkpoint manifest')
         if root and value['phase'] != 'shadow_verified':
             raise ValueError('Retention root must be verified')
+        audit = value.get('reference_inventory')
+        if (not isinstance(audit,dict) or audit.get('version') != 1
+                or audit.get('scope') != 'public_snapshot_rows'
+                or type(audit.get('rows')) is not int
+                or audit['rows'] != sum(table['rows'] for table in value.get('tables',{}).values())
+                or audit.get('paths') != [] or audit.get('checkpoints') != []
+                or audit.get('requires_resolution') is not False):
+            audit_blockers.add(spec['key'])
         phases[spec['key']] = value['phase']
         reachable.add(spec['key'])
         validate_reference(value['dump'])
@@ -48,6 +57,9 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
             manifest(value['recovered_from'])
 
     for reference in roots:manifest(reference,root=True)
+    if audit_blockers:
+        return dict(status='blocked_checkpoint_provenance',dry_run=True,candidates=[],
+                    unaudited_checkpoints=sorted(audit_blockers))
     visited = {}
     for head in [current[0],*registry.get('pinned_heads',[])]:
         Journal.validate(head)
