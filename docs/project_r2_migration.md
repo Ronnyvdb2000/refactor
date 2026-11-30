@@ -479,3 +479,8 @@ Dit is een begrensde proef, geen volledige productieacceptatie: numerieke
 meta-modeluitkomsten en kandidaat-CatBoost/LightGBM-uitkomsten worden nog niet
 bewezen, evenmin de dagelijkse keten of paper-engineovergang. De productie-
 backend en alle bestaande bronvrijgavecontroles blijven actief zoals voorheen.
+
+De echte query-/inferentieproef is geslaagd op een PostgreSQL 17-runner met
+passende ICU-versie 153.121. Zie [het vergelijkingsrapport](project_r2_equivalence_report_20261130.md)
+voor aantallen, gebruikte archieven en de nog onbewezen onderdelen. Het
+proefverzoek is opnieuw gepauzeerd; productie gebruikt nog Supabase.
