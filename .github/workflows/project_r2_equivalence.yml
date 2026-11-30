@@ -14,18 +14,6 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: runner-only
-          POSTGRES_DB: project_r2_verify
-          POSTGRES_INITDB_ARGS: '--locale-provider=icu --icu-locale=en-US'
-        ports: ['5432:5432']
-        options: --health-cmd "pg_isready -U postgres -d project_r2_verify" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      LOCAL_PROJECT_VERIFY_DB_URL: postgresql://postgres:runner-only@127.0.0.1:5432/project_r2_verify
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,8 +27,8 @@ jobs:
           if mode not in ('paused','verify'): raise ValueError('Unknown equivalence probe mode')
           with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('enabled='+str(mode=='verify').lower()+'\n')
           PY
-      - if: steps.request.outputs.enabled == 'true'
-        run: echo "PROJECT_PG_CONTAINER=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/project-postgres
+        if: steps.request.outputs.enabled == 'true'
       - uses: actions/setup-python@v5
         if: steps.request.outputs.enabled == 'true'
         with:
@@ -66,3 +54,9 @@ jobs:
           path: results/project_r2_equivalence.json
           if-no-files-found: warn
           retention-days: 30
+      - name: Stop the disposable PostgreSQL server
+        if: always() && steps.request.outputs.enabled == 'true'
+        run: |
+          if [ -f "$RUNNER_TEMP/project-r2-postgres/postmaster.pid" ]; then
+            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$RUNNER_TEMP/project-r2-postgres" -m immediate -w stop
+          fi
