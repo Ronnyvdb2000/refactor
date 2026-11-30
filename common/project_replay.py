@@ -1,13 +1,14 @@
 """Guarded row replay on isolated migration databases, never production.
 
-This first replay implementation rejects foreign keys and business triggers.
-They require explicit integration before a project storage cutover.
+Replay suppresses ordinary triggers because their recorded side effects are
+already in the journal, then independently validates all foreign keys.
 """
 from psycopg2 import sql
 from psycopg2.extensions import parse_dsn
+from uuid import uuid4
 
 
-def replay(conn, changes):
+def _rows(conn, changes):
     params = parse_dsn(conn.dsn)
     if (params.get('host') not in ('localhost', '127.0.0.1', '::1')
             or params.get('dbname') != 'project_r2_verify'
@@ -31,14 +32,10 @@ def replay(conn, changes):
             if relation is None or relation[1] != 'r':
                 raise ValueError('Replay target must be an ordinary existing table')
             oid = relation[0]
-            cur.execute("SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE (conrelid=%s OR confrelid=%s) AND contype='f') "
-                        "OR EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid=%s AND NOT tgisinternal "
-                        "AND tgname NOT IN ('project_r2_capture','project_r2_no_truncate'))", (oid,oid,oid))
-            if cur.fetchone()[0]:
-                raise ValueError('Foreign keys and business triggers require verified replay support')
-            cur.execute("SELECT attname FROM pg_attribute WHERE attrelid=%s AND attnum>0 "
+            cur.execute("SELECT attname,attidentity FROM pg_attribute WHERE attrelid=%s AND attnum>0 "
                         "AND NOT attisdropped AND attgenerated='' ORDER BY attnum", (oid,))
-            columns = [r[0] for r in cur.fetchall()]
+            attributes = cur.fetchall()
+            columns = [r[0] for r in attributes]
             names = sql.SQL(',').join(map(sql.Identifier, columns))
             selected = sql.SQL(',').join(sql.SQL('r.{}').format(sql.Identifier(c)) for c in columns)
             if old is not None:
@@ -52,6 +49,14 @@ def replay(conn, changes):
                                     'SELECT {} FROM json_populate_record(NULL::{},%s::json) r RETURNING row_to_json({}.*)::text').format(
                                         target,names,selected,target,sql.Identifier(table)), (new,))
             elif operation == 'UPDATE':
+                mutable = [name for name, identity in attributes if identity != 'a']
+                if not mutable:
+                    cur.execute('SELECT %s::jsonb=%s::jsonb', (old,new))
+                    if not cur.fetchone()[0]:
+                        raise ValueError('Cannot change an always-generated identity')
+                    continue
+                names = sql.SQL(',').join(map(sql.Identifier, mutable))
+                selected = sql.SQL(',').join(sql.SQL('r.{}').format(sql.Identifier(c)) for c in mutable)
                 cur.execute(sql.SQL('UPDATE {} t SET ({})=(SELECT {} FROM json_populate_record(NULL::{},%s::json) r) '
                                     'WHERE ctid=%s RETURNING row_to_json(t)::text').format(target,names,selected,target), (new,location))
             else:
@@ -61,3 +66,56 @@ def replay(conn, changes):
             cur.execute('SELECT %s::jsonb=%s::jsonb', (actual,new))
             if not cur.fetchone()[0]:
                 raise ValueError('Replay generated row differs from journal')
+
+
+def replay(conn, changes):
+    """Apply one committed transaction; any error rolls row changes back.
+
+    Sequence restoration is separate: PostgreSQL setval is nontransactional.
+    Callers must discard the working database after any sequence restore error.
+    """
+    # Validate the endpoint before even creating a savepoint.
+    params = parse_dsn(conn.dsn)
+    if (params.get('host') not in ('localhost', '127.0.0.1', '::1')
+            or params.get('dbname') != 'project_r2_verify'
+            or params.get('hostaddr') not in (None, '127.0.0.1', '::1')):
+        raise ValueError('Replay requires isolated localhost/project_r2_verify')
+    if conn.autocommit:
+        raise ValueError('Replay requires an explicit transaction')
+    point = sql.Identifier('r2_replay_' + uuid4().hex)
+    with conn.cursor() as cur:
+        cur.execute(sql.SQL('SAVEPOINT {}').format(point))
+        try:
+            cur.execute("SELECT current_setting('session_replication_role')")
+            previous_role = cur.fetchone()[0]
+            cur.execute("SELECT EXISTS(SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
+                        "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' "
+                        "AND t.tgenabled IN ('A','R'))")
+            if cur.fetchone()[0]:
+                raise ValueError('Always/replica triggers require explicit replay support')
+            cur.execute("SET LOCAL session_replication_role = replica")
+            cur.execute('SET CONSTRAINTS ALL DEFERRED')
+            _rows(conn, changes)
+            cur.execute("SELECT set_config('session_replication_role',%s,true)", (previous_role,))
+            # Validate the actual rows even though normal FK triggers were
+            # suppressed. A fresh NOT VALID copy forces a complete native scan,
+            # including composite keys, MATCH FULL and custom equality operators.
+            cur.execute("SELECT n.nspname,c.relname,pg_get_constraintdef(k.oid) "
+                        "FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid "
+                        "JOIN pg_namespace n ON n.oid=c.relnamespace "
+                        "WHERE n.nspname='public' AND k.contype='f'")
+            constraints = cur.fetchall()
+            for schema, table, definition in constraints:
+                name = sql.Identifier('r2_validate_' + uuid4().hex)
+                target = sql.Identifier(schema, table)
+                definition = definition.removesuffix(' NOT VALID')
+                cur.execute(sql.SQL('ALTER TABLE {} ADD CONSTRAINT {} {} NOT VALID').format(
+                    target,name,sql.SQL(definition)))
+                cur.execute(sql.SQL('ALTER TABLE {} VALIDATE CONSTRAINT {}').format(target,name))
+                cur.execute(sql.SQL('ALTER TABLE {} DROP CONSTRAINT {}').format(target,name))
+            cur.execute('SET CONSTRAINTS ALL IMMEDIATE')
+        except BaseException:
+            cur.execute(sql.SQL('ROLLBACK TO SAVEPOINT {}').format(point))
+            cur.execute(sql.SQL('RELEASE SAVEPOINT {}').format(point))
+            raise
+        cur.execute(sql.SQL('RELEASE SAVEPOINT {}').format(point))

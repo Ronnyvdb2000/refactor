@@ -21,7 +21,8 @@ def db():
         pytest.skip('isolated native PostgreSQL required')
     conn = psycopg2.connect(dsn)
     with conn.cursor() as cur:
-        cur.execute('DROP TABLE IF EXISTS public.capture_probe')
+        cur.execute('DROP TABLE IF EXISTS public.capture_probe, public.capture_audit, public.capture_child, public.capture_parent CASCADE')
+        cur.execute('DROP FUNCTION IF EXISTS public.capture_audit_write()')
         cur.execute('DROP SCHEMA IF EXISTS project_r2_internal CASCADE')
         cur.execute('CREATE TABLE public.capture_probe(id integer PRIMARY KEY, amount numeric, note text)')
     install(conn)
@@ -29,7 +30,8 @@ def db():
     yield conn
     conn.rollback()
     with conn.cursor() as cur:
-        cur.execute('DROP TABLE public.capture_probe')
+        cur.execute('DROP TABLE IF EXISTS public.capture_probe, public.capture_audit, public.capture_child, public.capture_parent CASCADE')
+        cur.execute('DROP FUNCTION IF EXISTS public.capture_audit_write()')
         cur.execute('DROP SCHEMA project_r2_internal CASCADE')
     conn.commit()
     conn.close()
@@ -106,14 +108,78 @@ def test_native_r2_roundtrip_replays_exact_rows_and_rejects_wrong_base(db):
     assert pending(db) == []
 
 
-def test_native_replay_rejects_business_triggers_before_writing(db):
+def test_native_replay_business_side_effects_are_applied_once(db):
     from common.project_replay import replay
     with db.cursor() as cur:
-        cur.execute('CREATE TRIGGER another_capture AFTER INSERT ON capture_probe '
-                    'FOR EACH ROW EXECUTE FUNCTION project_r2_internal.capture_row()')
-    with pytest.raises(ValueError, match='business triggers'):
-        replay(db, [dict(schema='public',table='capture_probe',operation='INSERT',old=None,
-                         new='{"id":1,"amount":3,"note":"a"}')])
+        cur.execute('CREATE TABLE capture_audit(id integer PRIMARY KEY, message text)')
+        cur.execute("CREATE FUNCTION capture_audit_write() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                    "BEGIN INSERT INTO capture_audit VALUES(NEW.id,'created'); RETURN NEW; END $$")
+        cur.execute('CREATE TRIGGER business_audit AFTER INSERT ON capture_probe '
+                    'FOR EACH ROW EXECUTE FUNCTION capture_audit_write()')
+    install(db)
+    db.commit()
     with db.cursor() as cur:
-        cur.execute('SELECT count(*) FROM capture_probe')
+        cur.execute("INSERT INTO capture_probe VALUES(1,3,'first')")
+    changes = pending(db)
+    assert {c['table'] for c in changes} == {'capture_audit','capture_probe'}
+    db.rollback()
+    replay(db, changes)
+    assert pending(db) == []  # Restored rows must not be captured again.
+    with db.cursor() as cur:
+        cur.execute('SELECT * FROM capture_audit')
+        assert cur.fetchall() == [(1,'created')]
+        cur.execute("SELECT current_setting('session_replication_role')")
+        assert cur.fetchone()[0] == 'origin'
+
+
+def test_native_replay_validates_foreign_keys_and_rolls_back_failure(db):
+    from common.project_replay import replay
+    with db.cursor() as cur:
+        cur.execute('CREATE TABLE capture_parent(a integer,b integer,PRIMARY KEY(a,b))')
+        cur.execute('CREATE TABLE capture_child(id integer PRIMARY KEY,a integer,b integer, '
+                    'FOREIGN KEY(a,b) REFERENCES capture_parent(a,b) MATCH FULL)')
+    install(db)
+    db.commit()
+    changes = [dict(schema='public',table='capture_child',operation='INSERT',old=None,
+                    new='{"id":1,"a":2,"b":3}'),
+               dict(schema='public',table='capture_parent',operation='INSERT',old=None,
+                    new='{"a":2,"b":3}')]
+    # Child precedes parent, as can happen with captured trigger effects.
+    replay(db, changes)
+    db.rollback()
+    with pytest.raises(psycopg2.Error):
+        replay(db, changes[:1])
+    with db.cursor() as cur:
+        cur.execute('SELECT count(*) FROM capture_child')
         assert cur.fetchone()[0] == 0
+        cur.execute("SELECT current_setting('session_replication_role')")
+        assert cur.fetchone()[0] == 'origin'
+    with pytest.raises(psycopg2.Error):
+        replay(db, [dict(schema='public',table='capture_child',operation='INSERT',old=None,
+                         new='{"id":1,"a":2,"b":null}')])
+
+
+def test_native_identity_generated_columns_and_sequence_restore(db):
+    from common.project_replay import replay
+    from common.project_sequences import snapshot,restore
+    with db.cursor() as cur:
+        cur.execute('CREATE TABLE capture_parent(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, '
+                    'v integer, doubled integer GENERATED ALWAYS AS (v*2) STORED)')
+    install(db)
+    db.commit()
+    with db.cursor() as cur:
+        cur.execute('INSERT INTO capture_parent(v) VALUES(3) RETURNING id')
+        ident = cur.fetchone()[0]
+        cur.execute('UPDATE capture_parent SET v=4 WHERE id=%s', (ident,))
+    changes = pending(db)
+    states = snapshot(db)
+    db.rollback()
+    replay(db, changes)
+    with db.cursor() as cur:
+        cur.execute("SELECT setval('capture_parent_id_seq',100,true)")
+    restore(db, states)
+    with db.cursor() as cur:
+        cur.execute('SELECT * FROM capture_parent')
+        assert cur.fetchall() == [(ident,4,8)]
+        cur.execute('INSERT INTO capture_parent(v) VALUES(5) RETURNING id')
+        assert cur.fetchone()[0] == ident+1

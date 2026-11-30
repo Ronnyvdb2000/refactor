@@ -184,3 +184,19 @@ is in-memory; dit is geen nieuwe live R2-herstelproef.
 Deze eerste replay weigert foreign keys en andere business-triggers. Integratie
 met bestaande projectconstraints, sequenties, schemawijzigingen, commitbevestiging
 en capture-vrij herstel blijft nodig. Er is nog geen productiekoppeling.
+
+### Herstel van relaties, triggers en sequenties (vervolg PR36)
+
+Replay onderdrukt gewone triggers omdat hun vastgelegde neveneffecten al in het
+logboek zitten. Capture wordt evenmin opnieuw uitgevoerd. ALWAYS/REPLICA-triggers
+blijven geblokkeerd. Daarna valideert PostgreSQL alle public-foreign keys opnieuw
+via een tijdelijke constraintkopie, inclusief samengestelde sleutels en MATCH FULL.
+Een savepoint verwijdert alle herstelde rijen en herstelt de replicatierol bij fouten.
+Identity-kolommen en berekende kolommen behouden hun PostgreSQL-regels.
+
+`common/project_sequences.py` bewaart de exacte last_value/is_called-stand en
+controleert de volledige sequentie-inventaris vóór herstel. Omdat setval niet
+terugrolbaar is, moet een werkdatabase na iedere fout bij sequentieherstel worden
+weggegooid. Een gedeeld schrijversslot en commitpublicatie moeten dit nog afdwingen.
+De eerdere beperking voor gewone foreign keys en gewone triggers hierboven is
+hiermee vervangen; native CI controleert de uitgebreide ondersteuning.
