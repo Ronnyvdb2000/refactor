@@ -1,5 +1,6 @@
 {
   "backend": "supabase",
   "namespace": "project/v1",
-  "checkpoint_reference": null
+  "checkpoint_reference": null,
+  "compact_after_transactions": 5000
 }

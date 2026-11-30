@@ -24,14 +24,19 @@ class Journal:
 
     @staticmethod
     def validate(state):
-        if (set(state) not in ({'version', 'checkpoint', 'sequence', 'transaction'},
-                                {'version', 'checkpoint', 'sequence', 'transaction','writer'})
-                or state['version'] != 1 or type(state['sequence']) is not int
+        required = {'version','checkpoint','sequence','transaction'}
+        if (not required <= set(state) or set(state)-required-{'writer','checkpoint_reference'}                or state['version'] != 1 or type(state['sequence']) is not int
                 or state['sequence'] < 0
                 or not isinstance(state['checkpoint'], str)
                 or not re.fullmatch('[0-9a-f]{64}', state['checkpoint'])
                 or (state['sequence'] == 0) != (state['transaction'] is None)):
             raise ValueError('Invalid project journal head')
+        if 'checkpoint_reference' in state:
+            from common.backtest_storage import MARKER
+            spec = state['checkpoint_reference'][MARKER]
+            if (spec['sha256'] != state['checkpoint']
+                    or spec['key'] != 'project/v1/manifests/'+spec['sha256'][:2]+'/'+spec['sha256']+'.json.gz'):
+                raise ValueError('Checkpoint reference differs from project head')
         if 'writer' in state and str(UUID(state['writer'])) != state['writer']:
             raise ValueError('Invalid project writer identity')
 
@@ -69,9 +74,10 @@ class Journal:
             raise RuntimeError('Project journal publication is not confirmed')
         return actual, actual_etag
 
-    def initialize(self, checkpoint):
-        return self._publish(dict(version=1, checkpoint=checkpoint,
-                                  sequence=0, transaction=None), None)
+    def initialize(self, checkpoint, checkpoint_reference=None):
+        value = dict(version=1,checkpoint=checkpoint,sequence=0,transaction=None)
+        if checkpoint_reference is not None:value['checkpoint_reference'] = checkpoint_reference
+        return self._publish(value,None)
 
     def fence(self, expected, etag, owner):
         self.validate(expected)
@@ -91,8 +97,7 @@ class Journal:
                       sequence=expected['sequence'] + 1,
                       previous=expected['transaction'], payload=self.rows.pack(payload))
         reference = self.objects.write(record)
-        candidate = dict(version=1, checkpoint=expected['checkpoint'],
-                         sequence=record['sequence'], transaction=reference)
+        candidate = {**expected,'sequence':record['sequence'],'transaction':reference}
         if 'writer' in expected:
             candidate['writer'] = expected['writer']
         return self._publish(candidate, etag)

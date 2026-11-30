@@ -363,3 +363,27 @@ opgeruimd. Native tests herstellen ook een grote Unicode-rij uit de gedeelde obj
 De algemene runnerproef is eveneens geslaagd; zie
 [het bootstraprapport](project_r2_bootstrap_report_20261130.md). De proef is daarna
 weer gepauzeerd; de echte dagelijkse workflows zijn niet omgezet.
+
+### Retentie en gecontroleerde compaction in voorbereiding
+
+`common/project_retention.py` is uitsluitend een leesbare dry-run-planner. Hij
+volgt behouden checkpoints, gepinde heads, transacties en gedeelde grote waarden;
+vereist een volledig verwijzingsregister, een geverifieerde actuele head, een
+vorig herstelpunt en een wachttijd. Ontbrekende objecten, onbekende coderingen of
+een gewijzigde head blokkeren kandidaten. De module verwijdert niets en laat
+probe-namespaces ongemoeid. Model-/proefpins moeten nog compleet worden gemaakt.
+
+`common/project_compaction.py` maakt onder de writer-lease een nieuwe readonly
+dump van de lokale runtime, herstelt die in een tweede lege verificatiedatabase
+en controleert alle openbare rijen en schemaobjecten. Interne schemas worden
+meegenomen voor de capturefuncties; interne werkrijen worden niet opgeslagen.
+Pas na succesvolle controle krijgt de head een nieuwe checkpointreferentie en
+een lege transactieketen. Registry-publicatie komt vóór de head-CAS, zodat een
+conflict de opruimplanner blokkeert. Alle oude herstelpunten blijven bewaard.
+
+De head kan nu de volledige geverifieerde checkpointreferentie dragen. Daardoor
+kan de gezamenlijke runner nieuwe herstelpunten volgen zonder iedere keer een
+repo-configuratie te wijzigen. De productieconfig blijft Supabase; de voorbereide
+R2-policy maakt na 5000 transacties een nieuw gecontroleerd herstelpunt. Het
+verwijzingsregister blijft bewust onvolledig en opruiming geblokkeerd totdat
+model-/paperverwijzingen zijn geïntegreerd. Dit is geen actieve verwijderingspolicy.

@@ -123,7 +123,7 @@ def run_pg(command, dsn, *, readonly, stdout=None, stdin=None):
 def validate_local(dsn):
     params = parse_dsn(dsn)
     if (params.get('host') not in ('localhost', '127.0.0.1', '::1')
-            or params.get('dbname') != 'project_r2_verify'
+            or params.get('dbname') not in ('project_r2_verify','project_r2_compact_verify')
             or params.get('hostaddr') not in (None, '127.0.0.1', '::1')):
         raise ValueError('Restore requires isolated localhost database project_r2_verify')
 
@@ -225,7 +225,7 @@ def verify_restore(path, dsn, expected, schema):
         local.close()
     with open(path, 'rb') as stream:
         run_pg(['pg_restore', '--exit-on-error', '--no-owner', '--no-acl',
-                '--dbname=project_r2_verify'], dsn, readonly=False, stdin=stream)
+                '--dbname='+parse_dsn(dsn)['dbname']], dsn, readonly=False, stdin=stream)
     with snapshot_connection(dsn) as conn:
         actual_schema = schema_signature(conn)
         schema = normalize_catalogue(schema)
@@ -248,9 +248,11 @@ def verify_restore(path, dsn, expected, schema):
     return actual
 
 
-def export_and_verify(source_dsn, local_dsn):
+def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_backend='supabase', objects=None):
+    if source_backend not in ('supabase','r2'):
+        raise ValueError('Unknown checkpoint source backend')
     validate_local(local_dsn)
-    objects = object_store()
+    objects = objects or object_store()
     with tempfile.TemporaryDirectory() as temp:
         dump = Path(temp) / 'project.dump'
         with snapshot_connection(source_dsn) as source:
@@ -263,7 +265,8 @@ def export_and_verify(source_dsn, local_dsn):
                 tables[table] = fingerprint(source, table)
                 print(f'Captured source table: {table} ({tables[table]["rows"]} rows)', flush=True)
             with open(dump, 'wb') as stream:
-                run_pg(['pg_dump', '--format=custom', '--compress=6', '--schema=public',
+                internal = ['--schema=project_r2_internal','--exclude-table-data=project_r2_internal.*'] if include_internal else []
+                run_pg(['pg_dump', '--format=custom', '--compress=6', '--schema=public', *internal,
                         '--no-owner', '--no-acl', '--lock-wait-timeout=5s',
                         '--snapshot=' + snapshot], source_dsn, readonly=True, stdout=stream)
         reference = upload(objects, dump)
@@ -278,11 +281,11 @@ def export_and_verify(source_dsn, local_dsn):
         manifest = dict(version=1, phase='shadow_verified', dump=reference,
                         tables=tables, schema=schema, source_sha=os.getenv('GITHUB_SHA', 'local'),
                         source_run=os.getenv('GITHUB_RUN_ID', 'local'),
-                        production_backend='supabase', source_modified=False)
+                        production_backend=source_backend, source_modified=False)
         manifest_ref = objects.write(manifest)
         return dict(status='project_snapshot_restore_verified', manifest=manifest_ref,
                     dump_bytes=reference['bytes'], tables=tables,
-                    production_backend='supabase', source_modified=False)
+                    production_backend=source_backend, source_modified=False)
 
 
 def recover_and_verify(staged_reference, local_dsn):

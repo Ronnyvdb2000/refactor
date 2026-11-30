@@ -46,15 +46,24 @@ def main():
     config = json.loads(Path(args.config).read_text())
     if config.get('backend') != 'r2' or os.getenv('PROJECT_DB_BACKEND') != 'r2':
         raise RuntimeError('Runner requires explicit R2 configuration; no backend fallback')
+    threshold = config.get('compact_after_transactions',0)
+    if type(threshold) is not int or (threshold != 0 and not 1000 <= threshold <= 100000):
+        raise ValueError('Compaction threshold must be zero or 1000..100000 transactions')
     arguments = json.loads(args.argv_json)
     namespace = config['namespace']
     base = store()
     journal = Journal(R2Store(base.client,base.bucket,namespace+'/transactions'),namespace)
     checkpoints = R2Store(base.client,base.bucket,'project/v1/manifests')
-    reference = config['checkpoint_reference']
+    reference = config.get('checkpoint_reference') or journal.read()[0].get('checkpoint_reference')
+    if reference is None:
+        raise ValueError('Project head has no verified checkpoint reference')
     reference[MARKER].setdefault('bucket',base.bucket)
     with prepared(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,reference,checkpoints) as runtime:
         execute(args.module,arguments,runtime.dsn)
+        if threshold and journal.read()[0]['sequence'] >= threshold:
+            from common.project_compaction import compact
+            runtime.close()
+            compact(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,runtime.lease,reference,checkpoints)
 
 
 if __name__ == '__main__':
