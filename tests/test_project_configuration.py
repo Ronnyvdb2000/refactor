@@ -10,6 +10,8 @@ from common.project_configuration import backend
 def test_backend_and_activation_are_explicit_and_probes_remain_isolated():
     assert backend(dict(backend='supabase'))=='supabase'
     assert backend(dict(backend='r2',namespace='project/v1/probes/123'))=='r2'
+    with pytest.raises(RuntimeError,match='production project namespace'):
+        backend(dict(backend='r2',namespace='project/v1/probes/123'),production=True)
     with pytest.raises(RuntimeError,match='activation is blocked'):
         backend(dict(backend='r2',namespace='project/v1'))
     assert backend(dict(backend='r2',namespace='project/v1',production_activation='approved'))=='r2'
