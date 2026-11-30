@@ -183,3 +183,56 @@ def test_native_identity_generated_columns_and_sequence_restore(db):
         assert cur.fetchall() == [(ident,4,8)]
         cur.execute('INSERT INTO capture_parent(v) VALUES(5) RETURNING id')
         assert cur.fetchone()[0] == ident+1
+
+
+def test_native_commit_and_context_exit_are_acknowledged_in_r2(db):
+    from common.backtest_storage import R2Store
+    from common.project_journal import Journal
+    from common.project_commit import RecoveryTestConnection
+    from test_project_journal import MemoryS3
+    journal = Journal(R2Store(MemoryS3(), 'private-test', 'project/v1/transactions'))
+    state, etag = journal.initialize('a'*64)
+    conn = psycopg2.connect(db.dsn, connection_factory=RecoveryTestConnection)
+    try:
+        conn.attach(journal,state,etag)
+        with conn:
+            with conn.cursor() as cur:
+                assert cur.connection is conn
+                cur.execute("INSERT INTO capture_probe VALUES(1,3,'durable')")
+        assert journal.read()[0]['sequence'] == 1
+        payload = journal.transaction(journal.read()[0])['payload']
+        assert len(payload['changes']) == 1
+        with conn.cursor() as cur:
+            cur.execute("UPDATE capture_probe SET note='rolled back'")
+        conn.rollback()
+        assert journal.read()[0]['sequence'] == 1
+        conn.commit()  # Empty/read-only transaction publishes nothing.
+        assert journal.read()[0]['sequence'] == 1
+        with pytest.raises(ValueError, match='Autocommit'):
+            conn.autocommit = True
+    finally:
+        conn.close()
+
+
+def test_native_failed_r2_commit_poisoning_cannot_be_caught_as_normal_error(db):
+    from common.backtest_storage import R2Store
+    from common.project_journal import Journal
+    from common.project_commit import RecoveryTestConnection,DurabilityFailure
+    from test_project_journal import MemoryS3
+    journal = Journal(R2Store(MemoryS3(), 'private-test', 'project/v1/transactions'))
+    state, etag = journal.initialize('a'*64)
+    conn = psycopg2.connect(db.dsn, connection_factory=RecoveryTestConnection)
+    try:
+        conn.attach(journal,state,etag)
+        journal.objects.client.fail_head = True
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO capture_probe VALUES(1,3,'not acknowledged')")
+        with pytest.raises(DurabilityFailure):
+            conn.commit()
+        assert journal.read() == (state,etag)
+        for action in (conn.commit,conn.rollback,conn.cursor):
+            with pytest.raises(DurabilityFailure):
+                action()
+        assert not issubclass(DurabilityFailure,Exception)
+    finally:
+        conn.close()

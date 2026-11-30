@@ -200,3 +200,20 @@ terugrolbaar is, moet een werkdatabase na iedere fout bij sequentieherstel worde
 weggegooid. Een gedeeld schrijversslot en commitpublicatie moeten dit nog afdwingen.
 De eerdere beperking voor gewone foreign keys en gewone triggers hierboven is
 hiermee vervangen; native CI controleert de uitgebreide ondersteuning.
+
+### Native commitbevestiging in test (PR36)
+
+`common/project_commit.py` biedt uitsluitend een native connection-subclass voor
+de geïsoleerde verificatiedatabase. Zowel expliciete commit als contextmanager-
+commit publiceren eerst wijzigingen en sequentiestanden via het R2-logboek voordat
+de aanroeper succes krijgt. Rollback publiceert niets. Lege transacties wijzigen
+de head niet. Bij onzekere/mislukte publicatie wordt de verbinding onbruikbaar en
+volgt een fatale DurabilityFailure, die gewone Exception-handlers niet inslikken.
+Autocommit en tweefasen-commit worden geweigerd.
+
+Dit prototype is niet aangesloten op de factory. Rechtstreekse SQL-transactie-
+commando’s, reeds geopende cursors, schemawijzigingen en alternatieve verbindingen
+moeten nog volledig begrensd worden. Ook de runnerbrede foutstatus, een globaal
+schrijversslot, herstel bij opstart en de daadwerkelijke workflowovergang zijn
+vereist vóór inschakeling. Een native commit vóór R2-publicatie is alleen veilig
+als de werkdatabase wegwerpbaar is en elke opslagfout de runner beëindigt.
