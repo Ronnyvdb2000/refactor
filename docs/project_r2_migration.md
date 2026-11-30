@@ -156,3 +156,17 @@ schemawijzigingen, crashherstel en een globaal schrijversslot moeten nog aan
 deze keten gekoppeld en met native PostgreSQL getest worden. Tot die tijd blijft
 `PROJECT_DB_BACKEND=r2` geblokkeerd. Onbereikbare transactieobjecten na een
 conflict mogen later alleen via gecontroleerde retentie worden opgeruimd.
+
+### Native wijzigingsregistratie in voorbereiding (PR36)
+
+`common/project_changes.py` installeert uitsluitend op localhost in de
+wegwerpdatabase `project_r2_verify` triggers voor bestaande gewone public-tabellen.
+INSERT, UPDATE en DELETE schrijven oude en nieuwe rij als exacte PostgreSQL-JSON-
+tekst in dezelfde transactie. Rollback verwijdert dus ook de registratie.
+TRUNCATE wordt zichtbaar geweigerd; partitie- en foreign tables worden geweigerd.
+Herinstallatie wist geen openstaande wijzigingen. Productie-endpoints worden
+vóór SQL geweigerd. Native CI controleert transacties en numerieke precisie.
+
+Deze registratie is nog niet gekoppeld aan R2-publicatie of SQL-replay. DDL,
+nieuwe tabellen, sequentiestanden en beperking van alternatieve schrijfroutes
+blijven expliciete blokkerende integratiepunten.
