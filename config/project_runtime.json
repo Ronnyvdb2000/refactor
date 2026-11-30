@@ -1,0 +1,5 @@
+{
+  "backend": "supabase",
+  "namespace": "project/v1",
+  "checkpoint_reference": null
+}

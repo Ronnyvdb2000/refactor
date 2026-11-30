@@ -1,0 +1,11 @@
+{
+  "mode": "paused",
+  "checkpoint_reference": {
+    "_backtest_object": {
+      "version": 1,
+      "key": "project/v1/manifests/e9/e9ebfbb770e445b569f3355d9bd40eb92bda57d876f11a3c64a9a4bf0989c79e.json.gz",
+      "sha256": "e9ebfbb770e445b569f3355d9bd40eb92bda57d876f11a3c64a9a4bf0989c79e",
+      "raw_bytes": 299054
+    }
+  }
+}

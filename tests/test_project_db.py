@@ -54,15 +54,3 @@ def test_bound_runtime_cannot_silently_select_supabase(monkeypatch):
         with pytest.raises(RuntimeError,match='already bound'):
             with project_db.runtime_session(object()): pass
 
-
-def test_runtime_rejects_admin_role_and_connection_override_before_network(monkeypatch):
-    from common.project_runtime import Runtime
-    from types import SimpleNamespace
-    with pytest.raises(ValueError,match='restricted'):
-        Runtime('postgresql://postgres:p@localhost/project_r2_verify',None,None)
-    runtime = Runtime('postgresql://project_r2_app:p@localhost/project_r2_verify',None,
-                      SimpleNamespace(require=lambda:pytest.fail('network must not be touched')))
-    for kwargs in ({'host':'production'}, {'user':'postgres'}, {'async_':True},
-                   {'options':'-c standard_conforming_strings=off'}):
-        with pytest.raises(ValueError,match='overrides'):
-            runtime.connect(**kwargs)

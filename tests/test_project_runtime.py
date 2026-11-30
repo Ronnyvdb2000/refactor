@@ -54,3 +54,15 @@ def test_native_full_runtime_bootstrap_and_restart(native,monkeypatch):
     assert journal.read()[0]['sequence'] == 1
     with checkpoint.snapshot_connection(source_dsn) as source:
         assert checkpoint.fingerprint(source,'parent') == report['tables']['parent']
+
+def test_runtime_rejects_admin_role_and_connection_override_before_network(monkeypatch):
+    from common.project_runtime import Runtime
+    from types import SimpleNamespace
+    with pytest.raises(ValueError,match='restricted'):
+        Runtime('postgresql://postgres:p@localhost/project_r2_verify',None,None)
+    runtime = Runtime('postgresql://project_r2_app:p@localhost/project_r2_verify',None,
+                      SimpleNamespace(require=lambda:pytest.fail('network must not be touched')))
+    for kwargs in ({'host':'production'}, {'user':'postgres'}, {'async_':True},
+                   {'options':'-c standard_conforming_strings=off'}):
+        with pytest.raises(ValueError,match='overrides'):
+            runtime.connect(**kwargs)

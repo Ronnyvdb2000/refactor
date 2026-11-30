@@ -1,0 +1,96 @@
+name: Project R2 - algemene runner en voortgangsherstel
+on:
+  push:
+    branches: ['codex/project-db-factory']
+    paths: ['config/project_r2_bootstrap_probe_request.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: project-r2-bootstrap-probe
+  queue: max
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: runner-only
+          POSTGRES_DB: project_r2_verify
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres -d project_r2_verify" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      LOCAL_PROJECT_VERIFY_DB_URL: postgresql://postgres:runner-only@127.0.0.1:5432/project_r2_verify
+      PROJECT_DB_BACKEND: r2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: request
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          mode=json.loads(Path('config/project_r2_bootstrap_probe_request.json').read_text())['mode']
+          if mode not in ('paused','verify'): raise ValueError('Unknown bootstrap probe mode')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('enabled='+str(mode=='verify').lower()+'\n')
+          PY
+      - if: steps.request.outputs.enabled == 'true'
+        run: echo "PROJECT_PG_CONTAINER=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        if: steps.request.outputs.enabled == 'true'
+        with:
+          python-version: '3.11'
+      - if: steps.request.outputs.enabled == 'true'
+        run: python -m pip install -r requirements-model-io.txt -r requirements-object-storage.txt
+      - name: Initialize only the isolated probe head
+        if: steps.request.outputs.enabled == 'true'
+        env:
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          from common.backtest_storage import store,R2Store,MARKER
+          from common.project_journal import Journal
+          request=json.loads(Path('config/project_r2_bootstrap_probe_request.json').read_text())
+          namespace='project/v1/probes/'+os.environ['GITHUB_RUN_ID']
+          reference=request['checkpoint_reference']
+          objects=store()
+          Journal(R2Store(objects.client,objects.bucket,namespace+'/transactions'),namespace).initialize(reference[MARKER]['sha256'])
+          Path('results').mkdir(exist_ok=True)
+          Path('results/runtime-probe-config.json').write_text(json.dumps(dict(backend='r2',namespace=namespace,checkpoint_reference=reference)))
+          PY
+      - name: Bootstrap and record copied bot progress through the shared runner
+        if: steps.request.outputs.enabled == 'true'
+        env:
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.project_r2_run --config results/runtime-probe-config.json --module maintenance.project_r2_bootstrap_worker --argv-json '["write"]'
+      - name: Discard the disposable local database
+        if: steps.request.outputs.enabled == 'true'
+        run: docker exec '${{ job.services.postgres.id }}' psql -U postgres -d project_r2_verify -v ON_ERROR_STOP=1 -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS project_r2_internal CASCADE;'
+      - name: Bootstrap a fresh copy and verify progress and trigger events
+        if: steps.request.outputs.enabled == 'true'
+        env:
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.project_r2_run --config results/runtime-probe-config.json --module maintenance.project_r2_bootstrap_worker --argv-json '["verify"]'
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.request.outputs.enabled == 'true'
+        with:
+          name: project-r2-bootstrap-probe-${{ github.run_id }}
+          path: results/project_r2_bootstrap_*.json
+          if-no-files-found: warn
+          retention-days: 30

@@ -330,3 +330,20 @@ een volledig lege nieuwe runner en opnieuw herstel van de bevestigde wijziging.
 Dit activeert geen bestaande dagelijkse workflow en initialiseert geen productie-
 head. De checkpointreferentie moet nog expliciet worden meegegeven; automatische
 checkpointrotatie, retentie en de definitieve workflowovergang blijven vervolgstappen.
+
+### Gezamenlijke module-ingang en workflowproef
+
+`maintenance/project_r2_run.py` start een module alleen met expliciete R2-config.
+Hij bereidt de runner voor en laat oude database-omgevingsnamen uitsluitend naar
+de beperkte lokale rol wijzen. Ook een onveranderde directe connector kan hierdoor
+geen Supabase bereiken; achtergebleven niet-gepubliceerde writes maken de job rood.
+Een normale SystemExit(0) wordt binnen de runtime afgehandeld zodat eindcontroles
+altijd doorgaan. De productieconfiguratie blijft backend=supabase.
+
+`project_r2_bootstrap_probe.yml` gebruikt deze ingang tweemaal op een geverifieerde
+R2-kopie. De eerste start schrijft uitsluitend een herkenbare probe-cyclus en
+-item naar de gekopieerde voortgangstabellen. Daarna wordt de lokale database
+weggegooid en controleert een nieuwe start dezelfde voortgang en precies twee
+trigger-events. Er worden geen beursaanvragen, selectierapporten of meldingen
+verstuurd. De proef heeft een eigen head en lease onder de run-id-namespace;
+haar verzoek staat standaard op paused.
