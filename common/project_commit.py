@@ -4,8 +4,11 @@ Not enabled by project_db: writer leases, schema guards, startup recovery and
 full workflow integration must be completed before production use.
 """
 from uuid import uuid4
+from contextlib import contextmanager
 
-from psycopg2.extensions import connection, parse_dsn
+from psycopg2.extensions import connection, cursor, parse_dsn
+
+from common.project_sql_guard import validate
 
 from common.project_changes import pending
 from common.project_sequences import snapshot
@@ -13,6 +16,49 @@ from common.project_sequences import snapshot
 
 class DurabilityFailure(BaseException):
     """Fatal storage failure; ordinary bot Exception handlers must not suppress it."""
+
+
+class GuardedCursor:
+    def _check(self, statement=None):
+        if self.connection._poisoned:
+            raise DurabilityFailure('Cursor belongs to an unconfirmed working database')
+        if statement is not None and not self.connection._internal:
+            if hasattr(statement,'as_string'):
+                statement = statement.as_string(self.connection)
+            if isinstance(statement,bytes):
+                statement = statement.decode(self.connection.encoding)
+            validate(statement)
+
+    def execute(self, query, vars=None):
+        self._check(query)
+        return super().execute(query,vars)
+
+    def executemany(self, query, vars_list):
+        self._check(query)
+        return super().executemany(query,vars_list)
+
+    def fetchone(self):
+        self._check()
+        return super().fetchone()
+
+    def fetchall(self):
+        self._check()
+        return super().fetchall()
+
+    def fetchmany(self, *args):
+        self._check()
+        return super().fetchmany(*args)
+
+    def __next__(self):
+        self._check()
+        return super().__next__()
+
+    def copy_from(self, *args, **kwargs):
+        raise ValueError('COPY requires separate durable capture validation')
+
+    copy_to = copy_from
+    copy_expert = copy_from
+    callproc = copy_from
 
 
 class RecoveryTestConnection(connection):
@@ -24,9 +70,23 @@ class RecoveryTestConnection(connection):
             raise ValueError('Commit prototype requires isolated localhost/project_r2_verify')
         super().__init__(dsn, *args, **kwargs)
         self._journal = None
+        self._internal = False
         self._poisoned = False
 
+    @contextmanager
+    def _io(self):
+        previous = self._internal
+        self._internal = True
+        try:
+            yield
+        finally:
+            self._internal = previous
+
     def attach(self, journal, state, etag):
+        with self._io():
+            return self._attach(journal,state,etag)
+
+    def _attach(self, journal, state, etag):
         if self._journal is not None:
             raise ValueError('Journal is already attached')
         if pending(self):
@@ -48,17 +108,25 @@ class RecoveryTestConnection(connection):
     def cursor(self, *args, **kwargs):
         if self._poisoned:
             raise DurabilityFailure('Discard working database after failed R2 publication')
+        args = list(args)
+        factory = args[1] if len(args)>1 else kwargs.pop('cursor_factory',cursor)
+        if not isinstance(factory,type) or not issubclass(factory,cursor):
+            raise ValueError('Native cursor class required')
+        guarded = type('Durable'+factory.__name__,(GuardedCursor,factory),{})
+        if len(args)>1: args[1] = guarded
+        else: kwargs['cursor_factory'] = guarded
         return super().cursor(*args, **kwargs)
 
     def commit(self):
         self._healthy()
         try:
-            changes, sequences = pending(self), snapshot(self)
+            with self._io():
+                changes, sequences = pending(self), snapshot(self)
             if not changes and sequences == self._sequences:
                 super().commit()
                 return
             if changes:
-                with self.cursor() as cur:
+                with self._io(), self.cursor() as cur:
                     cur.execute('DELETE FROM project_r2_internal.changes WHERE id<=%s',
                                 (changes[-1]['id'],))
             # A crash here loses only the disposable working database. The

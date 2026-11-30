@@ -192,7 +192,7 @@ def test_native_commit_and_context_exit_are_acknowledged_in_r2(db):
     from test_project_journal import MemoryS3
     journal = Journal(R2Store(MemoryS3(), 'private-test', 'project/v1/transactions'))
     state, etag = journal.initialize('a'*64)
-    conn = psycopg2.connect(db.dsn, connection_factory=RecoveryTestConnection)
+    conn = psycopg2.connect(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'], connection_factory=RecoveryTestConnection)
     try:
         conn.attach(journal,state,etag)
         with conn:
@@ -221,7 +221,7 @@ def test_native_failed_r2_commit_poisoning_cannot_be_caught_as_normal_error(db):
     from test_project_journal import MemoryS3
     journal = Journal(R2Store(MemoryS3(), 'private-test', 'project/v1/transactions'))
     state, etag = journal.initialize('a'*64)
-    conn = psycopg2.connect(db.dsn, connection_factory=RecoveryTestConnection)
+    conn = psycopg2.connect(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'], connection_factory=RecoveryTestConnection)
     try:
         conn.attach(journal,state,etag)
         journal.objects.client.fail_head = True
@@ -234,5 +234,28 @@ def test_native_failed_r2_commit_poisoning_cannot_be_caught_as_normal_error(db):
             with pytest.raises(DurabilityFailure):
                 action()
         assert not issubclass(DurabilityFailure,Exception)
+    finally:
+        conn.close()
+
+
+def test_native_sql_commit_and_retained_cursor_cannot_bypass_durability(db):
+    from common.backtest_storage import R2Store
+    from common.project_journal import Journal
+    from common.project_commit import RecoveryTestConnection,DurabilityFailure
+    from test_project_journal import MemoryS3
+    journal = Journal(R2Store(MemoryS3(), 'private-test', 'project/v1/transactions'))
+    initial = journal.initialize('a'*64)
+    conn = psycopg2.connect(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'], connection_factory=RecoveryTestConnection)
+    try:
+        conn.attach(journal,*initial)
+        cur = conn.cursor()
+        for statement in ('COMMIT','CREATE TABLE bypass(id integer)',
+                          'DELETE FROM project_r2_internal.changes'):
+            with pytest.raises(ValueError): cur.execute(statement)
+        cur.execute("INSERT INTO capture_probe VALUES(1,3,'pending')")
+        journal.objects.client.fail_head = True
+        with pytest.raises(DurabilityFailure): conn.commit()
+        with pytest.raises(DurabilityFailure): cur.execute('SELECT 1')
+        with pytest.raises(DurabilityFailure): cur.fetchone()
     finally:
         conn.close()

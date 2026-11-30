@@ -217,3 +217,13 @@ moeten nog volledig begrensd worden. Ook de runnerbrede foutstatus, een globaal
 schrijversslot, herstel bij opstart en de daadwerkelijke workflowovergang zijn
 vereist vóór inschakeling. Een native commit vóór R2-publicatie is alleen veilig
 als de werkdatabase wegwerpbaar is en elke opslagfout de runner beëindigt.
+
+### SQL- en cursorbegrenzing in test (PR36)
+
+De native testverbinding controleert alle gewone en aangepaste cursors. SQL met
+transactiecommando’s, DDL, COPY, procedures en toegang tot interne logtabellen
+wordt geweigerd. De scanner behandelt quotes, dollarquotes en geneste comments
+expliciet. Reeds geopende cursors weigeren verdere verwerking na een fatale
+opslagfout. Deze controles vervangen de eerder beschreven ontbrekende gewone
+cursor/SQL-guards; server-side DDL en alternatieve eigenaar-/superuserroutes
+vereisen nog rol- en schemabegrenzing vóór de productieovergang.
