@@ -475,3 +475,34 @@ def test_native_prepared_runtime_factory_preserves_default_dict_cursor(db,monkey
     finally:
         runtime.close()
         lease.release()
+
+
+def test_native_large_row_values_recover_from_shared_objects(db):
+    from common.backtest_storage import R2Store
+    from common.project_journal import Journal
+    from common.project_commit import RecoveryTestConnection
+    from common.project_recovery import recover
+    from test_project_journal import MemoryS3
+    client = MemoryS3()
+    journal = Journal(R2Store(client,'private-test','project/v1/transactions'))
+    initial = journal.initialize('a'*64)
+    conn = psycopg2.connect(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],connection_factory=RecoveryTestConnection)
+    value = 'large copied value é中 '*10000
+    try:
+        conn.attach(journal,*initial)
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute('INSERT INTO capture_probe VALUES(1,3,%s)',(value,))
+        assert journal.transaction(journal.read()[0],hydrate=False)['payload']['encoding'] == 'project-row-parts-v1'
+    finally:
+        conn.close()
+    with db.cursor() as cur:
+        cur.execute('SET LOCAL session_replication_role=replica')
+        cur.execute('DELETE FROM capture_probe')
+        cur.execute('SET LOCAL session_replication_role=origin')
+        cur.execute('DELETE FROM project_r2_internal.changes')
+    db.commit()
+    recover(db,journal,'a'*64)
+    with db.cursor() as cur:
+        cur.execute('SELECT note FROM capture_probe')
+        assert cur.fetchone()[0] == value

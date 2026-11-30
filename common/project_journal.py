@@ -7,7 +7,8 @@ import json
 import re
 from uuid import UUID
 
-from common.backtest_storage import canonical
+from common.backtest_storage import canonical,R2Store
+from common.project_row_objects import RowObjects
 
 LIMIT = 64 * 1024
 
@@ -19,6 +20,7 @@ class Journal:
             raise ValueError('Project journal requires isolated transaction prefix')
         self.objects = objects
         self.key = namespace+'/head.json'
+        self.rows = RowObjects(R2Store(objects.client,objects.bucket,namespace+'/values'))
 
     @staticmethod
     def validate(state):
@@ -87,7 +89,7 @@ class Journal:
         # Including the parent binds retries to this exact database boundary.
         record = dict(version=1, id=transaction_id, checkpoint=expected['checkpoint'],
                       sequence=expected['sequence'] + 1,
-                      previous=expected['transaction'], payload=payload)
+                      previous=expected['transaction'], payload=self.rows.pack(payload))
         reference = self.objects.write(record)
         candidate = dict(version=1, checkpoint=expected['checkpoint'],
                          sequence=record['sequence'], transaction=reference)
@@ -95,7 +97,7 @@ class Journal:
             candidate['writer'] = expected['writer']
         return self._publish(candidate, etag)
 
-    def transaction(self, state):
+    def transaction(self, state, *, hydrate=True):
         self.validate(state)
         if state['sequence'] == 0:
             return None
@@ -103,4 +105,6 @@ class Journal:
         if (record.get('version') != 1 or record.get('sequence') != state['sequence']
                 or record.get('checkpoint') != state['checkpoint']):
             raise ValueError('Transaction does not match project head')
+        if hydrate:
+            record['payload'] = self.rows.unpack(record['payload'])
         return record

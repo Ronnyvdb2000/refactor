@@ -347,3 +347,15 @@ weggegooid en controleert een nieuwe start dezelfde voortgang en precies twee
 trigger-events. Er worden geen beursaanvragen, selectierapporten of meldingen
 verstuurd. De proef heeft een eigen head en lease onder de run-id-namespace;
 haar verzoek staat standaard op paused.
+
+### Gedeelde grote rijwaarden
+
+`common/project_row_objects.py` haalt grote onveranderde JSON-kolomwaarden uit
+de transactiepayload en bewaart ze éénmaal op inhoudshash onder de eigen
+`values`-prefix. Dit voorkomt dat iedere voortgangsupdate opnieuw de volledige
+universumlijst opslaat. Kleine waarden blijven inline. De oorspronkelijke
+JSON-tekst wordt in delen bewaard, zonder getallen te herformatteren. Hydratatie
+herstelt exact dezelfde bytes; oudere inline journalen blijven leesbaar.
+Een begrensde cache voorkomt herhaalde netwerklezingen van dezelfde waarden.
+Retentie moet deze expliciete verwijzingen volgen voordat objecten mogen worden
+opgeruimd. Native tests herstellen ook een grote Unicode-rij uit de gedeelde objecten.
