@@ -309,3 +309,7 @@ Fout of ontbrekende beëindiging invalideert de writer blijvend. Voor de echte
 R2-proef wordt daarnaast hergebruik van dezelfde verbindingscontext getest;
 Python beheert de enter/exit-status expliciet zodat opeenvolgende transacties
 geen native recursive-contextfout veroorzaken.
+
+De echte proef van deze bouwstenen is op 30 november geslaagd; zie
+[het uitvoeringsrapport](project_r2_runtime_report_20261130.md). De proefconfiguratie
+is daarna terug op paused gezet. Dit schakelt de productiebackend niet om.

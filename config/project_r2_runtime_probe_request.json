@@ -1,6 +1,6 @@
 {
-  "mode": "verify",
-  "purpose": "retry isolated R2 context and recovery proof using the already verified immutable copy",
+  "mode": "paused",
+  "purpose": "real R2 commit and repeated recovery verified; do not rerun automatically",
   "staged_reference": {
     "_backtest_object": {
       "version": 1,
@@ -8,5 +8,11 @@
       "sha256": "a3e351bbaf97ca64cda0353b8959e071aea7da4b78da5aa5271194f0a1317796",
       "raw_bytes": 298616
     }
+  },
+  "last_verified_run": "46360566273",
+  "last_verified_manifest": {
+    "sha256": "e9ebfbb770e445b569f3355d9bd40eb92bda57d876f11a3c64a9a4bf0989c79e",
+    "key": "project/v1/manifests/e9/e9ebfbb770e445b569f3355d9bd40eb92bda57d876f11a3c64a9a4bf0989c79e.json.gz",
+    "raw_bytes": 299054
   }
 }
