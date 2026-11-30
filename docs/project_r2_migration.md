@@ -436,3 +436,7 @@ probe-voortgang, verifieer het nieuwe checkpoint, gooi de lokale database weg
 en herstel via de ongewijzigde bootstrapconfiguratie vanaf de nieuwe R2-head.
 De workflow bewaart opslag-, compaction- en voortgangsrapporten. Supabase en de
 productie-head worden niet gebruikt door de werkermodule.
+
+De echte compaction- en herstartproef is geslaagd; zie
+[het compactionrapport](project_r2_compaction_report_20261130.md). Het proefverzoek
+is opnieuw gepauzeerd. Dit activeert geen productieomschakeling of verwijdering.
