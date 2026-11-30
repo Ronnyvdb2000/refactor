@@ -1,5 +1,6 @@
 """Explicit runner bootstrap. Production workflows are not switched by importing it."""
 from contextlib import contextmanager
+from common.project_maintenance import coordinated_runtime
 import secrets
 import tempfile
 from pathlib import Path
@@ -55,6 +56,7 @@ class Runtime:
             conn.close()  # Native close rolls back any uncommitted caller work.
 
 
+@coordinated_runtime
 @contextmanager
 def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
     """Restore a verified immutable checkpoint, fence, recover and bind writers.
@@ -85,7 +87,8 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
                 path = Path(temp)/'project.dump'
                 download(checkpoint_objects,manifest['dump'],path)
                 verify_restore(path,local_dsn,manifest['tables'],manifest['schema'],
-                               sequences=manifest.get('sequence_states'))
+                               sequences=manifest.get('sequence_states'),
+                               reference_inventory=manifest.get('reference_inventory'))
             admin = psycopg2.connect(local_dsn,options=OPTIONS)
             install(admin)
             admin.commit()

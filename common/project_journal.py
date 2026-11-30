@@ -3,6 +3,7 @@
 The caller must hold the project writer lease and retain its expected head for
 retries. No success is returned until the published head has been read back.
 """
+from common.project_maintenance import coordinated_write
 import json
 import re
 from uuid import UUID
@@ -53,6 +54,7 @@ class Journal:
         self.validate(state)
         return state, response['ETag']
 
+    @coordinated_write
     def _publish(self, state, etag):
         self.validate(state)
         raw = canonical(state)
@@ -85,6 +87,7 @@ class Journal:
             raise ValueError('Canonical writer UUID and expected head required')
         return self._publish({**expected,'writer':owner},etag)
 
+    @coordinated_write
     def append(self, expected, etag, transaction_id, payload):
         self.validate(expected)
         if not etag or str(UUID(transaction_id)) != transaction_id:

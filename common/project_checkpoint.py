@@ -1,5 +1,6 @@
 """Verified project snapshots. This module never switches or deletes the source."""
 from contextlib import contextmanager
+from common.project_maintenance import coordinated_write
 import hashlib
 import json
 import os
@@ -70,6 +71,7 @@ def download(objects, reference, path):
     verify_file(path, reference)
 
 
+@coordinated_write
 def upload(objects, path):
     """Multipart upload to a content-addressed key, then verify every stored byte."""
     digest, size = file_digest(path)
@@ -269,6 +271,7 @@ def verify_restore(path, dsn, expected, schema, *, sequences=None, reference_inv
     return actual
 
 
+@coordinated_write
 def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_backend='supabase', objects=None,
                       observer=None):
     if source_backend not in ('supabase','r2'):
@@ -336,6 +339,7 @@ def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_b
                     production_backend=source_backend, source_modified=False)
 
 
+@coordinated_write
 def recover_and_verify(staged_reference, local_dsn, *, observer=None):
     """Recheck an immutable staged snapshot without rereading or modifying its source."""
     validate_local(local_dsn)

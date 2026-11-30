@@ -538,3 +538,44 @@ Productie blijft Supabase; er wordt niets verwijderd.
 Validatie: 52 lokale tests geslaagd, inclusief echte PostgreSQL-dump/herstel en
 compactie, transitieve modelverwijzingen, gedeelde probe-dumps, gewijzigde
 probe-heads, inhoudscorruptie, ontbrekende objecten en leesbudgetten.
+
+
+### Onderhoudsvergrendeling en gecontroleerde verwijdering
+
+Project-checkpointexport, journalpublicatie, runnerlevensduur en compactie delen
+nu één globale vernieuwbare onderhoudslease. De collector herberekent het
+opruimplan onder die lease en vergelijkt de digest met het beoordeelde plan.
+Alleen toegestane onveranderlijke sleutels binnen expliciete aantals- en
+bytegrenzen kunnen worden verwijderd. De productieplanning blijft geblokkeerd
+zolang de referentieregistratie onvolledig is; er is geen automatische activering.
+
+Omdat een conditionele DELETE niet wordt verondersteld, plaatst de collector
+vóór verwijdering een blijvende purge-barrière. Elke DELETE moet bevestigd zijn
+en een GET moet afwezigheid bevestigen voordat de barrière wordt vrijgegeven.
+Bij een onzekere fout blijft de barrière actief en worden alle projectschrijvers
+geblokkeerd; de collector probeert de DELETE niet opnieuw. Er is bewust geen
+automatische reset van deze barrière. Alle gebruikte R2-projectclients moeten
+deze vergrendeling ondersteunen voordat productie-opruiming mag worden gestart.
+
+Een geïsoleerde runnerproef verwijdert uitsluitend één nieuw aangemaakt
+wees-testobject in de eigen probe-namespace. Een ander testobject en de probe-head
+moeten behouden blijven. De bestaande herstelproef herstelt daarna de compactie
+en controleert de botvoortgang en triggergebeurtenissen. Oude objecten en de
+productie-head worden niet gewijzigd.
+
+Lokale validatie: 72 tests met echte PostgreSQL-dump/herstel, compactie en runner,
+en 108 offline tests geslaagd (34 PostgreSQL-/optionele tests daar overgeslagen).
+De afzonderlijke workflowcontrole en verwijderfoutscenario's slagen eveneens.
+
+### Productieworkflows: resterend omzetwerk
+
+De reproduceerbare controle `python -m maintenance.audit_project_r2_workflows`
+inventariseert alle YAML-jobs, Python-ingangen, lokale importafhankelijkheden,
+rechtstreekse PostgreSQL-verbindingen, broncredentials en de gedeelde schrijflock.
+Zie [de workflowinventaris](project_r2_workflow_inventory.md). Deze statische
+controle is geen uitvoeringsbewijs en verklaart productie nooit gereed.
+Momenteel vallen 84 jobs onder een Supabase- of onvoorbereide databaseroute;
+slechts één job heeft de voorbereide R2-route (paper). Dit aantal omvat ook
+onderzoeks-, onderhouds- en proefjobs en betekent niet 84 dagelijkse productietaken.
+Bronbots, sel_par-verversing, parameter-/meta-productie en XGBoost-scoring moeten
+nog via voorbereide runtimes worden uitgevoerd en bewezen. Supabase blijft actief.

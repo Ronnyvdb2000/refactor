@@ -29,14 +29,16 @@ def synchronized(method):
 
 
 class Lease:
-    def __init__(self, objects, *, ttl=900, clock=time.time):
+    def __init__(self, objects, *, ttl=900, clock=time.time, purpose="writer"):
         if type(ttl) is not int or not 60 <= ttl <= 3600:
             raise ValueError('Writer lease TTL must be 60..3600 seconds')
         namespace = objects.prefix.removesuffix('/transactions')
         if (not objects.prefix.endswith('/transactions')
                 or not re.fullmatch(r'project/v1(?:/probes/[0-9]+)?',namespace)):
             raise ValueError('Invalid project lease namespace')
-        self.key = namespace+'/writer-lease.json'
+        if purpose not in ('writer','maintenance') or (purpose == 'maintenance' and namespace != 'project/v1'):
+            raise ValueError('Invalid project lease purpose')
+        self.key = namespace+'/'+purpose+'-lease.json'
         self.objects, self.ttl, self.clock = objects, ttl, clock
         self.owner = str(uuid4())
         self.etag = None

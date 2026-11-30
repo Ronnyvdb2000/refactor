@@ -1,6 +1,7 @@
 """Verify a new checkpoint before replacing the R2 transaction-chain root."""
 from datetime import datetime,timezone
 from types import SimpleNamespace
+from common.project_maintenance import coordinated_write
 import json
 
 import psycopg2
@@ -31,6 +32,7 @@ def _registry_read(journal):
     return key,value,response['ETag']
 
 
+@coordinated_write
 def _registry_write(journal,key,value,etag):
     raw = canonical(value)
     if len(raw)>2*1024*1024:raise ValueError('Retention registry exceeds limit')
@@ -46,6 +48,7 @@ def _registry_write(journal,key,value,etag):
     if canonical(actual) != raw:raise ValueError('Retention registry readback differs')
 
 
+@coordinated_write
 def compact(local_dsn,journal,lease,previous_reference,checkpoint_objects):
     """Caller must close application connections and retain its writer lease.
 

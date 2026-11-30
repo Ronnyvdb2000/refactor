@@ -76,6 +76,14 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: python -m maintenance.project_r2_run --config results/runtime-probe-config.json --module maintenance.project_r2_bootstrap_worker --argv-json '["write"]' --compact-now
+      - name: Delete a new isolated orphan fixture under the global maintenance barrier
+        if: steps.request.outputs.enabled == 'true'
+        env:
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.project_r2_cleanup_probe
       - name: Discard the disposable local database
         if: steps.request.outputs.enabled == 'true'
         run: docker exec '${{ job.services.postgres.id }}' psql -U postgres -d project_r2_verify -v ON_ERROR_STOP=1 -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS project_r2_internal CASCADE;'
@@ -94,6 +102,7 @@ jobs:
           path: |
             results/project_r2_bootstrap_*.json
             results/project_r2_compaction.json
+            results/project_r2_cleanup_probe.json
             results/project_r2_storage_*.json
           if-no-files-found: warn
           retention-days: 30

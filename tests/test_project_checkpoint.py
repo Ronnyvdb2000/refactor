@@ -8,6 +8,7 @@ from unittest.mock import Mock
 import psycopg2
 from psycopg2.extensions import make_dsn
 import pytest
+from botocore.exceptions import ClientError
 from common import project_checkpoint as project
 
 
@@ -18,11 +19,18 @@ class MemoryS3:
     def upload_file(self, path, bucket, key, **kwargs):
         self.data[key] = Path(path).read_bytes()
 
-    def put_object(self, Bucket, Key, Body, **kwargs):
+    def put_object(self, Bucket, Key, Body, IfMatch=None, IfNoneMatch=None, **kwargs):
+        previous = self.data.get(Key)
+        if ((IfMatch is not None and (previous is None or hashlib.sha256(previous).hexdigest() != IfMatch))
+                or (IfNoneMatch == '*' and previous is not None)):
+            raise ClientError({'Error':{'Code':'PreconditionFailed'},
+                               'ResponseMetadata':{'HTTPStatusCode':412}},'PutObject')
         self.data[Key] = Body
 
     def get_object(self, Bucket, Key):
-        return {'Body': io.BytesIO(self.data[Key])}
+        if Key not in self.data:
+            raise ClientError({'Error':{'Code':'NoSuchKey'},'ResponseMetadata':{'HTTPStatusCode':404}},'GetObject')
+        return {'Body': io.BytesIO(self.data[Key]),'ETag':hashlib.sha256(self.data[Key]).hexdigest()}
 
 
 @pytest.fixture
@@ -249,7 +257,7 @@ def test_native_observer_cannot_write_to_source(native,objects):
         with conn.cursor() as cur:cur.execute('DELETE FROM parent')
     with pytest.raises(psycopg2.errors.ReadOnlySqlTransaction):
         project.export_and_verify(source_dsn,local_dsn,objects=objects,observer=observe)
-    assert objects.client.data == {}
+    assert set(objects.client.data) == {'project/v1/maintenance-lease.json'}
 
 
 def test_native_reference_inventory_matches_restored_embedded_json(native, objects):
