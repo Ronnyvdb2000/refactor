@@ -3,10 +3,10 @@ from datetime import timedelta
 import re
 from uuid import UUID
 
-from common.backtest_storage import MARKER
-from common.project_checkpoint import validate_reference
+from common.backtest_storage import MARKER,R2Store
 from common.project_journal import Journal
 from common.project_row_objects import ENCODING
+from common.project_references import ReferenceGraph
 
 MANAGED = re.compile(r'project/v1/(?:(?:manifests|transactions|values)/[0-9a-f]{2}/[0-9a-f]{64}\.json\.gz|dumps/[0-9a-f]{64}\.dump)')
 
@@ -24,42 +24,34 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
     roots = registry.get('retained_checkpoints',[])
     if len({ref[MARKER]['sha256'] for ref in roots}) < 2:
         raise ValueError('Current and previous verified recovery points are required')
-    reachable, dumps, root_hashes = set(),{},set()
-    phases = {}
-    audit_blockers = set()
-
-    def manifest(reference, *, root=False):
-        spec = reference[MARKER]
-        if root:root_hashes.add(spec['sha256'])
-        if spec['key'] in reachable:
-            if root and phases.get(spec['key']) != 'shadow_verified':
-                raise ValueError('Retention root must be verified')
-            return
+    objects = {}
+    for entry in inventory:
+        if (type(entry['Size']) is not int or entry['Size']<0
+                or entry['LastModified'].tzinfo is None):
+            raise ValueError('Invalid inventory metadata')
+        if entry['Key'] in objects:raise ValueError('Duplicate inventory entry')
+        objects[entry['Key']] = entry
+    graph = ReferenceGraph(checkpoints,objects)
+    root_hashes = set()
+    for reference in roots:
         value = checkpoints.read(reference)
-        if value.get('version') != 1 or value.get('phase') not in ('unverified','shadow_verified'):
-            raise ValueError('Unknown checkpoint manifest')
-        if root and value['phase'] != 'shadow_verified':
-            raise ValueError('Retention root must be verified')
-        audit = value.get('reference_inventory')
-        if (not isinstance(audit,dict) or audit.get('version') != 1
-                or audit.get('scope') != 'public_snapshot_rows'
-                or type(audit.get('rows')) is not int
-                or audit['rows'] != sum(table['rows'] for table in value.get('tables',{}).values())
-                or audit.get('paths') != [] or audit.get('checkpoints') != []
-                or audit.get('requires_resolution') is not False):
-            audit_blockers.add(spec['key'])
-        phases[spec['key']] = value['phase']
-        reachable.add(spec['key'])
-        validate_reference(value['dump'])
-        reachable.add(value['dump']['key'])
-        dumps[value['dump']['key']] = value['dump']['bytes']
-        if 'recovered_from' in value:
-            manifest(value['recovered_from'])
-
-    for reference in roots:manifest(reference,root=True)
-    if audit_blockers:
-        return dict(status='blocked_checkpoint_provenance',dry_run=True,candidates=[],
-                    unaudited_checkpoints=sorted(audit_blockers))
+        if value.get('phase') != 'shadow_verified':raise ValueError('Retention root must be verified')
+        root_hashes.add(reference[MARKER]['sha256'])
+        graph.add(reference[MARKER]['key'])
+    # Probe heads and their recovery registries share global dumps/manifests.
+    # They are independent roots, even when absent from the production registry.
+    from common.project_compaction import _registry_read
+    probe_boundaries = []
+    for key in sorted(objects):
+        if re.fullmatch(r'project/v1/probes/[0-9]+/head.json',key):
+            namespace = key.rsplit('/',1)[0]
+            probe = Journal(R2Store(checkpoints.client,checkpoints.bucket,namespace+'/transactions'),namespace)
+            boundary = probe.read()
+            _,probe_registry,registry_etag = _registry_read(probe)
+            graph.observe(boundary[0])
+            graph.observe(probe_registry)
+            probe_boundaries.append((probe,boundary,registry_etag))
+    graph.resolve()
     visited = {}
     for head in [current[0],*registry.get('pinned_heads',[])]:
         Journal.validate(head)
@@ -83,34 +75,34 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
             payload = record['payload']
             if 'encoding' in payload:
                 if payload['encoding'] != ENCODING:raise ValueError('Unknown row encoding')
-                journal.rows.unpack(payload)  # Verify every referenced immutable value.
+                hydrated = journal.rows.unpack(payload)  # Verify every referenced immutable value.
+                graph.observe(hydrated)
                 for change in payload['changes']:
                     for column in ('old','new'):
                         row = change[column]
                         if isinstance(row,dict):
                             for reference in row['_project_row_parts'][1::2]:
-                                reachable.add(reference[MARKER]['key'])
+                                graph.add(reference[MARKER]['key'])
             elif set(payload) != {'changes','sequences'}:
                 raise ValueError('Unknown transaction payload')
-            reachable.add(key)
+            else:graph.observe(payload)
+            graph.add(key)
             visited[key] = boundary
             node = dict(version=1,checkpoint=node['checkpoint'],sequence=node['sequence']-1,
                         transaction=record['previous'])
             Journal.validate(node)
-    objects = {}
-    for entry in inventory:
-        if (type(entry['Size']) is not int or entry['Size']<0
-                or entry['LastModified'].tzinfo is None):
-            raise ValueError('Invalid inventory metadata')
-        if entry['Key'] in objects:raise ValueError('Duplicate inventory entry')
-        objects[entry['Key']] = entry
-    if reachable-set(objects):
-        raise ValueError('Reachable objects are absent from inventory')
-    if any(objects[key]['Size'] != size for key,size in dumps.items()):
-        raise ValueError('Retained checkpoint dump size differs')
+    graph.resolve()
+    if graph.unaudited or graph.unresolved:
+        return dict(status='blocked_checkpoint_provenance',dry_run=True,candidates=[],
+                    unaudited_checkpoints=sorted(graph.unaudited),
+                    unresolved_references=sorted(graph.unresolved))
+    reachable = graph.reachable
     cutoff = now-timedelta(days=grace_days)
     candidates = sorted(key for key,entry in objects.items() if MANAGED.fullmatch(key)
                         and key not in reachable and entry['LastModified']<=cutoff)
+    if any(probe.read() != boundary or _registry_read(probe)[2] != etag
+           for probe,boundary,etag in probe_boundaries):
+        return dict(status='blocked_probe_changed',dry_run=True,candidates=[])
     if journal.read() != current:
         return dict(status='blocked_head_changed',dry_run=True,candidates=[])
     return dict(status='planned',dry_run=True,candidates=candidates,

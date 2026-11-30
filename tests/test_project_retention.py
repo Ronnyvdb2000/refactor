@@ -99,3 +99,65 @@ def test_legacy_or_referenced_checkpoint_blocks_candidates():
         result = plan(journal,checkpoints,changed_registry,inventory(client,now),now)
         assert result['status'] == 'blocked_checkpoint_provenance'
         assert result['candidates'] == []
+
+
+def test_model_checkpoint_reference_is_resolved_and_preserved():
+    client,checkpoints,journal,registry,now = setup()
+    old = checkpoints.read(registry['retained_checkpoints'][0])
+    extra = checkpoints.write({**old,'proof':'model-pinned'})
+    root = checkpoints.read(registry['retained_checkpoints'][0])
+    root['reference_inventory'].update(checkpoints=[extra[MARKER]['sha256']],requires_resolution=True)
+    registry['retained_checkpoints'][0] = checkpoints.write(root)
+    result = plan(journal,checkpoints,registry,inventory(client,now),now)
+    assert result['status'] == 'planned'
+    assert extra[MARKER]['key'] not in result['candidates']
+
+
+def test_probe_checkpoint_protects_shared_manifest_and_dump():
+    client,checkpoints,journal,registry,now = setup()
+    old = checkpoints.read(registry['retained_checkpoints'][0])
+    content = b'PGDMP-probe-only'
+    digest = hashlib.sha256(content).hexdigest()
+    dump = dict(key=f'project/v1/dumps/{digest}.dump',sha256=digest,bytes=len(content))
+    client.put_object(Bucket=checkpoints.bucket,Key=dump['key'],Body=content)
+    reference = checkpoints.write({**old,'dump':dump})
+    namespace = 'project/v1/probes/123'
+    probe = Journal(R2Store(client,checkpoints.bucket,namespace+'/transactions'),namespace)
+    probe.initialize(reference[MARKER]['sha256'],reference)
+    result = plan(journal,checkpoints,registry,inventory(client,now),now)
+    assert result['status'] == 'planned'
+    assert reference[MARKER]['key'] not in result['candidates']
+    assert dump['key'] not in result['candidates']
+
+
+def test_reference_in_live_journal_row_preserves_checkpoint():
+    client,checkpoints,journal,registry,now = setup()
+    old = checkpoints.read(registry['retained_checkpoints'][0])
+    reference = checkpoints.write({**old,'proof':'live-model-row'})
+    state = journal.append(*journal.read(),str(uuid4()),dict(changes=[
+        dict(old=None,new=json.dumps({'checkpoint':reference[MARKER]['sha256']}))],sequences=[]))
+    registry['verified_head'] = state[0]
+    result = plan(journal,checkpoints,registry,inventory(client,now),now)
+    assert result['status'] == 'planned'
+    assert reference[MARKER]['key'] not in result['candidates']
+
+
+def test_probe_head_change_invalidates_plan(monkeypatch):
+    client,checkpoints,journal,registry,now = setup()
+    namespace = 'project/v1/probes/123'
+    probe = Journal(R2Store(client,checkpoints.bucket,namespace+'/transactions'),namespace)
+    reference = registry['retained_checkpoints'][0]
+    probe.initialize(reference[MARKER]['sha256'],reference)
+    original = Journal.read
+    calls = 0
+    def moving_read(self):
+        nonlocal calls
+        result = original(self)
+        if self.key == probe.key:
+            calls += 1
+            if calls == 2:return ({**result[0],'sequence':1},'changed')
+        return result
+    monkeypatch.setattr(Journal,'read',moving_read)
+    result = plan(journal,checkpoints,registry,inventory(client,now),now)
+    assert result['status'] == 'blocked_probe_changed'
+    assert result['candidates'] == []

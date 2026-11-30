@@ -515,3 +515,26 @@ herstelbaar, maar geven geen toestemming tot opruimen. Lokaal zijn 30 tests
 geslaagd met echte PostgreSQL-dump/herstel, inclusief ingebedde JSON-verwijzingen
 en afwijzing van een foutieve inventaris. De vijf GitHub-controles voor
 voorafgaande commit `9764d27` zijn eveneens geslaagd.
+
+
+### Transitieve verwijzingscontrole
+
+Het read-only opruimplan volgt nu verwijzingen uit checkpoint-inventarissen,
+manifesten, transacties en rijobjecten, inclusief JSON in tekstvelden en losse
+checkpoint-hashes. Alle bereikte JSON-objecten worden op inhoudshash gecontroleerd;
+bereikte dumps worden volledig gestreamd en op SHA-256 en grootte gecontroleerd.
+Objectaantallen en totale gelezen bytes zijn begrensd. Onbekende veranderlijke
+paden, ontbrekende objecten, verouderde inventarissen en beschadigde inhoud
+leveren geen bruikbare opruimlijst op.
+
+Alle aangetroffen probe-heads en hun herstelregistraties vormen extra wortels,
+zodat gedeelde productie-/probecheckpoints beschermd blijven. Head en registratie
+worden achteraf opnieuw gecontroleerd. De huidige onvolledige productieregistratie
+blijft blokkerend. Dit is uitsluitend planning: gelijktijdige nieuwe verwijzingen,
+beleidsmatige uitfasering van herstelpunten en daadwerkelijke verwijdering moeten
+nog onder een gedeelde onderhoudsvergrendeling worden afgehandeld en bewezen.
+Productie blijft Supabase; er wordt niets verwijderd.
+
+Validatie: 52 lokale tests geslaagd, inclusief echte PostgreSQL-dump/herstel en
+compactie, transitieve modelverwijzingen, gedeelde probe-dumps, gewijzigde
+probe-heads, inhoudscorruptie, ontbrekende objecten en leesbudgetten.
