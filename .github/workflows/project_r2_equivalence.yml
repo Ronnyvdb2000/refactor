@@ -57,6 +57,6 @@ jobs:
       - name: Stop the disposable PostgreSQL server
         if: always() && steps.request.outputs.enabled == 'true'
         run: |
-          if [ -f "$RUNNER_TEMP/project-r2-postgres/postmaster.pid" ]; then
-            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$RUNNER_TEMP/project-r2-postgres" -m immediate -w stop
+          if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
+            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
           fi

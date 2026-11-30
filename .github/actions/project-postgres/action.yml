@@ -26,10 +26,15 @@ runs:
           sudo apt-get install -y --no-install-recommends postgresql-17 postgresql-client-17
         fi
         dpkg-query -W libicu74
-        project_pg_data="$RUNNER_TEMP/project-r2-postgres"
-        project_pg_password="$RUNNER_TEMP/project-r2-runner.password"
-        test ! -e "$project_pg_data"
+        # RUNNER_TEMP can be private to the runner user. Keep PostgreSQL's own
+        # files under a separate postgres-owned root reachable through /tmp.
+        project_pg_root="/tmp/project-r2-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+        project_pg_data="$project_pg_root/data"
+        project_pg_password="$project_pg_root/password"
+        test ! -e "$project_pg_root"
+        sudo install -d -o postgres -g postgres -m 0700 "$project_pg_root"
         sudo install -d -o postgres -g postgres -m 0700 "$project_pg_data"
+        echo "PROJECT_PG_DATA=$project_pg_data" >> "$GITHUB_ENV"
         sudo install -o postgres -g postgres -m 0600 /dev/stdin "$project_pg_password" <<<'runner-only'
         sudo -u postgres /usr/lib/postgresql/17/bin/initdb -D "$project_pg_data" \
           --encoding=UTF8 --locale-provider=icu --icu-locale=en-US \
