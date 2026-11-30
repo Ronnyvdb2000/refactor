@@ -227,3 +227,17 @@ expliciet. Reeds geopende cursors weigeren verdere verwerking na een fatale
 opslagfout. Deze controles vervangen de eerder beschreven ontbrekende gewone
 cursor/SQL-guards; server-side DDL en alternatieve eigenaar-/superuserroutes
 vereisen nog rol- en schemabegrenzing vóór de productieovergang.
+
+### Hervatbaar herstel van de transactieketen (PR36)
+
+`common/project_recovery.py` leest een vaste head en controleert checkpoint,
+transactievolgorde, UUID’s en voorgangers. Het bewaart alleen verwijzingen in
+geheugen, past wijzigingen vooruit toe en herstelt de laatste sequentiestand.
+Een interne herstelgrens wordt samen met de herstelde rijen gecommit. Herstart
+op dezelfde head is daardoor een no-op; een nieuwere head verwerkt alleen de
+extra transacties. Afwijkende geschiedenis, openstaande lokale wijzigingen of
+een fout maken de werkdatabase ongeschikt voor verder gebruik.
+
+Dit veronderstelt nog steeds een vooraf geverifieerd checkpoint op een geïsoleerde
+runner. Globale schrijverscoördinatie, schema-/rolbeperking en productie-workflows
+zijn nog niet ingeschakeld.

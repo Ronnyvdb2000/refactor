@@ -259,3 +259,28 @@ def test_native_sql_commit_and_retained_cursor_cannot_bypass_durability(db):
         with pytest.raises(DurabilityFailure): cur.fetchone()
     finally:
         conn.close()
+
+
+def test_native_recovery_restarts_and_resumes_verified_chain(db):
+    from common.backtest_storage import R2Store
+    from common.project_journal import Journal
+    from common.project_recovery import recover
+    from common.project_sequences import snapshot
+    from test_project_journal import MemoryS3
+    from uuid import uuid4
+    journal = Journal(R2Store(MemoryS3(), 'private-test', 'project/v1/transactions'))
+    first = journal.initialize('a'*64)
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO capture_probe VALUES(1,3,'first')")
+    second = journal.append(*first,str(uuid4()),dict(changes=pending(db),sequences=snapshot(db)))
+    db.rollback()
+    assert recover(db,journal,'a'*64) == second
+    assert recover(db,journal,'a'*64) == second  # Restart does not apply twice.
+    with db.cursor() as cur:
+        cur.execute("UPDATE capture_probe SET note='second'")
+    third = journal.append(*second,str(uuid4()),dict(changes=pending(db),sequences=snapshot(db)))
+    db.rollback()
+    assert recover(db,journal,'a'*64) == third
+    with db.cursor() as cur:
+        cur.execute('SELECT note FROM capture_probe')
+        assert cur.fetchall() == [('second',)]

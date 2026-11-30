@@ -1,0 +1,78 @@
+"""Recover a verified checkpoint's committed journal on a disposable database."""
+import json
+from uuid import UUID
+
+from common.project_replay import replay
+from common.project_sequences import restore
+from common.project_changes import pending
+from common.project_journal import Journal
+
+MAX_TRANSACTIONS = 100000
+
+
+class RecoveryFailure(BaseException):
+    """The disposable database must be discarded; never continue writing."""
+
+
+def recover(conn, journal, checkpoint):
+    """Restore a frozen head; checkpoint data/schema must already be verified.
+
+    Sequence updates cannot roll back. Any failure invalidates this disposable
+    database. This routine never switches the production connection factory.
+    """
+    state, etag = journal.read()
+    Journal.validate(state)
+    if state['checkpoint'] != checkpoint:
+        raise ValueError('Journal belongs to another checkpoint')
+    # Capture's endpoint guard is also used before any recovery SQL.
+    from common.project_sequences import _guard
+    _guard(conn)
+    if conn.autocommit:
+        raise ValueError('Recovery requires a transactional connection')
+    if pending(conn):
+        raise ValueError('Unpublished working changes must not be overwritten')
+    try:
+        with conn.cursor() as cur:
+            cur.execute('CREATE TABLE IF NOT EXISTS project_r2_internal.recovery_boundary '
+                        '(id boolean PRIMARY KEY CHECK(id),state jsonb NOT NULL)')
+            cur.execute('SELECT state FROM project_r2_internal.recovery_boundary WHERE id=true')
+            row = cur.fetchone()
+        applied = row[0] if row else dict(version=1,checkpoint=checkpoint,sequence=0,transaction=None)
+        Journal.validate(applied)
+        if applied['checkpoint'] != checkpoint or applied['sequence'] > state['sequence']:
+            raise ValueError('Working recovery boundary does not match checkpoint')
+        if state['sequence'] - applied['sequence'] > MAX_TRANSACTIONS:
+            raise ValueError('Journal requires checkpoint compaction before recovery')
+        # Keep only immutable references in memory; payloads are streamed again
+        # in forward order, without materializing all project rows in Python.
+        references, node = [], state
+        identities = set()
+        while node['sequence'] > applied['sequence']:
+            record = journal.transaction(node)
+            identity = record['id']
+            if str(UUID(identity)) != identity or identity in identities:
+                raise ValueError('Invalid or duplicate transaction identity')
+            identities.add(identity)
+            if set(record['payload']) != {'changes','sequences'}:
+                raise ValueError('Unsupported recovery payload')
+            references.append(node)
+            node = dict(version=1,checkpoint=checkpoint,sequence=node['sequence']-1,
+                        transaction=record['previous'])
+            Journal.validate(node)
+        if node != applied:
+            raise ValueError('Journal history diverges from working recovery boundary')
+        final_sequences = None
+        for node in reversed(references):
+            record = journal.transaction(node)
+            replay(conn,record['payload']['changes'])
+            final_sequences = record['payload']['sequences']
+        if final_sequences is not None:
+            restore(conn,final_sequences)
+        with conn.cursor() as cur:
+            cur.execute('INSERT INTO project_r2_internal.recovery_boundary(id,state) VALUES(true,%s::jsonb) '
+                        'ON CONFLICT(id) DO UPDATE SET state=excluded.state', (json.dumps(state),))
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise RecoveryFailure('Recovery failed; discard disposable database') from None
+    return state, etag

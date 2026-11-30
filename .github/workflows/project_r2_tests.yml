@@ -1,10 +1,10 @@
 name: Project R2 - opslagtests
 on:
   pull_request:
-    paths: ['common/project_sql_guard.py', 'tests/test_project_sql_guard.py', 'common/project_commit.py', 'common/project_sequences.py', 'common/project_replay.py', 'common/project_changes.py', 'tests/test_project_changes.py', 'common/project_journal.py', 'tests/test_project_journal.py', 'common/project_checkpoint.py', 'tests/test_project_checkpoint.py', '.github/workflows/project_r2_tests.yml', '.github/workflows/project_r2_shadow.yml']
+    paths: ['common/project_recovery.py', 'common/project_sql_guard.py', 'tests/test_project_sql_guard.py', 'common/project_commit.py', 'common/project_sequences.py', 'common/project_replay.py', 'common/project_changes.py', 'tests/test_project_changes.py', 'common/project_journal.py', 'tests/test_project_journal.py', 'common/project_checkpoint.py', 'tests/test_project_checkpoint.py', '.github/workflows/project_r2_tests.yml', '.github/workflows/project_r2_shadow.yml']
   push:
     branches: ['codex/project-r2-foundation']
-    paths: ['common/project_sql_guard.py', 'tests/test_project_sql_guard.py', 'common/project_commit.py', 'common/project_sequences.py', 'common/project_replay.py', 'common/project_changes.py', 'tests/test_project_changes.py', 'common/project_journal.py', 'tests/test_project_journal.py', 'common/project_checkpoint.py', 'tests/test_project_checkpoint.py', '.github/workflows/project_r2_tests.yml']
+    paths: ['common/project_recovery.py', 'common/project_sql_guard.py', 'tests/test_project_sql_guard.py', 'common/project_commit.py', 'common/project_sequences.py', 'common/project_replay.py', 'common/project_changes.py', 'tests/test_project_changes.py', 'common/project_journal.py', 'tests/test_project_journal.py', 'common/project_checkpoint.py', 'tests/test_project_checkpoint.py', '.github/workflows/project_r2_tests.yml']
 permissions:
   contents: read
 concurrency:
