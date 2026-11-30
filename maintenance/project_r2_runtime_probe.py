@@ -9,7 +9,7 @@ import psycopg2
 from psycopg2.extensions import make_dsn
 
 from common.backtest_storage import R2Store,store,MARKER
-from common.project_checkpoint import export_and_verify,snapshot_connection,fingerprint
+from common.project_checkpoint import export_and_verify,recover_and_verify,snapshot_connection,fingerprint
 from common.project_changes import install
 from common.project_access import configure,ROLE
 from common.project_commit import RecoveryTestConnection
@@ -34,7 +34,11 @@ def main():
         raise ValueError('Numeric workflow run identity required')
     dsn = os.environ['LOCAL_PROJECT_VERIFY_DB_URL']
     print('Runtime proof: verified read-only source copy',flush=True)
-    report = export_and_verify(os.environ['SUPABASE_DB_URL'],dsn)
+    request = json.loads(Path('config/project_r2_runtime_probe_request.json').read_text())
+    if request.get('staged_reference'):
+        report = recover_and_verify(request['staged_reference'],dsn)
+    else:
+        report = export_and_verify(os.environ['SUPABASE_DB_URL'],dsn)
     checkpoint = report['manifest'][MARKER]['sha256']
     namespace = 'project/v1/probes/'+run
     existing = store()
@@ -127,5 +131,10 @@ if __name__ == '__main__':
     try:
         main()
     except BaseException as error:
-        print('R2 runtime proof failed: '+type(error).__name__,flush=True)
+        import traceback
+        frames = traceback.extract_tb(error.__traceback__)
+        location = Path(frames[-1].filename).name+':'+str(frames[-1].lineno) if frames else 'unknown'
+        code = getattr(error,'pgcode',None)
+        safe_code = code if isinstance(code,str) and re.fullmatch('[A-Z0-9]{5}',code) else 'none'
+        print('R2 runtime proof failed: '+type(error).__name__+' at '+location+' SQLSTATE='+safe_code,flush=True)
         raise SystemExit(1) from None

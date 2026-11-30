@@ -293,3 +293,19 @@ hersteld en worden alle oorspronkelijke gekopieerde tabellen opnieuw gehasht.
 De transacties, head en lease blijven onder `project/v1/probes/<run-id>` en
 kunnen de productie-head/lease niet wijzigen. Er gaan geen bronwrites of
 meldingen uit. De verzoekconfiguratie staat standaard op paused.
+
+### Meerdere verbindingen en runnerbrede foutstatus (PR36)
+
+Een PostgreSQL-session-advisory-lock omvat native commit, R2-publicatie en
+bevestiging. Een tweede verbinding van dezelfde gefencete writer volgt eerst
+de nieuwste bevestigde head; oude verbindingen publiceren geen verouderde basis.
+Een fatale opslagfout zet zowel een interne databasemarkering als een gedeelde
+runnerbestandsmarkering. Andere verbindingen en reeds geopende cursors weigeren
+dan verder werk. Deze markeringen worden niet gewist om een mislukte werkdatabase
+toch voort te zetten; herstel gebruikt een nieuwe runner/eigenaar.
+
+Een heartbeat vernieuwt de writer-lease ook tijdens berekeningen zonder commits.
+Fout of ontbrekende beëindiging invalideert de writer blijvend. Voor de echte
+R2-proef wordt daarnaast hergebruik van dezelfde verbindingscontext getest;
+Python beheert de enter/exit-status expliciet zodat opeenvolgende transacties
+geen native recursive-contextfout veroorzaken.

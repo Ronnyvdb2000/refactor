@@ -17,6 +17,10 @@ CREATE TABLE IF NOT EXISTS project_r2_internal.changes (
     old_row text,
     new_row text
 );
+CREATE TABLE IF NOT EXISTS project_r2_internal.runtime_state (
+    id boolean PRIMARY KEY CHECK(id), poisoned boolean NOT NULL
+);
+INSERT INTO project_r2_internal.runtime_state VALUES(true,false) ON CONFLICT(id) DO NOTHING;
 CREATE OR REPLACE FUNCTION project_r2_internal.capture_row() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,project_r2_internal AS $$
 BEGIN

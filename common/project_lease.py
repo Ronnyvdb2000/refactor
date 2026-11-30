@@ -2,6 +2,8 @@
 import json
 import re
 import time
+from functools import wraps
+from threading import RLock,Event,Thread
 from uuid import uuid4
 
 from botocore.exceptions import ClientError
@@ -12,6 +14,18 @@ KEY = 'project/v1/writer-lease.json'
 
 class LeaseLost(BaseException):
     """Fatal: this runner no longer owns the mutable project database."""
+
+
+def synchronized(method):
+    @wraps(method)
+    def locked(self,*args,**kwargs):
+        if self._invalidated.is_set():
+            raise LeaseLost('Project writer was permanently invalidated')
+        with self._lock:
+            if self._invalidated.is_set():
+                raise LeaseLost('Project writer was permanently invalidated')
+            return method(self,*args,**kwargs)
+    return locked
 
 
 class Lease:
@@ -26,6 +40,11 @@ class Lease:
         self.objects, self.ttl, self.clock = objects, ttl, clock
         self.owner = str(uuid4())
         self.etag = None
+        self._lock = RLock()
+        self._invalidated = Event()
+
+    def invalidate(self):
+        self._invalidated.set()
 
     def _read(self):
         try:
@@ -64,6 +83,7 @@ class Lease:
             self.etag = None
             raise LeaseLost('Writer lease publication is unconfirmed')
 
+    @synchronized
     def acquire(self):
         current, etag = self._read()
         now = int(self.clock())
@@ -73,6 +93,7 @@ class Lease:
         self.require()
         return self
 
+    @synchronized
     def require(self):
         current, etag = self._read()
         if (self.etag is None or etag != self.etag or current is None
@@ -80,12 +101,59 @@ class Lease:
             raise LeaseLost('Project writer lease was lost or expired')
         return current
 
+    @synchronized
     def renew(self):
         self.require()
         self._write(dict(version=1,owner=self.owner,expires_at=int(self.clock())+self.ttl),self.etag)
         self.require()
 
+    @synchronized
     def release(self):
         self.require()
         self._write(dict(version=1,owner=self.owner,expires_at=0),self.etag)
         self.etag = None
+
+
+class Heartbeat:
+    """Keep a writer lease alive during long computations without SQL commits."""
+    def __init__(self, lease, interval=None):
+        self.lease = lease
+        self.interval = lease.ttl/3 if interval is None else interval
+        if not 0 < self.interval < lease.ttl/2:
+            raise ValueError('Heartbeat interval must be positive and shorter than half the lease TTL')
+        self.stopped,self.failed = Event(),Event()
+        self.thread = None
+
+    def _run(self):
+        while not self.stopped.wait(self.interval):
+            try:
+                self.lease.renew()
+            except BaseException:
+                # Make subsequent native commits fail even if a caller ignores
+                # the heartbeat context exception. Never pretend renewal worked.
+                self.lease.invalidate()
+                self.failed.set()
+                return
+
+    def check(self):
+        if self.failed.is_set():
+            raise LeaseLost('Project writer heartbeat failed; discard working database')
+        self.lease.require()
+
+    def __enter__(self):
+        if self.thread is not None:
+            raise ValueError('Heartbeat cannot be restarted')
+        self.check()
+        self.thread = Thread(target=self._run,name='project-r2-writer-heartbeat',daemon=True)
+        self.thread.start()
+        return self
+
+    def __exit__(self,kind,value,traceback):
+        self.stopped.set()
+        self.thread.join(timeout=5)
+        if self.thread.is_alive():
+            self.failed.set()
+            self.lease.invalidate()
+            raise LeaseLost('Writer heartbeat did not stop; discard working database')
+        self.check()
+        return False

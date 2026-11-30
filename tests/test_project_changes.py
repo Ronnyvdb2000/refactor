@@ -364,3 +364,77 @@ def test_native_capture_preserves_delete_trigger_reinsert_order(db):
     with db.cursor() as cur:
         cur.execute('SELECT note FROM capture_probe')
         assert cur.fetchall() == [('replaced',)]
+
+
+def test_native_multiple_connections_share_latest_confirmed_head(db):
+    from common.backtest_storage import R2Store
+    from common.project_journal import Journal
+    from common.project_lease import Lease
+    from common.project_commit import RecoveryTestConnection
+    from test_project_journal import MemoryS3
+    objects = R2Store(MemoryS3(),'private-test','project/v1/transactions')
+    journal = Journal(objects)
+    initial = journal.initialize('a'*64)
+    lease = Lease(objects).acquire()
+    owned = journal.fence(*initial,lease.owner)
+    connections = [psycopg2.connect(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],
+                                   connection_factory=RecoveryTestConnection) for _ in range(2)]
+    try:
+        for conn in connections: conn.attach(journal,*owned,lease=lease)
+        for ident,conn in enumerate(connections,1):
+            with conn.cursor() as cur:
+                cur.execute('INSERT INTO capture_probe VALUES(%s,3,%s)',(ident,'writer'+str(ident)))
+            conn.commit()
+        tip = journal.read()[0]
+        assert tip['sequence'] == 2
+        assert journal.transaction(tip)['payload']['changes'][0]['new'].endswith('"note":"writer2"}')
+        connections[0].commit()  # Stale but idle connection refreshes, no duplicate publication.
+        assert journal.read()[0]['sequence'] == 2
+    finally:
+        for conn in connections: conn.close()
+
+
+def test_native_storage_failure_invalidates_other_open_connections(db):
+    from common.backtest_storage import R2Store
+    from common.project_journal import Journal
+    from common.project_commit import RecoveryTestConnection,DurabilityFailure
+    from test_project_journal import MemoryS3
+    objects = R2Store(MemoryS3(),'private-test','project/v1/transactions')
+    journal = Journal(objects)
+    initial = journal.initialize('a'*64)
+    connections = [psycopg2.connect(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],
+                                   connection_factory=RecoveryTestConnection) for _ in range(2)]
+    try:
+        for conn in connections: conn.attach(journal,*initial)
+        retained = connections[1].cursor()
+        with connections[0].cursor() as cur:
+            cur.execute("INSERT INTO capture_probe VALUES(1,3,'unconfirmed')")
+        objects.client.fail_head = True
+        with pytest.raises(DurabilityFailure): connections[0].commit()
+        with pytest.raises(DurabilityFailure): retained.execute('SELECT 1')
+        with pytest.raises(DurabilityFailure): connections[1].commit()
+    finally:
+        for conn in connections: conn.close()
+
+
+def test_native_connection_context_can_be_used_again_after_commit(db):
+    from common.backtest_storage import R2Store
+    from common.project_journal import Journal
+    from common.project_commit import RecoveryTestConnection
+    from test_project_journal import MemoryS3
+    journal = Journal(R2Store(MemoryS3(),'private-test','project/v1/transactions'))
+    initial = journal.initialize('a'*64)
+    conn = psycopg2.connect(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],connection_factory=RecoveryTestConnection)
+    try:
+        conn.attach(journal,*initial)
+        for ident in (1,2):
+            with conn:
+                with conn.cursor() as cur:
+                    cur.execute('INSERT INTO capture_probe VALUES(%s,3,%s)',(ident,'context'))
+        assert journal.read()[0]['sequence'] == 2
+        with conn:
+            with pytest.raises(psycopg2.ProgrammingError,match='recursively'):
+                with conn: pass
+        assert journal.read()[0]['sequence'] == 2
+    finally:
+        conn.close()

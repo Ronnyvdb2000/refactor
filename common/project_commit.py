@@ -5,8 +5,11 @@ full workflow integration must be completed before production use.
 """
 from uuid import uuid4
 from contextlib import contextmanager
+from pathlib import Path
+import tempfile
 
 from psycopg2.extensions import connection, cursor, parse_dsn
+from psycopg2 import ProgrammingError
 
 from common.project_sql_guard import validate
 
@@ -20,8 +23,7 @@ class DurabilityFailure(BaseException):
 
 class GuardedCursor:
     def _check(self, statement=None):
-        if self.connection._poisoned:
-            raise DurabilityFailure('Cursor belongs to an unconfirmed working database')
+        self.connection._check_poison()
         if statement is not None and not self.connection._internal:
             if hasattr(statement,'as_string'):
                 statement = statement.as_string(self.connection)
@@ -73,6 +75,8 @@ class RecoveryTestConnection(connection):
         self._internal = False
         self._lease = None
         self._poisoned = False
+        self._poison_path = None
+        self._entered = False
 
     @contextmanager
     def _io(self):
@@ -95,6 +99,16 @@ class RecoveryTestConnection(connection):
                 raise ValueError('Fenced journal requires the matching writer lease')
             lease.require()
         self._lease = lease
+        if not hasattr(journal,'_runtime_id'):
+            journal._runtime_id = str(uuid4())
+        identity = lease.owner if lease is not None else journal._runtime_id
+        self._poison_path = Path(tempfile.gettempdir()) / ('project-r2-'+identity+'.poison')
+        self._check_poison()
+        with self.cursor() as cur:
+            cur.execute('SELECT poisoned FROM project_r2_internal.runtime_state WHERE id=true')
+            if cur.fetchone()[0]:
+                self._poisoned = True
+                raise DurabilityFailure('Working database was invalidated by another connection')
         if pending(self):
             super().rollback()
             raise ValueError('Unpublished changes require recovery before attaching')
@@ -105,9 +119,30 @@ class RecoveryTestConnection(connection):
         super().rollback()
         self._journal, self._state, self._etag = journal, state, etag
 
-    def _healthy(self):
-        if self._poisoned:
+    def _check_poison(self):
+        if self._poisoned or (self._poison_path is not None and self._poison_path.exists()):
+            self._poisoned = True
             raise DurabilityFailure('Discard working database after failed R2 publication')
+
+    def _poison(self):
+        self._poisoned = True
+        if self._poison_path is not None:
+            try:
+                self._poison_path.touch(exist_ok=True)
+            except OSError:
+                pass  # The database marker is an independent fail-closed path.
+        if self._lease is not None:
+            self._lease.invalidate()
+        try:
+            super().rollback()
+            with super().cursor(cursor_factory=cursor) as cur:
+                cur.execute('UPDATE project_r2_internal.runtime_state SET poisoned=true WHERE id=true')
+            super().commit()
+        except Exception:
+            pass  # A broken local server cannot be reused; filesystem marker persists.
+
+    def _healthy(self):
+        self._check_poison()
         if self._journal is None:
             raise RuntimeError('Explicit journal attachment required')
         if self._lease is not None:
@@ -116,12 +151,11 @@ class RecoveryTestConnection(connection):
                 if current['expires_at']-self._lease.clock() < self._lease.ttl/2:
                     self._lease.renew()
             except BaseException:
-                self._poisoned = True
+                self._poison()
                 raise DurabilityFailure('Project writer lease was lost; discard working database') from None
 
     def cursor(self, *args, **kwargs):
-        if self._poisoned:
-            raise DurabilityFailure('Discard working database after failed R2 publication')
+        self._check_poison()
         args = list(args)
         factory = args[1] if len(args)>1 else kwargs.pop('cursor_factory',cursor)
         if not isinstance(factory,type) or not issubclass(factory,cursor):
@@ -133,7 +167,26 @@ class RecoveryTestConnection(connection):
 
     def commit(self):
         self._healthy()
+        locked = False
         try:
+            with self._io(), self.cursor() as cur:
+                # Session lock spans the native COMMIT and R2 acknowledgement.
+                # Other connections in this runner cannot publish out of order.
+                cur.execute('SELECT pg_advisory_lock(741206,173)')
+                locked = True
+                cur.execute('SELECT poisoned FROM project_r2_internal.runtime_state WHERE id=true')
+                if cur.fetchone()[0]:
+                    raise DurabilityFailure('Working database was invalidated')
+            self._healthy()
+            current, etag = self._journal.read()
+            if (current,etag) != (self._state,self._etag):
+                if (self._lease is None or current.get('writer') != self._lease.owner
+                        or current['checkpoint'] != self._state['checkpoint']
+                        or current['sequence'] < self._state['sequence']):
+                    raise DurabilityFailure('Another writer changed the working boundary')
+                if current['sequence']:
+                    self._sequences = self._journal.transaction(current)['payload']['sequences']
+                self._state,self._etag = current,etag
             with self._io():
                 changes, sequences = pending(self), snapshot(self)
             if not changes and sequences == self._sequences:
@@ -150,21 +203,46 @@ class RecoveryTestConnection(connection):
                 self._state,self._etag,str(uuid4()),dict(changes=changes,sequences=sequences))
             if self._lease is not None:
                 self._lease.require()
+            self._check_poison()
+            with self._io(), self.cursor() as cur:
+                cur.execute('SELECT poisoned FROM project_r2_internal.runtime_state WHERE id=true')
+                if cur.fetchone()[0]:
+                    raise DurabilityFailure('Another connection invalidated the runner')
             self._sequences = sequences
         except BaseException:
-            self._poisoned = True
+            self._poison()
             raise DurabilityFailure('Commit not durably confirmed; discard working database') from None
+        finally:
+            if locked:
+                try:
+                    with super().cursor(cursor_factory=cursor) as cur:
+                        cur.execute('SELECT pg_advisory_unlock(741206,173)')
+                        if not cur.fetchone()[0]:
+                            raise RuntimeError('Writer commit lock was lost')
+                    super().commit()
+                except Exception:
+                    self._poison()
+                    raise DurabilityFailure('Commit lock cleanup failed; discard working database') from None
 
     def rollback(self):
-        if self._poisoned:
-            raise DurabilityFailure('Rollback cannot repair an unconfirmed R2 publication')
+        self._check_poison()
         return super().rollback()
 
+    def __enter__(self):
+        self._healthy()
+        if self._entered:
+            raise ProgrammingError('the connection cannot be re-entered recursively')
+        self._entered = True
+        return self
+
     def __exit__(self, kind, value, traceback):
-        if kind is None:
-            self.commit()
-        else:
-            self.rollback()
+        try:
+            if kind is None:
+                self.commit()
+            else:
+                self.rollback()
+        finally:
+            self._entered = False
         return False
 
     @property

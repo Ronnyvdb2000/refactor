@@ -29,6 +29,7 @@ def configure(conn, password):
         cur.execute(sql.SQL('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO {}').format(sql.Identifier(ROLE)))
         cur.execute(sql.SQL('GRANT USAGE ON SCHEMA project_r2_internal TO {}').format(sql.Identifier(ROLE)))
         cur.execute(sql.SQL('GRANT SELECT,DELETE ON project_r2_internal.changes TO {}').format(sql.Identifier(ROLE)))
+        cur.execute(sql.SQL('GRANT SELECT,UPDATE ON project_r2_internal.runtime_state TO {}').format(sql.Identifier(ROLE)))
         cur.execute('SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace '
                     'JOIN pg_roles r ON r.oid=c.relowner WHERE n.nspname IN '
                     "('public','project_r2_internal') AND r.rolname=%s", (ROLE,))

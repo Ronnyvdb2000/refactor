@@ -70,3 +70,37 @@ def test_live_probe_namespaces_cannot_touch_production_head_or_lease():
     Lease(second_objects,clock=lambda:now[0]).acquire()
     assert Journal(objects).read() == production
     assert first != second
+
+
+def test_heartbeat_renews_during_computation_and_stops(monkeypatch):
+    from threading import Event
+    from common.project_lease import Heartbeat
+    objects,now = environment()
+    lease = Lease(objects,ttl=60,clock=lambda:now[0]).acquire()
+    observed = Event()
+    original = lease.renew
+    def renewed():
+        original()
+        observed.set()
+    monkeypatch.setattr(lease,'renew',renewed)
+    with Heartbeat(lease,interval=.01) as heartbeat:
+        now[0]+=30
+        assert observed.wait(timeout=2)
+        now[0]+=40  # Original lease would be expired.
+        heartbeat.check()
+    assert not heartbeat.thread.is_alive()
+
+
+def test_heartbeat_failure_invalidates_local_writer(monkeypatch):
+    from common.project_lease import Heartbeat
+    objects,now = environment()
+    lease = Lease(objects,ttl=60,clock=lambda:now[0]).acquire()
+    def failed():
+        raise OSError('R2 unavailable')
+    monkeypatch.setattr(lease,'renew',failed)
+    heartbeat = Heartbeat(lease,interval=.01)
+    with pytest.raises(LeaseLost):
+        with heartbeat:
+            assert heartbeat.failed.wait(timeout=2)
+            heartbeat.check()
+    with pytest.raises(LeaseLost):lease.require()
