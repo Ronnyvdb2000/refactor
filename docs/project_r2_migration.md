@@ -257,3 +257,18 @@ vernieuwing, verloren antwoorden, overname en native afwijzing van een oude writ
 Voor lange berekeningen zonder commits moet de runner nog een heartbeat krijgen;
 voor productie zijn startup/bootstrap, rol-/DDL-guards, retentie en workflow-
 integratie nog vereist. De hoofdbranch en de productiebackend zijn niet gewijzigd.
+
+### Beperkte applicatierol in voorbereiding (PR36)
+
+`common/project_access.py` configureert uitsluitend op de geïsoleerde runner
+een tijdelijke login zonder superuser-, database- of rolbeheerrechten. De rol
+bezit geen projecttabellen en krijgt geen schema-CREATE of TRIGGER-rechten.
+BYPASSRLS behoudt de rijzichtbaarheid van de huidige postgres-bronverbinding.
+Capture schrijft via een SECURITY DEFINER-trigger met vaste search_path.
+De native test controleert normale insert/capture en weigering van schemawijziging,
+triggeruitschakeling en wijziging van session_replication_role.
+
+De rol krijgt SELECT/DELETE op de interne changetabel voor de commitadapter; de
+SQL-guard verhindert rechtstreekse applicatietoegang. Bestaande SECURITY DEFINER-
+functies en overige niet-tabelschrijfroutes moeten vóór activering worden
+geïnventariseerd. De factory gebruikt deze testrol nog niet.

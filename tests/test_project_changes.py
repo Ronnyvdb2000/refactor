@@ -313,3 +313,29 @@ def test_native_expired_writer_cannot_commit_after_new_head_fence(db):
         with pytest.raises(DurabilityFailure): conn.cursor()
     finally:
         conn.close()
+
+
+def test_native_application_role_can_capture_but_cannot_change_schema(db):
+    import secrets
+    from psycopg2.extensions import make_dsn
+    from common.project_access import configure,ROLE
+    password = secrets.token_urlsafe(32)
+    configure(db,password)
+    db.commit()
+    dsn = make_dsn(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],user=ROLE,password=password)
+    app = psycopg2.connect(dsn)
+    try:
+        with app.cursor() as cur:
+            cur.execute("INSERT INTO capture_probe VALUES(1,3,'restricted writer')")
+            cur.execute('SELECT count(*) FROM project_r2_internal.changes')
+            assert cur.fetchone()[0] == 1
+        app.rollback()
+        for query in ('CREATE TABLE public.bypass(id integer)',
+                      'ALTER TABLE capture_probe DISABLE TRIGGER ALL',
+                      'SET session_replication_role=replica'):
+            with pytest.raises(psycopg2.errors.InsufficientPrivilege):
+                with app.cursor() as cur:
+                    cur.execute(query)
+            app.rollback()
+    finally:
+        app.close()

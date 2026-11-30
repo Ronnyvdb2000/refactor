@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS project_r2_internal.changes (
     new_row text
 );
 CREATE OR REPLACE FUNCTION project_r2_internal.capture_row() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,project_r2_internal AS $$
 BEGIN
     INSERT INTO project_r2_internal.changes(schema_name,table_name,operation,old_row,new_row)
     VALUES(TG_TABLE_SCHEMA,TG_TABLE_NAME,TG_OP,
