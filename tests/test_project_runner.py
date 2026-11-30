@@ -1,7 +1,26 @@
 import os
 import sys
 import pytest
-from maintenance.project_r2_run import execute
+from maintenance.project_r2_run import execute,checkpoint_reference
+from common.backtest_storage import MARKER
+
+
+def test_head_checkpoint_supersedes_stale_bootstrap_config_after_compaction():
+    old = {MARKER:dict(sha256='a'*64)}
+    new = {MARKER:dict(sha256='b'*64)}
+    result = checkpoint_reference(dict(checkpoint_reference=old),
+        dict(checkpoint='b'*64,checkpoint_reference=new))
+    assert result == new
+    result[MARKER]['bucket'] = 'runner-only'
+    assert 'bucket' not in new[MARKER]  # Config/head inputs remain immutable.
+
+
+def test_legacy_head_accepts_only_matching_bootstrap_reference():
+    reference = {MARKER:dict(sha256='a'*64)}
+    assert checkpoint_reference(dict(checkpoint_reference=reference),dict(checkpoint='a'*64)) == reference
+    for config in ({},dict(checkpoint_reference=reference)):
+        with pytest.raises(ValueError,match='matching'):
+            checkpoint_reference(config,dict(checkpoint='b'*64))
 
 
 @pytest.mark.parametrize('exit_code',[None,0])

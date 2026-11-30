@@ -209,7 +209,20 @@ def snapshot_connection(dsn):
         conn.close()
 
 
-def verify_restore(path, dsn, expected, schema):
+def sequence_states(conn):
+    """Read exact public sequence values, including never-called sequences."""
+    result = []
+    with conn.cursor() as cur:
+        cur.execute("SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace "
+                    "AND relkind='S' ORDER BY relname")
+        for name in [row[0] for row in cur.fetchall()]:
+            cur.execute(sql.SQL('SELECT last_value,is_called FROM {}').format(sql.Identifier('public',name)))
+            value,called = cur.fetchone()
+            result.append(dict(schema='public',name=name,last_value=value,is_called=called))
+    return result
+
+
+def verify_restore(path, dsn, expected, schema, *, sequences=None):
     validate_local(dsn)
     # Require a pristine service, never clean/drop an existing database for a test.
     with snapshot_connection(dsn) as conn:
@@ -227,6 +240,8 @@ def verify_restore(path, dsn, expected, schema):
         run_pg(['pg_restore', '--exit-on-error', '--no-owner', '--no-acl',
                 '--dbname='+parse_dsn(dsn)['dbname']], dsn, readonly=False, stdin=stream)
     with snapshot_connection(dsn) as conn:
+        if sequences is not None and sequence_states(conn) != sequences:
+            raise ValueError('Restored sequence state differs')
         actual_schema = schema_signature(conn)
         schema = normalize_catalogue(schema)
         if actual_schema != schema:
@@ -260,6 +275,10 @@ def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_b
                 cur.execute('SELECT pg_export_snapshot()')
                 snapshot = cur.fetchone()[0]
             schema = schema_signature(source)
+            # Sequence values are not MVCC snapshots. Compaction holds the
+            # exclusive writer lease with every application connection closed.
+            # Only that path adds exact sequence-state verification.
+            sequences = sequence_states(source) if include_internal else None
             tables = {}
             for table in table_names(source):
                 tables[table] = fingerprint(source, table)
@@ -272,16 +291,19 @@ def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_b
         reference = upload(objects, dump)
         downloaded = Path(temp) / 'restored.dump'
         download(objects, reference, downloaded)
-        staged = objects.write(dict(version=1, phase='unverified', dump=reference,
-                                    tables=tables, schema=schema,
-                                    source_run=os.getenv('GITHUB_RUN_ID', 'local')))
+        staged_value = dict(version=1,phase='unverified',dump=reference,
+                            tables=tables,schema=schema,production_backend=source_backend,
+                            source_run=os.getenv('GITHUB_RUN_ID','local'))
+        if sequences is not None:staged_value['sequence_states'] = sequences
+        staged = objects.write(staged_value)
         print('Staged checkpoint reference: ' + repr(staged), flush=True)
-        verify_restore(downloaded, local_dsn, tables, schema)
+        verify_restore(downloaded, local_dsn, tables, schema,sequences=sequences)
         # Publish only an immutable verified manifest; never replace the production head here.
         manifest = dict(version=1, phase='shadow_verified', dump=reference,
                         tables=tables, schema=schema, source_sha=os.getenv('GITHUB_SHA', 'local'),
                         source_run=os.getenv('GITHUB_RUN_ID', 'local'),
                         production_backend=source_backend, source_modified=False)
+        if sequences is not None:manifest['sequence_states'] = sequences
         manifest_ref = objects.write(manifest)
         return dict(status='project_snapshot_restore_verified', manifest=manifest_ref,
                     dump_bytes=reference['bytes'], tables=tables,
@@ -300,12 +322,15 @@ def recover_and_verify(staged_reference, local_dsn):
     with tempfile.TemporaryDirectory() as temp:
         dump = Path(temp) / 'project.dump'
         download(objects, staged['dump'], dump)
-        tables = verify_restore(dump, local_dsn, staged['tables'], staged['schema'])
+        tables = verify_restore(dump, local_dsn, staged['tables'], staged['schema'],
+                                sequences=staged.get('sequence_states'))
+    backend = staged.get('production_backend','supabase')
+    if backend not in ('supabase','r2'):raise ValueError('Unknown checkpoint source backend')
     verified = {**staged, 'phase': 'shadow_verified', 'recovered_from': staged_reference,
-                'production_backend': 'supabase', 'source_modified': False,
+                'production_backend': backend, 'source_modified': False,
                 'verification_sha': os.getenv('GITHUB_SHA', 'local'),
                 'verification_run': os.getenv('GITHUB_RUN_ID', 'local')}
     reference = objects.write(verified)
     return dict(status='project_snapshot_restore_verified', manifest=reference,
                 dump_bytes=staged['dump']['bytes'], tables=tables,
-                production_backend='supabase', source_modified=False)
+                production_backend=backend, source_modified=False)

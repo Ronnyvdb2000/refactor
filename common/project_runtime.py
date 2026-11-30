@@ -77,7 +77,8 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
             with tempfile.TemporaryDirectory() as temp:
                 path = Path(temp)/'project.dump'
                 download(checkpoint_objects,manifest['dump'],path)
-                verify_restore(path,local_dsn,manifest['tables'],manifest['schema'])
+                verify_restore(path,local_dsn,manifest['tables'],manifest['schema'],
+                               sequences=manifest.get('sequence_states'))
             admin = psycopg2.connect(local_dsn,options=OPTIONS)
             install(admin)
             admin.commit()

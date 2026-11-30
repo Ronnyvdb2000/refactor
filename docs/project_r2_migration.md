@@ -387,3 +387,52 @@ repo-configuratie te wijzigen. De productieconfig blijft Supabase; de voorbereid
 R2-policy maakt na 5000 transacties een nieuw gecontroleerd herstelpunt. Het
 verwijzingsregister blijft bewust onvolledig en opruiming geblokkeerd totdat
 model-/paperverwijzingen zijn geïntegreerd. Dit is geen actieve verwijderingspolicy.
+
+
+### Uitvoerbare compaction en opslagrapporten, 30 november
+
+De runner ondersteunt `--compact-now` voor een expliciete gecontroleerde
+checkpointvernieuwing. Na compaction is de checkpointreferentie in de actuele
+R2-head leidend; de oudere referentie in een bootstrapconfiguratie kan de
+volgende runner daardoor niet meer blokkeren. Zonder headreferentie wordt
+uitsluitend een bootstrapreferentie met dezelfde checkpoint-hash geaccepteerd.
+
+Compaction verifieert nu ook `last_value` en `is_called` van alle openbare
+sequenties. Deze controle wordt zowel na de proefrestore als bij iedere nieuwe
+bootstrap toegepast. Oudere manifests zonder sequentiestanden blijven leesbaar.
+Sequenties zijn niet MVCC-consistent; hun exacte compactioncontrole vereist de
+exclusieve writer-lease en gesloten applicatieverbindingen.
+
+Voor en na een R2-run wordt de volledige gepagineerde inventaris onder
+`project/v1/` gemeten. Dumps, manifests, transacties, gedeelde waarden en
+probe-bewijs staan afzonderlijk in `results/project_r2_storage_before.json` en
+`results/project_r2_storage_after.json`. Ontbrekende vervolgpagina's, dubbele
+objecten, ongeldige metadata en opslagfouten laten de job mislukken. Meer dan
+200.000 objecten levert een fout op in plaats van een gedeeltelijke inventaris.
+
+`max_project_bytes` is instelbaar; de voorlopige projectconfiguratie gebruikt
+4 GiB. Bij het bereiken van de grens stopt de runner vóór de werkermodule; een
+eindcontrole maakt ook groei over de grens zichtbaar als een mislukte job.
+Dit is een verwerkingsgrens, geen harde Cloudflare-factureringslimiet: één
+lopende run kan de grens overschrijden. De volgende run blijft dan geblokkeerd.
+De inventaris telt probe-bewijs en gedeelde checkpoints mee, maar geen objecten
+onder `backtests/v1/`. De productiebackend blijft Supabase.
+
+Een afzonderlijk alleen-lezen rapport is beschikbaar met:
+
+```sh
+python -m maintenance.project_r2_storage_report
+```
+
+Dit schrijft `results/project_r2_storage_report.json` met opslagverbruik en de
+retentie-dry-run. Een onvolledig verwijzingsregister levert nul kandidaten op.
+Een gewijzigde registry of head blokkeert eveneens de planning. Er is nog geen
+actieve verwijdering: historische model-/paperpins, dagelijkse bewaartermijnen
+en een gecontroleerde opruimroute blijven vereist voordat opslaggeschiedenis
+automatisch kan worden ingekort.
+
+De geïsoleerde bootstrapworkflow test nu ook echte R2-compaction: schrijf
+probe-voortgang, verifieer het nieuwe checkpoint, gooi de lokale database weg
+en herstel via de ongewijzigde bootstrapconfiguratie vanaf de nieuwe R2-head.
+De workflow bewaart opslag-, compaction- en voortgangsrapporten. Supabase en de
+productie-head worden niet gebruikt door de werkermodule.

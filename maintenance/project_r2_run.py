@@ -10,6 +10,28 @@ import sys
 from common.backtest_storage import R2Store,store,MARKER
 from common.project_journal import Journal
 from common.project_runtime import prepared
+from common.project_storage_usage import inventory,usage,require_capacity
+
+DEFAULT_MAX_PROJECT_BYTES = 4 * 1024**3
+
+
+def storage_report(objects, max_bytes, path):
+    report = usage(inventory(objects),max_bytes=max_bytes)
+    path = Path(path)
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(json.dumps(report,indent=2)+'\n')
+    print('Project R2 storage: '+str(report['project_bytes'])+' / '+str(max_bytes)+' bytes',flush=True)
+    require_capacity(report)
+    return report
+
+
+def checkpoint_reference(config, head):
+    # After compaction the head is authoritative. A bootstrap reference in an
+    # older workflow config must not strand every subsequent daily runner.
+    reference = head.get('checkpoint_reference') or config.get('checkpoint_reference')
+    if reference is None or reference[MARKER]['sha256'] != head['checkpoint']:
+        raise ValueError('Project head has no matching verified checkpoint reference')
+    return {MARKER: dict(reference[MARKER])}
 
 
 def execute(module, arguments, local_dsn):
@@ -42,6 +64,8 @@ def main():
     parser.add_argument('--config',required=True)
     parser.add_argument('--module',required=True)
     parser.add_argument('--argv-json',default='[]')
+    parser.add_argument('--compact-now',action='store_true',
+                        help='Verify and publish a fresh checkpoint after the worker finishes')
     args = parser.parse_args()
     config = json.loads(Path(args.config).read_text())
     if config.get('backend') != 'r2' or os.getenv('PROJECT_DB_BACKEND') != 'r2':
@@ -52,18 +76,20 @@ def main():
     arguments = json.loads(args.argv_json)
     namespace = config['namespace']
     base = store()
+    max_bytes = config.get('max_project_bytes',DEFAULT_MAX_PROJECT_BYTES)
+    storage_report(base,max_bytes,'results/project_r2_storage_before.json')
     journal = Journal(R2Store(base.client,base.bucket,namespace+'/transactions'),namespace)
     checkpoints = R2Store(base.client,base.bucket,'project/v1/manifests')
-    reference = config.get('checkpoint_reference') or journal.read()[0].get('checkpoint_reference')
-    if reference is None:
-        raise ValueError('Project head has no verified checkpoint reference')
+    reference = checkpoint_reference(config,journal.read()[0])
     reference[MARKER].setdefault('bucket',base.bucket)
     with prepared(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,reference,checkpoints) as runtime:
         execute(args.module,arguments,runtime.dsn)
-        if threshold and journal.read()[0]['sequence'] >= threshold:
+        if args.compact_now or (threshold and journal.read()[0]['sequence'] >= threshold):
             from common.project_compaction import compact
             runtime.close()
-            compact(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,runtime.lease,reference,checkpoints)
+            result = compact(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,runtime.lease,reference,checkpoints)
+            Path('results/project_r2_compaction.json').write_text(json.dumps(result,indent=2)+'\n')
+        storage_report(base,max_bytes,'results/project_r2_storage_after.json')
 
 
 if __name__ == '__main__':
