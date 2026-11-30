@@ -57,12 +57,25 @@ def test_parameter_probe_uses_saved_weights_without_refitting_them(monkeypatch):
         def __exit__(self,*args):return False
         def execute(self,query,args=None):self.query = query
         def fetchall(self):
-            if 'DISTINCT ON' in self.query:return [('run'+str(h),h,'backtest') for h in (10,30,60)]
+            if 'DISTINCT ON' in self.query:return [('run'+str(h),h,'backtest') for h in (5,10,20,30,60)]
             return [('factor',0.05)]
         def fetchone(self):return (pd.Timestamp('2026-11-25').date(),)
     class Connection:
         def cursor(self):return Cursor()
     frame = pd.DataFrame(dict(ticker=['A','B'],datum=[pd.Timestamp('2026-11-25')]*2,factor=[1.0,2.0]))
     proof = parameter_scores(Connection(),frame)
-    assert set(proof) == {'10','30','60'}
+    assert set(proof) == {'5','10','20','30','60'}
     assert all(value['archive_mode']=='backtest' and value['scores']['rows']==2 for value in proof.values())
+
+
+def test_shared_meta_inference_uses_frozen_scaling_and_coefficients():
+    from meta_models.a_meta_model_score import predict_scores
+    from common.model_inputs import InputUnavailable
+    from common.features import MODEL_FEATURES
+    row=dict(features=list(MODEL_FEATURES),coefs=list(range(1,8)),scaler_mean=[0]*7,scaler_std=[2]*7)
+    frame=pd.DataFrame([[1,2,3,4,5,6,7],[2,4,6,8,10,12,14]],columns=MODEL_FEATURES)
+    assert np.array_equal(predict_scores(frame,row),[70.0,140.0])
+    with pytest.raises(InputUnavailable,match='ongeldig'):
+        predict_scores(frame,{**row,'scaler_std':[0]*7})
+    with pytest.raises(InputUnavailable,match='featurevolgorde'):
+        predict_scores(frame,{**row,'features':list(reversed(MODEL_FEATURES))})

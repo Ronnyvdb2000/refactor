@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from common.backtest_storage import canonical
+from common.horizons import SUPPORTED_HORIZONS
 
 
 def scalar(value):
@@ -58,11 +59,11 @@ def parameter_scores(conn, frame):
     result = {}
     with conn.cursor() as cur:
         cur.execute("SELECT DISTINCT ON (horizon) id,horizon,mode FROM public.ml_runs "
-                    "WHERE model='a_par' AND mode IN ('prospective','backtest') AND horizon IN (10,30,60) "
+                    "WHERE model='a_par' AND mode IN ('prospective','backtest') AND horizon IN (5,10,20,30,60) "
                     "ORDER BY horizon,recorded_at DESC,id")
         runs = cur.fetchall()
-        if {row[1] for row in runs} != {10,30,60}:
-            raise ValueError('Frozen archived parameter weights missing for 10/30/60d')
+        if {row[1] for row in runs} != set(SUPPORTED_HORIZONS):
+            raise ValueError('Frozen archived parameter weights missing for 5/10/20/30/60d')
         for identity,horizon,mode in runs:
             cur.execute('SELECT parameter,ic FROM public.ml_params '
                         'WHERE run_id=%s AND selected AND kind=\'signed_ic\' ORDER BY parameter',(identity,))
@@ -74,6 +75,27 @@ def parameter_scores(conn, frame):
             result[str(horizon)] = dict(run_id=str(identity),archive_mode=mode,date=str(day),
                 weights=frame_fingerprint(weights),scores=frame_fingerprint(scores,ordered=True))
     return result
+
+
+def meta_scores(conn):
+    from meta_models import a_meta_model_score as model
+    from common.model_inputs import scoring_inputs
+    row = model.haal_laatste_model(conn)
+    if row is None:raise ValueError('Frozen meta-model missing')
+    features,_,_,_ = model.model_parameters(row)
+    with conn.cursor() as cur:
+        cur.execute('SELECT max(datum) FROM public.meta_model_scores WHERE model_versie=%s',
+                    (row['versie'],))
+        day = cur.fetchone()[0]
+    if day is None:raise ValueError('Frozen meta-model has no saved scoring cohort')
+    frame,_ = model.haal_selecties(conn,features,str(day))
+    frame,coverage = scoring_inputs(frame,features,date_column='datum',
+        min_rows=model.MIN_COMPLETE_RIJEN,min_coverage=model.MIN_FEATURE_COVERAGE,
+        max_age=model.MAX_INPUT_AGE_DAYS,historical=True,rank_features=True)
+    scored = frame[['ticker','datum','strategie']].assign(score=model.predict_scores(frame,row))
+    return dict(model_version=row['versie'],date=str(day),coverage=coverage,
+                model_sha256=hashlib.sha256(canonical(dict(model=scalar(dict(row))))).hexdigest(),
+                inputs=frame_fingerprint(frame),scores=frame_fingerprint(scored))
 
 
 def xgboost_scores(frame):
@@ -117,6 +139,7 @@ def observe(conn):
     from common.sel_par_inputs import sel_par_query
     from common.model_inputs import canonical_selecties_sql
     from common.features import MODEL_FEATURES
+    print('Query proof: loading model inputs',flush=True)
     parameter_frame = parameter.get_data(conn)
     xgboost_frame = xgboost.get_training_data(conn)
     candidate_frame = pd.read_sql_query(sel_par_query(candidate_sql),conn)
@@ -128,12 +151,14 @@ def observe(conn):
                    candidate=sel_par_query(candidate_sql),canonical_order=ordered_sql)
     # No top-level ORDER BY is promised by the four model readers. Compare
     # their full row multisets; ordered selection and parameter ranks stay strict.
-    return dict(version=1,query_sha256={key:hashlib.sha256(value.encode()).hexdigest()
+    print('Query proof: checking all parameter horizons, XGBoost and frozen meta inference',flush=True)
+    return dict(version=2,query_sha256={key:hashlib.sha256(value.encode()).hexdigest()
                                      for key,value in queries.items()},
         inputs=dict(parameter=frame_fingerprint(parameter_frame),xgboost=frame_fingerprint(xgboost_frame),
                     catboost_lightgbm=frame_fingerprint(candidate_frame),meta=frame_fingerprint(meta_frame),
                     canonical_order=frame_fingerprint(ordered,ordered=True)),
         parameter_frozen_weights=parameter_scores(conn,parameter_frame),
         xgboost_frozen_models=xgboost_scores(xgboost_frame),
+        meta_frozen_model=meta_scores(conn),
         scope=dict(training=False,notifications=False,production_release=False,
-                   untested_outputs=['meta_model','catboost_candidate','lightgbm_candidate']))
+                   untested_outputs=['catboost_candidate','lightgbm_candidate']))

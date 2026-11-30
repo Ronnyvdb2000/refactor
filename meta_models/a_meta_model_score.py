@@ -173,6 +173,28 @@ def haal_selecties(conn, features, datum=None):
 # MAIN
 # ============================================================
 
+def model_parameters(model_row):
+    features = list(model_row["features"])
+    if features != list(MODEL_FEATURES):
+        raise InputUnavailable("Opgeslagen model heeft niet de huidige featurevolgorde")
+    coefs = np.array(model_row["coefs"], dtype=float)
+    mean = np.array(model_row["scaler_mean"], dtype=float)
+    std = np.array(model_row["scaler_std"], dtype=float)
+    if (any(array.shape != (len(features),) for array in (coefs, mean, std))
+            or not all(np.isfinite(array).all() for array in (coefs, mean, std))
+            or (std <= 0).any()):
+        raise InputUnavailable("Modelcoëfficiënten/scaler zijn ongeldig")
+    return features,coefs,mean,std
+
+
+def predict_scores(frame, model_row):
+    features,coefs,mean,std = model_parameters(model_row)
+    scores = ((frame[features].values - mean) / std) @ coefs
+    if not np.isfinite(scores).all():
+        raise InputUnavailable("Model gaf niet-eindige scores; niets opgeslagen")
+    return scores
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--datum", type=str, default=None)
@@ -191,16 +213,7 @@ def main():
             sys.exit(1)
 
         versie = model_row["versie"]
-        features = list(model_row["features"])
-        if features != list(MODEL_FEATURES):
-            raise InputUnavailable("Opgeslagen model heeft niet de huidige featurevolgorde")
-        coefs = np.array(model_row["coefs"], dtype=float)
-        mean = np.array(model_row["scaler_mean"], dtype=float)
-        std = np.array(model_row["scaler_std"], dtype=float)
-        if (any(array.shape != (len(features),) for array in (coefs, mean, std))
-                or not all(np.isfinite(array).all() for array in (coefs, mean, std))
-                or (std <= 0).any()):
-            raise InputUnavailable("Modelcoëfficiënten/scaler zijn ongeldig")
+        features,coefs,mean,std = model_parameters(model_row)
 
         print(f"Model: {versie}")
         print(f"Horizon: {model_row['horizon_dagen']}d, features: {len(features)}")
@@ -223,10 +236,7 @@ def main():
         print(f"[invoer] {coverage}")
         n_gescoord = len(df)
         # Scores berekenen
-        X = (df[features].values - mean) / std
-        scores = X @ coefs
-        if not np.isfinite(scores).all():
-            raise InputUnavailable("Model gaf niet-eindige scores; niets opgeslagen")
+        scores = predict_scores(df, model_row)
         df["score"] = scores
 
         insert = """

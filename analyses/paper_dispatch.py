@@ -2,6 +2,23 @@
 from common.project_db import connect as project_connect
 from datetime import datetime, timezone
 import os
+import json
+
+
+def calculate(engine):
+    """Use the prepared connection boundary without changing the frozen engine."""
+    conn = project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20)
+    try:
+        with conn:
+            report = engine.run(conn)
+    finally:
+        conn.close()
+    print(json.dumps(report,sort_keys=True,allow_nan=False))
+    summary = os.getenv('GITHUB_STEP_SUMMARY')
+    if summary:
+        with open(summary,'a') as f:
+            f.write('## Vaste paperproef 10d\n\n```json\n'+json.dumps(report,indent=2)+'\n```\n')
+    return report
 
 
 def waiting_for_entry(conn, trial, today):
@@ -36,7 +53,7 @@ def follow_frozen_protocol(engine, stored):
 def main():
     import psycopg2
     from analyses import paper_trial as engine
-    TRIAL, calculate = engine.TRIAL, engine.main
+    TRIAL = engine.TRIAL
     with project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         with conn.cursor() as cur:
             cur.execute('SELECT protocol FROM public.paper_trials WHERE id=%s', (TRIAL,))
@@ -53,7 +70,7 @@ def main():
             with open(summary,'a') as f:
                 f.write('## Paperproef wacht op instap\n\n'+text+'\n')
         return
-    calculate()
+    calculate(engine)
 
 
 if __name__=='__main__':
