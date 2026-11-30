@@ -359,3 +359,7 @@ herstelt exact dezelfde bytes; oudere inline journalen blijven leesbaar.
 Een begrensde cache voorkomt herhaalde netwerklezingen van dezelfde waarden.
 Retentie moet deze expliciete verwijzingen volgen voordat objecten mogen worden
 opgeruimd. Native tests herstellen ook een grote Unicode-rij uit de gedeelde objecten.
+
+De algemene runnerproef is eveneens geslaagd; zie
+[het bootstraprapport](project_r2_bootstrap_report_20261130.md). De proef is daarna
+weer gepauzeerd; de echte dagelijkse workflows zijn niet omgezet.
