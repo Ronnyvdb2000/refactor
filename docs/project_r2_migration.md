@@ -440,3 +440,42 @@ productie-head worden niet gebruikt door de werkermodule.
 De echte compaction- en herstartproef is geslaagd; zie
 [het compactionrapport](project_r2_compaction_report_20261130.md). Het proefverzoek
 is opnieuw gepauzeerd. Dit activeert geen productieomschakeling of verwijdering.
+
+
+### Query- en inferentievergelijking met één bron-snapshot
+
+`common/project_locale.py` registreert provider, locale, encoding en de
+werkelijke en geregistreerde collationversie. Nieuwe checkpoints bewaren deze
+informatie. Een nieuwe runtime met zulke metadata weigert afwijkende of
+verouderde sorteerinstellingen vóór herstel/publicatie. Oude checkpoints zonder
+locale-informatie blijven herkenbare legacy-herstelpunten; ze leveren geen
+nieuw compatibiliteitsbewijs.
+
+De geïsoleerde workflow `project_r2_equivalence.yml` initialiseert PostgreSQL 17
+met ICU en-US en vergelijkt die met de bron. Zij maakt een nieuwe alleen-lezen
+export uit één geëxporteerde repeatable-read snapshot. Binnen diezelfde snapshot
+worden de echte parameter-, XGBoost-, meta- en gedeelde CatBoost/LightGBM-
+invoerqueries uitgevoerd. Na volledig R2-herstel moeten hun volledige
+rijmultisets, kolommen en datatypes overeenkomen. Een expliciete canonieke
+selectiesortering wordt op rijvolgorde vergeleken. Floatwaarden worden exact
+als hexadecimale binaire waarden gehasht, decimals zonder afronding; lege
+cohorten tellen niet als gelijkwaardigheidsbewijs.
+
+Daarnaast worden de bestaande XGBoost-bestanden voor 10/30/60d geladen en alle
+complete invoerrijen gescoord. Het parametermodel gebruikt opgeslagen,
+geselecteerde IC-gewichten uit het modelarchief voor 10/30/60d; archiefmodus en
+cohortdatum worden expliciet vastgelegd. Dit mogen ook backtestgewichten zijn:
+de proef vergelijkt bevroren inferentie, zonder ze als prospectieve productie-
+resultaten voor te stellen. Geen nieuwe fit, gewichtsschatting, featurevrijgave,
+koersaanvraag of notificatie wordt uitgevoerd.
+
+De callback voor query-/modelwaarnemingen is aan het checkpoint gekoppeld. Een
+verschil publiceert uitsluitend een onverified manifest. Herstel van zo'n
+manifest vereist opnieuw een passende observer; de gewone herstelroute kan
+de mislukte modelvergelijking niet omzeilen. Rapporten bevatten alleen hashes,
+aantallen en metadata, geen voorspellingen of database-dumps.
+
+Dit is een begrensde proef, geen volledige productieacceptatie: numerieke
+meta-modeluitkomsten en kandidaat-CatBoost/LightGBM-uitkomsten worden nog niet
+bewezen, evenmin de dagelijkse keten of paper-engineovergang. De productie-
+backend en alle bestaande bronvrijgavecontroles blijven actief zoals voorheen.

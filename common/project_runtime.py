@@ -15,6 +15,7 @@ from common.project_commit import RecoveryTestConnection,DurabilityFailure
 from common.project_lease import Lease,Heartbeat,LeaseLost
 from common.project_recovery import recover
 from common.project_db import runtime_session
+from common.project_locale import database_locale,require_compatible
 
 OPTIONS = '-c timezone=UTC -c extra_float_digits=3 -c standard_conforming_strings=on'
 
@@ -73,6 +74,12 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
             manifest = checkpoint_objects.read(checkpoint_reference)
             if manifest.get('version') != 1 or manifest.get('phase') != 'shadow_verified':
                 raise ValueError('An explicitly verified project checkpoint is required')
+            if 'database_locale' in manifest:
+                locale_connection = psycopg2.connect(local_dsn)
+                try:
+                    require_compatible(manifest['database_locale'],database_locale(locale_connection))
+                finally:
+                    locale_connection.close()
             journal.fence(state,etag,lease.owner)
             with tempfile.TemporaryDirectory() as temp:
                 path = Path(temp)/'project.dump'

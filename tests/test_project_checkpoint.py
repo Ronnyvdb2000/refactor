@@ -207,3 +207,46 @@ def test_native_pooler_ignored_startup_options_do_not_round_floats(native, objec
         with conn.cursor() as cur:
             cur.execute('SELECT score::text FROM public.parent')
             assert cur.fetchone()[0] == '0.12345678901234568'
+
+
+def test_native_query_observer_compares_the_exported_snapshot_and_restored_copy(native,objects):
+    source_dsn,local_dsn = native
+    observed = []
+    def observe(conn):
+        with conn.cursor() as cur:
+            cur.execute('SHOW transaction_read_only')
+            assert cur.fetchone()[0] == 'on'
+            cur.execute('SELECT precise::text,score::text FROM parent ORDER BY id')
+            value = [list(row) for row in cur.fetchall()]
+        observed.append(value)
+        return dict(rows=value)
+    report = project.export_and_verify(source_dsn,local_dsn,objects=objects,observer=observe)
+    assert len(observed) == 2 and observed[0] == observed[1]
+    assert report['observed_queries'] == dict(rows=observed[0])
+    assert objects.read(report['manifest'])['observed_queries'] == report['observed_queries']
+    assert report['database_locale']['provider'] in ('c','i')
+
+
+def test_native_different_query_results_cannot_publish_or_bypass_proof_on_recovery(native,objects,monkeypatch):
+    source_dsn,local_dsn = native
+    from psycopg2.extensions import parse_dsn
+    def observe(conn):return dict(database_is_source=parse_dsn(conn.dsn)['dbname']=='project_r2_source')
+    with pytest.raises(ValueError,match='observations differ'):
+        project.export_and_verify(source_dsn,local_dsn,objects=objects,observer=observe)
+    import gzip
+    references = [{'_backtest_object':dict(version=1,bucket=objects.bucket,key=key,
+                   sha256=key.split('/')[-1].split('.')[0],raw_bytes=len(gzip.decompress(body)))}
+                  for key,body in objects.client.data.items() if '/manifests/' in key]
+    assert len(references) == 1 and objects.read(references[0])['phase'] == 'unverified'
+    monkeypatch.setattr(project,'object_store',lambda:objects)
+    with pytest.raises(ValueError,match='matching observer'):
+        project.recover_and_verify(references[0],local_dsn)
+
+
+def test_native_observer_cannot_write_to_source(native,objects):
+    source_dsn,local_dsn = native
+    def observe(conn):
+        with conn.cursor() as cur:cur.execute('DELETE FROM parent')
+    with pytest.raises(psycopg2.errors.ReadOnlySqlTransaction):
+        project.export_and_verify(source_dsn,local_dsn,objects=objects,observer=observe)
+    assert objects.client.data == {}

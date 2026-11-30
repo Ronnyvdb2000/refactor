@@ -14,6 +14,7 @@ from psycopg2.extensions import parse_dsn
 
 from common.backtest_storage import R2Store, store
 from common.research_r2 import canonical_record
+from common.project_locale import database_locale,require_compatible
 
 PREFIX = 'project/v1'
 CHUNK = 1024 * 1024
@@ -263,7 +264,8 @@ def verify_restore(path, dsn, expected, schema, *, sequences=None):
     return actual
 
 
-def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_backend='supabase', objects=None):
+def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_backend='supabase', objects=None,
+                      observer=None):
     if source_backend not in ('supabase','r2'):
         raise ValueError('Unknown checkpoint source backend')
     validate_local(local_dsn)
@@ -275,6 +277,11 @@ def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_b
                 cur.execute('SELECT pg_export_snapshot()')
                 snapshot = cur.fetchone()[0]
             schema = schema_signature(source)
+            locale = database_locale(source)
+            if observer is not None:
+                with snapshot_connection(local_dsn) as target:
+                    require_compatible(locale,database_locale(target))
+            observed = observer(source) if observer is not None else None
             # Sequence values are not MVCC snapshots. Compaction holds the
             # exclusive writer lease with every application connection closed.
             # Only that path adds exact sequence-state verification.
@@ -293,24 +300,33 @@ def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_b
         download(objects, reference, downloaded)
         staged_value = dict(version=1,phase='unverified',dump=reference,
                             tables=tables,schema=schema,production_backend=source_backend,
+                            database_locale=locale,
                             source_run=os.getenv('GITHUB_RUN_ID','local'))
         if sequences is not None:staged_value['sequence_states'] = sequences
+        if observed is not None:staged_value['observed_queries'] = observed
         staged = objects.write(staged_value)
         print('Staged checkpoint reference: ' + repr(staged), flush=True)
         verify_restore(downloaded, local_dsn, tables, schema,sequences=sequences)
+        if observer is not None:
+            with snapshot_connection(local_dsn) as target:
+                if observer(target) != observed:
+                    raise ValueError('Restored query/model observations differ from source snapshot')
         # Publish only an immutable verified manifest; never replace the production head here.
         manifest = dict(version=1, phase='shadow_verified', dump=reference,
                         tables=tables, schema=schema, source_sha=os.getenv('GITHUB_SHA', 'local'),
                         source_run=os.getenv('GITHUB_RUN_ID', 'local'),
                         production_backend=source_backend, source_modified=False)
+        manifest['database_locale'] = locale
+        if observed is not None:manifest['observed_queries'] = observed
         if sequences is not None:manifest['sequence_states'] = sequences
         manifest_ref = objects.write(manifest)
         return dict(status='project_snapshot_restore_verified', manifest=manifest_ref,
                     dump_bytes=reference['bytes'], tables=tables,
+                    database_locale=locale,observed_queries=observed,
                     production_backend=source_backend, source_modified=False)
 
 
-def recover_and_verify(staged_reference, local_dsn):
+def recover_and_verify(staged_reference, local_dsn, *, observer=None):
     """Recheck an immutable staged snapshot without rereading or modifying its source."""
     validate_local(local_dsn)
     objects = object_store()
@@ -319,11 +335,20 @@ def recover_and_verify(staged_reference, local_dsn):
     staged = objects.read(staged_reference)
     if staged.get('version') != 1 or staged.get('phase') != 'unverified':
         raise ValueError('Expected an explicitly unverified project checkpoint')
+    if 'observed_queries' in staged:
+        if observer is None:
+            raise ValueError('Staged model/query proof requires the matching observer')
+        with snapshot_connection(local_dsn) as target:
+            require_compatible(staged['database_locale'],database_locale(target))
     with tempfile.TemporaryDirectory() as temp:
         dump = Path(temp) / 'project.dump'
         download(objects, staged['dump'], dump)
         tables = verify_restore(dump, local_dsn, staged['tables'], staged['schema'],
                                 sequences=staged.get('sequence_states'))
+        if 'observed_queries' in staged:
+            with snapshot_connection(local_dsn) as target:
+                if observer(target) != staged['observed_queries']:
+                    raise ValueError('Recovered query/model observations differ from source snapshot')
     backend = staged.get('production_backend','supabase')
     if backend not in ('supabase','r2'):raise ValueError('Unknown checkpoint source backend')
     verified = {**staged, 'phase': 'shadow_verified', 'recovered_from': staged_reference,
