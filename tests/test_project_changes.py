@@ -23,6 +23,7 @@ def db():
     with conn.cursor() as cur:
         cur.execute('DROP TABLE IF EXISTS public.capture_probe, public.capture_audit, public.capture_child, public.capture_parent CASCADE')
         cur.execute('DROP FUNCTION IF EXISTS public.capture_audit_write()')
+        cur.execute('DROP FUNCTION IF EXISTS public.capture_reinsert()')
         cur.execute('DROP SCHEMA IF EXISTS project_r2_internal CASCADE')
         cur.execute('CREATE TABLE public.capture_probe(id integer PRIMARY KEY, amount numeric, note text)')
     install(conn)
@@ -32,6 +33,7 @@ def db():
     with conn.cursor() as cur:
         cur.execute('DROP TABLE IF EXISTS public.capture_probe, public.capture_audit, public.capture_child, public.capture_parent CASCADE')
         cur.execute('DROP FUNCTION IF EXISTS public.capture_audit_write()')
+        cur.execute('DROP FUNCTION IF EXISTS public.capture_reinsert()')
         cur.execute('DROP SCHEMA project_r2_internal CASCADE')
     conn.commit()
     conn.close()
@@ -339,3 +341,26 @@ def test_native_application_role_can_capture_but_cannot_change_schema(db):
             app.rollback()
     finally:
         app.close()
+
+
+def test_native_capture_preserves_delete_trigger_reinsert_order(db):
+    from common.project_replay import replay
+    with db.cursor() as cur:
+        cur.execute("CREATE FUNCTION capture_reinsert() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                    "BEGIN INSERT INTO capture_probe VALUES(OLD.id,OLD.amount,'replaced'); RETURN OLD; END $$")
+        cur.execute('CREATE TRIGGER business_reinsert AFTER DELETE ON capture_probe '
+                    'FOR EACH ROW EXECUTE FUNCTION capture_reinsert()')
+    install(db)
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO capture_probe VALUES(1,3,'original')")
+        cur.execute('DELETE FROM project_r2_internal.changes')
+    db.commit()
+    with db.cursor() as cur:
+        cur.execute('DELETE FROM capture_probe WHERE id=1')
+    changes = pending(db)
+    assert [c['operation'] for c in changes] == ['DELETE','INSERT']
+    db.rollback()
+    replay(db,changes)
+    with db.cursor() as cur:
+        cur.execute('SELECT note FROM capture_probe')
+        assert cur.fetchall() == [('replaced',)]

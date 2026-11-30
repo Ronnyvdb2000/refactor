@@ -55,8 +55,14 @@ def install(conn):
         for table, _ in tables:
             target = sql.Identifier('public', table)
             cur.execute(sql.SQL('DROP TRIGGER IF EXISTS project_r2_capture ON {}').format(target))
-            cur.execute(sql.SQL('CREATE TRIGGER project_r2_capture AFTER INSERT OR UPDATE OR DELETE '
-                                'ON {} FOR EACH ROW EXECUTE FUNCTION project_r2_internal.capture_row()').format(target))
+            cur.execute(sql.SQL('DROP TRIGGER IF EXISTS {} ON {}').format(sql.Identifier('!project_r2_capture'),target))
+            cur.execute('SELECT tgname FROM pg_trigger WHERE tgrelid=%s::regclass '
+                        'AND (tgtype & 1)=1 AND (tgtype & 2)=0', (target.as_string(conn),))
+            if any(name < '!project_r2_capture' for (name,) in cur.fetchall()):
+                raise ValueError('A row trigger sorts before project capture')
+            cur.execute(sql.SQL('CREATE TRIGGER {} AFTER INSERT OR UPDATE OR DELETE '
+                                'ON {} FOR EACH ROW EXECUTE FUNCTION project_r2_internal.capture_row()').format(
+                                    sql.Identifier('!project_r2_capture'),target))
             cur.execute(sql.SQL('DROP TRIGGER IF EXISTS project_r2_no_truncate ON {}').format(target))
             cur.execute(sql.SQL('CREATE TRIGGER project_r2_no_truncate BEFORE TRUNCATE '
                                 'ON {} FOR EACH STATEMENT EXECUTE FUNCTION project_r2_internal.reject_truncate()').format(target))

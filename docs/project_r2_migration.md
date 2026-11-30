@@ -272,3 +272,12 @@ De rol krijgt SELECT/DELETE op de interne changetabel voor de commitadapter; de
 SQL-guard verhindert rechtstreekse applicatietoegang. Bestaande SECURITY DEFINER-
 functies en overige niet-tabelschrijfroutes moeten vóór activering worden
 geïnventariseerd. De factory gebruikt deze testrol nog niet.
+
+### Volgorde van triggerneveneffecten (PR36)
+
+Capture gebruikt de eerste AFTER ROW-trigger (`!project_r2_capture`) en weigert
+bestaande triggers die daarvoor sorteren. Zo wordt de oorspronkelijke rijwijziging
+vastgelegd voordat AFTER-triggers verdere rijen veranderen. BEFORE-triggeraanpassingen
+zijn op dat moment al verwerkt. Dit voorkomt dat een DELETE-trigger die dezelfde
+sleutel opnieuw invoegt een onherstelbare INSERT-voor-DELETE-volgorde oplevert.
+Een native test controleert deze vervanging en replay zonder dubbele neveneffecten.
