@@ -313,3 +313,20 @@ geen native recursive-contextfout veroorzaken.
 De echte proef van deze bouwstenen is op 30 november geslaagd; zie
 [het uitvoeringsrapport](project_r2_runtime_report_20261130.md). De proefconfiguratie
 is daarna terug op paused gezet. Dit schakelt de productiebackend niet om.
+
+### Algemene runner-bootstrap in voorbereiding
+
+`common/project_runtime.py` verkrijgt de writer-lease, fence’t de bestaande head,
+controleert de geconfigureerde checkpointreferentie, herstelt die naar een lege
+runner en verwerkt de transactieketen. Daarna krijgt applicatiecode alleen de
+beperkte lokale rol. De gedeelde factory accepteert R2 uitsluitend binnen deze
+expliciet voorbereide context en bij PROJECT_DB_BACKEND=r2. Een meegegeven oude
+bron-DSN wordt niet doorgestuurd. Host-, account-, async- en driveroverrides worden
+voor verbinden geweigerd. Context en open verbindingen worden na afloop gesloten;
+openstaande niet-gepubliceerde wijzigingen en foutmarkeringen maken de job rood.
+
+Native CI test een volledige pg_dump/restore, schrijven via de gewone factory,
+een volledig lege nieuwe runner en opnieuw herstel van de bevestigde wijziging.
+Dit activeert geen bestaande dagelijkse workflow en initialiseert geen productie-
+head. De checkpointreferentie moet nog expliciet worden meegegeven; automatische
+checkpointrotatie, retentie en de definitieve workflowovergang blijven vervolgstappen.

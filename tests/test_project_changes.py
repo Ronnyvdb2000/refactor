@@ -438,3 +438,40 @@ def test_native_connection_context_can_be_used_again_after_commit(db):
         assert journal.read()[0]['sequence'] == 2
     finally:
         conn.close()
+
+
+def test_native_prepared_runtime_factory_preserves_default_dict_cursor(db,monkeypatch):
+    from psycopg2.extras import RealDictCursor
+    from common.backtest_storage import R2Store
+    from common.project_journal import Journal
+    from common.project_lease import Lease
+    from common.project_runtime import Runtime
+    from common.project_db import runtime_session,connect
+    from test_project_journal import MemoryS3
+    objects = R2Store(MemoryS3(),'private-test','project/v1/transactions')
+    journal = Journal(objects)
+    first = journal.initialize('a'*64)
+    lease = Lease(objects).acquire()
+    journal.fence(*first,lease.owner)
+    import secrets
+    from psycopg2.extensions import make_dsn
+    from common.project_access import configure,ROLE
+    password = secrets.token_urlsafe(32)
+    configure(db,password)
+    db.commit()
+    runtime = Runtime(make_dsn(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],user=ROLE,password=password),journal,lease)
+    monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    try:
+        with runtime_session(runtime):
+            with connect('postgresql://unused-source.invalid/db',cursor_factory=RealDictCursor) as conn:
+                with conn.cursor() as cur:
+                    cur.execute("INSERT INTO capture_probe VALUES(1,3,'runtime') RETURNING id")
+                    assert cur.fetchone()['id'] == 1
+            with connect() as conn:
+                with conn.cursor() as cur:
+                    cur.execute('SELECT count(*) FROM capture_probe')
+                    assert cur.fetchone()[0] == 1
+        assert journal.read()[0]['sequence'] == 1
+    finally:
+        runtime.close()
+        lease.release()

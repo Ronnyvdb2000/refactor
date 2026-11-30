@@ -157,7 +157,7 @@ class RecoveryTestConnection(connection):
     def cursor(self, *args, **kwargs):
         self._check_poison()
         args = list(args)
-        factory = args[1] if len(args)>1 else kwargs.pop('cursor_factory',cursor)
+        factory = args[1] if len(args)>1 else kwargs.pop('cursor_factory',cursor if self._internal else (self.cursor_factory or cursor))
         if not isinstance(factory,type) or not issubclass(factory,cursor):
             raise ValueError('Native cursor class required')
         guarded = type('Durable'+factory.__name__,(GuardedCursor,factory),{})
