@@ -79,6 +79,7 @@ from datetime import date, datetime
 
 import psycopg2
 from psycopg2 import sql
+from common.project_db import connect as project_connect
 
 logger = logging.getLogger(__name__)
 
@@ -176,7 +177,7 @@ def _get_connection():
             f"met 'postgresql://' of 'postgres://'. Controleer op een per "
             f"ongeluk meegekopieerde spatie, aanhalingsteken of regeleinde."
         )
-    return psycopg2.connect(db_url, connect_timeout=15)
+    return project_connect(db_url, connect_timeout=15)
 
 
 def _bouw_insert(parameters: dict):
