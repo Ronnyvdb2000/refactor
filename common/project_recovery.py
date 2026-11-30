@@ -37,7 +37,7 @@ def recover(conn, journal, checkpoint):
                         '(id boolean PRIMARY KEY CHECK(id),state jsonb NOT NULL)')
             cur.execute('SELECT state FROM project_r2_internal.recovery_boundary WHERE id=true')
             row = cur.fetchone()
-        applied = row[0] if row else dict(version=1,checkpoint=checkpoint,sequence=0,transaction=None)
+        applied = {k:v for k,v in row[0].items() if k != 'writer'} if row else dict(version=1,checkpoint=checkpoint,sequence=0,transaction=None)
         Journal.validate(applied)
         if applied['checkpoint'] != checkpoint or applied['sequence'] > state['sequence']:
             raise ValueError('Working recovery boundary does not match checkpoint')
@@ -59,7 +59,7 @@ def recover(conn, journal, checkpoint):
             node = dict(version=1,checkpoint=checkpoint,sequence=node['sequence']-1,
                         transaction=record['previous'])
             Journal.validate(node)
-        if node != applied:
+        if {k:v for k,v in node.items() if k != 'writer'} != applied:
             raise ValueError('Journal history diverges from working recovery boundary')
         final_sequences = None
         for node in reversed(references):

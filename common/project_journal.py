@@ -21,13 +21,16 @@ class Journal:
 
     @staticmethod
     def validate(state):
-        if (set(state) != {'version', 'checkpoint', 'sequence', 'transaction'}
+        if (set(state) not in ({'version', 'checkpoint', 'sequence', 'transaction'},
+                                {'version', 'checkpoint', 'sequence', 'transaction','writer'})
                 or state['version'] != 1 or type(state['sequence']) is not int
                 or state['sequence'] < 0
                 or not isinstance(state['checkpoint'], str)
                 or not re.fullmatch('[0-9a-f]{64}', state['checkpoint'])
                 or (state['sequence'] == 0) != (state['transaction'] is None)):
             raise ValueError('Invalid project journal head')
+        if 'writer' in state and str(UUID(state['writer'])) != state['writer']:
+            raise ValueError('Invalid project writer identity')
 
     def read(self):
         response = self.objects.client.get_object(Bucket=self.objects.bucket, Key=self.key)
@@ -67,6 +70,12 @@ class Journal:
         return self._publish(dict(version=1, checkpoint=checkpoint,
                                   sequence=0, transaction=None), None)
 
+    def fence(self, expected, etag, owner):
+        self.validate(expected)
+        if not etag or str(UUID(owner)) != owner:
+            raise ValueError('Canonical writer UUID and expected head required')
+        return self._publish({**expected,'writer':owner},etag)
+
     def append(self, expected, etag, transaction_id, payload):
         self.validate(expected)
         if not etag or str(UUID(transaction_id)) != transaction_id:
@@ -81,6 +90,8 @@ class Journal:
         reference = self.objects.write(record)
         candidate = dict(version=1, checkpoint=expected['checkpoint'],
                          sequence=record['sequence'], transaction=reference)
+        if 'writer' in expected:
+            candidate['writer'] = expected['writer']
         return self._publish(candidate, etag)
 
     def transaction(self, state):

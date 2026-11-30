@@ -71,6 +71,7 @@ class RecoveryTestConnection(connection):
         super().__init__(dsn, *args, **kwargs)
         self._journal = None
         self._internal = False
+        self._lease = None
         self._poisoned = False
 
     @contextmanager
@@ -82,13 +83,18 @@ class RecoveryTestConnection(connection):
         finally:
             self._internal = previous
 
-    def attach(self, journal, state, etag):
+    def attach(self, journal, state, etag, lease=None):
         with self._io():
-            return self._attach(journal,state,etag)
+            return self._attach(journal,state,etag,lease)
 
-    def _attach(self, journal, state, etag):
+    def _attach(self, journal, state, etag, lease):
         if self._journal is not None:
             raise ValueError('Journal is already attached')
+        if 'writer' in state:
+            if lease is None or state['writer'] != lease.owner:
+                raise ValueError('Fenced journal requires the matching writer lease')
+            lease.require()
+        self._lease = lease
         if pending(self):
             super().rollback()
             raise ValueError('Unpublished changes require recovery before attaching')
@@ -104,6 +110,14 @@ class RecoveryTestConnection(connection):
             raise DurabilityFailure('Discard working database after failed R2 publication')
         if self._journal is None:
             raise RuntimeError('Explicit journal attachment required')
+        if self._lease is not None:
+            try:
+                current = self._lease.require()
+                if current['expires_at']-self._lease.clock() < self._lease.ttl/2:
+                    self._lease.renew()
+            except BaseException:
+                self._poisoned = True
+                raise DurabilityFailure('Project writer lease was lost; discard working database') from None
 
     def cursor(self, *args, **kwargs):
         if self._poisoned:
@@ -134,6 +148,8 @@ class RecoveryTestConnection(connection):
             super().commit()
             self._state, self._etag = self._journal.append(
                 self._state,self._etag,str(uuid4()),dict(changes=changes,sequences=sequences))
+            if self._lease is not None:
+                self._lease.require()
             self._sequences = sequences
         except BaseException:
             self._poisoned = True

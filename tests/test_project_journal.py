@@ -16,6 +16,9 @@ class MemoryS3:
         self.fail_head = False
 
     def get_object(self, Bucket, Key):
+        if Key not in self.values:
+            raise ClientError({'Error': {'Code':'NoSuchKey'},
+                               'ResponseMetadata': {'HTTPStatusCode':404}}, 'GetObject')
         raw, etag = self.values[Key]
         return dict(Body=io.BytesIO(raw), ETag=etag)
 

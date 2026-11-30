@@ -241,3 +241,19 @@ een fout maken de werkdatabase ongeschikt voor verder gebruik.
 Dit veronderstelt nog steeds een vooraf geverifieerd checkpoint op een geïsoleerde
 runner. Globale schrijverscoördinatie, schema-/rolbeperking en productie-workflows
 zijn nog niet ingeschakeld.
+
+### Globale writer-lease en fencing in test (PR36)
+
+`common/project_lease.py` beheert een conditioneel R2-slot met eigenaar, vervaltijd,
+vernieuwing en bevestigde vrijgave. Overname van een vervallen slot wordt gevolgd
+door `Journal.fence`: een conditionele wijziging van de project-head maakt de oude
+ETag onbruikbaar. Een late vorige runner kan dus niet alsnog over de nieuwe head
+schrijven. De native commitverbinding controleert het slot vóór en na publicatie,
+vernieuwt het bij korte resterende looptijd en blokkeert na slotverlies.
+
+Herstel onderscheidt schrijverseigendom van de inhoudelijke transactiegrens;
+een eigendomsoverdracht past geen rijen dubbel toe. De tests omvatten verval,
+vernieuwing, verloren antwoorden, overname en native afwijzing van een oude writer.
+Voor lange berekeningen zonder commits moet de runner nog een heartbeat krijgen;
+voor productie zijn startup/bootstrap, rol-/DDL-guards, retentie en workflow-
+integratie nog vereist. De hoofdbranch en de productiebackend zijn niet gewijzigd.

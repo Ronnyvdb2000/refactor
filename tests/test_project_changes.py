@@ -276,6 +276,8 @@ def test_native_recovery_restarts_and_resumes_verified_chain(db):
     db.rollback()
     assert recover(db,journal,'a'*64) == second
     assert recover(db,journal,'a'*64) == second  # Restart does not apply twice.
+    second = journal.fence(*second,str(uuid4()))
+    assert recover(db,journal,'a'*64) == second  # Ownership changes do not replay rows.
     with db.cursor() as cur:
         cur.execute("UPDATE capture_probe SET note='second'")
     third = journal.append(*second,str(uuid4()),dict(changes=pending(db),sequences=snapshot(db)))
@@ -284,3 +286,30 @@ def test_native_recovery_restarts_and_resumes_verified_chain(db):
     with db.cursor() as cur:
         cur.execute('SELECT note FROM capture_probe')
         assert cur.fetchall() == [('second',)]
+
+
+def test_native_expired_writer_cannot_commit_after_new_head_fence(db):
+    from common.backtest_storage import R2Store
+    from common.project_journal import Journal
+    from common.project_lease import Lease
+    from common.project_commit import RecoveryTestConnection,DurabilityFailure
+    from test_project_journal import MemoryS3
+    objects = R2Store(MemoryS3(), 'private-test', 'project/v1/transactions')
+    journal = Journal(objects)
+    initial = journal.initialize('a'*64)
+    now = [1000]
+    old_lease = Lease(objects,ttl=60,clock=lambda:now[0]).acquire()
+    owned = journal.fence(*initial,old_lease.owner)
+    conn = psycopg2.connect(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],connection_factory=RecoveryTestConnection)
+    try:
+        conn.attach(journal,*owned,lease=old_lease)
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO capture_probe VALUES(1,3,'stale writer')")
+        now[0]+=61
+        new_lease = Lease(objects,ttl=60,clock=lambda:now[0]).acquire()
+        newer = journal.fence(*owned,new_lease.owner)
+        with pytest.raises(DurabilityFailure): conn.commit()
+        assert journal.read() == newer
+        with pytest.raises(DurabilityFailure): conn.cursor()
+    finally:
+        conn.close()

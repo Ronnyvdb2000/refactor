@@ -1,0 +1,59 @@
+from uuid import uuid4
+import pytest
+from botocore.exceptions import ClientError
+from common.backtest_storage import R2Store
+from common.project_journal import Journal
+from common.project_lease import Lease,LeaseLost
+from test_project_journal import MemoryS3
+
+
+def environment():
+    objects = R2Store(MemoryS3(),'private-test','project/v1/transactions')
+    now = [1000]
+    return objects,now
+
+
+def test_only_one_writer_and_expired_owner_cannot_resume():
+    objects,now = environment()
+    first = Lease(objects,ttl=60,clock=lambda:now[0]).acquire()
+    second = Lease(objects,ttl=60,clock=lambda:now[0])
+    with pytest.raises(LeaseLost): second.acquire()
+    now[0]+=61
+    second.acquire()
+    for action in (first.require,first.renew,first.release):
+        with pytest.raises(LeaseLost): action()
+    second.require()
+
+
+def test_renew_release_and_lost_acknowledgement(monkeypatch):
+    objects,now = environment()
+    original = objects.client.put_object
+    def lost(**kwargs):
+        original(**kwargs)
+        raise OSError('response lost')
+    monkeypatch.setattr(objects.client,'put_object',lost)
+    first = Lease(objects,ttl=60,clock=lambda:now[0]).acquire()
+    now[0]+=30
+    first.renew()
+    now[0]+=40
+    first.require()
+    first.release()
+    with pytest.raises(LeaseLost):first.require()
+    Lease(objects,ttl=60,clock=lambda:now[0]).acquire()
+
+
+def test_head_fencing_stops_stale_runner_and_preserves_history():
+    objects,now = environment()
+    journal = Journal(objects)
+    initial = journal.initialize('a'*64)
+    first = Lease(objects,ttl=60,clock=lambda:now[0]).acquire()
+    fenced = journal.fence(*initial,first.owner)
+    now[0]+=61
+    second = Lease(objects,ttl=60,clock=lambda:now[0]).acquire()
+    newer = journal.fence(*fenced,second.owner)
+    with pytest.raises(ClientError):
+        journal.append(*fenced,str(uuid4()),{'changes':[1]})
+    assert journal.read() == newer
+    saved = journal.append(*newer,str(uuid4()),{'changes':[2]})
+    assert saved[0]['writer'] == second.owner
+    assert journal.transaction(saved[0])['payload'] == {'changes':[2]}
