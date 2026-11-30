@@ -1,5 +1,5 @@
 {
-  "mode": "paused",
+  "mode": "verify",
   "checkpoint_reference": {
     "_backtest_object": {
       "version": 1,
