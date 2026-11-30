@@ -1,10 +1,10 @@
 name: Project R2 - opslagtests
 on:
   pull_request:
-    paths: ['common/project_checkpoint.py', 'tests/test_project_checkpoint.py', '.github/workflows/project_r2_tests.yml', '.github/workflows/project_r2_shadow.yml']
+    paths: ['common/project_journal.py', 'tests/test_project_journal.py', 'common/project_checkpoint.py', 'tests/test_project_checkpoint.py', '.github/workflows/project_r2_tests.yml', '.github/workflows/project_r2_shadow.yml']
   push:
     branches: ['codex/project-r2-foundation']
-    paths: ['common/project_checkpoint.py', 'tests/test_project_checkpoint.py', '.github/workflows/project_r2_tests.yml']
+    paths: ['common/project_journal.py', 'tests/test_project_journal.py', 'common/project_checkpoint.py', 'tests/test_project_checkpoint.py', '.github/workflows/project_r2_tests.yml']
 permissions:
   contents: read
 concurrency:
@@ -36,4 +36,4 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r requirements-model-io.txt -r requirements-object-storage.txt pytest==8.4.2
-      - run: python -m pytest tests/test_project_checkpoint.py -q
+      - run: python -m pytest tests/test_project_checkpoint.py tests/test_project_journal.py -q

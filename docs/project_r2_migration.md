@@ -140,3 +140,19 @@ De twee bevroren paper-engines blijven bytegewijs intact: hun bronhash behoort t
 het vastgelegde proefprotocol. Hun omzetting vereist een afzonderlijke proefversie
 of een expliciete overgang van bestaande mandjes; ze zijn nog geen R2-lezers.
 Een CI-controle bewaakt de overige applicatiemappen tegen directe verbindingen.
+
+### Transactieketen in voorbereiding (PR36)
+
+`common/project_journal.py` bewaart transactieobjecten onder
+`project/v1/transactions` en koppelt ze aan een checkpointhash. Een kleine
+`project/v1/head.json` wijst naar de laatste transactie. Elke transactie verwijst
+naar haar voorganger. Publicatie gebruikt de verwachte ETag en leest de nieuwe
+head terug. Een herhaling met dezelfde UUID, payload en vorige head is identiek;
+een andere winnaar of gewijzigde payload wordt niet als succes bevestigd.
+
+Dit is alleen het opslagprotocol, nog geen actieve SQL-backend. Er worden door
+deze wijziging geen productieobjecten gemaakt. SQL-wijzigingen, sequenties,
+schemawijzigingen, crashherstel en een globaal schrijversslot moeten nog aan
+deze keten gekoppeld en met native PostgreSQL getest worden. Tot die tijd blijft
+`PROJECT_DB_BACKEND=r2` geblokkeerd. Onbereikbare transactieobjecten na een
+conflict mogen later alleen via gecontroleerde retentie worden opgeruimd.

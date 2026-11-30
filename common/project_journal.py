@@ -1,0 +1,94 @@
+"""Immutable project transaction chain; not yet connected to production SQL.
+
+The caller must hold the project writer lease and retain its expected head for
+retries. No success is returned until the published head has been read back.
+"""
+import json
+import re
+from uuid import UUID
+
+from common.backtest_storage import canonical
+
+LIMIT = 64 * 1024
+
+
+class Journal:
+    def __init__(self, objects):
+        if objects.prefix != 'project/v1/transactions':
+            raise ValueError('Project journal requires isolated transaction prefix')
+        self.objects = objects
+        self.key = 'project/v1/head.json'
+
+    @staticmethod
+    def validate(state):
+        if (set(state) != {'version', 'checkpoint', 'sequence', 'transaction'}
+                or state['version'] != 1 or type(state['sequence']) is not int
+                or state['sequence'] < 0
+                or not isinstance(state['checkpoint'], str)
+                or not re.fullmatch('[0-9a-f]{64}', state['checkpoint'])
+                or (state['sequence'] == 0) != (state['transaction'] is None)):
+            raise ValueError('Invalid project journal head')
+
+    def read(self):
+        response = self.objects.client.get_object(Bucket=self.objects.bucket, Key=self.key)
+        body = response['Body']
+        try:
+            raw = body.read(LIMIT + 1)
+        finally:
+            body.close()
+        if len(raw) > LIMIT:
+            raise ValueError('Project journal head exceeds limit')
+        state = json.loads(raw)
+        self.validate(state)
+        return state, response['ETag']
+
+    def _publish(self, state, etag):
+        self.validate(state)
+        raw = canonical(state)
+        if len(raw) > LIMIT:
+            raise ValueError('Project journal head exceeds limit')
+        condition = {'IfMatch': etag} if etag is not None else {'IfNoneMatch': '*'}
+        try:
+            self.objects.client.put_object(Bucket=self.objects.bucket, Key=self.key,
+                Body=raw, ContentType='application/json', **condition)
+        except Exception:
+            # A failed response may follow a successful PUT. Only this exact
+            # candidate is acknowledgement; a different winner stays an error.
+            actual, actual_etag = self.read()
+            if canonical(actual) != raw:
+                raise
+            return actual, actual_etag
+        actual, actual_etag = self.read()
+        if canonical(actual) != raw:
+            raise RuntimeError('Project journal publication is not confirmed')
+        return actual, actual_etag
+
+    def initialize(self, checkpoint):
+        return self._publish(dict(version=1, checkpoint=checkpoint,
+                                  sequence=0, transaction=None), None)
+
+    def append(self, expected, etag, transaction_id, payload):
+        self.validate(expected)
+        if not etag or str(UUID(transaction_id)) != transaction_id:
+            raise ValueError('Expected head and canonical transaction UUID required')
+        if not isinstance(payload, dict) or not payload:
+            raise ValueError('Transaction payload must be a nonempty object')
+        # R2Store writes immutable content-addressed bytes and verifies readback.
+        # Including the parent binds retries to this exact database boundary.
+        record = dict(version=1, id=transaction_id, checkpoint=expected['checkpoint'],
+                      sequence=expected['sequence'] + 1,
+                      previous=expected['transaction'], payload=payload)
+        reference = self.objects.write(record)
+        candidate = dict(version=1, checkpoint=expected['checkpoint'],
+                         sequence=record['sequence'], transaction=reference)
+        return self._publish(candidate, etag)
+
+    def transaction(self, state):
+        self.validate(state)
+        if state['sequence'] == 0:
+            return None
+        record = self.objects.read(state['transaction'])
+        if (record.get('version') != 1 or record.get('sequence') != state['sequence']
+                or record.get('checkpoint') != state['checkpoint']):
+            raise ValueError('Transaction does not match project head')
+        return record
