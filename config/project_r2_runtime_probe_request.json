@@ -1,1 +1,12 @@
-{"mode":"verify","purpose":"read-only source copy and namespaced R2 commit/restart proof"}
+{
+  "mode": "verify",
+  "purpose": "retry isolated R2 context and recovery proof using the already verified immutable copy",
+  "staged_reference": {
+    "_backtest_object": {
+      "version": 1,
+      "key": "project/v1/manifests/a3/a3e351bbaf97ca64cda0353b8959e071aea7da4b78da5aa5271194f0a1317796.json.gz",
+      "sha256": "a3e351bbaf97ca64cda0353b8959e071aea7da4b78da5aa5271194f0a1317796",
+      "raw_bytes": 298616
+    }
+  }
+}
