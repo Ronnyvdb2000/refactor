@@ -281,3 +281,15 @@ vastgelegd voordat AFTER-triggers verdere rijen veranderen. BEFORE-triggeraanpas
 zijn op dat moment al verwerkt. Dit voorkomt dat een DELETE-trigger die dezelfde
 sleutel opnieuw invoegt een onherstelbare INSERT-voor-DELETE-volgorde oplevert.
 Een native test controleert deze vervanging en replay zonder dubbele neveneffecten.
+
+### Echte R2-runtimeproef (PR36)
+
+`project_r2_runtime_probe.yml` kan via een expliciet verzoek in de werkbranch
+een nieuwe alleen-lezen bronkopie exporteren en volledig verifiëren. De proef
+voegt alleen aan de lokale kopie tijdelijke probe-tabellen toe, gebruikt de
+beperkte applicatierol en bevestigt twee transacties in echte R2-opslag.
+Daarna worden alleen de probe-rijen lokaal gereset, worden de transacties tweemaal
+hersteld en worden alle oorspronkelijke gekopieerde tabellen opnieuw gehasht.
+De transacties, head en lease blijven onder `project/v1/probes/<run-id>` en
+kunnen de productie-head/lease niet wijzigen. Er gaan geen bronwrites of
+meldingen uit. De verzoekconfiguratie staat standaard op paused.

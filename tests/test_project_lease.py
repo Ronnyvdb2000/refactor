@@ -57,3 +57,16 @@ def test_head_fencing_stops_stale_runner_and_preserves_history():
     saved = journal.append(*newer,str(uuid4()),{'changes':[2]})
     assert saved[0]['writer'] == second.owner
     assert journal.transaction(saved[0])['payload'] == {'changes':[2]}
+
+
+def test_live_probe_namespaces_cannot_touch_production_head_or_lease():
+    objects,now = environment()
+    first_objects = R2Store(objects.client,objects.bucket,'project/v1/probes/1/transactions')
+    second_objects = R2Store(objects.client,objects.bucket,'project/v1/probes/2/transactions')
+    production = Journal(objects).initialize('a'*64)
+    first = Journal(first_objects,'project/v1/probes/1').initialize('b'*64)
+    second = Journal(second_objects,'project/v1/probes/2').initialize('c'*64)
+    Lease(first_objects,clock=lambda:now[0]).acquire()
+    Lease(second_objects,clock=lambda:now[0]).acquire()
+    assert Journal(objects).read() == production
+    assert first != second

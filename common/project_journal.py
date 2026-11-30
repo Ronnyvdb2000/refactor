@@ -13,11 +13,12 @@ LIMIT = 64 * 1024
 
 
 class Journal:
-    def __init__(self, objects):
-        if objects.prefix != 'project/v1/transactions':
+    def __init__(self, objects, namespace='project/v1'):
+        if (not re.fullmatch(r'project/v1(?:/probes/[0-9]+)?',namespace)
+                or objects.prefix != namespace+'/transactions'):
             raise ValueError('Project journal requires isolated transaction prefix')
         self.objects = objects
-        self.key = 'project/v1/head.json'
+        self.key = namespace+'/head.json'
 
     @staticmethod
     def validate(state):
