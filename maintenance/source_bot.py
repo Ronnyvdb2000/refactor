@@ -195,9 +195,9 @@ def main():
     parser.add_argument('bot', choices=BOTS)
     parser.add_argument('--cycle', default='')
     args = parser.parse_args()
-    import psycopg2
+    from common.project_db import connect
     cycle = args.cycle or f"{args.bot}:{os.environ['GITHUB_RUN_ID']}"
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
+    with connect(connect_timeout=30) as conn:
         collect(conn, args.bot, cycle, importlib.import_module(BOTS[args.bot][0]))
 
 

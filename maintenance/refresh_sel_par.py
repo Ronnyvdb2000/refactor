@@ -104,9 +104,9 @@ def get_runs(repository, token, cutoff):
 
 def durable_source_runs(runs, cutoff):
     """A batch is not a completed, temporally available source snapshot."""
-    import psycopg2
+    from common.project_db import connect
     from common.source_manifest import project_source_runs
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
+    with connect(connect_timeout=30) as conn:
         from psycopg2.extras import RealDictCursor
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("SELECT c.cycle_id,c.bot,c.origin_run_id,c.status,c.updated_at, "
@@ -223,9 +223,9 @@ def _run():
     now = datetime.fromisoformat(started.replace('Z', '+00:00')) if started else datetime.now(timezone.utc)
     cutoff = selection_cutoff(now, args.cutoff, args.stage_only)
     write_report(dict(status='checking_input',selecties_tot=cutoff,stage_only=args.stage_only))
-    import psycopg2
+    from common.project_db import connect
     if not args.force:
-        with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
+        with connect(connect_timeout=30) as conn:
             if completed_refresh(conn, cutoff):
                 if not args.stage_only:
                     release_input(conn, cutoff)
@@ -246,7 +246,7 @@ def _run():
     for missing in report['missing']:
         print('::warning::Bronrun ontbreekt: '+missing+'; alleen beschikbare selecties worden verwerkt',flush=True)
     from psycopg2.extras import Json
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
+    with connect(connect_timeout=30) as conn:
         conn.set_session(isolation_level='REPEATABLE READ')
         with conn.cursor() as cursor:
             cursor.execute("SET LOCAL statement_timeout = '15min'")
@@ -271,7 +271,7 @@ def _run():
                           input_released=False,data_ready=False,bronruns=report))
         return
     from maintenance.sel_par_direct import enrich
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
+    with connect(connect_timeout=30) as conn:
         # A session-level lock spans per-ticker commits and all provider calls.
         with conn.cursor() as cursor:
             cursor.execute('SELECT pg_try_advisory_lock(741206,11)')
@@ -305,7 +305,7 @@ def _run():
                           input_released=False,data_ready=False))
         print('Historische invoer bijgewerkt; geen manifest of live-scoring vrijgegeven',flush=True)
         return
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
+    with connect(connect_timeout=30) as conn:
         release_input(conn, cutoff)
 
 

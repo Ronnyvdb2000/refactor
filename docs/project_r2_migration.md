@@ -51,6 +51,12 @@ geen globale monkeypatch of stilzwijgende terugval. CI moet achtergebleven
 rechtstreekse productieverbindingen afwijzen, met expliciete uitzonderingen voor
 export, herstel en tests.
 
+Voorbereiding in PR36: `common/project_db.py` wordt de expliciete ingang voor
+selectielogging, broncycli, hervattingsregeling en sel_par-refresh. De standaard
+blijft de native Supabase-verbinding; een andere backend wordt vóór verbinden
+geweigerd. Dit schakelt project-R2 nog niet in. De overige applicaties en duurzame
+commitpublicatie blijven vervolgstappen.
+
 Productiecompatibiliteit vereist ook dezelfde tekstsorteerregels. De bron gebruikt
 ICU en-US (collationversie 153.121); de standaard PostgreSQL-service gebruikt libc.
 De volgorde van catalogusobjecten is geen schemaverschil, maar sorteergedrag van
