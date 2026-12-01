@@ -76,3 +76,10 @@ bronruns mislukt. Alle negen onderzochte fouten kwamen door Yahoo-rate limits
 volledige scans waren wel voltooid. De historische datum-, bron- en vrijgavecontroles worden niet
 versoepeld om deze blokkade te omzeilen. Er is geen R2-productiehead geactiveerd,
 geen productieomschakeling uitgevoerd en niets uit Supabase verwijderd.
+
+
+## Candidate inference and Supabase capacity follow-up
+
+A separate read-only equivalence request now includes CatBoost 1.2.8 and production LightGBM 4.6.0. Eligible, purged snapshot cohorts fit one frozen pair per family/horizon and reuse those exact weights after restoration. Insufficient history remains WAIT_DATA and is not acceptance. This does not publish models, qualify candidate quality, send notifications, or activate production. Nine focused local tests passed.
+
+A fresh read-only Supabase capacity check on 2026-12-01 measured 657,075,347 database bytes (626.64 MiB). Largest relations including indexes: sel_par 340,328,448 bytes; selecties_onderzoek_strategie_bron 178,970,624; selecties 41,787,392; source_bot_items 19,685,376. Health checks reported no current findings. Catalog row estimates are stale: selecties estimated 516 but exact count was 63,815; several nonempty model/research tables estimated zero. Never use these estimates to authorize truncation. No source data was deleted or compacted. Space reclamation still requires verified retained copies and inspection of payload/bloat; database size is not the same as provisioned disk size.

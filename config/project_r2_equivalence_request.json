@@ -1,6 +1,6 @@
 {
-  "mode": "paused",
-  "request_id": "all-parameter-horizons-and-frozen-meta-20261130",
+  "mode": "verify",
+  "request_id": "candidate-frozen-inference-production-versions-20261201",
   "previous_failed_run": "46507675466",
   "setup_failed_runs": [
     "46508367709",
@@ -8,5 +8,6 @@
   ],
   "last_verified_run": "46513965108",
   "verified_checkpoint": "013bc6ba82cc325da5ff43a1282c3584626cdaa3f8096486f26e517136fbeac2",
-  "last_verified_scope": "all-parameter-horizons-and-frozen-meta"
+  "last_verified_scope": "all-parameter-horizons-and-frozen-meta",
+  "include_candidates": true
 }

@@ -18,6 +18,10 @@ def main():
     output.parent.mkdir(exist_ok=True)
     result = dict(status='incomplete',production_backend='supabase',source_modified=False,
                   notifications_sent=False,training_performed=False)
+    observer=observe
+    if request.get('include_candidates'):
+        from common.project_candidate_equivalence import CandidateObserver
+        observer=CandidateObserver()
     try:
         with snapshot_connection(os.environ['SUPABASE_DB_URL']) as source:
             result['source_locale'] = database_locale(source)
@@ -25,11 +29,13 @@ def main():
             result['runner_locale'] = database_locale(target)
         output.write_text(json.dumps(result,indent=2)+'\n')
         proof = export_and_verify(os.environ['SUPABASE_DB_URL'],
-                                  os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],observer=observe)
+                                  os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],observer=observer)
+        result['training_performed']=bool(getattr(observer,'frozen',{}))
         result.update(status='verified_scoped_equivalence',checkpoint=proof['manifest'],
                       dump_bytes=proof['dump_bytes'],tables=proof['tables'],
                       observations=proof['observed_queries'])
     except Exception as error:
+        result['training_performed']=bool(getattr(observer,'frozen',{}))
         result.update(status='failed',error=type(error).__name__)
         if isinstance(error,ValueError):result['reason'] = str(error)
         output.write_text(json.dumps(result,indent=2)+'\n')
