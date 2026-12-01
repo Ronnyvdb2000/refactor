@@ -17,6 +17,8 @@ class RecoveryFailure(BaseException):
 def recover(conn, journal, checkpoint):
     """Restore a frozen head; checkpoint data/schema must already be verified.
 
+    Each recorded transaction is restored atomically with its boundary.
+    The caller must not expose the database until the full chain succeeds.
     Sequence updates cannot roll back. Any failure invalidates this disposable
     database. This routine never switches the production connection factory.
     """
@@ -64,16 +66,26 @@ def recover(conn, journal, checkpoint):
             Journal.validate(node)
         if {k:node[k] for k in ('version','checkpoint','sequence','transaction')} != applied:
             raise ValueError('Journal history diverges from working recovery boundary')
-        final_sequences = None
         stage='replay'
         for node in reversed(references):
             sequence=node['sequence']
             record = journal.transaction(node)
             replay(conn,record['payload']['changes'])
-            final_sequences = record['payload']['sequences']
-        stage='sequences'
-        if final_sequences is not None:
-            restore(conn,final_sequences)
+            stage='sequences'
+            restore(conn,record['payload']['sequences'])
+            with conn.cursor() as cur:
+                cur.execute('INSERT INTO project_r2_internal.recovery_boundary(id,state) VALUES(true,%s::jsonb) '
+                            'ON CONFLICT(id) DO UPDATE SET state=excluded.state', (json.dumps(node),))
+            # Keep each original transaction and its verified boundary atomic.
+            # In particular, FK validation creates temporary catalogue objects;
+            # release their locks here instead of exhausting shared lock memory
+            # across a long journal. No application is bound until all records
+            # have succeeded. On ANY failure the working DB must be discarded.
+            conn.commit()
+            if sequence%25==0 or sequence==state['sequence']:
+                print(f'Recovered project journal transaction {sequence}/{state["sequence"]}',flush=True)
+            stage='replay'
+        stage='final_boundary'
         with conn.cursor() as cur:
             cur.execute('INSERT INTO project_r2_internal.recovery_boundary(id,state) VALUES(true,%s::jsonb) '
                         'ON CONFLICT(id) DO UPDATE SET state=excluded.state', (json.dumps(state),))

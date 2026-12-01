@@ -16,7 +16,9 @@ def _rows(conn, changes):
         raise ValueError('Replay requires isolated localhost/project_r2_verify')
     if conn.autocommit:
         raise ValueError('Replay requires an explicit transaction')
-    # The caller commits only after the entire chain and resulting state verify.
+    # The caller commits this recorded transaction only after row/FK checks
+    # and its sequence/boundary state verify. The application stays unbound
+    # until the entire recovery chain has succeeded.
     with conn.cursor() as cur:
         for change in changes:
             schema, table, operation = change['schema'], change['table'], change['operation']

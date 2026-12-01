@@ -506,3 +506,35 @@ def test_native_large_row_values_recover_from_shared_objects(db):
     with db.cursor() as cur:
         cur.execute('SELECT note FROM capture_probe')
         assert cur.fetchone()[0] == value
+
+
+def test_native_long_recovery_chain_does_not_exhaust_fk_lock_memory(db):
+    from common.backtest_storage import R2Store
+    from common.project_journal import Journal
+    from common.project_recovery import recover
+    from common.project_sequences import snapshot
+    from test_project_journal import MemoryS3
+    from uuid import uuid4
+    from psycopg2 import sql
+    with db.cursor() as cur:
+        cur.execute('CREATE TABLE capture_parent(id integer PRIMARY KEY)')
+        cur.execute('CREATE TABLE capture_child(id integer PRIMARY KEY,parent_id integer)')
+        for number in range(32):
+            cur.execute(sql.SQL('ALTER TABLE capture_child ADD CONSTRAINT {} FOREIGN KEY(parent_id) REFERENCES capture_parent(id)').format(sql.Identifier('lock_fk_'+str(number))))
+    db.commit()
+    journal=Journal(R2Store(MemoryS3(),'private-test','project/v1/transactions'))
+    head=journal.initialize('a'*64)
+    sequences=snapshot(db)
+    db.rollback()
+    for number in range(180):
+        # Use the actual capture_probe definition rather than guessing columns.
+        with db.cursor() as cur:
+            cur.execute('INSERT INTO capture_probe VALUES(%s,3,%s)',(number+1,'recorded'))
+        changes=pending(db)
+        db.rollback()
+        head=journal.append(*head,str(uuid4()),dict(changes=changes,sequences=sequences))
+    assert recover(db,journal,'a'*64)==head
+    assert recover(db,journal,'a'*64)==head
+    with db.cursor() as cur:
+        cur.execute('SELECT count(*) FROM capture_probe')
+        assert cur.fetchone()[0]==180

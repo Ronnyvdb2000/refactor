@@ -1,6 +1,6 @@
 {
   "mode": "recover",
-  "request_id": "recover-confirmed-paper-writes-with-diagnostics-20261201",
+  "request_id": "recover-per-transaction-boundaries-20261201",
   "production_acceptance": false,
   "external_notifications": "captured_without_delivery",
   "checkpoint_reference": {

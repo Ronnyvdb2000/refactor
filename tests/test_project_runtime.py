@@ -66,3 +66,35 @@ def test_runtime_rejects_admin_role_and_connection_override_before_network(monke
                    {'options':'-c standard_conforming_strings=off'}):
         with pytest.raises(ValueError,match='overrides'):
             runtime.connect(**kwargs)
+
+
+def test_native_late_recovery_failure_never_exposes_partial_database(native,monkeypatch):
+    import json
+    from uuid import uuid4
+    from common.project_changes import install,pending
+    from common.project_sequences import snapshot
+    from common.project_recovery import RecoveryFailure
+    from common.project_db import connect
+    source_dsn,local_dsn=native
+    objects=R2Store(FilesS3(),'private-test','project/v1/manifests')
+    report=checkpoint.export_and_verify(source_dsn,local_dsn,objects=objects)
+    journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
+    head=journal.initialize(report['manifest'][MARKER]['sha256'],report['manifest'])
+    connection=psycopg2.connect(local_dsn)
+    try:
+        install(connection);connection.commit()
+        with connection.cursor() as cur:cur.execute('UPDATE parent SET precise=23 WHERE id=1')
+        changes,sequences=pending(connection),snapshot(connection)
+        connection.rollback()
+    finally:connection.close()
+    head=journal.append(*head,str(uuid4()),dict(changes=changes,sequences=sequences))
+    invalid=dict(schema='public',table='child',operation='INSERT',old=None,
+                 new=json.dumps(dict(id=99,parent_id=999)))
+    head=journal.append(*head,str(uuid4()),dict(changes=[invalid],sequences=sequences))
+    clear_runner(local_dsn)
+    monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    with pytest.raises(RecoveryFailure):
+        with prepared(local_dsn,journal,report['manifest'],objects):
+            pytest.fail('A partially recovered database must never reach an application')
+    with pytest.raises(RuntimeError,match='not enabled'):connect()
+    assert journal.read()[0]['sequence']==head[0]['sequence']
