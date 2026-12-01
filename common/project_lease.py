@@ -157,5 +157,5 @@ class Heartbeat:
             self.failed.set()
             self.lease.invalidate()
             raise LeaseLost('Writer heartbeat did not stop; discard working database')
-        self.check()
+        if kind is None:self.check()
         return False

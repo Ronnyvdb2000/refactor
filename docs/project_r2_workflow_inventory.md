@@ -5,10 +5,13 @@ Statische controle; dit rapport geeft geen productieacceptatie.
 | Workflow | Job | Route | Rechtstreeks databasecontact |
 |---|---|---|---|
 | a__meta_model_production.yml | run | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| a__meta_model_production.yml | run-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | a__parameter_model_production.yml | run-par-model | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | a__parameter_model_production.yml | run-par-model-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | a_meta_labeling_classifier.yml | classifier | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| a_meta_labeling_classifier.yml | classifier-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | a_meta_model.yml | run | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| a_meta_model.yml | run-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | a_trade.yml | beste-signaal | supabase_or_unprepared_database_route | — |
 | a_trade.yml | beste-signaal-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | a_trade_combi.yml | bot-combi-volatiel | supabase_or_unprepared_database_route | — |
@@ -111,8 +114,11 @@ Statische controle; dit rapport geeft geen productieacceptatie.
 | run_01volatieledipscan.yml | bot-01volhunter | supabase_or_unprepared_database_route | — |
 | run_01volatieledipscan.yml | bot-01volhunter-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | run_02XLightGBM V2 Trading.yml | run-lightgbm | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| run_02XLightGBM V2 Trading.yml | run-lightgbm-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | run_02xgboostV3.yml | train-and-update | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| run_02xgboostV3.yml | train-and-update-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | run_02xgboostV4.yml | train-xgboostv4 | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| run_02xgboostV4.yml | train-xgboostv4-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | run__filtertickersmungerV2.yml | filter_tickers | supabase_or_unprepared_database_route | analyses.paper_trial |
 | run_analyse_selecties.yml | analyse | supabase_or_unprepared_database_route | — |
 | run_forward_returns.yml | bouw-forward-returns | supabase_or_unprepared_database_route | — |
@@ -120,6 +126,7 @@ Statische controle; dit rapport geeft geen productieacceptatie.
 | run_generieke_technicals.yml | bouw-generieke-technicals | supabase_or_unprepared_database_route | — |
 | run_top_dist_sma50.yml | top-dist-sma50 | supabase_or_unprepared_database_route | — |
 | score_xgboost.yml | score-selecties | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| score_xgboost.yml | score-selecties-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | sel_par_recovery.yml | recover | supabase_or_unprepared_database_route | — |
 | source_bot_controller.yml | resume | supabase_or_unprepared_database_route | — |
 | source_bot_controller.yml | resume-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |

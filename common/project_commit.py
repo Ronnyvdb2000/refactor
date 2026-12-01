@@ -7,6 +7,8 @@ from uuid import uuid4
 from contextlib import contextmanager
 from pathlib import Path
 import tempfile
+import json
+import re
 
 from psycopg2.extensions import connection, cursor, parse_dsn
 from psycopg2 import ProgrammingError
@@ -19,6 +21,24 @@ from common.project_sequences import snapshot
 
 class DurabilityFailure(BaseException):
     """Fatal storage failure; ordinary bot Exception handlers must not suppress it."""
+
+
+def failure_details(error, phase, changes=None):
+    # Never include SQL, rows, DSNs or arbitrary exception messages in evidence.
+    details=dict(phase=phase,error_type=type(error).__name__)
+    code=getattr(error,'pgcode',None)
+    if isinstance(code,str) and re.fullmatch('[A-Z0-9]{5}',code):details['sqlstate']=code
+    response=getattr(error,'response',{})
+    status=response.get('ResponseMetadata',{}).get('HTTPStatusCode') if isinstance(response,dict) else None
+    if type(status) is int and 100<=status<=599:details['storage_http_status']=status
+    if changes is not None:
+        details.update(change_count=len(changes),captured_characters=sum(
+            len(row.get(field) or '') for row in changes for field in ('old','new')))
+    if isinstance(error,ValueError):
+        reason={'Backtest object exceeds raw size limit':'object_raw_size_limit',
+                'Compressed object exceeds limit':'object_compressed_size_limit'}.get(str(error))
+        if reason:details['reason']=reason
+    return details
 
 
 class GuardedCursor:
@@ -168,6 +188,7 @@ class RecoveryTestConnection(connection):
     def commit(self):
         self._healthy()
         locked = False
+        phase,changes='commit_lock',None
         try:
             with self._io(), self.cursor() as cur:
                 # Session lock spans the native COMMIT and R2 acknowledgement.
@@ -178,6 +199,7 @@ class RecoveryTestConnection(connection):
                 if cur.fetchone()[0]:
                     raise DurabilityFailure('Working database was invalidated')
             self._healthy()
+            phase='head_read'
             current, etag = self._journal.read()
             if (current,etag) != (self._state,self._etag):
                 if (self._lease is None or current.get('writer') != self._lease.owner
@@ -188,6 +210,7 @@ class RecoveryTestConnection(connection):
                     self._sequences = self._journal.transaction(current)['payload']['sequences']
                 self._state,self._etag = current,etag
             with self._io():
+                phase='capture'
                 changes, sequences = pending(self), snapshot(self)
             if not changes and sequences == self._sequences:
                 super().commit()
@@ -198,9 +221,12 @@ class RecoveryTestConnection(connection):
                                 (changes[-1]['id'],))
             # A crash here loses only the disposable working database. The
             # caller receives success only after immutable R2 publication.
+            phase='native_commit'
             super().commit()
+            phase='journal_publish'
             self._state, self._etag = self._journal.append(
                 self._state,self._etag,str(uuid4()),dict(changes=changes,sequences=sequences))
+            phase='publication_confirm'
             if self._lease is not None:
                 self._lease.require()
             self._check_poison()
@@ -209,9 +235,19 @@ class RecoveryTestConnection(connection):
                 if cur.fetchone()[0]:
                     raise DurabilityFailure('Another connection invalidated the runner')
             self._sequences = sequences
-        except BaseException:
+        except BaseException as error:
+            details=failure_details(error,phase,changes)
+            try:
+                path=Path('results/project_r2_commit_failure.json')
+                path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_text(json.dumps(details,indent=2)+'\n')
+                print('R2 commit failure: '+json.dumps(details,sort_keys=True),flush=True)
+            except Exception:
+                pass  # Evidence errors must never change commit acknowledgement.
             self._poison()
-            raise DurabilityFailure('Commit not durably confirmed; discard working database') from None
+            failure=DurabilityFailure('Commit not durably confirmed; discard working database')
+            failure.details=details
+            raise failure from None
         finally:
             if locked:
                 try:

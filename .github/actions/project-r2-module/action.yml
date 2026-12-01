@@ -12,7 +12,7 @@ runs:
   steps:
     - uses: ./.github/actions/project-postgres
     - shell: bash
-      run: python -m pip install -r requirements-object-storage.txt psycopg2-binary==2.9.13
+      run: python -m pip install -r requirements-object-storage.txt
     - name: Execute the module inside the prepared runtime
       shell: bash
       env:
@@ -31,6 +31,9 @@ runs:
       if: always()
       with:
         name: project-r2-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
-        path: results/project_r2_storage_*.json
+        path: |
+          results/project_r2_storage_*.json
+          results/project_r2_commit_failure.json
+          results/project_r2_daily_*.json
         if-no-files-found: warn
         retention-days: 30

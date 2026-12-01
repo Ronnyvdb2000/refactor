@@ -31,8 +31,18 @@ def snapshot():
     started=time.monotonic()
     save(dict(status='snapshot_started',source_modified=False,production_head_modified=False,
               notifications_sent=0,full_daily_chain_verified=False))
-    proof=export_and_verify(os.environ['SUPABASE_DB_URL'],os.environ['LOCAL_PROJECT_VERIFY_DB_URL'])
-    reference=proof['manifest'];objects=store()
+    objects=store()
+    request=json.loads(Path('config/project_r2_refresh_probe_request.json').read_text())
+    if request.get('checkpoint_reference'):
+        reference=json.loads(json.dumps(request['checkpoint_reference']))
+        reference[MARKER].setdefault('bucket',objects.bucket)
+        manifest=R2Store(objects.client,objects.bucket,'project/v1/manifests').read(reference)
+        if manifest.get('phase')!='shadow_verified':raise ValueError('Verified checkpoint required')
+        origin='verified_checkpoint_reuse'
+    else:
+        proof=export_and_verify(os.environ['SUPABASE_DB_URL'],os.environ['LOCAL_PROJECT_VERIFY_DB_URL'])
+        reference=proof['manifest']
+        origin='fresh_readonly_source_snapshot'
     namespace='project/v1/probes/'+os.environ['GITHUB_RUN_ID']
     journal=Journal(R2Store(objects.client,objects.bucket,namespace+'/transactions'),namespace)
     journal.initialize(reference[MARKER]['sha256'],reference)
@@ -40,7 +50,8 @@ def snapshot():
     save(dict(status='fresh_snapshot_verified',namespace=namespace,checkpoint=reference,
               stages=[],source_modified=False,production_head_modified=False,
               notifications_sent=0,full_daily_chain_verified=False,
-              cutoff=(datetime.now(timezone.utc).date()-timedelta(days=1)).isoformat(),
+              cutoff=request.get('cutoff') or (datetime.now(timezone.utc).date()-timedelta(days=1)).isoformat(),
+              snapshot_origin=origin,
               snapshot_seconds=round(time.monotonic()-started,3)))
 
 
@@ -93,6 +104,7 @@ def worker(mode):
         save(report)
     except BaseException as error:
         report.update(status='failed',failed_mode=mode,error_type=type(error).__name__)
+        if hasattr(error,'details'):report['commit_failure']=error.details
         save(report)
         raise
 

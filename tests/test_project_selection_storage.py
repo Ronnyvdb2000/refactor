@@ -52,3 +52,12 @@ def test_native_bulk_savepoints_recover_through_same_factory_without_duplicates(
             assert cur.fetchall()==[('A',10)]
         assert logger.log_selecties_bulk([row])==0
         assert logger.log_selectie(**row)
+
+
+def test_commit_failure_evidence_excludes_exception_text_and_row_values():
+    from common.project_commit import failure_details
+    error=ValueError('password=private-secret; SELECT * FROM sensitive')
+    details=failure_details(error,'journal_publish',[dict(old='private-old',new='private-new')])
+    assert details==dict(phase='journal_publish',error_type='ValueError',change_count=1,captured_characters=22)
+    assert 'private' not in str(details)
+    assert failure_details(ValueError('Backtest object exceeds raw size limit'),'journal_publish')['reason']=='object_raw_size_limit'

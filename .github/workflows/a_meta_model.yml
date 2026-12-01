@@ -25,6 +25,8 @@ concurrency:
 
 jobs:
   run:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -78,3 +80,73 @@ jobs:
           path: meta_model_output.log
           if-no-files-found: ignore
           retention-days: 30
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  run-r2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - name: Python setup
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: pip
+    - name: Dependencies installeren
+      run: 'python -m pip install --upgrade pip
+
+        pip install -r requirements-analysis.txt
+
+        '
+    - name: Execute trusted feature handoff and meta-walk
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["meta-walk"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - name: Rapport in runoverzicht
+      if: always()
+      run: "if [ -f meta_model_output.log ]; then\n  echo '## Meta-model \u2014 historische walk-forwardevaluatie' >> \"$GITHUB_STEP_SUMMARY\"\n  echo '```text' >> \"$GITHUB_STEP_SUMMARY\"\n  cat meta_model_output.log >> \"$GITHUB_STEP_SUMMARY\"\n  echo '```' >> \"$GITHUB_STEP_SUMMARY\"\nfi\n"
+    - name: Log bewaren
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: meta-model-output-${{ github.run_number }}-r2
+        path: meta_model_output.log
+        if-no-files-found: ignore
+        retention-days: '30'
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      GITHUB_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      FEATURE_BUILD_MANIFEST: feature-build/feature_build.json
+      FEATURE_BUILD_REQUIRED: '1'
+      INPUT_MIN_TRAIN_DATUMS: ${{ github.event.inputs.min_train_datums }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

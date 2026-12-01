@@ -25,7 +25,8 @@ concurrency:
 
 jobs:
   run:
-    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     env:
       FEATURE_BUILD_MANIFEST: feature-build/feature_build.json
       FEATURE_BUILD_REQUIRED: '1'
@@ -94,3 +95,78 @@ jobs:
             meta_model_score.log
           if-no-files-found: ignore
           retention-days: 30
+  backend:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  run-r2:
+    if: needs.backend.outputs.backend == 'r2'
+    env:
+      FEATURE_BUILD_MANIFEST: feature-build/feature_build.json
+      FEATURE_BUILD_REQUIRED: '1'
+      FEATURE_EXPECTED_RUN_ID: ${{ github.event.workflow_run.id }}
+      FEATURE_EXPECTED_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      FEATURE_EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      GITHUB_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      INPUT_RETRAIN: ${{ github.event.inputs.retrain }}
+      EVENT_SCHEDULE: ${{ github.event.schedule }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: pip
+    - name: Dependencies
+      run: 'python -m pip install --upgrade pip
+
+        pip install -r requirements-analysis.txt
+
+        '
+    - name: Execute trusted feature handoff and meta
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["meta"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - name: Logs bewaren
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: meta-model-production-${{ github.run_number }}-r2
+        path: 'meta_model_train.log
+
+          meta_model_score.log
+
+          '
+        if-no-files-found: ignore
+        retention-days: '30'
+    needs: backend
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max

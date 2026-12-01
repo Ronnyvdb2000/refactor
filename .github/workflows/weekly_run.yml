@@ -102,7 +102,7 @@ jobs:
       uses: ./.github/actions/project-backend
   report-r2:
     runs-on: ubuntu-24.04
-    timeout-minutes: '90'
+    timeout-minutes: 90
     env:
       PYTHONUNBUFFERED: '1'
       WEEKLY_CHECKPOINT_DIR: .weekly-cache
@@ -134,7 +134,7 @@ jobs:
 
           '
     - name: Run Report
-      timeout-minutes: '75'
+      timeout-minutes: 75
       env:
         EMAIL_USER: ${{ secrets.EMAIL_USER }}
         EMAIL_PASS: ${{ secrets.EMAIL_PASS }}

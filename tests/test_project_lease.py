@@ -104,3 +104,14 @@ def test_heartbeat_failure_invalidates_local_writer(monkeypatch):
             assert heartbeat.failed.wait(timeout=2)
             heartbeat.check()
     with pytest.raises(LeaseLost):lease.require()
+
+
+def test_heartbeat_does_not_replace_primary_failure_after_writer_invalidation():
+    from common.project_lease import Heartbeat
+    objects,now=environment()
+    lease=Lease(objects,ttl=60,clock=lambda:now[0]).acquire()
+    with pytest.raises(ValueError,match='primary failure'):
+        with Heartbeat(lease):
+            lease.invalidate()
+            raise ValueError('primary failure')
+    with pytest.raises(LeaseLost):lease.require()

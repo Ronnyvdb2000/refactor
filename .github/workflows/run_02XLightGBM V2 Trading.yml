@@ -22,6 +22,8 @@ concurrency:
 
 jobs:
   run-lightgbm:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     name: LightGBM V2 Training
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -125,3 +127,106 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  run-lightgbm-r2:
+    name: LightGBM V2 Training
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      EMAIL_USER: ${{ secrets.EMAIL_USER }}
+      EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+      EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      GITHUB_TOKEN: ${{ github.token }}
+      FEATURE_BUILD_MANIFEST: feature-build/feature_build.json
+      FEATURE_BUILD_REQUIRED: '1'
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: pip
+    - name: Install dependencies
+      run: 'python -m pip install --upgrade pip
+
+        python -m pip install -r requirements-lightgbm.txt
+
+        '
+    - name: Check Python environment
+      run: 'python --version
+
+        python -c "import numpy; print(''numpy'', numpy.__version__)"
+
+        python -c "import pandas; print(''pandas'', pandas.__version__)"
+
+        python -c "import sklearn; print(''scikit-learn'', sklearn.__version__)"
+
+        python -c "import scipy; print(''scipy'', scipy.__version__)"
+
+        python -c "import lightgbm; print(''lightgbm'', lightgbm.__version__)"
+
+        python -c "import joblib; print(''joblib'', joblib.__version__)"
+
+        python -c "import psycopg2; print(''psycopg2 OK'')"
+
+        python -c "import requests; print(''requests'', requests.__version__)"
+
+        python -c "from scipy.stats import trim_mean; print(''trim_mean OK'')"
+
+        '
+    - name: Create results directory
+      run: 'mkdir -p results
+
+        '
+    - name: Execute trusted feature handoff and lightgbm
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["lightgbm"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - name: Verify LightGBM V2 results
+      if: always()
+      run: "echo \"==========================================\"\necho \"LIGHTGBM V2 RESULT CONTROL\"\necho \"==========================================\"\n\nshopt -s nullglob\nmodellen=(models/lightgbmV2_*_model.pkl)\n\nif [ ${#modellen[@]} -eq 0 ]; then\n  echo \"WAARSCHUWING: geen V2-modellen gevonden.\"\nelse\n  for model in \"${modellen[@]}\"; do\n    echo \"OK: $(basename \"$model\")\"\n    ls -lh \"$model\"\n  done\nfi\n\necho \"\"\necho \"Overige resultaten:\"\nls -lh results/ || true\n\nif [ -f results/lightgbmV2_summary.txt ]; then\n  echo \"\"\n  echo \"V2 samenvatting:\"\n  cat results/lightgbmV2_summary.txt\nfi\n"
+    - name: Upload LightGBM V2 results
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: lightgbmV2-results-${{ github.run_id }}-r2
+        path: 'results/
+
+          models/lightgbmV2_*_model.pkl
+
+          '
+        retention-days: '30'
+        if-no-files-found: warn
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max

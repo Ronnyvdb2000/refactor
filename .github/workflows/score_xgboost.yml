@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   score-selecties:
-    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     env:
       FEATURE_BUILD_MANIFEST: feature-build/feature_build.json
       FEATURE_BUILD_REQUIRED: '1'
@@ -357,3 +358,89 @@ jobs:
 
           python -m maintenance.score_once xgboost
 
+  backend:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  score-selecties-r2:
+    if: needs.backend.outputs.backend == 'r2'
+    env:
+      FEATURE_BUILD_MANIFEST: feature-build/feature_build.json
+      FEATURE_BUILD_REQUIRED: '1'
+      FEATURE_EXPECTED_RUN_ID: ${{ github.event.workflow_run.id }}
+      FEATURE_EXPECTED_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      FEATURE_EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      GITHUB_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      ML_ARCHIVE_REQUIRED: '1'
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      EMAIL_USER: ${{ secrets.EMAIL_USER }}
+      EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+      EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+      TOP_N: '10'
+      LOOKBACK_DAGEN: '3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v5
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - name: Setup Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.10'
+        cache: pip
+    - name: Install dependencies
+      shell: bash
+      run: 'set -euo pipefail
+
+
+        python -m pip install --upgrade pip
+
+
+        python -m pip install --retries 10 --timeout 60 --only-binary=:all: -r requirements-xgboost.txt
+
+        '
+    - name: Controleer beschikbare XGBoostV3 modellen
+      shell: bash
+      run: "set -euo pipefail\n\necho \"\"\necho \"==================================================\"\necho \"XGBOOSTV3 MODELFILES\"\necho \"==================================================\"\n\ngeldig=0\n\nfor f in \\\n  models/xgboostV3_10d_model.pkl \\\n  models/xgboostV3_30d_model.pkl \\\n  models/xgboostV3_60d_model.pkl\ndo\n\n  if [ -f \"$f\" ]; then\n\n    grootte=$(stat -c%s \"$f\")\n\n    echo \"\"\n    echo \"$f\"\n    echo \"  Grootte: $grootte bytes\"\n\n    if [ \"$grootte\" -lt 1000 ]; then\n\n      echo \"  \u274C Ongeldig: kleiner dan 1000 bytes\"\n\n    else\n\n      echo \"  \u2705 Bestand aanwezig\"\n      geldig=$((geldig + 1))\n\n    fi\n\n  else\n\n    echo \"\"\n    echo \"$f\"\n    echo \"  \u23F3 Niet aanwezig\"\n\n  fi\n\ndone\n\necho \"\"\necho \"==================================================\"\necho \"BESCHIKBARE MODELFILES: $geldig / 3\"\necho \"==================================================\"\n\nif [ \"$geldig\" -eq 0 ]; then\n\n  echo \"\"\n  echo\
+        \ \"\u274C Geen enkel modelbestand beschikbaar.\"\n  echo \"Scoring kan niet worden uitgevoerd.\"\n\n  exit 1\n\nfi\n\necho \"\"\necho \"\u2705 Minstens \xE9\xE9n modelbestand beschikbaar.\"\n"
+    - name: Valideer XGBoostV3 modellen
+      shell: bash
+      run: "set -euo pipefail\n\npython <<'PY'\n\nimport os\nimport sys\nimport joblib\nimport xgboost\n\n\nmodellen = [\n    \"models/xgboostV3_10d_model.pkl\",\n    \"models/xgboostV3_30d_model.pkl\",\n    \"models/xgboostV3_60d_model.pkl\",\n]\n\n\nverwachte_features = [\n    \"atr14\",\n    \"atr14_pct\",\n    \"rsi14\",\n    \"ibs\",\n    \"ma50\",\n    \"ma200\",\n    \"pct_from_ma50\",\n    \"pct_from_ma200\",\n    \"vol_ratio_20d\",\n    \"high52w\",\n    \"pct_from_high52w\",\n]\n\n\ngeldig = 0\n\n\nprint(\"\")\nprint(\"=\" * 70)\nprint(\"ECHTE VALIDATIE VAN XGBOOSTV3 MODELFILES\")\nprint(\"=\" * 70)\n\nprint(\"\")\nprint(\n    f\"XGBoost versie: \"\n    f\"{xgboost.__version__}\"\n)\n\n\nfor bestand in modellen:\n\n    print(\"\")\n    print(f\"[CONTROLE] {bestand}\")\n\n    if not os.path.exists(bestand):\n\n        print(\n            \"  \u23F3 Niet aanwezig \u2014 toegestaan.\"\n        )\n\n        continue\n\n\n    grootte = os.path.getsize(bestand)\n\n    print(\n        f\"\
+        \  Grootte: \"\n        f\"{grootte:,} bytes\"\n    )\n\n\n    if grootte < 1000:\n\n        print(\n            \"  \u26A0\uFE0F Ongeldig/placeholderbestand \u2014 \"\n            \"wordt overgeslagen.\"\n        )\n\n        continue\n\n\n    try:\n\n        model = joblib.load(bestand)\n\n    except Exception as exc:\n\n        print(\n            f\"  \u274C joblib.load() mislukt: \"\n            f\"{exc}\"\n        )\n\n        continue\n\n\n    if not hasattr(\n        model,\n        \"predict_proba\",\n    ):\n\n        print(\n            \"  \u274C Geen predict_proba().\"\n        )\n\n        continue\n\n\n    if not hasattr(\n        model,\n        \"feature_names_in_\",\n    ):\n\n        print(\n            \"  \u274C Geen feature_names_in_().\"\n        )\n\n        continue\n\n\n    echte_features = list(\n        model.feature_names_in_\n    )\n\n\n    if echte_features != verwachte_features:\n\n        print(\n            \"  \u274C Verkeerde \"\n            \"features/featurevolgorde.\"\
+        \n        )\n\n        print(\n            f\"  Verwacht: \"\n            f\"{verwachte_features}\"\n        )\n\n        print(\n            f\"  Gevonden: \"\n            f\"{echte_features}\"\n        )\n\n        continue\n\n\n    print(\n        \"  \u2705 Geldig model.\"\n    )\n\n    geldig += 1\n\n\nprint(\"\")\nprint(\"=\" * 70)\nprint(\n    f\"GELDIGE MODELLEN: \"\n    f\"{geldig} / 3\"\n)\nprint(\"=\" * 70)\n\n\nif geldig == 0:\n\n    print(\"\")\n    print(\n        \"\u274C Geen enkel geldig model.\"\n    )\n\n    print(\n        \"Scoring wordt gestopt.\"\n    )\n\n    sys.exit(1)\n\n\nprint(\"\")\nprint(\n    \"\u2705 Minstens \xE9\xE9n geldig model \"\n    \"beschikbaar.\"\n)\n\nPY\n"
+    - name: Execute trusted feature handoff and xgboost-score
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["xgboost-score"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    needs: backend
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max

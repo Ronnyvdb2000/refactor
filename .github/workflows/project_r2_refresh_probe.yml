@@ -81,6 +81,7 @@ jobs:
           name: project-r2-refresh-probe-${{ github.run_id }}
           path: |
             results/project_r2_refresh_probe.json
+            results/project_r2_commit_failure.json
             results/sel_par_refresh.json
             results/project_r2_storage_*.json
           if-no-files-found: warn
