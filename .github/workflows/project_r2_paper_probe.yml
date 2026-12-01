@@ -35,7 +35,7 @@ jobs:
           python-version: '3.11'
       - if: steps.request.outputs.enabled == 'true'
         run: python -m pip install -r requirements-paper.txt
-      - name: Verify a fresh read-only source snapshot in R2
+      - name: Load or verify an immutable source snapshot in R2
         if: steps.request.outputs.enabled == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}

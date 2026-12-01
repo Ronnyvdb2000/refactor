@@ -4,10 +4,10 @@ Statische controle; dit rapport geeft geen productieacceptatie.
 
 | Workflow | Job | Route | Rechtstreeks databasecontact |
 |---|---|---|---|
-| a__meta_model_production.yml | run | supabase_or_unprepared_database_route | — |
-| a__parameter_model_production.yml | run-par-model | supabase_or_unprepared_database_route | — |
-| a_meta_labeling_classifier.yml | classifier | supabase_or_unprepared_database_route | — |
-| a_meta_model.yml | run | supabase_or_unprepared_database_route | — |
+| a__meta_model_production.yml | run | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| a__parameter_model_production.yml | run-par-model | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| a_meta_labeling_classifier.yml | classifier | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| a_meta_model.yml | run | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | a_trade.yml | beste-signaal | supabase_or_unprepared_database_route | — |
 | a_trade_combi.yml | bot-combi-volatiel | supabase_or_unprepared_database_route | — |
 | a_trade_q.yml | vers-signaal | supabase_or_unprepared_database_route | — |
@@ -28,18 +28,19 @@ Statische controle; dit rapport geeft geen productieacceptatie.
 | backtest_ml.yml | comparison | supabase_or_unprepared_database_route | analyses.paper_trial, common.research_r2, maintenance.migrate_research_tables |
 | backtest_parameter.yml | backtest | supabase_or_unprepared_database_route | analyses.paper_trial, common.research_r2, maintenance.migrate_research_tables |
 | backtest_storage.yml | migrate | supabase_or_unprepared_database_route | maintenance.migrate_backtest_storage |
-| catboostV1_gecontroleerd.yml | evaluate | supabase_or_unprepared_database_route | — |
-| evaluate_models.yml | evaluate | supabase_or_unprepared_database_route | — |
+| catboostV1_gecontroleerd.yml | evaluate | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| evaluate_models.yml | evaluate | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | evaluate_xgboost.yml | evaluate | supabase_or_unprepared_database_route | — |
 | factor_evaluation.yml | evaluate | supabase_or_unprepared_database_route | common.research_r2 |
 | filter_ab.yml | observe | supabase_or_unprepared_database_route | analyses.paper_trial |
-| lightgbmV2_gecontroleerd.yml | proefrun | supabase_or_unprepared_database_route | — |
+| lightgbmV2_gecontroleerd.yml | proefrun | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | model_archive_checks.yml | test | manual_review_required | — |
 | model_layout_checks.yml | offline-model-checks | manual_review_required | — |
 | paper_trial.yml | paper | supabase_or_unprepared_database_route | analyses.paper_trial, analyses.paper_trial_legacy |
 | paper_trial.yml | paper-r2 | prepared_r2_route_requires_runtime_proof | analyses.paper_trial, analyses.paper_trial_legacy, common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | project_r2_bootstrap_probe.yml | verify | r2_runner_route_requires_review | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | project_r2_equivalence.yml | verify | supabase_or_unprepared_database_route | common.project_checkpoint, common.research_r2 |
+| project_r2_paper_probe.yml | verify | r2_runner_route_requires_review | analyses.paper_trial, analyses.paper_trial_legacy, common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2, maintenance.project_r2_paper_probe |
 | project_r2_runtime_probe.yml | verify | supabase_or_unprepared_database_route | common.project_checkpoint, common.research_r2, maintenance.project_r2_runtime_probe |
 | project_r2_shadow.yml | verify | supabase_or_unprepared_database_route | — |
 | project_r2_tests.yml | test | manual_review_required | — |
@@ -78,25 +79,25 @@ Statische controle; dit rapport geeft geen productieacceptatie.
 | run_01marktsent.yml | bot-01marktsent | supabase_or_unprepared_database_route | — |
 | run_01repititief.yml | seizoensbot | supabase_or_unprepared_database_route | — |
 | run_01volatieledipscan.yml | bot-01volhunter | supabase_or_unprepared_database_route | — |
-| run_02XLightGBM V2 Trading.yml | run-lightgbm | supabase_or_unprepared_database_route | — |
-| run_02xgboostV3.yml | train-and-update | supabase_or_unprepared_database_route | — |
-| run_02xgboostV4.yml | train-xgboostv4 | supabase_or_unprepared_database_route | — |
+| run_02XLightGBM V2 Trading.yml | run-lightgbm | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| run_02xgboostV3.yml | train-and-update | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| run_02xgboostV4.yml | train-xgboostv4 | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | run__filtertickersmungerV2.yml | filter_tickers | supabase_or_unprepared_database_route | analyses.paper_trial |
 | run_analyse_selecties.yml | analyse | supabase_or_unprepared_database_route | — |
 | run_forward_returns.yml | bouw-forward-returns | supabase_or_unprepared_database_route | — |
 | run_generieke_fundamentals.yml | bouw-generieke-fundamentals | supabase_or_unprepared_database_route | — |
 | run_generieke_technicals.yml | bouw-generieke-technicals | supabase_or_unprepared_database_route | — |
 | run_top_dist_sma50.yml | top-dist-sma50 | supabase_or_unprepared_database_route | — |
-| score_xgboost.yml | score-selecties | supabase_or_unprepared_database_route | — |
+| score_xgboost.yml | score-selecties | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | sel_par_recovery.yml | recover | supabase_or_unprepared_database_route | — |
 | source_bot_controller.yml | resume | supabase_or_unprepared_database_route | — |
 | source_bot_tests.yml | test | manual_review_required | — |
-| tradingagentsbridge.yml | run-bridge | supabase_or_unprepared_database_route | — |
-| vergelijk_meta_par_10d.yml | vergelijk | supabase_or_unprepared_database_route | — |
-| vergelijk_meta_par_horizons.yml | vergelijk | supabase_or_unprepared_database_route | — |
-| vergelijk_meta_par_horizons_diagnose.yml | vergelijk | supabase_or_unprepared_database_route | — |
+| tradingagentsbridge.yml | run-bridge | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| vergelijk_meta_par_10d.yml | vergelijk | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| vergelijk_meta_par_horizons.yml | vergelijk | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| vergelijk_meta_par_horizons_diagnose.yml | vergelijk | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | weekly_run.yml | report | supabase_or_unprepared_database_route | — |
 | weekly_run_x.yml | report-x | supabase_or_unprepared_database_route | — |
-| xgboostV3_gecontroleerd.yml | proefrun | supabase_or_unprepared_database_route | — |
+| xgboostV3_gecontroleerd.yml | proefrun | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 
 Dynamische imports en shell-wrappers vereisen uitvoeringsbewijs. Ook een voorbereide R2-route moet nog een volledige cyclus doorlopen.

@@ -1,6 +1,17 @@
 {
   "mode": "verify",
-  "request_id": "real-isolated-paper-cycle-and-restart-20261201",
+  "request_id": "frozen-v1-follow-and-paper-restart-20261201",
   "production_acceptance": false,
-  "external_notifications": "captured_without_delivery"
+  "external_notifications": "captured_without_delivery",
+  "checkpoint_reference": {
+    "_backtest_object": {
+      "bucket": "refactor-backtests",
+      "key": "project/v1/manifests/98/98bb16177c65c3eddbaa03d838fde0e556f0d3d042268fc2513aa7d85c0b8a94.json.gz",
+      "raw_bytes": 299043,
+      "sha256": "98bb16177c65c3eddbaa03d838fde0e556f0d3d042268fc2513aa7d85c0b8a94",
+      "version": 1
+    }
+  },
+  "source_snapshot_run": "46582528145",
+  "previous_failed_run": "46582528145"
 }

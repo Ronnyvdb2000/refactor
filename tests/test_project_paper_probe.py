@@ -39,3 +39,14 @@ def test_restart_probe_requires_completed_write_and_reports_failure(monkeypatch,
     result=json.loads(report.read_text())
     assert result['status']=='failed' and result['failed_stage']=='restart_state'
     assert result['production_acceptance'] is False
+
+
+def test_reuse_rejects_unverified_checkpoint_without_source_fallback(monkeypatch,tmp_path):
+    monkeypatch.chdir(tmp_path)
+    config=tmp_path/'config';config.mkdir()
+    (config/'project_r2_paper_probe_request.json').write_text(json.dumps(dict(checkpoint_reference={'ref':'present'})))
+    monkeypatch.setattr(probe,'REPORT',tmp_path/'results/report.json')
+    monkeypatch.setattr(probe,'store',lambda:SimpleNamespace(client=object(),bucket='private-test'))
+    monkeypatch.setattr(probe,'R2Store',lambda *a:SimpleNamespace(read=lambda ref:dict(phase='unverified')))
+    monkeypatch.setattr(probe,'export_and_verify',lambda *a:pytest.fail('No source fallback on invalid reuse'))
+    with pytest.raises(ValueError,match='verified checkpoint'):probe.snapshot()

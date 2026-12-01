@@ -24,7 +24,17 @@ def snapshot():
     save(dict(status='snapshot_started',production_acceptance=False,source_modified=False,
               production_head_modified=False,external_notifications_sent=0))
     objects=store()
-    proof=export_and_verify(os.environ['SUPABASE_DB_URL'],os.environ['LOCAL_PROJECT_VERIFY_DB_URL'])
+    request=json.loads(Path('config/project_r2_paper_probe_request.json').read_text())
+    if request.get('checkpoint_reference'):
+        reference=request['checkpoint_reference']
+        checkpoints=R2Store(objects.client,objects.bucket,'project/v1/manifests')
+        manifest=checkpoints.read(reference)
+        if manifest.get('phase')!='shadow_verified':raise ValueError('Probe reuse requires a verified checkpoint')
+        proof=dict(manifest=reference,tables=manifest['tables'])
+        snapshot_origin='verified_checkpoint_reuse'
+    else:
+        proof=export_and_verify(os.environ['SUPABASE_DB_URL'],os.environ['LOCAL_PROJECT_VERIFY_DB_URL'])
+        snapshot_origin='fresh_readonly_source_snapshot'
     reference=proof['manifest']
     namespace='project/v1/probes/'+os.environ['GITHUB_RUN_ID']
     journal=Journal(R2Store(objects.client,objects.bucket,namespace+'/transactions'),namespace)
@@ -33,7 +43,7 @@ def snapshot():
     CONFIG.write_text(json.dumps(dict(backend='r2',namespace=namespace,checkpoint_reference=reference)))
     save(dict(status='snapshot_verified',production_acceptance=False,production_head_modified=False,
               source_modified=False,external_notifications_sent=0,namespace=namespace,
-              checkpoint=reference,stages=[],tables=proof['tables']))
+              checkpoint=reference,stages=[],tables=proof['tables'],snapshot_origin=snapshot_origin))
 
 
 def discard():
@@ -83,6 +93,20 @@ def worker(mode):
     try:
         if mode=='write':
             from analyses import paper_legacy_follow,paper_dispatch
+            from analyses import paper_trial,paper_trial_legacy
+            connection=connect()
+            try:
+                differences={}
+                with connection.cursor() as cur:
+                    for engine in (paper_trial_legacy,paper_trial):
+                        cur.execute('SELECT protocol FROM public.paper_trials WHERE id=%s',(engine.TRIAL,))
+                        row=cur.fetchone()
+                        if not row:differences[engine.TRIAL]=['missing_protocol']
+                        else:differences[engine.TRIAL]=sorted(k for k in set(row[0])|set(engine.PROTOCOL)
+                            if row[0].get(k)!=engine.PROTOCOL.get(k))
+                report['protocol_difference_fields']=differences
+                save(report)
+            finally:connection.close()
             before=runtime.journal.read()[0]['sequence']
             for stage,operation in [('legacy_follow',paper_legacy_follow.main),
                                     ('paper_dispatch',paper_dispatch.main),
