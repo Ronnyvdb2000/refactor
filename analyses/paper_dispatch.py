@@ -1,5 +1,6 @@
 """Operational date gate; the immutable paper execution and protocol stay intact."""
 from common.project_db import connect as project_connect
+from common.paper_quotes import optional_quotes
 from datetime import datetime, timezone
 import os
 import json
@@ -10,7 +11,7 @@ def calculate(engine):
     conn = project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20)
     try:
         with conn:
-            report = engine.run(conn)
+            report = engine.run(conn,fetch=optional_quotes(engine.provider))
     finally:
         conn.close()
     print(json.dumps(report,sort_keys=True,allow_nan=False))
