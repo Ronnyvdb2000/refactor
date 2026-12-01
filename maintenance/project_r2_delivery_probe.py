@@ -37,7 +37,7 @@ def paper_state(conn):
 
 
 def send_once(conn,token,chat,*,sender=None):
-    from analyses.paper_trial import TRIAL
+    from analyses.paper_trial_legacy import TRIAL
     from analyses.paper_telegram import deliver
     if not token or not chat:raise ValueError('Telegram credentials are required before claiming')
     sender=sender or deliver
@@ -85,6 +85,8 @@ def main():
         conn=connect()
     try:
         if mode=='send':
+            if paper_state(conn)!=request['expected_paper_state']:
+                raise ValueError('Paper baseline differs; inspect existing delivery claims before any send')
             ident,sent=send_once(conn,os.environ.get('TELEGRAM_TOKEN'),os.environ.get('TELEGRAM_CHAT_ID'))
             report.update(status='delivery_stored_waiting_restart',message_id=ident,
                           external_notifications_sent=report['external_notifications_sent']+int(sent),

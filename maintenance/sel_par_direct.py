@@ -176,7 +176,7 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
     for h in HORIZONS:
         clauses.append(f"(selectiedatum <= %s::date - {math.ceil(h*7/5)} "
                        f"AND koers_selectiedatum>0 AND (koers_{h}d IS NULL OR rendement_{h}d_pct IS NULL "
-                       f"OR NOT (coalesce(koersdatums,'{{}}'::jsonb) ? '{h}')))")
+                       f"OR NULLIF(koersdatums->>'{h}','') IS NULL))")
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
         cur.execute('SELECT * FROM public.sel_par WHERE selectiedatum<=%s AND ('+
                     ' OR '.join(clauses)+') ORDER BY '

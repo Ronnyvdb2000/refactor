@@ -54,7 +54,6 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install -r requirements-paper.txt
       - name: Volg bestaande v1-posities tot hun afsluiting
-        continue-on-error: true
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python -m analyses.paper_legacy_follow

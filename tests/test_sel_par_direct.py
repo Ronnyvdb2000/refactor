@@ -175,9 +175,10 @@ def test_direct_pipeline_reuses_one_history_and_fund_snapshot_per_ticker(monkeyp
     assert all(w['fundamentals_tijdig_bekend'] is False for w in writes)
 
 
-def test_existing_consistent_label_gets_observed_end_date_without_rewriting_values():
+@pytest.mark.parametrize('stored_dates',[{}, {'5':None}, {'5':''}])
+def test_existing_consistent_label_gets_observed_end_date_without_rewriting_values(stored_dates):
     hist=history().drop(history().index[3])  # Observed sessions, not a calendar guess.
-    values,dates=labels(hist,row(koers_5d=106.,rendement_5d_pct=6.),date(2026,1,13))
+    values,dates=labels(hist,row(koers_5d=106.,rendement_5d_pct=6.,koersdatums=stored_dates),date(2026,1,13))
     assert dates['5']=='2026-01-13'
     assert 'koers_5d' not in values and 'rendement_5d_pct' not in values
     assert values['rendement_basis_koers']==100.

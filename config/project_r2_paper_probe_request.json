@@ -1,6 +1,6 @@
 {
   "mode": "recover",
-  "request_id": "confirmed-telegram-recovery-and-isolated-native-fallback-20261201",
+  "request_id": "historic-trial-confirmed-transport-recovery-20261201",
   "production_acceptance": false,
   "external_notifications": "one_clearly_labelled_migration_test",
   "checkpoint_reference": {
@@ -46,5 +46,6 @@
   "last_verified_write_run": "46583791929",
   "recovered_transactions": 236,
   "full_daily_chain_verified": false,
-  "send_migration_test": true
+  "send_migration_test": true,
+  "previous_delivery_probe_failed_run": "46709128359"
 }
