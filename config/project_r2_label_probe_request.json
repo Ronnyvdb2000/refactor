@@ -1,0 +1,12 @@
+{
+  "mode": "verify",
+  "cutoff": "2026-11-30",
+  "checkpoint_reference": {
+    "_backtest_object": {
+      "version": 1,
+      "key": "project/v1/manifests/7c/7c741b98f4bf22e5534b3eb06da2fcd393397b51608f7addf376f694732f0633.json.gz",
+      "sha256": "7c741b98f4bf22e5534b3eb06da2fcd393397b51608f7addf376f694732f0633",
+      "raw_bytes": 311767
+    }
+  }
+}
