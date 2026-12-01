@@ -12,6 +12,10 @@ concurrency:
   queue: max
 jobs:
   verify:
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
