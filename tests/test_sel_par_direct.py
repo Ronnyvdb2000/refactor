@@ -173,3 +173,21 @@ def test_direct_pipeline_reuses_one_history_and_fund_snapshot_per_ticker(monkeyp
     assert len(report['review'])==(2 if label_review else 0)
     assert calls==['^GSPC','TEST'] and fundcalls==['TEST']
     assert all(w['fundamentals_tijdig_bekend'] is False for w in writes)
+
+
+def test_existing_consistent_label_gets_observed_end_date_without_rewriting_values():
+    hist=history().drop(history().index[3])  # Observed sessions, not a calendar guess.
+    values,dates=labels(hist,row(koers_5d=106.,rendement_5d_pct=6.),date(2026,1,13))
+    assert dates['5']=='2026-01-13'
+    assert 'koers_5d' not in values and 'rendement_5d_pct' not in values
+    assert values['rendement_basis_koers']==100.
+
+
+def test_existing_return_mismatch_never_gets_a_guessed_label_date():
+    values,dates=labels(history(),row(koers_5d=105.,rendement_5d_pct=99.),date(2026,1,12))
+    assert '5' not in dates and 'koers_5d' not in values
+
+
+def test_existing_end_date_and_values_are_preserved():
+    values,dates=labels(history(),row(koers_5d=105.,rendement_5d_pct=5.,koersdatums={'5':'2026-01-12'}),date(2026,1,12))
+    assert values=={} and dates=={}

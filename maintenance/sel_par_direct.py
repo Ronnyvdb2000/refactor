@@ -85,7 +85,8 @@ def labels(history, row, cutoff):
         raise LabelReview('Splitbasis gewijzigd; bestaande labels vereisen controle')
     values, dates = {}, {}
     for h in HORIZONS:
-        if row.get(f'koers_{h}d') is not None and row.get(f'rendement_{h}d_pct') is not None:
+        complete = row.get(f'koers_{h}d') is not None and row.get(f'rendement_{h}d_pct') is not None
+        if complete and (row.get('koersdatums') or {}).get(str(h)):
             continue
         end = pos+h
         if end >= len(hist):
@@ -101,12 +102,19 @@ def labels(history, row, cutoff):
         # Existing copied values are retained. Do not fill a missing return from
         # a different freshly downloaded close without checking consistency.
         stored = finite(row.get(f'koers_{h}d'))
+        if complete and stored is None:
+            continue
         if stored is not None and not math.isclose(stored, close, rel_tol=1e-6):
             continue
+        if complete:
+            stored_return = finite(row.get(f'rendement_{h}d_pct'))
+            if stored_return is not None and math.isclose(stored_return, (ratio-1)*100, rel_tol=1e-6, abs_tol=1e-6):
+                dates[str(h)] = hist.index[end].date().isoformat()
+            continue  # Preserve both original values, including conflicting labels.
         values.update({f'koers_{h}d': close, f'rendement_{h}d_pct': (ratio-1)*100,
                        f'status_{h}d': 'rechtstreeks_berekend'})
         dates[str(h)] = hist.index[end].date().isoformat()
-    if values:
+    if values or dates:
         values['rendement_basis_koers'] = basis
         values['forward_bron_aanwezig'] = True
         values['forward_bijgewerkt_op'] = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -167,7 +175,8 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
     clauses.extend('tech_'+name+' IS NULL' for name in REQUIRED)
     for h in HORIZONS:
         clauses.append(f"(selectiedatum <= %s::date - {math.ceil(h*7/5)} "
-                       f"AND koers_selectiedatum>0 AND (koers_{h}d IS NULL OR rendement_{h}d_pct IS NULL))")
+                       f"AND koers_selectiedatum>0 AND (koers_{h}d IS NULL OR rendement_{h}d_pct IS NULL "
+                       f"OR NOT (coalesce(koersdatums,'{{}}'::jsonb) ? '{h}')))")
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
         cur.execute('SELECT * FROM public.sel_par WHERE selectiedatum<=%s AND ('+
                     ' OR '.join(clauses)+') ORDER BY '
