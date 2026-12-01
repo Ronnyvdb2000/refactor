@@ -31,6 +31,7 @@ def recover(conn, journal, checkpoint):
         raise ValueError('Recovery requires a transactional connection')
     if pending(conn):
         raise ValueError('Unpublished working changes must not be overwritten')
+    stage,sequence='boundary',state['sequence']
     try:
         with conn.cursor() as cur:
             cur.execute('CREATE TABLE IF NOT EXISTS project_r2_internal.recovery_boundary '
@@ -47,7 +48,9 @@ def recover(conn, journal, checkpoint):
         # in forward order, without materializing all project rows in Python.
         references, node = [], state
         identities = set()
+        stage='history'
         while node['sequence'] > applied['sequence']:
+            sequence=node['sequence']
             record = journal.transaction(node)
             identity = record['id']
             if str(UUID(identity)) != identity or identity in identities:
@@ -62,17 +65,23 @@ def recover(conn, journal, checkpoint):
         if {k:node[k] for k in ('version','checkpoint','sequence','transaction')} != applied:
             raise ValueError('Journal history diverges from working recovery boundary')
         final_sequences = None
+        stage='replay'
         for node in reversed(references):
+            sequence=node['sequence']
             record = journal.transaction(node)
             replay(conn,record['payload']['changes'])
             final_sequences = record['payload']['sequences']
+        stage='sequences'
         if final_sequences is not None:
             restore(conn,final_sequences)
         with conn.cursor() as cur:
             cur.execute('INSERT INTO project_r2_internal.recovery_boundary(id,state) VALUES(true,%s::jsonb) '
                         'ON CONFLICT(id) DO UPDATE SET state=excluded.state', (json.dumps(state),))
         conn.commit()
-    except BaseException:
+    except BaseException as error:
         conn.rollback()
-        raise RecoveryFailure('Recovery failed; discard disposable database') from None
+        reason=str(error) if type(error) is ValueError else getattr(error,'pgcode',None)
+        detail='; '+reason if reason else ''
+        raise RecoveryFailure(f'Recovery failed at {stage} sequence {sequence}: '
+                              f'{type(error).__name__}{detail}; discard disposable database') from None
     return state, etag

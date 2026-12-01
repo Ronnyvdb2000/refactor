@@ -36,14 +36,24 @@ def snapshot():
         proof=export_and_verify(os.environ['SUPABASE_DB_URL'],os.environ['LOCAL_PROJECT_VERIFY_DB_URL'])
         snapshot_origin='fresh_readonly_source_snapshot'
     reference=proof['manifest']
-    namespace='project/v1/probes/'+os.environ['GITHUB_RUN_ID']
+    namespace=request.get('resume_namespace') or 'project/v1/probes/'+os.environ['GITHUB_RUN_ID']
+    import re
+    if not re.fullmatch(r'project/v1/probes/[0-9]+',namespace):raise ValueError('Probe namespace required')
     journal=Journal(R2Store(objects.client,objects.bucket,namespace+'/transactions'),namespace)
-    journal.initialize(reference[MARKER]['sha256'],reference)
+    if request.get('mode')=='recover':
+        if not request.get('resume_namespace') or journal.read()[0]['checkpoint']!=reference[MARKER]['sha256']:
+            raise ValueError('Recovery probe must follow the existing checkpoint')
+    else:journal.initialize(reference[MARKER]['sha256'],reference)
     CONFIG.parent.mkdir(parents=True,exist_ok=True)
     CONFIG.write_text(json.dumps(dict(backend='r2',namespace=namespace,checkpoint_reference=reference)))
     save(dict(status='snapshot_verified',production_acceptance=False,production_head_modified=False,
               source_modified=False,external_notifications_sent=0,namespace=namespace,
               checkpoint=reference,stages=[],tables=proof['tables'],snapshot_origin=snapshot_origin))
+    if request.get('mode')=='recover':
+        report=json.loads(REPORT.read_text())
+        report.update(status='paper_cycle_stored_waiting_restart',paper_state=request['expected_paper_state'],
+                      previous_write_run=request['previous_write_run'])
+        save(report)
 
 
 def discard():
@@ -85,6 +95,13 @@ def worker(mode):
     from common.project_db import current_runtime
     runtime=current_runtime()
     expected='project/v1/probes/'+os.environ['GITHUB_RUN_ID']+'/head.json'
+    if mode=='verify':
+        request=json.loads(Path('config/project_r2_paper_probe_request.json').read_text())
+        if request.get('mode')=='recover':
+            import re
+            namespace=request.get('resume_namespace','')
+            if not re.fullmatch(r'project/v1/probes/[0-9]+',namespace):raise ValueError('Probe namespace required')
+            expected=namespace+'/head.json'
     if runtime is None or runtime.journal.key != expected:
         raise RuntimeError('Paper probe requires this run isolated prepared runtime')
     report=json.loads(REPORT.read_text())

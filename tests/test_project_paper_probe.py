@@ -32,6 +32,9 @@ def test_restart_probe_requires_completed_write_and_reports_failure(monkeypatch,
     monkeypatch.setenv('GITHUB_RUN_ID','123')
     runtime=SimpleNamespace(journal=SimpleNamespace(key='project/v1/probes/123/head.json'))
     monkeypatch.setattr(database,'current_runtime',lambda:runtime)
+    monkeypatch.chdir(tmp_path)
+    config=tmp_path/'config';config.mkdir()
+    (config/'project_r2_paper_probe_request.json').write_text(json.dumps(dict(mode='verify')))
     report=tmp_path/'paper.json'
     report.write_text(json.dumps(dict(status='snapshot_verified',production_acceptance=False,stages=[])))
     monkeypatch.setattr(probe,'REPORT',report)

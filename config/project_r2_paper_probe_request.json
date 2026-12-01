@@ -1,6 +1,6 @@
 {
-  "mode": "verify",
-  "request_id": "frozen-v1-follow-and-paper-restart-20261201",
+  "mode": "recover",
+  "request_id": "recover-confirmed-paper-writes-with-diagnostics-20261201",
   "production_acceptance": false,
   "external_notifications": "captured_without_delivery",
   "checkpoint_reference": {
@@ -13,5 +13,33 @@
     }
   },
   "source_snapshot_run": "46582528145",
-  "previous_failed_run": "46582528145"
+  "previous_failed_run": "46582528145",
+  "resume_namespace": "project/v1/probes/46583791929",
+  "expected_paper_state": {
+    "paper_batches": {
+      "rows": 1,
+      "sha256": "a87b933a5ee14b04b695c0406bfd3c4253a8ebb66adac3c98e99cb4f4c325252"
+    },
+    "paper_nav": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "paper_notices": {
+      "rows": 1,
+      "sha256": "f51a54aa04c67c3119a491e78eda2365d5df964a709da2c7335c384930602774"
+    },
+    "paper_prices": {
+      "rows": 233,
+      "sha256": "03a2aba0cbd303d11c5d0782920f48fcc6855ba0f2f2d893395ae9b8cc249777"
+    },
+    "paper_reports": {
+      "rows": 8,
+      "sha256": "c29cc73ccc9b8f192fa995103be33add9cabcc4cc5135c9d451b8426e2093ce1"
+    },
+    "paper_trials": {
+      "rows": 2,
+      "sha256": "b5e058584522cf683b19b01c7b7d1845caedbc7cbc013d4009a4ad713d89218b"
+    }
+  },
+  "previous_write_run": "46583791929"
 }

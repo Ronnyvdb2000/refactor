@@ -24,8 +24,8 @@ jobs:
           import json,os
           from pathlib import Path
           mode=json.loads(Path('config/project_r2_paper_probe_request.json').read_text())['mode']
-          if mode not in ('paused','verify'): raise ValueError('Unknown paper probe mode')
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('enabled='+str(mode=='verify').lower()+'\n')
+          if mode not in ('paused','verify','recover'): raise ValueError('Unknown paper probe mode')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('enabled='+str(mode!='paused').lower()+'\nmode='+mode+'\n')
           PY
       - uses: ./.github/actions/project-postgres
         if: steps.request.outputs.enabled == 'true'
@@ -48,7 +48,7 @@ jobs:
         if: steps.request.outputs.enabled == 'true'
         run: python -m maintenance.project_r2_paper_probe discard
       - name: Real paper follow-up, calculation and captured notice acknowledgements
-        if: steps.request.outputs.enabled == 'true'
+        if: steps.request.outputs.enabled == 'true' && steps.request.outputs.mode != 'recover'
         env:
           PROJECT_DB_BACKEND: r2
           R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
