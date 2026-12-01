@@ -83,3 +83,22 @@ geen productieomschakeling uitgevoerd en niets uit Supabase verwijderd.
 A separate read-only equivalence request now includes CatBoost 1.2.8 and production LightGBM 4.6.0. Eligible, purged snapshot cohorts fit one frozen pair per family/horizon and reuse those exact weights after restoration. Insufficient history remains WAIT_DATA and is not acceptance. This does not publish models, qualify candidate quality, send notifications, or activate production. Nine focused local tests passed.
 
 A fresh read-only Supabase capacity check on 2026-12-01 measured 657,075,347 database bytes (626.64 MiB). Largest relations including indexes: sel_par 340,328,448 bytes; selecties_onderzoek_strategie_bron 178,970,624; selecties 41,787,392; source_bot_items 19,685,376. Health checks reported no current findings. Catalog row estimates are stale: selecties estimated 516 but exact count was 63,815; several nonempty model/research tables estimated zero. Never use these estimates to authorize truncation. No source data was deleted or compacted. Space reclamation still requires verified retained copies and inspection of payload/bloat; database size is not the same as provisioned disk size.
+
+
+### Data-preserving source compaction
+
+Supabase `VACUUM (FULL, ANALYZE, SKIP_LOCKED)` reclaimed 100,573,184 bytes from `selecties_onderzoek_strategie_bron`: 178,970,624 -> 78,397,440 bytes. Database size measured 657,075,347 -> 556,502,163 bytes (626.64 -> 530.72 MiB). No rows, columns, or indexes were deleted. `sel_par` compaction was skipped while the read-only equivalence snapshot held an AccessShareLock; no session was terminated.
+
+Before and after the research-table compaction, exact ordered row-content MD5 checks and counts matched:
+
+| Table | Rows | Ordered row-content MD5 |
+| --- | ---: | --- |
+| sel_par | 38,615 | 2f2136a70192541b73320b9c9fbf849f |
+| selecties_onderzoek_strategie_bron | 58,555 | bdca83b40a7afc633288041f7998022f |
+
+Checks use `md5(string_agg(md5(row_to_json(t)::text), '' ORDER BY id))`; this operational equality check supplements the independent R2 checkpoint verification and is not a cryptographic archival guarantee. After that snapshot released its lock, `sel_par` was successfully compacted as well: 340,328,448 -> 131,825,664 bytes. Final database size: **347,999,379 bytes (331.88 MiB)**, a reduction of **309,075,968 bytes (47.04%)**. Both exact counts and ordered content checksums above matched again after both operations. No application session was terminated and no data was deleted. The additional candidate proof is run [46705890518](https://github.com/Ronnyvdb2000/refactor/actions/runs/46705890518); all five code check workflows for commit `52ad143` passed.
+
+
+### Candidate proof outcome
+
+Run 46705890518 completed successfully and verified a full source snapshot against its R2-restored database, including existing frozen-model observations. Verified checkpoint SHA: `7c741b98f4bf22e5534b3eb06da2fcd393397b51608f7addf376f694732f0633`. **All six new CatBoost/LightGBM family/horizon cases remain WAIT_DATA**, so no candidate was trained and no candidate inference acceptance is claimed. The exact rejection reasons matched before/after restoration; labels, history and embargo requirements were not weakened. Artifact 15519676212 contains the full scoped proof. This closes the execution of the additional check, not its data-dependent production acceptance.
