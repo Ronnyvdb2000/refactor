@@ -1,4 +1,5 @@
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -15,14 +16,13 @@ def test_probe_cannot_use_unprepared_or_production_runtime(monkeypatch):
 
 
 def test_notice_probe_uses_explicit_capture_transport_and_closes_connection(monkeypatch):
-    from analyses import paper_telegram
     closed=[]
     monkeypatch.setattr(probe,'connect',lambda:SimpleNamespace(close=lambda:closed.append(True)))
     def notify(connection,token,chat_id,sender):
         assert token=='isolated-no-transport' and chat_id=='isolated-no-chat'
         assert sender('financial message must stay local',token,chat_id)==('sent','1')
         return 1
-    monkeypatch.setattr(paper_telegram,'notify',notify)
+    monkeypatch.setitem(sys.modules,'analyses.paper_telegram',SimpleNamespace(notify=notify))
     assert probe.notifications()==1
     assert closed==[True]
 
