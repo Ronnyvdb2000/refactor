@@ -584,3 +584,12 @@ De echte verwijder- en herstelproef is geslaagd; zie
 [het bewijsrapport van 1 december](project_r2_cleanup_report_20261201.md).
 De 139 PostgreSQL 17-opslagtests en alle vijf overige bijbehorende GitHub-runs
 zijn geslaagd. Het proefverzoek is opnieuw gepauzeerd.
+
+
+De echte paper-opslag is aanvullend uitgevoerd en alle 236 transacties zijn na
+het wissen van de lokale database succesvol hersteld. Daarbij zijn een verloren
+modelprocescontext, v1-opvolging met bevroren trainingsherkomst en oplopend
+PostgreSQL-lockgeheugen tijdens lange herstelreeksen aangepakt. Zie
+[het nieuwe bewijsrapport](project_r2_paper_probe_report_20261201.md) voor de
+fouten, correcties, exacte testuitslagen en financiële/operationele beperkingen.
+Dit is geen acceptatie van de volledige dagelijkse keten of omschakeling.

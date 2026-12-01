@@ -1,5 +1,5 @@
 {
-  "mode": "recover",
+  "mode": "paused",
   "request_id": "recover-per-transaction-boundaries-20261201",
   "production_acceptance": false,
   "external_notifications": "captured_without_delivery",
@@ -41,5 +41,9 @@
       "sha256": "b5e058584522cf683b19b01c7b7d1845caedbc7cbc013d4009a4ad713d89218b"
     }
   },
-  "previous_write_run": "46583791929"
+  "previous_write_run": "46583791929",
+  "last_verified_recovery_run": "46588459364",
+  "last_verified_write_run": "46583791929",
+  "recovered_transactions": 236,
+  "full_daily_chain_verified": false
 }

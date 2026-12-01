@@ -41,6 +41,7 @@ Statische controle; dit rapport geeft geen productieacceptatie.
 | project_r2_bootstrap_probe.yml | verify | r2_runner_route_requires_review | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | project_r2_equivalence.yml | verify | supabase_or_unprepared_database_route | common.project_checkpoint, common.research_r2 |
 | project_r2_paper_probe.yml | verify | r2_runner_route_requires_review | analyses.paper_trial, analyses.paper_trial_legacy, common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2, maintenance.project_r2_paper_probe |
+| project_r2_progress.yml | inspect | manual_review_required | — |
 | project_r2_runtime_probe.yml | verify | supabase_or_unprepared_database_route | common.project_checkpoint, common.research_r2, maintenance.project_r2_runtime_probe |
 | project_r2_shadow.yml | verify | supabase_or_unprepared_database_route | — |
 | project_r2_tests.yml | test | manual_review_required | — |

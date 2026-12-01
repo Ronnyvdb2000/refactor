@@ -63,3 +63,12 @@ in [het bewijsrapport](project_r2_cleanup_report_20261201.md). Zij bewijzen geen
 volledige productiedag. De modelprocesgrens en echte paper-cyclus worden aanvullend
 getest; een proef met lokaal onderschepte notificaties bewijst geen Telegram-
 bezorging en is geen toestemming om productie om te schakelen.
+
+
+De aanvullende paper-proef en de herstelde lange transactiereeks zijn beschreven
+in [het bewijsrapport](project_r2_paper_probe_report_20261201.md). Bij herstel
+worden iedere oorspronkelijke transactie en haar gecontroleerde herstelgrens
+apart bevestigd, zodat tijdelijke FK-vergrendelingen niet onbeperkt opstapelen.
+De applicatie krijgt pas toegang na een volledig geslaagde keten. Bij een fout
+moet de wegwerpdatabase nog steeds worden weggegooid. Er zijn nu 150 geslaagde
+PostgreSQL 17-opslagtests; de volledige productiecyclus blijft onbewezen.
