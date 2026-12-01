@@ -1,5 +1,7 @@
 """Explicit project connection boundary; R2 requires a prepared runner context."""
 import os
+import json
+from pathlib import Path
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -7,6 +9,12 @@ import psycopg2
 
 
 _runtime = ContextVar('project_database_runtime', default=None)
+CONFIG = Path(__file__).resolve().parents[1] / 'config/project_runtime.json'
+
+
+def configured_backend():
+    from common.project_configuration import backend
+    return backend(json.loads(CONFIG.read_text()), production=True)
 
 
 @contextmanager
@@ -32,7 +40,10 @@ def connect(dsn=None, **kwargs):
     Reject an unprepared backend before opening any connection. In particular,
     an R2 configuration must never silently write back to Supabase.
     """
-    backend = os.environ.get('PROJECT_DB_BACKEND', 'supabase').strip().lower()
+    configured = configured_backend()
+    backend = os.environ.get('PROJECT_DB_BACKEND', configured).strip().lower()
+    if configured == 'r2' and backend != 'r2':
+        raise RuntimeError('Supabase fallback is not enabled after R2 activation; explicit rollback is required')
     runtime = _runtime.get()
     if runtime is not None:
         if backend != 'r2':

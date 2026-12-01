@@ -48,3 +48,30 @@ jobs:
     assert rows['missing_lock']['status'] == 'r2_runner_route_requires_review'
     assert rows['leaked_source']['status'] == 'r2_runner_route_requires_review'
     assert audit(tmp_path)['production_ready'] is False
+
+
+def test_local_composite_routes_include_application_and_inherited_credentials(tmp_path):
+    write(tmp_path,'.github/actions/project-r2-module/action.yml','''
+runs:
+  using: composite
+  steps:
+    - run: python -m maintenance.project_r2_run --module "$MODULE"
+''')
+    write(tmp_path,'maintenance/project_r2_run.py','pass\n')
+    write(tmp_path,'app/worker.py','from common.project_db import connect\n')
+    write(tmp_path,'common/project_db.py','pass\n')
+    write(tmp_path,'.github/workflows/cycle.yml','''
+on: workflow_dispatch
+jobs:
+  cycle:
+    concurrency: {group: project-r2-writer}
+    steps:
+      - uses: ./.github/actions/project-r2-module
+        with: {module: app.worker}
+''')
+    row=audit(tmp_path)['jobs'][0]
+    assert row['status']=='prepared_r2_route_requires_runtime_proof'
+    assert 'app.worker' in row['entrypoints']
+    path=tmp_path/'.github/workflows/cycle.yml'
+    path.write_text('env: {SUPABASE_DB_URL: "${{ secrets.SUPABASE_DB_URL }}"}\n'+path.read_text())
+    assert audit(tmp_path)['jobs'][0]['status']=='r2_runner_route_requires_review'

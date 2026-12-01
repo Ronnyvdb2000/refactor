@@ -12,6 +12,8 @@ concurrency:
 
 jobs:
   bot-01fisher:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     concurrency:
       group: "refactor-yahoo-daily"
       queue: max
@@ -35,3 +37,50 @@ jobs:
           EMAIL_RECEIVER:   ${{ secrets.EMAIL_RECEIVER }}
           SUPABASE_DB_URL:  ${{ secrets.SUPABASE_DB_URL }}
         run: python -m strats.bot_00Fisher live
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  bot-01fisher-r2:
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    timeout-minutes: '300'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: pip install yfinance pandas numpy requests python-dotenv psycopg2-binary
+    - name: Run bot_01fisher
+      env:
+        EMAIL_USER: ${{ secrets.EMAIL_USER }}
+        EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+        EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: strats.bot_00Fisher
+        argv-json: '["live"]'
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'

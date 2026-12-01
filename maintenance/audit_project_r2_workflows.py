@@ -66,12 +66,30 @@ def dependencies(root, entrypoints):
                 missing_entrypoints=sorted(missing))
 
 
+def expanded_steps(root, steps, ancestors=()):
+    """Include local composite actions in route and credential inspection."""
+    result=[]
+    for step in steps:
+        result.append(step)
+        reference=step.get('uses','')
+        if not reference.startswith('./'):continue
+        directory=(root/reference[2:]).resolve()
+        if not directory.is_relative_to(root.resolve()) or reference in ancestors:
+            raise ValueError('Unsafe or recursive local workflow action')
+        candidates=[directory/'action.yml',directory/'action.yaml']
+        path=next((path for path in candidates if path.is_file()),None)
+        if path is None:continue
+        action=yaml.load(path.read_text(),Loader=yaml.BaseLoader)
+        result.extend(expanded_steps(root,action.get('runs',{}).get('steps',[]),(*ancestors,reference)))
+    return result
+
+
 def audit(root=ROOT):
     jobs = []
     for path in sorted((root/'.github/workflows').glob('*.y*ml')):
         workflow = yaml.load(path.read_text(),Loader=yaml.BaseLoader)
         for name,job in (workflow.get('jobs') or {}).items():
-            steps = job.get('steps') or []
+            steps = expanded_steps(root,job.get('steps') or [])
             runs = '\n'.join(str(step.get('run','')) for step in steps)
             entries = set()
             for match in PYTHON.finditer(runs):
@@ -79,8 +97,12 @@ def audit(root=ROOT):
                 if match[1]:entries.add(value)
                 elif value.endswith('.py'):entries.add(value[:-3].replace('/','.'))
             entries.update(re.findall(r'--module\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)',runs))
+            for step in steps:
+                if step.get('uses')=='./.github/actions/project-r2-module':
+                    module=step.get('with',{}).get('module','')
+                    if re.fullmatch(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+',module):entries.add(module)
             info = dependencies(root,entries)
-            serialized = json.dumps(job)
+            serialized = json.dumps([workflow.get('env',{}),job,steps])
             secret = bool(re.search(r'secrets\.(?:SUPABASE_DB_URL|SUPABASE_URL|SUPABASE_KEY|SUPABASE_SERVICE_ROLE_KEY)\b',serialized))
             runner = 'maintenance.project_r2_run' in entries
             lock = (job.get('concurrency') or {}).get('group') if isinstance(job.get('concurrency'),dict) else None

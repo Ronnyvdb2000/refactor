@@ -12,6 +12,8 @@ concurrency:
 
 jobs:
   bot-01marktsent:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     concurrency:
       group: "refactor-yahoo-daily"
       queue: max
@@ -37,3 +39,52 @@ jobs:
           SUPABASE_DB_URL:  ${{ secrets.SUPABASE_DB_URL }}
           NEWSAPI_KEY:      ${{ secrets.NEWSAPI_KEY }}
         run: python -m strats.bot_01marktsent live
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  bot-01marktsent-r2:
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-24.04
+    timeout-minutes: '180'
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: python -m pip install yfinance pandas numpy requests vaderSentiment psycopg2-binary
+    - name: Run bot_01marktsent
+      env:
+        PYTHONUNBUFFERED: '1'
+        EMAIL_USER: ${{ secrets.EMAIL_USER }}
+        EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+        EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+        NEWSAPI_KEY: ${{ secrets.NEWSAPI_KEY }}
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: strats.bot_01marktsent
+        argv-json: '["live"]'
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'

@@ -52,6 +52,14 @@ def validate(statement):
     if words and words[-1] == ';': words.pop()
     if not words or ';' in words:
         raise ValueError('Exactly one SQL statement is required')
+    # Savepoints are ordinary PostgreSQL subtransactions. They never commit or
+    # publish a transaction, and rolled-back capture rows disappear with them.
+    # Restrict names to simple identifiers; full transaction control stays blocked.
+    savepoint = re.fullmatch(
+        r'\s*(?:SAVEPOINT|RELEASE(?:\s+SAVEPOINT)?|ROLLBACK\s+TO(?:\s+SAVEPOINT)?)'
+        r'\s+[A-Za-z_][A-Za-z_0-9]*\s*;?\s*', statement, re.IGNORECASE)
+    if savepoint:
+        return
     if words[0] not in ('SELECT','WITH','INSERT','UPDATE','DELETE','SET'):
         raise ValueError('SQL transaction control, DDL and alternate write routes are unsupported')
     if any(w in words for w in ('PROJECT_R2_INTERNAL','SET_CONFIG','SESSION_REPLICATION_ROLE')):

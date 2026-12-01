@@ -1,0 +1,93 @@
+name: Project R2 - echte feature-seed en herstart
+on:
+  push:
+    branches: ['codex/project-db-factory']
+    paths: ['config/project_r2_refresh_probe_request.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: project-r2-refresh-probe
+  cancel-in-progress: false
+  queue: max
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: request
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          mode=json.loads(Path('config/project_r2_refresh_probe_request.json').read_text())['mode']
+          if mode not in ('paused','verify'): raise ValueError('Unknown refresh probe mode')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('enabled='+str(mode!='paused').lower()+'\nmode='+mode+'\n')
+          PY
+      - uses: ./.github/actions/project-postgres
+        if: steps.request.outputs.enabled == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.request.outputs.enabled == 'true'
+        with:
+          python-version: '3.11'
+      - if: steps.request.outputs.enabled == 'true'
+        run: python -m pip install -r requirements-paper.txt PyYAML==6.0.3
+      - name: Load or verify an immutable source snapshot in R2
+        if: steps.request.outputs.enabled == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.project_r2_refresh_probe snapshot
+      - name: Discard the verified disposable database
+        if: steps.request.outputs.enabled == 'true'
+        run: python -m maintenance.project_r2_refresh_probe discard
+      - name: Run real refresh seeding; incomplete source release must be refused
+        if: steps.request.outputs.enabled == 'true'
+        env:
+          PROJECT_DB_BACKEND: r2
+          GH_TOKEN: ${{ github.token }}
+          FEATURE_BUILD_MANIFEST: results/feature_build.json
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.project_r2_run --config results/project-r2-refresh-probe-config.json --module maintenance.project_r2_refresh_probe --argv-json '["write"]'
+      - name: Discard local refresh writes before testing recovery
+        if: steps.request.outputs.enabled == 'true'
+        run: python -m maintenance.project_r2_refresh_probe discard
+      - name: Recover actual refresh writes and compare all three table fingerprints
+        if: steps.request.outputs.enabled == 'true'
+        env:
+          PROJECT_DB_BACKEND: r2
+          GH_TOKEN: ${{ github.token }}
+          FEATURE_BUILD_MANIFEST: results/feature_build.json
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.project_r2_run --config results/project-r2-refresh-probe-config.json --module maintenance.project_r2_refresh_probe --argv-json '["verify"]'
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.request.outputs.enabled == 'true'
+        with:
+          name: project-r2-refresh-probe-${{ github.run_id }}
+          path: |
+            results/project_r2_refresh_probe.json
+            results/sel_par_refresh.json
+            results/project_r2_storage_*.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop disposable PostgreSQL
+        if: always() && steps.request.outputs.enabled == 'true'
+        run: |
+          if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
+            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
+          fi

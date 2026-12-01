@@ -95,3 +95,31 @@ def test_production_routes_are_exclusive_and_r2_never_receives_supabase_secret(f
 def test_backend_selector_rejects_probes_for_production():
     text=Path('.github/actions/project-backend/action.yml').read_text()
     assert 'production=True' in text
+
+
+def test_all_database_source_workflows_have_exclusive_r2_routes_and_preserve_timing_conditions():
+    from maintenance.refresh_sel_par import sources
+    for filename in sources():
+        workflow=yaml.load((Path('.github/workflows')/filename).read_text(),Loader=yaml.BaseLoader)
+        jobs=workflow['jobs']
+        for name,job in jobs.items():
+            if name=='backend' or name.endswith('-r2') or job.get('if')=='false':continue
+            if 'secrets.SUPABASE_DB_URL' not in json.dumps(job):continue
+            r2=jobs[name+'-r2']
+            assert job['needs']==r2['needs']=='backend'
+            assert "needs.backend.outputs.backend == 'supabase'" in job['if']
+            assert "needs.backend.outputs.backend == 'r2'" in r2['if']
+            assert r2['concurrency']['group']=='project-r2-writer'
+            assert 'secrets.SUPABASE_DB_URL' not in json.dumps([workflow.get('env',{}),r2])
+            assert r2['env']['PROJECT_DB_BACKEND']=='r2'
+            # Original market-region timing must remain identical on both routes.
+            assert job['if'].replace("'supabase'","'r2'")==r2['if']
+
+
+def test_module_action_executes_arguments_as_data_and_always_stops_local_server():
+    data=yaml.load(Path('.github/actions/project-r2-module/action.yml').read_text(),Loader=yaml.BaseLoader)
+    worker=next(s for s in data['runs']['steps'] if 'maintenance.project_r2_run' in s.get('run',''))
+    assert '--module "$PROJECT_MODULE" --argv-json "$PROJECT_MODULE_ARGUMENTS"' in worker['run']
+    assert worker['env']['PROJECT_MODULE']=='${{ inputs.module }}'
+    stop=next(step for step in data['runs']['steps'] if step.get('name')=='Stop disposable PostgreSQL')
+    assert stop['if']=='always()'

@@ -54,3 +54,24 @@ def test_bound_runtime_cannot_silently_select_supabase(monkeypatch):
         with pytest.raises(RuntimeError,match='already bound'):
             with project_db.runtime_session(object()): pass
 
+
+
+def test_activated_r2_blocks_omitted_and_explicit_supabase_routes_before_network(monkeypatch,tmp_path):
+    import json
+    config=tmp_path/'runtime.json'
+    config.write_text(json.dumps(dict(backend='r2',namespace='project/v1',production_activation='approved')))
+    monkeypatch.setattr(project_db,'CONFIG',config)
+    monkeypatch.setattr(project_db.psycopg2,'connect',lambda *a,**k:pytest.fail('Supabase must not be contacted'))
+    monkeypatch.delenv('PROJECT_DB_BACKEND',raising=False)
+    with pytest.raises(RuntimeError,match='not enabled'):project_db.connect('private-source')
+    monkeypatch.setenv('PROJECT_DB_BACKEND','supabase')
+    with pytest.raises(RuntimeError,match='explicit rollback'):project_db.connect('private-source')
+
+
+def test_blocked_activation_rejects_all_connections_before_network(monkeypatch,tmp_path):
+    import json
+    config=tmp_path/'runtime.json'
+    config.write_text(json.dumps(dict(backend='r2',namespace='project/v1',production_activation='blocked')))
+    monkeypatch.setattr(project_db,'CONFIG',config)
+    monkeypatch.setattr(project_db.psycopg2,'connect',lambda *a,**k:pytest.fail('No activation'))
+    with pytest.raises(RuntimeError,match='activation is blocked'):project_db.connect('private-source')

@@ -25,3 +25,17 @@ def test_bypasses_are_rejected(statement):
 ])
 def test_normal_queries_and_quoted_contents_are_allowed(statement):
     validate(statement)
+
+
+@pytest.mark.parametrize('statement',[
+    'SAVEPOINT selectie_row','RELEASE SAVEPOINT selectie_row','RELEASE selectie_row',
+    'ROLLBACK TO SAVEPOINT selectie_row','ROLLBACK TO selectie_row;'])
+def test_bounded_subtransactions_are_allowed(statement):
+    validate(statement)
+
+
+@pytest.mark.parametrize('statement',[
+    'SAVEPOINT x; COMMIT','ROLLBACK WORK','ROLLBACK TO x; DELETE FROM t',
+    'SAVEPOINT x-y','SAVEPOINT "project_r2_internal"','RELEASE SAVEPOINT x y'])
+def test_subtransaction_support_does_not_allow_commit_or_multiple_commands(statement):
+    with pytest.raises(ValueError):validate(statement)
