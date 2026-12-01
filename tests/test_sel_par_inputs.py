@@ -117,8 +117,15 @@ def test_parameter_model_waits_for_verified_successful_central_run():
     assert 'schedule' not in data['on'] and 'push' not in data['on']
     assert data['on']['workflow_run']['workflows']==['sel_par - dagelijkse onderzoekstabel']
     job=data['jobs']['run-par-model']
-    assert "conclusion == 'success'" in job['if']
-    assert 'head_repository.full_name == github.repository' in job['if']
+    guard=data['jobs']['backend']['if']
+    assert "conclusion == 'success'" in guard
+    assert 'head_repository.full_name == github.repository' in guard
+    for name in ('run-par-model','run-par-model-r2'):
+        route=data['jobs'][name]
+        assert route['needs']=='backend'
+        assert 'FEATURE_EXPECTED_RUN_ID' in route['env']
+        assert 'FEATURE_EXPECTED_RUN_ATTEMPT' in route['env']
+        assert 'FEATURE_EXPECTED_SHA' in route['env']
     assert 'FEATURE_EXPECTED_RUN_ID' in job['env']
     assert 'FEATURE_EXPECTED_RUN_ATTEMPT' in job['env']
     assert 'FEATURE_EXPECTED_SHA' in job['env']

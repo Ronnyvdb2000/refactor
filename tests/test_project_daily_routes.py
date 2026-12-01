@@ -1,0 +1,97 @@
+"""Daily routes preserve source/release guards and the prepared context."""
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+from maintenance import project_r2_daily_step as daily
+from common.project_db import runtime_session, current_runtime
+
+
+def test_refresh_retains_schedule_source_gate_and_manual_zero_wait():
+    assert daily.plan('refresh',{'GITHUB_EVENT_NAME':'schedule','FORCE_REFRESH':'true'}) == [
+        ('maintenance.refresh_sel_par',['--wait-minutes','0','--require-sources','--force'])]
+    assert daily.plan('refresh',{'SOURCE_WAIT':'120'}) == [
+        ('maintenance.refresh_sel_par',['--wait-minutes','120'])]
+
+
+def test_parameter_failure_stops_before_scoring_and_records_failed_stage(monkeypatch,tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    calls=[]
+    runtime=SimpleNamespace(dsn='local-only')
+    def fail(module,arguments,dsn):
+        assert current_runtime() is runtime
+        assert dsn=='local-only'
+        calls.append(module)
+        raise ValueError('Input not released')
+    monkeypatch.setattr(daily,'execute',fail)
+    with runtime_session(runtime),pytest.raises(ValueError,match='not released'):
+        daily.run('parameter')
+    assert calls==['maintenance.resolve_feature_manifest']
+    report=json.loads(Path('results/project_r2_daily_parameter.json').read_text())
+    assert report['status']=='failed'
+    assert report['full_daily_chain_verified'] is False
+
+
+def test_parameter_resolves_and_scores_inside_same_prepared_runtime(monkeypatch,tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    monkeypatch.setenv('INPUT_GEEN_NOTIFY','true')
+    monkeypatch.setenv('INPUT_TOP_N','7')
+    runtime=SimpleNamespace(dsn='local-only')
+    calls=[]
+    def execute(module,arguments,dsn):
+        assert current_runtime() is runtime
+        assert dsn=='local-only'
+        calls.append((module,arguments))
+    monkeypatch.setattr(daily,'execute',execute)
+    with runtime_session(runtime):daily.run('parameter')
+    assert calls[0]==('maintenance.resolve_feature_manifest',[])
+    assert calls[1][0]=='maintenance.score_once'
+    assert calls[1][1]==['a_par','--horizons','5d,10d,20d,30d,60d','--top-n','7',
+                        '--min-ic','0.02','--rolling-dagen','28','--fallback-dagen','90',
+                        '--embargo-dagen','25','--geen-notify']
+    report=json.loads(Path('results/project_r2_daily_parameter.json').read_text())
+    assert report['status']=='completed'
+    assert [s['status'] for s in report['stages']]==['completed','completed']
+
+
+def test_daily_worker_rejects_unprepared_r2_before_application(monkeypatch):
+    monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    monkeypatch.setattr(daily,'execute',lambda *a:pytest.fail('Application must not run'))
+    with pytest.raises(RuntimeError,match='prepared runtime'):daily.run('parameter')
+
+
+@pytest.mark.parametrize('filename,job',[
+    ('refresh_sel_par.yml','refresh'),
+    ('a__parameter_model_production.yml','run-par-model'),
+    ('run_01hoogl_full.yml','bot-01hoogl-full'),
+    ('run_01beurssignfull.yml','bot-01beurssig-full'),
+    ('source_bot_controller.yml','resume')])
+def test_production_routes_are_exclusive_and_r2_never_receives_supabase_secret(filename,job):
+    data=yaml.load((Path('.github/workflows')/filename).read_text(),Loader=yaml.BaseLoader)
+    jobs=data['jobs']
+    assert jobs[job]['needs']=='backend'
+    assert jobs[job]['if']=="needs.backend.outputs.backend == 'supabase'"
+    r2=jobs[job+'-r2']
+    assert r2['if']=="needs.backend.outputs.backend == 'r2'"
+    assert r2['needs']=='backend'
+    assert r2['concurrency']['group']=='project-r2-writer'
+    assert r2['env']['PROJECT_DB_BACKEND']=='r2'
+    assert 'SUPABASE_DB_URL' not in json.dumps(r2)
+    assert any(step.get('uses')=='./.github/actions/project-backend' for step in jobs['backend']['steps'])
+    if filename=='refresh_sel_par.yml':
+        artifacts=[step for step in r2['steps'] if step.get('with',{}).get('name')=='feature-build-manifest']
+        assert len(artifacts)==1
+        assert 'if' not in artifacts[0] # A failed refresh must never publish an input manifest.
+        assert artifacts[0]['with']['if-no-files-found']=='error'
+    if filename.startswith('run_01'):
+        assert r2['permissions']['actions']=='write'
+
+
+def test_backend_selector_rejects_probes_for_production():
+    text=Path('.github/actions/project-backend/action.yml').read_text()
+    assert 'production=True' in text

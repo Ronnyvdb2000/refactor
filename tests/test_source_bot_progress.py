@@ -213,11 +213,14 @@ def test_full_workflows_explicitly_wake_controller():
     import yaml
     for filename in ('run_01hoogl_full.yml', 'run_01beurssignfull.yml'):
         doc = yaml.load((Path('.github/workflows') / filename).read_text(), Loader=yaml.BaseLoader)
-        job = next(iter(doc['jobs'].values()))
-        assert job['permissions']['actions'] == 'write'
-        step = job['steps'][-1]
-        assert step['run'] == 'python -m maintenance.source_bot_dispatch --wake'
-        assert "always()" in step['if'] and "refs/heads/main" in step['if']
+        workers=[job for name,job in doc['jobs'].items() if name!='backend']
+        assert len(workers)==2
+        for job in workers:
+            assert job['permissions']['actions'] == 'write'
+            wake=[step for step in job['steps']
+                  if step.get('run')=='python -m maintenance.source_bot_dispatch --wake']
+            assert len(wake)==1
+            assert "always()" in wake[0]['if'] and "refs/heads/main" in wake[0]['if']
 
 
 def test_publication_uses_frozen_decision_day_and_preserves_signal_date(database, monkeypatch):

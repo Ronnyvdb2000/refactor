@@ -58,8 +58,24 @@ concurrency:
   queue: max
 
 jobs:
+  backend:
+    permissions:
+      contents: read
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - id: select
+        uses: ./.github/actions/project-backend
   run-par-model:
-    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     name: run-par-model
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -192,3 +208,64 @@ jobs:
           path: results/
           retention-days: 90
           if-no-files-found: warn
+  run-par-model-r2:
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      FEATURE_BUILD_MANIFEST: feature-build/feature_build.json
+      FEATURE_BUILD_REQUIRED: '1'
+      FEATURE_EXPECTED_RUN_ID: ${{ github.event.workflow_run.id }}
+      FEATURE_EXPECTED_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      FEATURE_EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
+      GITHUB_TOKEN: ${{ github.token }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      INPUT_HORIZONS: ${{ github.event.inputs.horizons }}
+      INPUT_TOP_N: ${{ github.event.inputs.top_n }}
+      INPUT_MIN_IC: ${{ github.event.inputs.min_ic }}
+      INPUT_ROLLING: ${{ github.event.inputs.rolling_dagen }}
+      INPUT_FALLBACK: ${{ github.event.inputs.fallback_dagen }}
+      INPUT_EMBARGO: ${{ github.event.inputs.embargo_dagen }}
+      INPUT_GEEN_DB: ${{ github.event.inputs.geen_db_write }}
+      INPUT_GEEN_NOTIFY: ${{ github.event.inputs.geen_notify }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/project-postgres
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-paper.txt
+      - name: Run parameter inside the durable R2 context
+        env:
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          export REFRESH_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          python -m maintenance.project_r2_run --config config/project_runtime.json --module maintenance.project_r2_daily_step --argv-json '["parameter"]'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: project-r2-parameter-${{ github.run_id }}-${{ github.run_attempt }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: |
+          if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
+            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
+          fi

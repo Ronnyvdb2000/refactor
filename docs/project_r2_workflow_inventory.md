@@ -6,6 +6,7 @@ Statische controle; dit rapport geeft geen productieacceptatie.
 |---|---|---|---|
 | a__meta_model_production.yml | run | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | a__parameter_model_production.yml | run-par-model | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
+| a__parameter_model_production.yml | run-par-model-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | a_meta_labeling_classifier.yml | classifier | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | a_meta_model.yml | run | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | a_trade.yml | beste-signaal | supabase_or_unprepared_database_route | — |
@@ -48,6 +49,7 @@ Statische controle; dit rapport geeft geen productieacceptatie.
 | r2_migration_batch.yml | migrate | supabase_or_unprepared_database_route | maintenance.migrate_backtest_storage, maintenance.run_backtest_storage_batch |
 | r2_storage_probe.yml | copy-probe | supabase_or_unprepared_database_route | — |
 | refresh_sel_par.yml | refresh | supabase_or_unprepared_database_route | — |
+| refresh_sel_par.yml | refresh-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | research_checks.yml | offline | manual_review_required | — |
 | research_evaluation.yml | evaluate | supabase_or_unprepared_database_route | — |
 | research_r2_migration.yml | migrate | supabase_or_unprepared_database_route | — |
@@ -73,9 +75,11 @@ Statische controle; dit rapport geeft geen productieacceptatie.
 | run_00vcp.yml | bot-00vcp | supabase_or_unprepared_database_route | — |
 | run_01beurssign.yml | bot-01beurssig | supabase_or_unprepared_database_route | — |
 | run_01beurssignfull.yml | bot-01beurssig-full | supabase_or_unprepared_database_route | — |
+| run_01beurssignfull.yml | bot-01beurssig-full-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | run_01cointr.yml | run-bot | supabase_or_unprepared_database_route | — |
 | run_01hoogl.yml | bot-01hoogl | supabase_or_unprepared_database_route | — |
 | run_01hoogl_full.yml | bot-01hoogl-full | supabase_or_unprepared_database_route | — |
+| run_01hoogl_full.yml | bot-01hoogl-full-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | run_01kasstr.yml | bot-01kasstr | supabase_or_unprepared_database_route | — |
 | run_01marktsent.yml | bot-01marktsent | supabase_or_unprepared_database_route | — |
 | run_01repititief.yml | seizoensbot | supabase_or_unprepared_database_route | — |
@@ -92,6 +96,7 @@ Statische controle; dit rapport geeft geen productieacceptatie.
 | score_xgboost.yml | score-selecties | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | sel_par_recovery.yml | recover | supabase_or_unprepared_database_route | — |
 | source_bot_controller.yml | resume | supabase_or_unprepared_database_route | — |
+| source_bot_controller.yml | resume-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | source_bot_tests.yml | test | manual_review_required | — |
 | tradingagentsbridge.yml | run-bridge | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 | vergelijk_meta_par_10d.yml | vergelijk | supabase_or_unprepared_database_route | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |

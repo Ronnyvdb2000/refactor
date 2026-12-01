@@ -26,8 +26,24 @@ concurrency:
   queue: max
 
 jobs:
-  refresh:
+  backend:
+    permissions:
+      contents: read
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: select
+        uses: ./.github/actions/project-backend
+  refresh:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     timeout-minutes: 330
     env:
@@ -68,3 +84,57 @@ jobs:
           name: feature-build-manifest
           path: results/feature_build.json
           if-no-files-found: error
+  refresh-r2:
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      FEATURE_BUILD_MANIFEST: results/feature_build.json
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_WAIT: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.source_wait_minutes) || '0' }}
+      FORCE_REFRESH: ${{ inputs.force || false }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/project-postgres
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-paper.txt PyYAML==6.0.3
+      - name: Run refresh inside the durable R2 context
+        env:
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          export REFRESH_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          python -m maintenance.project_r2_run --config config/project_runtime.json --module maintenance.project_r2_daily_step --argv-json '["refresh"]'
+      - name: Publiceer bevestigde sel_par-invoer voor scoring
+        uses: actions/upload-artifact@v4
+        with:
+          name: feature-build-manifest
+          path: results/feature_build.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: project-r2-refresh-${{ github.run_id }}-${{ github.run_attempt }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: |
+          if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
+            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
+          fi
