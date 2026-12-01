@@ -5,6 +5,10 @@ on:
     paths: ['config/project_r2_progress_request.json']
 permissions:
   contents: read
+concurrency:
+  group: project-r2-progress
+  cancel-in-progress: false
+  queue: max
 jobs:
   inspect:
     runs-on: ubuntu-latest
