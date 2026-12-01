@@ -27,12 +27,13 @@ def test_native_paper_entry_commits_through_prepared_factory(native,monkeypatch)
     monkeypatch.setenv('SUPABASE_DB_URL','postgresql://must-not-contact.invalid/db')
     clear_runner(local_dsn)
     seen=[]
-    def run(conn):
+    def run(conn,fetch):
+        assert callable(fetch)
         seen.append(conn)
         with conn.cursor() as cur:cur.execute('UPDATE parent SET precise=7 WHERE id=1')
         return dict(status='paper_storage_verified')
     with prepared(local_dsn,journal,report['manifest'],objects):
-        assert calculate(SimpleNamespace(run=run,main=lambda:pytest.fail('Legacy direct connection'))) == dict(status='paper_storage_verified')
+        assert calculate(SimpleNamespace(run=run,provider=lambda *a:(None,None),main=lambda:pytest.fail('Legacy direct connection'))) == dict(status='paper_storage_verified')
         assert seen[0].closed and journal.read()[0]['sequence']==1
     clear_runner(local_dsn)
     with prepared(local_dsn,journal,report['manifest'],objects) as runtime:

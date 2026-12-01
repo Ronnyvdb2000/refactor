@@ -4,6 +4,7 @@ import json
 import os
 from analyses import paper_trial_legacy as legacy
 from analyses.paper_dispatch import follow_frozen_protocol
+from common.paper_quotes import optional_quotes
 
 
 def main():
@@ -15,7 +16,7 @@ def main():
             row=cur.fetchone()
         if not row:raise ValueError('Bevroren v1-paperprotocol ontbreekt')
         follow_frozen_protocol(legacy,row[0])
-        result = legacy.run(conn)
+        result = legacy.run(conn,fetch=optional_quotes(legacy.provider))
     print(json.dumps(result, sort_keys=True, allow_nan=False))
 
 

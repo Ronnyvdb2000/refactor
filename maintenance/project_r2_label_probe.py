@@ -3,6 +3,8 @@ import argparse
 from datetime import date
 import json
 import os
+import re
+import pickle
 from pathlib import Path
 
 from common.backtest_storage import MARKER,R2Store,store
@@ -14,6 +16,7 @@ from maintenance.project_r2_paper_probe import discard
 REQUEST=Path('config/project_r2_label_probe_request.json')
 CONFIG=Path('results/project-r2-label-probe-config.json')
 REPORT=Path('results/project_r2_label_probe.json')
+FROZEN=Path('results/project_r2_label_frozen_candidates.pkl')
 
 
 def save(report):
@@ -28,6 +31,18 @@ def state(conn):
     return dict(rows=rows,dated_labels={'10d':ten,'30d':thirty,'60d':sixty},fingerprint=fingerprint(conn,'sel_par'))
 
 
+def settings(request,run_id):
+    namespace=request.get('resume_namespace') or 'project/v1/probes/'+run_id
+    if not re.fullmatch(r'project/v1/probes/[0-9]+',namespace):
+        raise ValueError('Isolated label namespace required')
+    tickers=request.get('max_tickers',20);minutes=request.get('budget_minutes',5)
+    if type(tickers) is not int or not 1<=tickers<=2000:
+        raise ValueError('Label repair ticker budget must be 1..2000')
+    if type(minutes) is not int or not 1<=minutes<=150:
+        raise ValueError('Label repair time budget must be 1..150 minutes')
+    return namespace,tickers,minutes
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode',choices=('snapshot','discard','write','verify'))
@@ -35,7 +50,7 @@ def main():
     request=json.loads(REQUEST.read_text())
     if request['mode']!='verify':raise ValueError('Explicit label repair probe request required')
     if mode=='discard':discard();return
-    namespace='project/v1/probes/'+os.environ['GITHUB_RUN_ID']
+    namespace,tickers,minutes=settings(request,os.environ['GITHUB_RUN_ID'])
     if mode=='snapshot':
         objects=store();reference=request['checkpoint_reference']
         reference[MARKER].setdefault('bucket',objects.bucket)
@@ -43,7 +58,10 @@ def main():
         manifest=manifests.read(reference)
         if manifest.get('phase')!='shadow_verified':raise ValueError('Verified checkpoint required')
         journal=Journal(R2Store(objects.client,objects.bucket,namespace+'/transactions'),namespace)
-        journal.initialize(reference[MARKER]['sha256'],reference)
+        if request.get('resume_namespace'):
+            if journal.read()[0]['checkpoint']!=reference[MARKER]['sha256']:
+                raise ValueError('Resume checkpoint differs from confirmed journal')
+        else:journal.initialize(reference[MARKER]['sha256'],reference)
         CONFIG.parent.mkdir(parents=True,exist_ok=True)
         CONFIG.write_text(json.dumps(dict(backend='r2',namespace=namespace,checkpoint_reference=reference)))
         save(dict(status='snapshot_verified',namespace=namespace,source_modified=False,
@@ -57,12 +75,27 @@ def main():
         if mode=='write':
             from maintenance.sel_par_direct import enrich
             report['before']=state(conn);conn.commit()
-            report['enrichment']=enrich(conn,date.fromisoformat(request['cutoff']),max_tickers=20,budget_minutes=5)
+            expected=request.get('expected_before_sha256')
+            if expected and report['before']['fingerprint']['sha256']!=expected:
+                raise ValueError('Resume state differs from the verified repair baseline')
+            report['enrichment']=enrich(conn,date.fromisoformat(request['cutoff']),max_tickers=tickers,budget_minutes=minutes)
             report.update(status='label_repair_stored_waiting_restart',after=state(conn))
+            save(report)  # Keep a completed repair inspectable if optional inference fails.
+            if request.get('include_candidates'):
+                from common.project_candidate_equivalence import CandidateObserver
+                conn.commit();conn.set_session(readonly=True)
+                observer=CandidateObserver()
+                report['observations']=observer(conn)
+                FROZEN.write_bytes(pickle.dumps(observer,protocol=5))
         else:
             if report['status']!='label_repair_stored_waiting_restart':raise ValueError('Stored repair required')
             conn.set_session(readonly=True)
             if state(conn)!=report['after']:raise ValueError('Restored repaired labels differ')
+            if request.get('include_candidates'):
+                # This cache is produced locally by this job, never downloaded or published.
+                observer=pickle.loads(FROZEN.read_bytes())
+                if observer(conn)!=report['observations']:
+                    raise ValueError('Restored frozen candidate observations differ')
             report['status']='verified_isolated_label_repair'
         save(report)
         print('Isolated label repair: '+report['status'],flush=True)
