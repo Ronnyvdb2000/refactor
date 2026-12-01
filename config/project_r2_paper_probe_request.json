@@ -1,8 +1,8 @@
 {
-  "mode": "paused",
-  "request_id": "recover-per-transaction-boundaries-20261201",
+  "mode": "recover",
+  "request_id": "confirmed-telegram-recovery-and-isolated-native-fallback-20261201",
   "production_acceptance": false,
-  "external_notifications": "captured_without_delivery",
+  "external_notifications": "one_clearly_labelled_migration_test",
   "checkpoint_reference": {
     "_backtest_object": {
       "bucket": "refactor-backtests",
@@ -45,5 +45,6 @@
   "last_verified_recovery_run": "46588459364",
   "last_verified_write_run": "46583791929",
   "recovered_transactions": 236,
-  "full_daily_chain_verified": false
+  "full_daily_chain_verified": false,
+  "send_migration_test": true
 }
