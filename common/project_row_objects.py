@@ -4,10 +4,15 @@ from decimal import Decimal
 import hashlib
 import json
 
-from common.backtest_storage import canonical,MARKER
+from common.backtest_storage import canonical,MARKER,MAX_RAW
 
 THRESHOLD = 64*1024
 ENCODING = 'project-row-parts-v1'
+BATCH_ENCODING = 'project-change-batches-v1'
+ENCODINGS = (ENCODING,BATCH_ENCODING)
+BATCH_BYTES = 8*1024**2
+MAX_BATCHES = 4096
+MAX_BATCH_BYTES = 4*1024**3
 DECODER = json.JSONDecoder(parse_float=Decimal,parse_int=Decimal)
 
 
@@ -42,8 +47,11 @@ def value_spans(raw):
 
 
 class RowObjects:
-    def __init__(self,objects):
+    def __init__(self,objects,*,batch_bytes=BATCH_BYTES):
+        if type(batch_bytes) is not int or not 128<=batch_bytes<=32*1024**2:
+            raise ValueError('Invalid change batch size')
         self.objects = objects
+        self.batch_bytes = batch_bytes
         self.references = OrderedDict()
         self.values = OrderedDict()
         self.cached_bytes = 0
@@ -108,23 +116,84 @@ class RowObjects:
 
     def pack(self,payload):
         if set(payload) != {'changes','sequences'}:return payload
-        changes = []
+        changes,batches,size,total = [],[],32,0
         changed = False
+        def flush():
+            nonlocal changes,size,total
+            reference=self.objects.write(dict(version=1,changes=changes))
+            batches.append(reference)
+            total+=reference[MARKER]['raw_bytes']
+            if len(batches)>MAX_BATCHES or total>MAX_BATCH_BYTES:
+                raise ValueError('Transaction change batches exceed bounded recovery budget')
+            changes,size=[],32
         for row in payload['changes']:
             packed = dict(row)
             for field in ('old','new'):
                 packed[field] = self.pack_row(row[field])
                 changed |= isinstance(packed[field],dict)
+            encoded_size=len(canonical(packed))+1
+            if changes and size+encoded_size>self.batch_bytes:flush()
             changes.append(packed)
+            size+=encoded_size
+        if batches:
+            if changes:flush()
+            return dict(encoding=BATCH_ENCODING,batches=batches,
+                        change_count=len(payload['changes']),sequences=payload['sequences'])
         return dict(changes=changes,sequences=payload['sequences'],encoding=ENCODING) if changed else payload
+
+    def validate_payload(self,payload):
+        encoding=payload.get('encoding')
+        if encoding==BATCH_ENCODING:
+            if set(payload)!={'encoding','batches','change_count','sequences'}:
+                raise ValueError('Invalid transaction change batches')
+            batches=payload['batches']
+            if (not isinstance(batches,list) or not 1<=len(batches)<=MAX_BATCHES
+                    or type(payload['change_count']) is not int or payload['change_count']<1):
+                raise ValueError('Invalid transaction change batch counts')
+            total=0
+            for reference in batches:
+                spec=reference[MARKER]
+                if (set(reference)!={MARKER} or spec.get('version')!=1
+                        or spec.get('bucket')!=self.objects.bucket
+                        or spec.get('key')!=self.objects._key(spec.get('sha256'))
+                        or type(spec.get('raw_bytes')) is not int or not 0<spec['raw_bytes']<=MAX_RAW):
+                    raise ValueError('Invalid change batch reference')
+                total+=spec['raw_bytes']
+            if total>MAX_BATCH_BYTES:raise ValueError('Transaction change batches exceed bounded recovery budget')
+        elif encoding==ENCODING:
+            if set(payload)!={'changes','sequences','encoding'}:raise ValueError('Unknown transaction row encoding')
+        elif encoding is not None or set(payload)!={'changes','sequences'}:
+            raise ValueError('Unknown transaction payload')
+        if not isinstance(payload['sequences'],list):raise ValueError('Invalid transaction sequences')
+        if encoding!=BATCH_ENCODING and not isinstance(payload['changes'],list):
+            raise ValueError('Invalid transaction changes')
+
+    def iter_changes(self,payload):
+        self.validate_payload(payload)
+        encoding=payload.get('encoding')
+        def records():
+            if encoding!=BATCH_ENCODING:
+                yield from payload['changes']
+                return
+            for reference in payload['batches']:
+                value=self.objects.read(reference)
+                if (set(value)!={'version','changes'} or value['version']!=1
+                        or not isinstance(value['changes'],list) or not value['changes']):
+                    raise ValueError('Invalid stored change batch')
+                yield from value['changes']
+        count=0
+        for row in records():
+            if encoding is None:
+                count+=1
+                yield row
+                continue
+            decoded = dict(row)
+            for field in ('old','new'):decoded[field] = self.unpack_row(row[field])
+            count+=1
+            yield decoded
+        if encoding==BATCH_ENCODING and count!=payload['change_count']:
+            raise ValueError('Stored transaction change count differs')
 
     def unpack(self,payload):
         if 'encoding' not in payload:return payload
-        if payload['encoding'] != ENCODING or set(payload) != {'changes','sequences','encoding'}:
-            raise ValueError('Unknown transaction row encoding')
-        changes = []
-        for row in payload['changes']:
-            decoded = dict(row)
-            for field in ('old','new'):decoded[field] = self.unpack_row(row[field])
-            changes.append(decoded)
-        return dict(changes=changes,sequences=payload['sequences'])
+        return dict(changes=list(self.iter_changes(payload)),sequences=payload['sequences'])

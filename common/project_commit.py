@@ -207,7 +207,7 @@ class RecoveryTestConnection(connection):
                         or current['sequence'] < self._state['sequence']):
                     raise DurabilityFailure('Another writer changed the working boundary')
                 if current['sequence']:
-                    self._sequences = self._journal.transaction(current)['payload']['sequences']
+                    self._sequences = self._journal.transaction(current,hydrate=False)['payload']['sequences']
                 self._state,self._etag = current,etag
             with self._io():
                 phase='capture'

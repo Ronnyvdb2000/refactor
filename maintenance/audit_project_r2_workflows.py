@@ -119,7 +119,17 @@ def audit(root=ROOT):
                 status = 'manual_review_required'
             jobs.append(dict(workflow=path.name,job=name,status=status,entrypoints=sorted(entries),
                              supabase_secret=secret,shared_writer_lock=lock=='project-r2-writer',
+                             selected_supabase_route=(job.get('needs')=='backend' and
+                                 "needs.backend.outputs.backend == 'supabase'" in job.get('if','')),
                              inline_database_code=inline,**info))
+    # A retained fallback route is distinct from a job with no R2 counterpart.
+    # This still says nothing about runtime acceptance of the paired R2 route.
+    lookup={(row['workflow'],row['job']):row for row in jobs}
+    for row in jobs:
+        candidate=lookup.get((row['workflow'],row['job']+'-r2'))
+        if (row['status']=='supabase_or_unprepared_database_route' and row['selected_supabase_route']
+                and candidate and candidate['status']=='prepared_r2_route_requires_runtime_proof'):
+            row['status']='guarded_supabase_fallback_route'
     counts = {status:sum(row['status']==status for row in jobs) for status in sorted({r['status'] for r in jobs})}
     return dict(version=1,scope='static_workflow_inventory',production_ready=False,
                 limitations=['Dynamic imports and shell wrappers require runtime verification.',

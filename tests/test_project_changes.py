@@ -538,3 +538,17 @@ def test_native_long_recovery_chain_does_not_exhaust_fk_lock_memory(db):
     with db.cursor() as cur:
         cur.execute('SELECT count(*) FROM capture_probe')
         assert cur.fetchone()[0]==180
+
+
+def test_native_primary_key_lookup_still_requires_exact_complete_old_row(db):
+    from common.project_replay import replay
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO capture_probe VALUES(1,3,'original')")
+    db.commit()
+    change=dict(schema='public',table='capture_probe',operation='UPDATE',
+                old='{"id":1,"amount":4,"note":"original"}',
+                new='{"id":1,"amount":5,"note":"new"}')
+    with pytest.raises(ValueError,match='match exactly once'):replay(db,[change])
+    with db.cursor() as cur:
+        cur.execute('SELECT amount,note FROM capture_probe WHERE id=1')
+        assert cur.fetchone()==(3,'original')

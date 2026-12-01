@@ -161,3 +161,16 @@ def test_probe_head_change_invalidates_plan(monkeypatch):
     result = plan(journal,checkpoints,registry,inventory(client,now),now)
     assert result['status'] == 'blocked_probe_changed'
     assert result['candidates'] == []
+
+
+def test_bulk_transaction_batches_and_embedded_references_are_not_cleanup_candidates():
+    from common.project_row_objects import RowObjects
+    client,checkpoints,journal,registry,now=setup()
+    journal.rows=RowObjects(journal.rows.objects,batch_bytes=128)
+    state=journal.append(*journal.read(),str(uuid4()),dict(changes=[
+        dict(old=None,new=json.dumps(dict(id=i,pinned=registry['retained_checkpoints'][0],text='a'*200)))
+        for i in range(5)],sequences=[]))
+    registry['verified_head']=state[0]
+    result=plan(journal,checkpoints,registry,inventory(client,now),now)
+    assert result['candidates']==[]
+    assert result['status']=='planned'

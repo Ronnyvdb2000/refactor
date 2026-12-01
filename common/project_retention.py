@@ -5,7 +5,6 @@ from uuid import UUID
 
 from common.backtest_storage import MARKER,R2Store
 from common.project_journal import Journal
-from common.project_row_objects import ENCODING
 from common.project_references import ReferenceGraph
 
 MANAGED = re.compile(r'project/v1/(?:(?:manifests|transactions|values)/[0-9a-f]{2}/[0-9a-f]{64}\.json\.gz|dumps/[0-9a-f]{64}\.dump)')
@@ -74,15 +73,10 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
             identities.add(identity)
             payload = record['payload']
             if 'encoding' in payload:
-                if payload['encoding'] != ENCODING:raise ValueError('Unknown row encoding')
-                hydrated = journal.rows.unpack(payload)  # Verify every referenced immutable value.
-                graph.observe(hydrated)
-                for change in payload['changes']:
-                    for column in ('old','new'):
-                        row = change[column]
-                        if isinstance(row,dict):
-                            for reference in row['_project_row_parts'][1::2]:
-                                graph.add(reference[MARKER]['key'])
+                # Follow the immutable batches and row-value references, then
+                # verify their decoded rows without materializing a bulk record.
+                graph.observe(payload)
+                for change in journal.rows.iter_changes(payload):graph.observe(change)
             elif set(payload) != {'changes','sequences'}:
                 raise ValueError('Unknown transaction payload')
             else:graph.observe(payload)

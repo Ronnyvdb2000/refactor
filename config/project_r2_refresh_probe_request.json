@@ -1,6 +1,6 @@
 {
   "mode": "verify",
-  "request_id": "same-checkpoint-commit-diagnostics-20261201",
+  "request_id": "bounded-transaction-batches-20261201",
   "cutoff": "2026-11-30",
   "checkpoint_reference": {
     "_backtest_object": {

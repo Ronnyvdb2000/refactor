@@ -53,13 +53,12 @@ def recover(conn, journal, checkpoint):
         stage='history'
         while node['sequence'] > applied['sequence']:
             sequence=node['sequence']
-            record = journal.transaction(node)
+            record = journal.transaction(node,hydrate=False)
             identity = record['id']
             if str(UUID(identity)) != identity or identity in identities:
                 raise ValueError('Invalid or duplicate transaction identity')
             identities.add(identity)
-            if set(record['payload']) != {'changes','sequences'}:
-                raise ValueError('Unsupported recovery payload')
+            journal.rows.validate_payload(record['payload'])
             references.append(node)
             node = dict(version=1,checkpoint=checkpoint,sequence=node['sequence']-1,
                         transaction=record['previous'])
@@ -69,8 +68,8 @@ def recover(conn, journal, checkpoint):
         stage='replay'
         for node in reversed(references):
             sequence=node['sequence']
-            record = journal.transaction(node)
-            replay(conn,record['payload']['changes'])
+            record = journal.transaction(node,hydrate=False)
+            replay(conn,journal.rows.iter_changes(record['payload']))
             stage='sequences'
             restore(conn,record['payload']['sequences'])
             with conn.cursor() as cur:

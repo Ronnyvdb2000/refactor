@@ -19,6 +19,7 @@ def _rows(conn, changes):
     # The caller commits this recorded transaction only after row/FK checks
     # and its sequence/boundary state verify. The application stays unbound
     # until the entire recovery chain has succeeded.
+    catalogue={}
     with conn.cursor() as cur:
         for change in changes:
             schema, table, operation = change['schema'], change['table'], change['operation']
@@ -28,20 +29,39 @@ def _rows(conn, changes):
                     or (new is None) != (operation == 'DELETE')):
                 raise ValueError('Invalid replay operation')
             target = sql.Identifier(schema, table)
-            cur.execute('SELECT c.oid,c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace '
-                        'WHERE n.nspname=%s AND c.relname=%s', (schema, table))
-            relation = cur.fetchone()
-            if relation is None or relation[1] != 'r':
-                raise ValueError('Replay target must be an ordinary existing table')
-            oid = relation[0]
-            cur.execute("SELECT attname,attidentity FROM pg_attribute WHERE attrelid=%s AND attnum>0 "
-                        "AND NOT attisdropped AND attgenerated='' ORDER BY attnum", (oid,))
-            attributes = cur.fetchall()
+            key=(schema,table)
+            if key not in catalogue:
+                cur.execute('SELECT c.oid,c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace '
+                            'WHERE n.nspname=%s AND c.relname=%s', key)
+                relation = cur.fetchone()
+                if relation is None or relation[1] != 'r':
+                    raise ValueError('Replay target must be an ordinary existing table')
+                oid = relation[0]
+                cur.execute("SELECT attname,attidentity FROM pg_attribute WHERE attrelid=%s AND attnum>0 "
+                            "AND NOT attisdropped AND attgenerated='' ORDER BY attnum", (oid,))
+                attributes=cur.fetchall()
+                cur.execute('SELECT a.attname FROM pg_index i JOIN pg_attribute a '
+                            'ON a.attrelid=i.indrelid AND a.attnum=ANY(i.indkey) '
+                            'WHERE i.indrelid=%s AND i.indisprimary ORDER BY a.attnum',(oid,))
+                primary=[row[0] for row in cur.fetchall()]
+                catalogue[key]=(attributes,primary)
+            attributes,primary=catalogue[key]
             columns = [r[0] for r in attributes]
             names = sql.SQL(',').join(map(sql.Identifier, columns))
             selected = sql.SQL(',').join(sql.SQL('r.{}').format(sql.Identifier(c)) for c in columns)
             if old is not None:
-                cur.execute(sql.SQL('SELECT ctid FROM {} t WHERE row_to_json(t)::jsonb=%s::jsonb LIMIT 2 FOR UPDATE').format(target), (old,))
+                if primary:
+                    # Restrict by the native primary key before comparing the
+                    # entire old row. Full-row equality remains mandatory, while
+                    # large refresh replay avoids a table scan per change.
+                    predicates=sql.SQL(' AND ').join(sql.SQL('t.{}=r.{}').format(
+                        sql.Identifier(column),sql.Identifier(column)) for column in primary)
+                    cur.execute(sql.SQL('SELECT t.ctid FROM {} t CROSS JOIN '
+                        'json_populate_record(NULL::{},%s::json) r WHERE {} AND '
+                        'row_to_json(t)::jsonb=%s::jsonb LIMIT 2 FOR UPDATE OF t').format(
+                            target,target,predicates),(old,old))
+                else:
+                    cur.execute(sql.SQL('SELECT ctid FROM {} t WHERE row_to_json(t)::jsonb=%s::jsonb LIMIT 2 FOR UPDATE').format(target), (old,))
                 matches = cur.fetchall()
                 if len(matches) != 1:
                     raise ValueError('Replay old row must match exactly once')

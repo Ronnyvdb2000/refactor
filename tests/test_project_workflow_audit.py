@@ -75,3 +75,27 @@ jobs:
     path=tmp_path/'.github/workflows/cycle.yml'
     path.write_text('env: {SUPABASE_DB_URL: "${{ secrets.SUPABASE_DB_URL }}"}\n'+path.read_text())
     assert audit(tmp_path)['jobs'][0]['status']=='r2_runner_route_requires_review'
+
+
+def test_guarded_fallback_is_distinct_from_unprepared_database_job(tmp_path):
+    write(tmp_path,'common/project_db.py','pass\n')
+    write(tmp_path,'maintenance/project_r2_run.py','pass\n')
+    write(tmp_path,'.github/workflows/cycle.yml','''
+on: workflow_dispatch
+jobs:
+  worker:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
+    env: {SUPABASE_DB_URL: "${{ secrets.SUPABASE_DB_URL }}"}
+  worker-r2:
+    concurrency: {group: project-r2-writer}
+    steps:
+      - run: python -m maintenance.project_r2_run --module app.worker
+  unrelated:
+    env: {SUPABASE_DB_URL: "${{ secrets.SUPABASE_DB_URL }}"}
+''')
+    rows={row['job']:row for row in audit(tmp_path)['jobs']}
+    assert rows['worker']['status']=='guarded_supabase_fallback_route'
+    assert rows['worker-r2']['status']=='prepared_r2_route_requires_runtime_proof'
+    assert rows['unrelated']['status']=='supabase_or_unprepared_database_route'
+    assert audit(tmp_path)['production_ready'] is False
