@@ -21,6 +21,11 @@ def runtime_session(runtime):
         _runtime.reset(token)
 
 
+def current_runtime():
+    """Return the explicitly bound runtime for coordinated in-process tasks."""
+    return _runtime.get()
+
+
 def connect(dsn=None, **kwargs):
     """Return the native connection, preserving its transaction semantics.
 

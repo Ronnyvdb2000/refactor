@@ -13,13 +13,14 @@ import sys
 
 from common.feature_pipeline import load_feature_context
 from common.run_manifest import assert_ready
+from common.project_process import run as run_model
 
 MODELS = {'a_par': 'meta_models.a_par_model',
           'a_meta': 'meta_models.a_meta_model_score',
           'xgboost': 'models.score_xgboost'}
 
 
-def score(conn, cutoff, model, command, runner=subprocess.run):
+def score(conn, cutoff, model, command, runner=run_model):
     from psycopg2.extras import Json
     context=load_feature_context()
     if context is None or context['selection_cutoff'] != str(cutoff):
