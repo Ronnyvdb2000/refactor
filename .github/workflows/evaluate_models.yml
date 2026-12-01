@@ -28,7 +28,8 @@ concurrency:
   queue: max
 jobs:
   evaluate:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     concurrency:
@@ -64,3 +65,51 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           COST_BPS: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.cost_bps) || '20' }}
         run: python -m analyses.evaluate_models --cost-bps "$COST_BPS"
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+  evaluate-r2:
+    if: needs.backend.outputs.backend == 'r2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -r requirements-analysis.txt
+    - name: Execute prepared R2 model-evaluation
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["model-evaluation"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    needs: backend
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      COST_BPS: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.cost_bps) || '20' }}

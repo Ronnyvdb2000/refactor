@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   forward-correlatie-analyse:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     concurrency:
       group: "refactor-yahoo-features"
       queue: max
@@ -55,3 +57,61 @@ jobs:
           name: forward-correlatie-rapport
           path: forward_correlatie_rapport.csv
           if-no-files-found: ignore
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  forward-correlatie-analyse-r2:
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Install dependencies
+      run: pip install pandas numpy scipy requests yfinance psycopg2-binary
+    - name: Run Forward-correlatie-analyse (horizon 3 weken)
+      env:
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        EMAIL_USER: ${{ secrets.EMAIL_USER }}
+        EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+        EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: analyses.analyseer_forward_correlaties
+        argv-json: '["--weken", "3", "--csv", "forward_correlatie_rapport.csv", "--telegram", "--email"]'
+    - name: Upload volledig rapport als artifact
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: forward-correlatie-rapport-r2
+        path: forward_correlatie_rapport.csv
+        if-no-files-found: ignore
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'

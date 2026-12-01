@@ -1342,11 +1342,11 @@ def sla_scores_op(
 
         # RETURNING maakt het aantal daadwerkelijk ingevoegde rijen betrouwbaar.
         # Bij ON CONFLICT DO NOTHING kan een rij immers worden overgeslagen.
-        from common.xgboost_evaluation import DDL, prepare_journal, journal_record
+        from common.xgboost_evaluation import ensure_journal, prepare_journal, journal_record
         journal = prepare_journal({h: MODEL_FILES[h] for h in {r['horizon'] for r in resultaten}})
         werkelijk_opgeslagen = 0
         with conn.cursor() as cur:
-            cur.execute(sel_par_query(DDL))
+            ensure_journal(cur)
             for record in insert_resultaten:
                 cur.execute(sel_par_query(query), record)
                 if cur.fetchone() is not None:

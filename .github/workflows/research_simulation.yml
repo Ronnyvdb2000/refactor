@@ -13,6 +13,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   simulate:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -45,3 +47,66 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           python -c "from research.telegram import send_text; send_text('USD-allocatiesimulatie ONVOLLEDIG. Ophalen, valideren, berekenen of verzenden mislukt. Controleer de Actions-log. Geen orders geplaatst.')"
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  simulate-r2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: pip install psycopg2-binary
+    - name: Read USD selections and send simulation
+      env:
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: research.__main__
+        argv-json: '["--supabase", "--archive", "--output", "results/research_basket.json", "--telegram"]'
+    - name: Bewaar vastgelegd mandje
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: research-basket-${{ github.run_id }}-${{ github.run_attempt }}-r2
+        path: results/research_basket.json
+        if-no-files-found: warn
+        retention-days: '90'
+    - name: Report incomplete simulation
+      if: failure()
+      env:
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      run: 'python -c "from research.telegram import send_text; send_text(''USD-allocatiesimulatie ONVOLLEDIG. Ophalen, valideren, berekenen of verzenden mislukt. Controleer de Actions-log. Geen orders geplaatst.'')"
+
+        '
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'

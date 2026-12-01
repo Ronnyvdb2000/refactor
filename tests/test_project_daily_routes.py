@@ -176,3 +176,63 @@ def test_meta_label_arguments_preserve_optional_oos_and_notification_controls():
         '--threshold','2.5','--model','xgb','--strategieen','bot_A,bot_B',
         '--min-train','100','--min-test','5','--train-tot','2026-10-01',
         '--geen-db-write','--geen-notify'])
+
+
+def test_every_automatic_database_workflow_has_a_guarded_r2_counterpart():
+    for path in Path('.github/workflows').glob('*.yml'):
+        workflow=yaml.load(path.read_text(),Loader=yaml.BaseLoader)
+        triggers=workflow.get('on') or {}
+        if not (triggers.get('schedule') or triggers.get('workflow_run')):continue
+        jobs=workflow.get('jobs') or {}
+        for name,job in jobs.items():
+            if name=='backend' or name.endswith('-r2') or job.get('if','').strip() in ('false','${{ false }}'):continue
+            if 'secrets.SUPABASE_DB_URL' not in json.dumps(job):continue
+            r2=jobs[name+'-r2']
+            assert job['needs']==r2['needs']=='backend',str(path)
+            assert "needs.backend.outputs.backend == 'supabase'" in job['if']
+            assert r2['if']==job['if'].replace("'supabase'","'r2'")
+            assert r2['concurrency']['group']=='project-r2-writer'
+            assert 'secrets.SUPABASE_DB_URL' not in json.dumps([workflow.get('env',{}),r2])
+
+
+def test_remaining_model_controls_keep_flags_and_input_gates():
+    assert daily.plan('catboost',dict(CATBOOST_HORIZONS='30d',CATBOOST_TARGET='abs'))==[
+        ('maintenance.resolve_feature_manifest',[]),
+        ('maintenance.run_ready',['models.catboostV1','--horizons','30d','--target','abs','--telegram'])]
+    assert daily.plan('model-evaluation',dict(GITHUB_EVENT_NAME='workflow_run',COST_BPS='35'))==[
+        ('maintenance.resolve_feature_manifest',[]),('analyses.evaluate_models',['--cost-bps','35'])]
+    push=daily.plan('model-evaluation',dict(GITHUB_EVENT_NAME='push'))
+    assert push[0]==('maintenance.resolve_feature_manifest',[])
+    assert [stage[0] for stage in push[1:]]==['maintenance.run_ready','maintenance.run_ready','analyses.evaluate_models']
+    assert '--geen-notify' in push[1][1] and '--geen-notify' in push[2][1]
+    assert daily.plan('bridge-input',dict(SOURCE='vcp'))==[('maintenance.resolve_feature_manifest',[])]
+    assert daily.plan('bridge-input',dict(SOURCE='par',HORIZON='20d',TOP_N='3',DATE_ARG='2026-11-30'))[-1]==(
+        'maintenance.run_ready',['meta_models.a_par_model','--horizons','20d','--top-n','3',
+                                 '--datum','2026-11-30','--geen-db-write','--geen-notify'])
+
+
+@pytest.mark.parametrize('fatal',[False,True])
+def test_filter_followup_preserves_ordinary_error_notice_but_never_uses_poisoned_runtime(monkeypatch,tmp_path,fatal):
+    from common.project_commit import DurabilityFailure
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    monkeypatch.setenv('GITHUB_EVENT_NAME','workflow_dispatch')
+    calls=[]
+    error=DurabilityFailure('unconfirmed') if fatal else ValueError('ordinary failure')
+    def execute(module,arguments,dsn):
+        calls.append(arguments[0])
+        if arguments[0]=='sample':raise error
+    monkeypatch.setattr(daily,'execute',execute)
+    with runtime_session(SimpleNamespace(dsn='local-only')),pytest.raises(type(error)):
+        daily.run('filter-ab')
+    assert calls==(['sample'] if fatal else ['sample','notify'])
+
+
+def test_manual_model_checks_require_the_same_live_release_inside_one_runtime():
+    modules={'lightgbm-controlled':'models.xLightgbmV2_gecontroleerd',
+             'xgboost-controlled':'models.xgboostV3_gecontroleerd',
+             'compare-10d':'meta_models.vergelijk_meta_par_10d',
+             'compare-horizons':'meta_models.vergelijk_meta_par_horizons',
+             'compare-diagnosis':'meta_models.vergelijk_meta_par_horizons_diagnose'}
+    for name,module in modules.items():
+        assert daily.plan(name,{})==[('maintenance.resolve_feature_manifest',[]),('maintenance.run_ready',[module])]

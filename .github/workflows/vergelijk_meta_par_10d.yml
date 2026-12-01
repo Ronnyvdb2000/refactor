@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   vergelijk:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -90,3 +92,70 @@ jobs:
           name: meta-par-10d-vergelijking
           path: results/meta_par_10d/
           if-no-files-found: warn
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  vergelijk-r2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v5
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - name: Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+    - name: Installeer afhankelijkheden
+      run: 'python -m pip install --upgrade pip
+
+        python -m pip install ''numpy==1.26.4'' ''pandas==2.2.3'' ''scipy==1.14.1'' ''scikit-learn==1.5.2'' ''psycopg2-binary==2.9.10'' ''requests==2.32.3''
+
+        '
+    - name: Execute prepared R2 compare-10d
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["compare-10d"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - name: Telegram samenvatting
+      if: always()
+      continue-on-error: true
+      env:
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      run: "python - <<'PYCODE'\nimport json\nimport os\nfrom pathlib import Path\nimport requests\n\ntoken = os.getenv(\"TELEGRAM_TOKEN\", \"\")\nchat_id = os.getenv(\"TELEGRAM_CHAT_ID\", \"\")\npath = Path(\"results/meta_par_10d/samenvatting.json\")\nif not token or not chat_id:\n    print(\"Telegram overgeslagen: TELEGRAM_TOKEN of TELEGRAM_CHAT_ID ontbreekt.\")\nelse:\n    if path.exists():\n        data = json.loads(path.read_text(encoding=\"utf-8\"))\n        lines = [\"10d vergelijking meta / parameter / MA50\", f\"Status: {data.get('status', '?')}\"]\n        for r in data.get(\"results\", []):\n            name = r.get(\"methode\", \"?\")\n            top = r.get(\"gem_top20_ret_pct\")\n            excess = r.get(\"gem_excess_pp\")\n            folds = r.get(\"folds\", 0)\n            if top is not None and excess is not None:\n                lines.append(f\"{name}: top20 {top:+.2f}% | extra {excess:+.2f}pp | {folds} folds\")\n        msg = \"\\n\".join(lines)\n    else:\n       \
+        \ msg = \"10d vergelijking: geen samenvatting gevonden. Bekijk GitHub Actions logs.\"\n    response = requests.post(\n        f\"https://api.telegram.org/bot{token}/sendMessage\",\n        json={\"chat_id\": chat_id, \"text\": msg}, timeout=20,\n    )\n    response.raise_for_status()\n    if not response.json().get(\"ok\"):\n        raise RuntimeError(\"Telegram API gaf geen succes terug\")\n    print(\"Telegram-bericht verstuurd.\")\nPYCODE\n"
+    - name: Bewaar resultaten
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: meta-par-10d-vergelijking-r2
+        path: results/meta_par_10d/
+        if-no-files-found: warn
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

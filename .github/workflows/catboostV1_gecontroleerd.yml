@@ -26,6 +26,8 @@ concurrency:
   queue: max
 jobs:
   evaluate:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -57,3 +59,61 @@ jobs:
           path: models/catboostV1_controle/
           if-no-files-found: warn
           retention-days: 30
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  evaluate-r2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Dependencies installeren
+      run: python -m pip install -r requirements-catboost.txt
+    - name: Execute prepared R2 catboost
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["catboost"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - name: Rapporten en toegelaten kandidaten bewaren
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: catboostV1-controle-${{ github.run_id }}-${{ github.run_attempt }}-r2
+        path: models/catboostV1_controle/
+        if-no-files-found: warn
+        retention-days: '30'
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      CATBOOST_HORIZONS: ${{ inputs.horizons || '10d,30d,60d' }}
+      CATBOOST_TARGET: ${{ inputs.target || 'excess' }}

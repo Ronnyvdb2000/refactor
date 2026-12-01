@@ -135,8 +135,11 @@ def test_archive_workflow_names_and_guards_match_real_producers():
     data=yaml.load((root/'evaluate_models.yml').read_text(),Loader=yaml.BaseLoader)
     names={yaml.load(p.read_text(),Loader=yaml.BaseLoader).get('name') for p in root.glob('*.yml')}
     assert set(data['on']['workflow_run']['workflows'])<=names
-    assert "conclusion == 'success'" in data['jobs']['evaluate']['if']
-    assert 'head_repository.full_name == github.repository' in data['jobs']['evaluate']['if']
+    guard=data['jobs']['backend']['if']
+    assert "conclusion == 'success'" in guard
+    assert 'head_repository.full_name == github.repository' in guard
+    for name in ('evaluate','evaluate-r2'):
+        assert data['jobs'][name]['needs']=='backend'
     assert data['concurrency']['queue']=='max'
 
 
