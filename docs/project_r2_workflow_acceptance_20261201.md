@@ -1,0 +1,123 @@
+# R2-workflowacceptatie — 1 december 2026
+
+De routes zijn voorbereid; de volledige productieacceptatie en omschakeling zijn
+nog niet uitgevoerd. Productie blijft Supabase.
+
+## Routes en controles
+
+De inventaris bevat 58 voorbereide R2-routes met elk een expliciet gekozen
+Supabase-terugvalroute. Alle geplande of door een andere workflow gestarte
+applicatietaken met Supabase-credentials hebben nu een R2-tegenhanger. Dit omvat
+de bronbots, combinatiebots, featureverversing, productie- en kandidaatmodellen,
+modelbeoordelingen, rapporten, onderzoeksmandjes en de paperworkflow. Vijf van
+de 58 routes zijn handmatige modelcontroles: gecontroleerde LightGBM en XGBoost
+en drie meta/parametervergelijkingen.
+
+Een regressiecontrole weigert ontbrekende automatische routes, ontbrekende
+schrijversloten of Supabase-credentials op een R2-route. Marktregio-timing en
+workflow_run-herkomstcontroles blijven behouden. De R2-modelcycli houden het
+oplossen van het vertrouwde manifest en de databasevrijgavecontrole in dezelfde
+voorbereide runtime. De bestaande notificatie-instellingen en numerieke
+requirements blijven behouden.
+
+De resterende statische inventaris bevat ook handmatige historische onderzoeken,
+bronexport-/migratieproeven en uitgeschakelde legacy-jobs. Die zijn afzonderlijk
+van de automatisch actieve productieketen. Een voorbereide route is geen bewijs
+dat iedere applicatiefase al op echte invoer is uitgevoerd.
+
+De XGBoost- en onderzoeksjournalen controleerden tijdens gewone runs hun schema
+met CREATE/ALTER. Op R2 controleren zij nu de bestaande tabel, kolomtypen en
+primaire sleutel zonder DDL. Een ontbrekend of afwijkend schema weigert verdere
+verwerking. De oorspronkelijke Supabase-initialisatie blijft bestaan.
+
+## Werkelijk gevonden blokkade en correctie
+
+De geïsoleerde refresh op een gecontroleerde bronkopie produceerde 136.078
+rijwijzigingen met 1.786.594.077 tekens aan oude/nieuwe rijgegevens. De eerste
+opslagpoging overschreed de limiet van één onveranderlijk object. De commit werd
+niet bevestigd; de werkkopie werd ongeldig en productie bleef ongemoeid.
+
+Grote transacties worden nu verdeeld over begrensde onveranderlijke objecten.
+De head wordt pas gepubliceerd nadat alle delen zijn opgeslagen en teruggelezen.
+Het blijft één oorspronkelijke transactie en één bevestigingsgrens. Herstel
+leest de delen opeenvolgend, valideert de volledige oude rij en gebruikt waar
+beschikbaar de primaire sleutel om een tabelscan per wijziging te voorkomen.
+De normale triggers blijven tijdens herstel onderdrukt en alle referentiële
+controles blijven behouden. Een fout in een later deel maakt de hele werkkopie
+ongeldig; er wordt geen gedeeltelijke database aan de applicatie gebonden.
+
+Native regressies op PostgreSQL controleren meerdere delen, exacte numerieke
+waarden, herstart, dubbele-publicatiepreventie en afwijzing van een beschadigd
+laatste deel. De echte herhaling op dezelfde invoer is run
+[46637128253](https://github.com/Ronnyvdb2000/refactor/actions/runs/46637128253).
+De proef is geslaagd: na het verwijderen van de lokale database zijn alle drie
+volledige tabelvingerafdrukken exact hersteld: 63.445 selecties, 38.712 sel_par-rijen
+en zes dagregistraties. De schrijffase duurde ongeveer 7m40s; beide runnerfasen
+inclusief herstel en vergelijking duurden samen ongeveer 19m05s. Dit is een
+historische volledige overzetting, geen verrijkte en vrijgegeven dagelijkse keten.
+
+## Acceptatie die nog ontbreekt
+
+- Volledige praktische uitvoering van de betrokken dagelijkse routes met actuele,
+  volledig vrijgegeven brongegevens, correcte resultaten en gemeten doorlooptijd.
+- Volledige paperacceptatie inclusief echte Telegram-aflevering. De eerdere
+  opslag/herstelproef bevestigde 236 transacties, maar meldde ontbrekende koersen
+  en onvoldoende historie, zonder nieuw mandje of NAV-rijen. Er zijn daarbij geen
+  externe berichten verzonden.
+- Aanvullend werkelijk uitvoeringsbewijs voor de modelcontroles. Groene unit- en
+  opslagsuites vervangen geen geslaagde live modelcyclus met vrijgegeven invoer.
+- Gecontroleerde productieovergang, controle van de productieresultaten en een
+  bewezen terugval naar Supabase.
+
+De eerste live broncontrole voor 30 november vond twintig ontbrekende geplande
+bronruns. Bij de geslaagde herhaling ontbraken er nog twee en waren negen andere
+bronruns mislukt. Alle negen onderzochte fouten kwamen door Yahoo-rate limits
+(HTTP 429). De invoer blijft daarom niet vrijgegeven. De twee grote
+volledige scans waren wel voltooid. De historische datum-, bron- en vrijgavecontroles worden niet
+versoepeld om deze blokkade te omzeilen. Er is geen R2-productiehead geactiveerd,
+geen productieomschakeling uitgevoerd en niets uit Supabase verwijderd.
+
+
+## Candidate inference and Supabase capacity follow-up
+
+A separate read-only equivalence request now includes CatBoost 1.2.8 and production LightGBM 4.6.0. Eligible, purged snapshot cohorts fit one frozen pair per family/horizon and reuse those exact weights after restoration. Insufficient history remains WAIT_DATA and is not acceptance. This does not publish models, qualify candidate quality, send notifications, or activate production. Nine focused local tests passed.
+
+A fresh read-only Supabase capacity check on 2026-12-01 measured 657,075,347 database bytes (626.64 MiB). Largest relations including indexes: sel_par 340,328,448 bytes; selecties_onderzoek_strategie_bron 178,970,624; selecties 41,787,392; source_bot_items 19,685,376. Health checks reported no current findings. Catalog row estimates are stale: selecties estimated 516 but exact count was 63,815; several nonempty model/research tables estimated zero. Never use these estimates to authorize truncation. No source data was deleted or compacted. Space reclamation still requires verified retained copies and inspection of payload/bloat; database size is not the same as provisioned disk size.
+
+
+### Data-preserving source compaction
+
+Supabase `VACUUM (FULL, ANALYZE, SKIP_LOCKED)` reclaimed 100,573,184 bytes from `selecties_onderzoek_strategie_bron`: 178,970,624 -> 78,397,440 bytes. Database size measured 657,075,347 -> 556,502,163 bytes (626.64 -> 530.72 MiB). No rows, columns, or indexes were deleted. `sel_par` compaction was skipped while the read-only equivalence snapshot held an AccessShareLock; no session was terminated.
+
+Before and after the research-table compaction, exact ordered row-content MD5 checks and counts matched:
+
+| Table | Rows | Ordered row-content MD5 |
+| --- | ---: | --- |
+| sel_par | 38,615 | 2f2136a70192541b73320b9c9fbf849f |
+| selecties_onderzoek_strategie_bron | 58,555 | bdca83b40a7afc633288041f7998022f |
+
+Checks use `md5(string_agg(md5(row_to_json(t)::text), '' ORDER BY id))`; this operational equality check supplements the independent R2 checkpoint verification and is not a cryptographic archival guarantee. After that snapshot released its lock, `sel_par` was successfully compacted as well: 340,328,448 -> 131,825,664 bytes. Final database size: **347,999,379 bytes (331.88 MiB)**, a reduction of **309,075,968 bytes (47.04%)**. Both exact counts and ordered content checksums above matched again after both operations. No application session was terminated and no data was deleted. The additional candidate proof is run [46705890518](https://github.com/Ronnyvdb2000/refactor/actions/runs/46705890518); all five code check workflows for commit `52ad143` passed.
+
+
+### Candidate proof outcome
+
+Run 46705890518 completed successfully and verified a full source snapshot against its R2-restored database, including existing frozen-model observations. Verified checkpoint SHA: `7c741b98f4bf22e5534b3eb06da2fcd393397b51608f7addf376f694732f0633`. **All six new CatBoost/LightGBM family/horizon cases remain WAIT_DATA**, so no candidate was trained and no candidate inference acceptance is claimed. The exact rejection reasons matched before/after restoration; labels, history and embargo requirements were not weakened. Artifact 15519676212 contains the full scoped proof. This closes the execution of the additional check, not its data-dependent production acceptance.
+
+
+## Delivery and label-history follow-up
+
+A guarded transport/recovery rehearsal is running in [46709128359](https://github.com/Ronnyvdb2000/refactor/actions/runs/46709128359). It reuses the already verified paper journal, requests exactly one clearly labelled technical migration message, commits its R2 claim before transport, refuses automatic retry of any existing uncertain/failed claim, and verifies all six paper tables after a fresh R2 restore. A separate native-adapter read uses only a validated disposable localhost database; it is not an actual production Supabase rollback or a completed paper investment period. Production tables and frozen paper engines remain unchanged.
+
+The historical label issue has a concrete code cause: `labels()` skipped completed close/return pairs even when their actual end dates were absent, and the enrichment selector did not request missing end dates. The repair now selects missing dates and records them only from observed provider sessions after both the stored close and stored return match the downloaded history and preserved split basis. Existing price/return values and dates are never rewritten. Conflicting split basis, prices or returns do not acquire a guessed date. Three new regression cases cover observed sessions with a missing trading day, a conflicting stored return, and preservation of an existing date. The focused label/delivery suite passes 28 tests. This is a tested code repair, not evidence that the historical production data has already been backfilled.
+
+
+Transport attempt 46709128359 recovered all 236 paper transactions successfully, but failed before claiming or sending any external message because the new v2 trial has no batch. The helper now uses the existing historical v1 trial for the explicitly labelled migration event, without changing its protocol or creating any synthetic basket/result. The next attempt omits a redundant restore and verifies the expected paper baseline in the same R2 context before transport. Existing ambiguous claims still block automatic retries. Source-label selection also includes JSON-null/empty end dates. The combined focused suite passes 39 tests; all five GitHub checks for 7361d39 passed.
+
+The Supabase paper workflow no longer suppresses a failed legacy stage with continue-on-error. The live main run 46707963988 looked green despite a legacy protocol error and zero Telegram deliveries; it is not acceptance evidence. The prepared R2 paper cycle already stops on any failed stage.
+
+
+### Confirmed transport/recovery and native-adapter rehearsal
+
+[Run 46711016615](https://github.com/Ronnyvdb2000/refactor/actions/runs/46711016615), artifact 15522798004, completed successfully. Exactly one clearly labelled migration test was confirmed by Telegram. Its claim and acknowledgement added two durable transactions; a fresh restore recovered all 238 transactions and exactly matched all six paper-table fingerprints, including two notice rows. A fresh process selected the native Supabase adapter against a validated disposable localhost database and read the exact same recovered state. `production_fallback_tested=false`: this is not a switch back on the live Supabase service. There are still zero NAV rows and no newly completed investment period. No source rows or production R2 head changed. The delivery request is paused, with the verified updated baseline retained; no further external delivery is requested.
+
+Five checks for 168e651 passed. The label probe's first attempt stopped on the global writer lease while the delivery rehearsal was active, before provider calls or data changes. It was retried only after the delivery rehearsal finished. Both probe workflows now use the same GitHub job concurrency group as production R2 writers, retaining the underlying lease enforcement.

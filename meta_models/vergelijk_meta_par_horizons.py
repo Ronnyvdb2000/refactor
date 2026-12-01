@@ -2,6 +2,7 @@
 """Read-only walk-forward: strategy-meta vs parameter IC vs MA50, per horizon.
 No DB writes. Each horizon trains only on mature, embargoed outcomes.
 """
+from common.project_db import connect as project_connect
 from common.horizons import SUPPORTED_HORIZONS
 
 from common.temporal_contract import purge_before
@@ -213,7 +214,7 @@ def main():
     if not url:
         ap.error('SUPABASE_DB_URL ontbreekt')
     OUT.mkdir(parents=True, exist_ok=True)
-    with psycopg2.connect(url) as conn:
+    with project_connect(url) as conn:
         conn.set_session(readonly=True)
         df = load(conn)
     print(f'Opgehaald: {len(df)} signalen')

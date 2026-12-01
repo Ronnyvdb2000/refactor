@@ -12,6 +12,8 @@ concurrency:
 
 jobs:
   filter_tickers:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     concurrency:
       group: "refactor-yahoo-full"
       queue: max
@@ -52,3 +54,60 @@ jobs:
             git commit -m "Filter update $(date +%Y-%m-%d)"
             python -m maintenance.push_generated_commit
           fi
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  filter_tickers-r2:
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    timeout-minutes: 300
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Installeer packages
+      run: 'python -m pip install --upgrade pip
+
+        pip install -r requirements-paper.txt
+
+        '
+    - name: Run filter bot
+      env:
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        FILTER_AB_CAPTURE: '1'
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: scripts.bot_041mV2
+        argv-json: '[]'
+    - name: Opslaan resultaten
+      if: always()
+      run: "git config --local user.email \"github-actions[bot]@users.noreply.github.com\"\ngit config --local user.name \"github-actions[bot]\"\ngit add data/tickers_0*a.txt data/tickers_0*m.txt data/tickers_0*x.txt data/tickers_0*d.txt\nif git diff --staged --quiet; then\n  echo \"Geen wijzigingen gevonden.\"\nelse\n  git commit -m \"Filter update $(date +%Y-%m-%d)\"\n  python -m maintenance.push_generated_commit\nfi\n"
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'

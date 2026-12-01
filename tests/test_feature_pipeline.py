@@ -145,8 +145,14 @@ def test_consumers_follow_successful_trusted_build_and_pin_its_manifest():
         data = yaml.load((ROOT/'.github/workflows'/filename).read_text(), Loader=yaml.BaseLoader)
         assert data['on']['workflow_run']['workflows'] == [producer['name']]
         job = next(iter(data['jobs'].values()))
-        assert "conclusion == 'success'" in job['if'] and "head_branch == 'main'" in job['if']
-        assert 'head_repository.full_name == github.repository' in job['if']
+        guard=data['jobs']['backend']['if']
+        assert "conclusion == 'success'" in guard and "head_branch == 'main'" in guard
+        assert 'head_repository.full_name == github.repository' in guard
+        for name,route in data['jobs'].items():
+            if name=='backend':continue
+            assert route['needs']=='backend'
+            assert route['env']['FEATURE_EXPECTED_RUN_ID']=='${{ github.event.workflow_run.id }}'
+            assert route['env']['FEATURE_BUILD_REQUIRED']=='1'
         assert 'workflow_run.head_sha' in job['steps'][0]['with']['ref']
         resolver = next(s for s in job['steps'] if 'maintenance.resolve_feature_manifest' in s.get('run',''))
         assert resolver['env']['GITHUB_TOKEN'] == '${{ secrets.GITHUB_TOKEN }}'

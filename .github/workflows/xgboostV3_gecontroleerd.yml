@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   proefrun:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -62,3 +64,74 @@ jobs:
             models/xgboostV3_60d_model.pkl
           if-no-files-found: warn
           retention-days: 14
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  proefrun-r2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+    - name: Repository ophalen
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - name: Python instellen
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Benodigde pakketten installeren
+      run: 'python -m pip install --upgrade pip
+
+        python -m pip install "numpy==1.26.4" "pandas==2.2.3" "scikit-learn==1.5.2" "xgboost==3.2.0" joblib psycopg2-binary requests
+
+        '
+    - name: Execute prepared R2 xgboost-controlled
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["xgboost-controlled"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - name: Modelbestanden bewaren als artifact
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: xgboostV3-gecontroleerd-modellen-r2
+        path: 'models/xgboostV3_10d_model.pkl
+
+          models/xgboostV3_30d_model.pkl
+
+          models/xgboostV3_60d_model.pkl
+
+          '
+        if-no-files-found: warn
+        retention-days: '14'
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      EMAIL_USER: ${{ secrets.EMAIL_USER }}
+      EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+      EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}

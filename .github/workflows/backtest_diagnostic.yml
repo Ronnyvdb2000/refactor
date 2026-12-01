@@ -23,7 +23,8 @@ env:
   R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
 jobs:
   diagnostic:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository))
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -53,3 +54,61 @@ jobs:
       - name: Verdicht het duurzame R2 checkpoint
         if: ${{ !cancelled() }}
         run: python -m maintenance.migrate_research_tables compact
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository))
+  diagnostic-r2:
+    if: needs.backend.outputs.backend == 'r2'
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: runner-only
+          POSTGRES_DB: backtest_research
+        ports:
+        - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -r requirements-paper.txt
+    - name: Execute prepared R2 backtest-diagnostic
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["backtest-diagnostic"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    needs: backend
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      GITHUB_TOKEN: ${{ github.token }}
+      BACKTEST_RUN_KEY: ${{ github.event_name == 'workflow_run' && format('a_par_10d:{0}', github.event.workflow_run.id) || '' }}

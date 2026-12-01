@@ -11,6 +11,8 @@ concurrency:
   queue: max
 jobs:
   evaluate:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:
@@ -47,3 +49,69 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python -c "from research.telegram import send_text; send_text('Opvolging onderzoeksmandjes ONVOLLEDIG. Controleer de Actions-log; geen resultaten als geslaagd beschouwen.')"
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  evaluate-r2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Dependencies
+      run: python -m pip install pandas yfinance psycopg2-binary
+    - name: Evalueer opgeslagen mandjes
+      env:
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        PYTHONUNBUFFERED: '1'
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: research.evaluate
+        argv-json: '["--telegram"]'
+    - name: Bewaar evaluatie
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: research-evaluation-${{ github.run_id }}-${{ github.run_attempt }}-r2
+        path: 'results/research_evaluation.json
+
+          results/research_evaluation.md
+
+          '
+        if-no-files-found: warn
+        retention-days: '90'
+    - name: Meld onvolledige uitvoering
+      if: failure()
+      env:
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      run: python -c "from research.telegram import send_text; send_text('Opvolging onderzoeksmandjes ONVOLLEDIG. Controleer de Actions-log; geen resultaten als geslaagd beschouwen.')"
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'

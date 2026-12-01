@@ -62,6 +62,8 @@ concurrency:
 
 jobs:
   classifier:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -193,3 +195,108 @@ jobs:
             echo '```' >> $GITHUB_STEP_SUMMARY
           fi
 
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  classifier-r2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v5
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - name: Python setup
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+        cache: pip
+    - name: Dependencies installeren
+      run: 'python -m pip install --upgrade pip
+
+        python -m pip install -r requirements-xgboost-legacy.txt
+
+        '
+    - name: Verifieer installaties
+      run: 'python --version
+
+        python -c "import numpy; print(''numpy'', numpy.__version__)"
+
+        python -c "import pandas; print(''pandas'', pandas.__version__)"
+
+        python -c "import scipy; print(''scipy'', scipy.__version__)"
+
+        python -c "import psycopg2; print(''psycopg2 OK'')"
+
+        python -c "import sklearn; print(''sklearn'', sklearn.__version__)"
+
+        python -c "import xgboost; print(''xgboost'', xgboost.__version__)"
+
+        python -c "import requests; print(''requests'', requests.__version__)"
+
+        '
+    - name: Check optionele secrets (waarschuwing)
+      env:
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        EMAIL_USER: ${{ secrets.EMAIL_USER }}
+        EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+        EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+      run: "if [ -z \"$TELEGRAM_TOKEN\" ] || [ -z \"$TELEGRAM_CHAT_ID\" ]; then\n  echo \"::warning::Telegram-secrets ontbreken \u2014 er wordt geen Telegram-bericht verstuurd.\"\nfi\nif [ -z \"$EMAIL_USER\" ] || [ -z \"$EMAIL_PASS\" ] || [ -z \"$EMAIL_RECEIVER\" ]; then\n  echo \"::warning::E-mail-secrets ontbreken \u2014 er wordt geen e-mail verstuurd.\"\nfi\n"
+    - name: Execute trusted feature handoff and meta-label
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["meta-label"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - name: Volledige output bewaren als artifact
+      if: always()
+      uses: actions/upload-artifact@v5
+      with:
+        name: meta-label-output-${{ github.run_number }}-r2
+        path: meta_label_output.log
+        if-no-files-found: warn
+        retention-days: '30'
+    - name: Samenvatting in GitHub Actions
+      if: always()
+      run: "if [ -f meta_label_output.log ]; then\n  echo \"## Meta-labeling resultaat\" >> $GITHUB_STEP_SUMMARY\n  echo '```' >> $GITHUB_STEP_SUMMARY\n  tail -n 50 meta_label_output.log >> $GITHUB_STEP_SUMMARY\n  echo '```' >> $GITHUB_STEP_SUMMARY\nfi\n"
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      GITHUB_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      FEATURE_BUILD_MANIFEST: feature-build/feature_build.json
+      FEATURE_BUILD_REQUIRED: '1'
+      INPUT_HORIZON: ${{ github.event.inputs.horizon }}
+      INPUT_THRESHOLD: ${{ github.event.inputs.threshold }}
+      INPUT_MODEL: ${{ github.event.inputs.model }}
+      INPUT_STRATEGIEEN: ${{ github.event.inputs.strategieen }}
+      INPUT_TRAIN_TOT: ${{ github.event.inputs.train_tot }}
+      INPUT_GEEN_DB: ${{ github.event.inputs.geen_db_write }}
+      INPUT_GEEN_NOTIFY: ${{ github.event.inputs.geen_notify }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      EMAIL_USER: ${{ secrets.EMAIL_USER }}
+      EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+      EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}

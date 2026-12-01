@@ -2,7 +2,7 @@ name: Paperproef 10d - vaste virtuele portefeuille
 on:
   push:
     branches: [main]
-    paths: ['analyses/paper_trial.py', 'analyses/paper_telegram.py', 'analyses/paper_dispatch.py', '.github/workflows/paper_trial.yml', 'requirements-paper.txt']
+    paths: ['analyses/paper_trial.py', 'analyses/paper_telegram.py', 'analyses/paper_dispatch.py', '.github/workflows/paper_trial.yml', 'requirements-paper.txt', 'config/project_runtime.json', 'maintenance/project_r2_paper_cycle.py', '.github/actions/project-postgres/action.yml']
   schedule:
     - cron: '30 1 * * *'
   workflow_run:
@@ -17,8 +17,28 @@ concurrency:
   cancel-in-progress: false
   queue: max
 jobs:
-  paper:
+  backend:
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: select
+        run: |
+          python - <<'PYTHON'
+          import json,os
+          from pathlib import Path
+          from common.project_configuration import backend
+          value=backend(json.loads(Path('config/project_runtime.json').read_text()),production=True)
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f: print('backend='+value,file=f)
+          PYTHON
+  paper:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     concurrency:
@@ -34,7 +54,6 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install -r requirements-paper.txt
       - name: Volg bestaande v1-posities tot hun afsluiting
-        continue-on-error: true
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python -m analyses.paper_legacy_follow
@@ -60,3 +79,48 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python -m analyses.paper_telegram
+  paper-r2:
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/project-postgres
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-paper.txt
+      - name: Follow and publish paper results through durable R2 commits
+        env:
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m maintenance.project_r2_run --config config/project_runtime.json --module maintenance.project_r2_paper_cycle
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: project-r2-paper-${{ github.run_id }}
+          path: |
+            results/project_r2_paper_cycle.json
+            results/project_r2_storage_*.json
+            results/project_r2_compaction.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: |
+          if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
+            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
+          fi

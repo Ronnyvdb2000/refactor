@@ -68,6 +68,7 @@ Wijzigingen v1.3 (2026-10-06):
   hulpfunctie bouw_telegram_bericht() zodat de opmaak los staat
   van het verzenden.
 """
+from common.project_db import connect as project_connect
 from common.model_definitions import (ML_FEATURES, RELATIVE_ML_FEATURES, ML_HORIZONS, TOP_SCORE_FRACTION, BASELINE_FEATURE)
 
 from common.sel_par_inputs import sel_par_query, input_columns
@@ -372,7 +373,7 @@ def open_database():
 
     try:
 
-        conn = psycopg2.connect(
+        conn = project_connect(
             SUPABASE_DB_URL,
             connect_timeout=20,
         )
@@ -1341,11 +1342,11 @@ def sla_scores_op(
 
         # RETURNING maakt het aantal daadwerkelijk ingevoegde rijen betrouwbaar.
         # Bij ON CONFLICT DO NOTHING kan een rij immers worden overgeslagen.
-        from common.xgboost_evaluation import DDL, prepare_journal, journal_record
+        from common.xgboost_evaluation import ensure_journal, prepare_journal, journal_record
         journal = prepare_journal({h: MODEL_FILES[h] for h in {r['horizon'] for r in resultaten}})
         werkelijk_opgeslagen = 0
         with conn.cursor() as cur:
-            cur.execute(sel_par_query(DDL))
+            ensure_journal(cur)
             for record in insert_resultaten:
                 cur.execute(sel_par_query(query), record)
                 if cur.fetchone() is not None:

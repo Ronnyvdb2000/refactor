@@ -1,0 +1,65 @@
+name: Project R2 - query en bevroren modelvergelijking
+on:
+  push:
+    branches: ['codex/project-db-factory']
+    paths: ['config/project_r2_equivalence_request.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: project-r2-equivalence
+  queue: max
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: request
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          mode=json.loads(Path('config/project_r2_equivalence_request.json').read_text())['mode']
+          if mode not in ('paused','verify'): raise ValueError('Unknown equivalence probe mode')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('enabled='+str(mode=='verify').lower()+'\n')
+          PY
+      - uses: ./.github/actions/project-postgres
+        if: steps.request.outputs.enabled == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.request.outputs.enabled == 'true'
+        with:
+          python-version: '3.11'
+      - if: steps.request.outputs.enabled == 'true'
+        run: |
+          python -m pip install -r requirements-ci.txt
+          python -m pip install -r requirements-lightgbm.txt -r requirements-catboost.txt
+          python -c "import lightgbm,catboost; assert lightgbm.__version__=='4.6.0'; assert catboost.__version__=='1.2.8'"
+      - name: Validate exact observation precision and frozen inference guards
+        if: steps.request.outputs.enabled == 'true'
+        run: python -m pytest tests/test_project_locale.py tests/test_project_equivalence.py tests/test_project_candidate_equivalence.py -q
+      - name: Compare one read-only source snapshot with its full R2 restore
+        if: steps.request.outputs.enabled == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.project_r2_equivalence
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.request.outputs.enabled == 'true'
+        with:
+          name: project-r2-equivalence-${{ github.run_id }}
+          path: results/project_r2_equivalence.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop the disposable PostgreSQL server
+        if: always() && steps.request.outputs.enabled == 'true'
+        run: |
+          if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
+            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
+          fi

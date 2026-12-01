@@ -1,5 +1,6 @@
 """Verified project snapshots. This module never switches or deletes the source."""
 from contextlib import contextmanager
+from common.project_maintenance import coordinated_write
 import hashlib
 import json
 import os
@@ -14,6 +15,7 @@ from psycopg2.extensions import parse_dsn
 
 from common.backtest_storage import R2Store, store
 from common.research_r2 import canonical_record
+from common.project_locale import database_locale,require_compatible
 
 PREFIX = 'project/v1'
 CHUNK = 1024 * 1024
@@ -69,6 +71,7 @@ def download(objects, reference, path):
     verify_file(path, reference)
 
 
+@coordinated_write
 def upload(objects, path):
     """Multipart upload to a content-addressed key, then verify every stored byte."""
     digest, size = file_digest(path)
@@ -123,7 +126,7 @@ def run_pg(command, dsn, *, readonly, stdout=None, stdin=None):
 def validate_local(dsn):
     params = parse_dsn(dsn)
     if (params.get('host') not in ('localhost', '127.0.0.1', '::1')
-            or params.get('dbname') != 'project_r2_verify'
+            or params.get('dbname') not in ('project_r2_verify','project_r2_compact_verify')
             or params.get('hostaddr') not in (None, '127.0.0.1', '::1')):
         raise ValueError('Restore requires isolated localhost database project_r2_verify')
 
@@ -135,13 +138,14 @@ def table_names(conn):
         return [row[0] for row in cur.fetchall()]
 
 
-def fingerprint(conn, table):
+def fingerprint(conn, table, *, references=None):
     """Compare full-precision JSON values independent of row order and JSON formatting."""
     leaves = []
     with conn.cursor(name='project_snapshot_rows') as cur:
         cur.itersize = 1000
         cur.execute(sql.SQL('SELECT row_to_json(t)::text FROM public.{} t').format(sql.Identifier(table)))
         for row in cur:
+            if references is not None:references.observe(row[0])
             leaves.append(hashlib.sha256(canonical_record(row[0])).digest())
     digest = hashlib.sha256()
     for leaf in sorted(leaves):
@@ -209,7 +213,20 @@ def snapshot_connection(dsn):
         conn.close()
 
 
-def verify_restore(path, dsn, expected, schema):
+def sequence_states(conn):
+    """Read exact public sequence values, including never-called sequences."""
+    result = []
+    with conn.cursor() as cur:
+        cur.execute("SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace "
+                    "AND relkind='S' ORDER BY relname")
+        for name in [row[0] for row in cur.fetchall()]:
+            cur.execute(sql.SQL('SELECT last_value,is_called FROM {}').format(sql.Identifier('public',name)))
+            value,called = cur.fetchone()
+            result.append(dict(schema='public',name=name,last_value=value,is_called=called))
+    return result
+
+
+def verify_restore(path, dsn, expected, schema, *, sequences=None, reference_inventory=None):
     validate_local(dsn)
     # Require a pristine service, never clean/drop an existing database for a test.
     with snapshot_connection(dsn) as conn:
@@ -225,8 +242,10 @@ def verify_restore(path, dsn, expected, schema):
         local.close()
     with open(path, 'rb') as stream:
         run_pg(['pg_restore', '--exit-on-error', '--no-owner', '--no-acl',
-                '--dbname=project_r2_verify'], dsn, readonly=False, stdin=stream)
+                '--dbname='+parse_dsn(dsn)['dbname']], dsn, readonly=False, stdin=stream)
     with snapshot_connection(dsn) as conn:
+        if sequences is not None and sequence_states(conn) != sequences:
+            raise ValueError('Restored sequence state differs')
         actual_schema = schema_signature(conn)
         schema = normalize_catalogue(schema)
         if actual_schema != schema:
@@ -239,18 +258,26 @@ def verify_restore(path, dsn, expected, schema):
             raise ValueError('Restored schema differs: ' + ','.join(differences))
         if table_names(conn) != sorted(expected):
             raise ValueError('Restored table inventory differs')
+        from common.project_provenance import ReferenceInventory
+        references = ReferenceInventory() if reference_inventory is not None else None
         actual = {}
         for table in expected:
-            actual[table] = fingerprint(conn, table)
+            actual[table] = fingerprint(conn, table, references=references)
             if actual[table] != expected[table]:
                 raise ValueError('Restored rows differ: ' + table)
             print(f'Verified restored table: {table} ({actual[table]["rows"]} rows)', flush=True)
+        if references is not None and references.report() != reference_inventory:
+            raise ValueError('Restored project reference inventory differs')
     return actual
 
 
-def export_and_verify(source_dsn, local_dsn):
+@coordinated_write
+def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_backend='supabase', objects=None,
+                      observer=None):
+    if source_backend not in ('supabase','r2'):
+        raise ValueError('Unknown checkpoint source backend')
     validate_local(local_dsn)
-    objects = object_store()
+    objects = objects or object_store()
     with tempfile.TemporaryDirectory() as temp:
         dump = Path(temp) / 'project.dump'
         with snapshot_connection(source_dsn) as source:
@@ -258,34 +285,62 @@ def export_and_verify(source_dsn, local_dsn):
                 cur.execute('SELECT pg_export_snapshot()')
                 snapshot = cur.fetchone()[0]
             schema = schema_signature(source)
+            locale = database_locale(source)
+            if observer is not None:
+                with snapshot_connection(local_dsn) as target:
+                    require_compatible(locale,database_locale(target))
+            observed = observer(source) if observer is not None else None
+            # Sequence values are not MVCC snapshots. Compaction holds the
+            # exclusive writer lease with every application connection closed.
+            # Only that path adds exact sequence-state verification.
+            sequences = sequence_states(source) if include_internal else None
+            from common.project_provenance import ReferenceInventory
+            references = ReferenceInventory()
             tables = {}
             for table in table_names(source):
-                tables[table] = fingerprint(source, table)
+                tables[table] = fingerprint(source, table, references=references)
                 print(f'Captured source table: {table} ({tables[table]["rows"]} rows)', flush=True)
             with open(dump, 'wb') as stream:
-                run_pg(['pg_dump', '--format=custom', '--compress=6', '--schema=public',
+                internal = ['--schema=project_r2_internal','--exclude-table-data=project_r2_internal.*'] if include_internal else []
+                run_pg(['pg_dump', '--format=custom', '--compress=6', '--schema=public', *internal,
                         '--no-owner', '--no-acl', '--lock-wait-timeout=5s',
                         '--snapshot=' + snapshot], source_dsn, readonly=True, stdout=stream)
         reference = upload(objects, dump)
         downloaded = Path(temp) / 'restored.dump'
         download(objects, reference, downloaded)
-        staged = objects.write(dict(version=1, phase='unverified', dump=reference,
-                                    tables=tables, schema=schema,
-                                    source_run=os.getenv('GITHUB_RUN_ID', 'local')))
+        staged_value = dict(version=1,phase='unverified',dump=reference,
+                            tables=tables,schema=schema,production_backend=source_backend,
+                            reference_inventory=references.report(),
+                            database_locale=locale,
+                            source_run=os.getenv('GITHUB_RUN_ID','local'))
+        if sequences is not None:staged_value['sequence_states'] = sequences
+        if observed is not None:staged_value['observed_queries'] = observed
+        staged = objects.write(staged_value)
         print('Staged checkpoint reference: ' + repr(staged), flush=True)
-        verify_restore(downloaded, local_dsn, tables, schema)
+        verify_restore(downloaded, local_dsn, tables, schema,sequences=sequences,
+                       reference_inventory=references.report())
+        if observer is not None:
+            with snapshot_connection(local_dsn) as target:
+                if observer(target) != observed:
+                    raise ValueError('Restored query/model observations differ from source snapshot')
         # Publish only an immutable verified manifest; never replace the production head here.
         manifest = dict(version=1, phase='shadow_verified', dump=reference,
                         tables=tables, schema=schema, source_sha=os.getenv('GITHUB_SHA', 'local'),
                         source_run=os.getenv('GITHUB_RUN_ID', 'local'),
-                        production_backend='supabase', source_modified=False)
+                        production_backend=source_backend, source_modified=False)
+        manifest['reference_inventory'] = references.report()
+        manifest['database_locale'] = locale
+        if observed is not None:manifest['observed_queries'] = observed
+        if sequences is not None:manifest['sequence_states'] = sequences
         manifest_ref = objects.write(manifest)
         return dict(status='project_snapshot_restore_verified', manifest=manifest_ref,
                     dump_bytes=reference['bytes'], tables=tables,
-                    production_backend='supabase', source_modified=False)
+                    database_locale=locale,observed_queries=observed,
+                    production_backend=source_backend, source_modified=False)
 
 
-def recover_and_verify(staged_reference, local_dsn):
+@coordinated_write
+def recover_and_verify(staged_reference, local_dsn, *, observer=None):
     """Recheck an immutable staged snapshot without rereading or modifying its source."""
     validate_local(local_dsn)
     objects = object_store()
@@ -294,15 +349,28 @@ def recover_and_verify(staged_reference, local_dsn):
     staged = objects.read(staged_reference)
     if staged.get('version') != 1 or staged.get('phase') != 'unverified':
         raise ValueError('Expected an explicitly unverified project checkpoint')
+    if 'observed_queries' in staged:
+        if observer is None:
+            raise ValueError('Staged model/query proof requires the matching observer')
+        with snapshot_connection(local_dsn) as target:
+            require_compatible(staged['database_locale'],database_locale(target))
     with tempfile.TemporaryDirectory() as temp:
         dump = Path(temp) / 'project.dump'
         download(objects, staged['dump'], dump)
-        tables = verify_restore(dump, local_dsn, staged['tables'], staged['schema'])
+        tables = verify_restore(dump, local_dsn, staged['tables'], staged['schema'],
+                                sequences=staged.get('sequence_states'),
+                                reference_inventory=staged.get('reference_inventory'))
+        if 'observed_queries' in staged:
+            with snapshot_connection(local_dsn) as target:
+                if observer(target) != staged['observed_queries']:
+                    raise ValueError('Recovered query/model observations differ from source snapshot')
+    backend = staged.get('production_backend','supabase')
+    if backend not in ('supabase','r2'):raise ValueError('Unknown checkpoint source backend')
     verified = {**staged, 'phase': 'shadow_verified', 'recovered_from': staged_reference,
-                'production_backend': 'supabase', 'source_modified': False,
+                'production_backend': backend, 'source_modified': False,
                 'verification_sha': os.getenv('GITHUB_SHA', 'local'),
                 'verification_run': os.getenv('GITHUB_RUN_ID', 'local')}
     reference = objects.write(verified)
     return dict(status='project_snapshot_restore_verified', manifest=reference,
                 dump_bytes=staged['dump']['bytes'], tables=tables,
-                production_backend='supabase', source_modified=False)
+                production_backend=backend, source_modified=False)

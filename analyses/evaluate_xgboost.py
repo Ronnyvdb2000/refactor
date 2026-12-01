@@ -4,6 +4,7 @@ Entry: first provider session strictly AFTER the UTC publication date, at adjust
 open. Exit: adjusted close of the Hth session including entry. Today excluded.
 No orders, no DB writes, no inference from selection-day forward_returns.
 """
+from common.project_db import connect as project_connect
 from common.model_definitions import ML_HORIZONS
 from common.costs import (SIGNAL_ROUND_TRIP_BPS, GROSS_SIGNAL_ROUND_TRIP_BPS, ROUND_TRIP_SENSITIVITY_BPS, net_signal_pct)
 import argparse
@@ -198,7 +199,7 @@ def main():
     if args.top < 1 or not math.isfinite(args.cost_bps) or args.cost_bps < 0:
         parser.error('Top moet positief zijn; retourkosten moeten eindig en niet-negatief zijn')
     import psycopg2
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL']) as conn:
+    with project_connect(os.environ['SUPABASE_DB_URL']) as conn:
         rows, existing = load_predictions(conn, args.since)
     report = build_report(rows, as_of=datetime.now(timezone.utc).date(), top_n=args.top, cost_bps=args.cost_bps)
     report['existing_v3_scores'] = existing

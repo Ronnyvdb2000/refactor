@@ -4,6 +4,7 @@
 No database writes, notifications, or production model updates. Requires the
 repository root as working directory (meta_models.a_par_model and shared common/features.py).
 """
+from common.project_db import connect as project_connect
 
 from common.temporal_contract import purge_before
 from common.sel_par_inputs import sel_par_query
@@ -195,7 +196,7 @@ def main():
     db_url = os.getenv("SUPABASE_DB_URL")
     if not db_url:
         ap.error("SUPABASE_DB_URL ontbreekt")
-    with psycopg2.connect(db_url) as conn:
+    with project_connect(db_url) as conn:
         conn.set_session(readonly=True)
         df = normalize(load_data(conn))
     print(f"Dataset: {len(df)} selecties, {df['datum'].nunique()} datums")

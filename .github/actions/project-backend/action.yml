@@ -1,0 +1,20 @@
+name: Select project production backend
+description: Validate the committed production configuration before selecting a database route.
+outputs:
+  backend:
+    description: Explicit production database backend
+    value: ${{ steps.select.outputs.backend }}
+runs:
+  using: composite
+  steps:
+    - id: select
+      shell: bash
+      run: |
+        python - <<'PYTHON'
+        import json,os
+        from pathlib import Path
+        from common.project_configuration import backend
+        value=backend(json.loads(Path('config/project_runtime.json').read_text()),production=True)
+        with open(os.environ['GITHUB_OUTPUT'],'a') as output:
+            print('backend='+value,file=output)
+        PYTHON

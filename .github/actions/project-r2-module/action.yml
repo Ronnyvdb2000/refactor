@@ -1,0 +1,39 @@
+name: Run application module on durable R2 storage
+description: Restore an isolated PostgreSQL runner, execute one module with durable commits and stop the local server.
+inputs:
+  module:
+    description: Qualified Python application module
+    required: true
+  argv-json:
+    description: JSON array of module arguments
+    default: '[]'
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/project-postgres
+    - shell: bash
+      run: python -m pip install -r requirements-object-storage.txt
+    - name: Execute the module inside the prepared runtime
+      shell: bash
+      env:
+        PROJECT_MODULE: ${{ inputs.module }}
+        PROJECT_MODULE_ARGUMENTS: ${{ inputs.argv-json }}
+      run: |
+        python -m maintenance.project_r2_run --config config/project_runtime.json --module "$PROJECT_MODULE" --argv-json "$PROJECT_MODULE_ARGUMENTS"
+    - name: Stop disposable PostgreSQL
+      if: always()
+      shell: bash
+      run: |
+        if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
+          sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
+        fi
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: project-r2-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: |
+          results/project_r2_storage_*.json
+          results/project_r2_commit_failure.json
+          results/project_r2_daily_*.json
+        if-no-files-found: warn
+        retention-days: 30

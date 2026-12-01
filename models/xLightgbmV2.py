@@ -76,6 +76,7 @@ OUTPUT (results/)
     lightgbmV2_<h>_test_predictions.json
     lightgbmV2_summary.txt
 """
+from common.project_db import connect as project_connect
 from common.model_definitions import (ML_FEATURES, RELATIVE_ML_FEATURES, ML_HORIZONS, TOP_SCORE_FRACTION, BASELINE_FEATURE)
 
 from common.temporal_contract import purge_before, purged_training, valid_labels
@@ -2262,7 +2263,7 @@ def main():
         "\nVerbinding maken met Supabase..."
     )
 
-    conn = psycopg2.connect(
+    conn = project_connect(
         db_url
     )
 

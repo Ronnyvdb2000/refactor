@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   train-and-update:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     timeout-minutes: 300
     runs-on: ubuntu-latest
 
@@ -339,3 +341,129 @@ jobs:
         retention-days: 90
         if-no-files-found: warn
 
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  train-and-update-r2:
+    timeout-minutes: 300
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+    - name: Uitpakken repository code
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - name: Python instellen
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+        cache: pip
+    - name: Benodigde pakketten installeren
+      run: 'python -m pip install --upgrade pip
+
+
+        python -m pip install -r requirements-xgboost.txt
+
+        '
+    - name: Controleer oude modelbestanden
+      shell: bash
+      run: "set -euo pipefail\n\necho \"\"\necho \"========================================\"\necho \"CONTROLE OUDE MODELFILES\"\necho \"========================================\"\n\nfor f in \\\n  models/xgboostV3_10d_model.pkl \\\n  models/xgboostV3_30d_model.pkl \\\n  models/xgboostV3_60d_model.pkl\ndo\n  if [ -f \"$f\" ]; then\n\n    grootte=$(stat -c%s \"$f\")\n\n    echo \"\"\n    echo \"$f: $grootte bytes\"\n\n    if [ \"$grootte\" -lt 1000 ]; then\n      echo \"\u26A0\uFE0F Ongeldig/placeholderbestand.\"\n      echo \"\U0001F5D1\uFE0F Verwijderen: $f\"\n      rm -f \"$f\"\n    else\n      echo \"\u2705 Bestand groot genoeg.\"\n      echo \"\u27A1\uFE0F Bestaand model wordt behouden.\"\n    fi\n\n  else\n    echo \"\"\n    echo \"$f bestaat niet.\"\n  fi\ndone\n\necho \"\"\necho \"Modelbestanden na opschoning:\"\nls -lah models/xgboostV3_*_model.pkl 2>/dev/null || true\n"
+    - name: Execute trusted feature handoff and xgboost-train
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["xgboost-train"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - name: Valideer modelbestanden
+      shell: bash
+      run: "set -euo pipefail\n\npython <<'PY'\nimport os\nimport sys\nimport joblib\n\nmodellen = [\n    \"models/xgboostV3_10d_model.pkl\",\n    \"models/xgboostV3_30d_model.pkl\",\n    \"models/xgboostV3_60d_model.pkl\",\n]\n\nverwachte_features = [\n    \"atr14\",\n    \"atr14_pct\",\n    \"rsi14\",\n    \"ibs\",\n    \"ma50\",\n    \"ma200\",\n    \"pct_from_ma50\",\n    \"pct_from_ma200\",\n    \"vol_ratio_20d\",\n    \"high52w\",\n    \"pct_from_high52w\",\n]\n\ngeldig = 0\n\nprint(\"\")\nprint(\"=\" * 70)\nprint(\"ECHTE VALIDATIE VAN XGBOOSTV3 MODELFILES\")\nprint(\"=\" * 70)\n\nfor bestand in modellen:\n\n    print(\"\")\n    print(f\"[CONTROLE] {bestand}\")\n\n    if not os.path.exists(bestand):\n        print(\"\u23F3 Niet aanwezig.\")\n        print(\"   Dit is toegestaan zolang voor deze horizon\")\n        print(\"   nog onvoldoende historische data beschikbaar is.\")\n        continue\n\n    grootte = os.path.getsize(bestand)\n\n    print(f\"   Grootte: {grootte:,} bytes\")\n\
+        \n    if grootte < 1000:\n        print(\"\u274C Ongeldig: bestand kleiner dan 1000 bytes.\")\n        sys.exit(1)\n\n    try:\n        model = joblib.load(bestand)\n    except Exception as exc:\n        print(f\"\u274C joblib.load() mislukt: {exc}\")\n        sys.exit(1)\n\n    if not hasattr(model, \"predict_proba\"):\n        print(\"\u274C Model heeft geen predict_proba().\")\n        sys.exit(1)\n\n    if not hasattr(model, \"feature_names_in_\"):\n        print(\"\u274C Model heeft geen feature_names_in_.\")\n        sys.exit(1)\n\n    echte_features = list(model.feature_names_in_)\n\n    if echte_features != verwachte_features:\n        print(\"\u274C Verkeerde featurevolgorde/features.\")\n        print(f\"   Verwacht: {verwachte_features}\")\n        print(f\"   Gevonden: {echte_features}\")\n        sys.exit(1)\n\n    print(\n        f\"\u2705 Geldig XGBoost-model \"\n        f\"({grootte:,} bytes, {len(echte_features)} features)\"\n    )\n\n    geldig += 1\n\nprint(\"\"\
+        )\nprint(\"=\" * 70)\nprint(f\"\u2705 Aantal geldige modellen: {geldig}/3\")\nprint(\"=\" * 70)\n\nif geldig == 0:\n    print(\"\")\n    print(\"\u274C GEEN ENKEL GELDIG MODEL BESCHIKBAAR.\")\n    print(\"De workflow wordt gestopt.\")\n    sys.exit(1)\n\nprint(\"\")\nprint(\"Training kan worden gepubliceerd.\")\nPY\n"
+    - name: Controleer Git status en modellen
+      shell: bash
+      run: 'set -euo pipefail
+
+
+        echo ""
+
+        echo "========================================"
+
+        echo "GIT STATUS"
+
+        echo "========================================"
+
+
+        git status --short || true
+
+
+        echo ""
+
+        echo "========================================"
+
+        echo "MODELFILES"
+
+        echo "========================================"
+
+
+        ls -lah models/xgboostV3_*_model.pkl 2>/dev/null || true
+
+
+        echo ""
+
+        echo "========================================"
+
+        echo "GIT DIFF STATISTIEKEN"
+
+        echo "========================================"
+
+
+        git diff --stat || true
+
+        '
+    - name: Commit en push modelwijzigingen
+      shell: bash
+      run: "set -euo pipefail\n\ngit config --global user.name \"GitHub Actions Bot\"\ngit config --global user.email \"actions@github.com\"\n\necho \"\"\necho \"========================================\"\necho \"MODELWIJZIGINGEN STAGEN\"\necho \"========================================\"\n\ngit add -A -- 'models/*.pkl'\n\necho \"\"\necho \"========================================\"\necho \"STATUS NA git add -A\"\necho \"========================================\"\n\ngit status --short\n\necho \"\"\necho \"========================================\"\necho \"GECACHEDE WIJZIGINGEN\"\necho \"========================================\"\n\ngit diff --cached --stat || true\n\n# Geen wijzigingen = niets te committen.\nif git diff --cached --quiet; then\n\n  echo \"\"\n  echo \"\u2139\uFE0F Geen wijzigingen aan modelbestanden.\"\n  echo \"Geen commit nodig.\"\n\n  exit 0\nfi\n\necho \"\"\necho \"========================================\"\necho \"COMMIT\"\necho \"========================================\"\
+        \n\ngit commit \\\n  -m \"Auto-update: XGBoostV3 modellen\"\n\necho \"\"\necho \"========================================\"\necho \"PUSH\"\necho \"========================================\"\n\npython -m maintenance.push_generated_commit\n\necho \"\"\necho \"========================================\"\necho \"\u2705 KLAAR\"\necho \"========================================\"\necho \"XGBoostV3 modelwijzigingen zijn naar GitHub gepusht.\"\n"
+    - name: Bewaar kandidaatmodellen en kwaliteitsbesluiten
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: xgboostV3-candidates-${{ github.run_id }}-${{ github.run_attempt }}-r2
+        path: results/model_candidates/
+        retention-days: '90'
+        if-no-files-found: warn
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      GITHUB_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      FEATURE_BUILD_MANIFEST: feature-build/feature_build.json
+      FEATURE_BUILD_REQUIRED: '1'
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      EMAIL_USER: ${{ secrets.EMAIL_USER }}
+      EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+      EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}

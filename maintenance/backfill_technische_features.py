@@ -74,6 +74,7 @@ H. EMA8, EMA20, pct_from_ema8, pct_from_ema20 en ema8_minus_ema20
    toegevoegd aan KOLOM_NAAR_G. De rest van het script werkt automatisch
    met de nieuwe kolommen (loopt over de dict).
 """
+from common.project_db import connect as project_connect
 
 import argparse
 import os
@@ -427,7 +428,7 @@ def main():
         print("DRY RUN: er wordt NIETS naar de database geschreven.")
         print()
 
-    conn = psycopg2.connect(DB_URL)
+    conn = project_connect(DB_URL)
     try:
         te_vullen = haal_te_vullen_rijen(conn)
         print(f"{len(te_vullen):,} rijen met minstens één NULL-feature")

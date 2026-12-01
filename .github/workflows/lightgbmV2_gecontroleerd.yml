@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   proefrun:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -50,3 +52,61 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  proefrun-r2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+    - name: Repository ophalen
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - name: Python instellen
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Pakketten installeren
+      run: 'python -m pip install -r requirements-lightgbm.txt
+
+        '
+    - name: Execute prepared R2 lightgbm-controlled
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["lightgbm-controlled"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - name: Rapport en kandidaten bewaren
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: lightgbmV2-controle-r2
+        path: models/lightgbmV2_controle/
+        if-no-files-found: warn
+        retention-days: '14'
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

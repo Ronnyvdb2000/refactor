@@ -1,0 +1,35 @@
+name: Project R2 - alleen-lezen voortgang
+on:
+  push:
+    branches: ['codex/project-db-factory']
+    paths: ['config/project_r2_progress_request.json']
+permissions:
+  contents: read
+concurrency:
+  group: project-r2-progress
+  cancel-in-progress: false
+  queue: max
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-object-storage.txt
+      - name: Read current head and recent immutable transaction records
+        env:
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.project_r2_progress
+      - uses: actions/upload-artifact@v4
+        with:
+          name: project-r2-progress-${{ github.run_id }}
+          path: results/project_r2_progress.json
+          if-no-files-found: error

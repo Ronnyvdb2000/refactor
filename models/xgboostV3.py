@@ -19,6 +19,7 @@ Belangrijk:
 - Tijdssplit gebeurt op volledige datumgrenzen.
 - Horizonafhankelijke wachtruimte scheidt trainingslabels van de testperiode.
 """
+from common.project_db import connect as project_connect
 from common.model_definitions import (ML_FEATURES, RELATIVE_ML_FEATURES, ML_HORIZONS, TOP_SCORE_FRACTION, BASELINE_FEATURE)
 
 from common.temporal_contract import purge_before, valid_labels
@@ -1695,7 +1696,7 @@ def train_xgboost3() -> None:
         "forward_returns)..."
     )
 
-    conn = psycopg2.connect(
+    conn = project_connect(
         db_url
     )
 

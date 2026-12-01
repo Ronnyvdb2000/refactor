@@ -4,6 +4,7 @@ No DDL. A session advisory lock spans the child process. Uncertain attempts are
 NOT automatically repeated: external notifications cannot be transactionally
 committed with PostgreSQL. Manual runs use the same readiness and once-per-source checks.
 """
+from common.project_db import connect as project_connect
 import argparse
 from datetime import datetime, timezone
 import os
@@ -12,13 +13,14 @@ import sys
 
 from common.feature_pipeline import load_feature_context
 from common.run_manifest import assert_ready
+from common.project_process import run as run_model
 
 MODELS = {'a_par': 'meta_models.a_par_model',
           'a_meta': 'meta_models.a_meta_model_score',
           'xgboost': 'models.score_xgboost'}
 
 
-def score(conn, cutoff, model, command, runner=subprocess.run):
+def score(conn, cutoff, model, command, runner=run_model):
     from psycopg2.extras import Json
     context=load_feature_context()
     if context is None or context['selection_cutoff'] != str(cutoff):
@@ -76,7 +78,7 @@ def main():
     if context is None:
         raise RuntimeError('Scoring vereist een bevestigd manifest')
     import psycopg2
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
+    with project_connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
         return score(conn, context['selection_cutoff'], args.model, command)
 
 

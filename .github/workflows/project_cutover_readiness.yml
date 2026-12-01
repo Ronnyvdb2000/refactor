@@ -1,0 +1,40 @@
+name: Project R2 - live cutover prerequisites
+on:
+  push:
+    branches: ['codex/project-db-factory']
+    paths: ['config/project_cutover_readiness_request.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: project-cutover-readiness
+  cancel-in-progress: false
+  queue: max
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-model-io.txt -r requirements-object-storage.txt PyYAML==6.0.3
+      - name: Read live source progress and R2 state without modification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.project_cutover_readiness
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: project-cutover-readiness-${{ github.run_id }}
+          path: results/project_cutover_readiness.json
+          if-no-files-found: warn

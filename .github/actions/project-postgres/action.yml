@@ -1,0 +1,48 @@
+name: Project PostgreSQL 17 with source-compatible ICU
+description: Isolated localhost PostgreSQL on Ubuntu 24.04; the caller must verify the actual source locale contract.
+runs:
+  using: composite
+  steps:
+    - name: Prepare PostgreSQL 17 using Ubuntu 24.04 ICU
+      shell: bash
+      run: |
+        set -euo pipefail
+        test "$(lsb_release -sc)" = noble
+        if [ ! -x /usr/lib/postgresql/17/bin/postgres ]; then
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail --silent --show-error --location \
+            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          project_pg_fingerprint="$(gpg --show-keys --with-colons /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc | awk -F: '$1=="fpr" { print $10; exit }')"
+          test "$project_pg_fingerprint" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+          sudo tee /etc/apt/sources.list.d/project-pgdg.sources >/dev/null <<'PGDG'
+        Types: deb
+        URIs: https://apt.postgresql.org/pub/repos/apt
+        Suites: noble-pgdg
+        Components: main
+        Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+        PGDG
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends postgresql-17 postgresql-client-17
+        fi
+        dpkg-query -W libicu74
+        # RUNNER_TEMP can be private to the runner user. Keep PostgreSQL's own
+        # files under a separate postgres-owned root reachable through /tmp.
+        project_pg_root="/tmp/project-r2-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+        project_pg_data="$project_pg_root/data"
+        project_pg_password="$project_pg_root/password"
+        test ! -e "$project_pg_root"
+        sudo install -d -o postgres -g postgres -m 0700 "$project_pg_root"
+        sudo install -d -o postgres -g postgres -m 0700 "$project_pg_data"
+        echo "PROJECT_PG_DATA=$project_pg_data" >> "$GITHUB_ENV"
+        sudo install -o postgres -g postgres -m 0600 /dev/stdin "$project_pg_password" <<<'runner-only'
+        sudo -u postgres /usr/lib/postgresql/17/bin/initdb -D "$project_pg_data" \
+          --encoding=UTF8 --locale-provider=icu --icu-locale=en-US \
+          --auth-local=peer --auth-host=scram-sha-256 --pwfile="$project_pg_password"
+        sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$project_pg_data" \
+          -l "$project_pg_data/server.log" -o "-h 127.0.0.1 -p 55432 -k /tmp" -w start
+        PGPASSWORD=runner-only /usr/lib/postgresql/17/bin/createdb \
+          --host=127.0.0.1 --port=55432 --username=postgres project_r2_verify
+        sudo rm "$project_pg_password"
+        echo '/usr/lib/postgresql/17/bin' >> "$GITHUB_PATH"
+        echo 'LOCAL_PROJECT_VERIFY_DB_URL=postgresql://postgres:runner-only@127.0.0.1:55432/project_r2_verify' >> "$GITHUB_ENV"

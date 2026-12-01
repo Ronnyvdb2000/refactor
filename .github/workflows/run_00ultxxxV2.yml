@@ -15,6 +15,8 @@ concurrency:
 
 jobs:
   run_global:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     timeout-minutes: 300
     runs-on: ubuntu-latest
 
@@ -56,3 +58,64 @@ jobs:
             xxxV2_scan.json
           retention-days: 7
           if-no-files-found: warn
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  run_global-r2:
+    timeout-minutes: 300
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    steps:
+    - name: Code ophalen
+      uses: actions/checkout@v4
+    - name: Python instellen
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Bibliotheken installeren
+      run: 'pip install yfinance pandas requests python-dotenv numpy psycopg2-binary
+
+        '
+    - name: Voer Triplex Bot uit
+      env:
+        PYTHONUNBUFFERED: '1'
+        EMAIL_USER: ${{ secrets.EMAIL_USER }}
+        EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+        EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: strats.bot_00xxxV2
+        argv-json: '["live"]'
+    - name: Bewaar scanresultaten
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: xxxV2-signals
+        path: 'xxxV2_scan.json
+
+          '
+        retention-days: '7'
+        if-no-files-found: warn
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'

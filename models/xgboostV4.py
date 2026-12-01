@@ -53,6 +53,7 @@ Belangrijk:
   voor die horizon nog niet mogelijk is.
 - De run faalt alleen als GEEN enkele horizon een model oplevert.
 """
+from common.project_db import connect as project_connect
 from common.model_definitions import ML_HORIZONS, TOP_SCORE_FRACTION, BASELINE_FEATURE
 
 from common.temporal_contract import purge_before, valid_labels
@@ -1102,7 +1103,7 @@ def train_xgboost4() -> None:
     print(f"XGBoostV4 training — {datum} "
           f"(target_mode={TARGET_MODE}, train_ratio={TRAIN_FRACTIE:.2f})")
 
-    conn = psycopg2.connect(db_url)
+    conn = project_connect(db_url)
     resultaten = []
     vorige_v4: Dict[str, Dict] = {}
     vorige_v3: Dict[str, Dict] = {}

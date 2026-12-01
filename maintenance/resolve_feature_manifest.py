@@ -4,6 +4,7 @@ Automatic consumers stay pinned to the triggering run and attempt. Manual caller
 select the latest completed build; a failed/latest stale build never falls back.
 Only the small JSON manifest is extracted; archive paths are never written.
 """
+from common.project_db import connect as project_connect
 import io
 import json
 import os
@@ -80,7 +81,7 @@ def main():
         raise ValueError('Geen bevestigd manifest')
     from common.run_manifest import ready_input
     import psycopg2
-    conn=psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=30)
+    conn=project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=30)
     try:
         with ready_input(conn,context):
             pass

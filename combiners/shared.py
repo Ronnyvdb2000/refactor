@@ -1,4 +1,5 @@
 """Shared selection handling, comparable scores and reporting for combiners."""
+from common.project_db import connect as project_connect
 
 import math
 import os
@@ -43,7 +44,7 @@ def fetch_selections(url, lookback_days):
         raise ValueError("LOOKBACK_DAYS moet positief zijn")
     end = date.fromisoformat(today_str())
     start = end - timedelta(days=lookback_days - 1)
-    with psycopg2.connect(url, connect_timeout=15) as conn:
+    with project_connect(url, connect_timeout=15) as conn:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute(
                 """SELECT id,ticker,beurs,strategie,datum,koers,score,grafiek,parameters,created_at

@@ -8,6 +8,7 @@ from unittest.mock import Mock
 import psycopg2
 from psycopg2.extensions import make_dsn
 import pytest
+from botocore.exceptions import ClientError
 from common import project_checkpoint as project
 
 
@@ -18,11 +19,18 @@ class MemoryS3:
     def upload_file(self, path, bucket, key, **kwargs):
         self.data[key] = Path(path).read_bytes()
 
-    def put_object(self, Bucket, Key, Body, **kwargs):
+    def put_object(self, Bucket, Key, Body, IfMatch=None, IfNoneMatch=None, **kwargs):
+        previous = self.data.get(Key)
+        if ((IfMatch is not None and (previous is None or hashlib.sha256(previous).hexdigest() != IfMatch))
+                or (IfNoneMatch == '*' and previous is not None)):
+            raise ClientError({'Error':{'Code':'PreconditionFailed'},
+                               'ResponseMetadata':{'HTTPStatusCode':412}},'PutObject')
         self.data[Key] = Body
 
     def get_object(self, Bucket, Key):
-        return {'Body': io.BytesIO(self.data[Key])}
+        if Key not in self.data:
+            raise ClientError({'Error':{'Code':'NoSuchKey'},'ResponseMetadata':{'HTTPStatusCode':404}},'GetObject')
+        return {'Body': io.BytesIO(self.data[Key]),'ETag':hashlib.sha256(self.data[Key]).hexdigest()}
 
 
 @pytest.fixture
@@ -207,3 +215,81 @@ def test_native_pooler_ignored_startup_options_do_not_round_floats(native, objec
         with conn.cursor() as cur:
             cur.execute('SELECT score::text FROM public.parent')
             assert cur.fetchone()[0] == '0.12345678901234568'
+
+
+def test_native_query_observer_compares_the_exported_snapshot_and_restored_copy(native,objects):
+    source_dsn,local_dsn = native
+    observed = []
+    def observe(conn):
+        with conn.cursor() as cur:
+            cur.execute('SHOW transaction_read_only')
+            assert cur.fetchone()[0] == 'on'
+            cur.execute('SELECT precise::text,score::text FROM parent ORDER BY id')
+            value = [list(row) for row in cur.fetchall()]
+        observed.append(value)
+        return dict(rows=value)
+    report = project.export_and_verify(source_dsn,local_dsn,objects=objects,observer=observe)
+    assert len(observed) == 2 and observed[0] == observed[1]
+    assert report['observed_queries'] == dict(rows=observed[0])
+    assert objects.read(report['manifest'])['observed_queries'] == report['observed_queries']
+    assert report['database_locale']['provider'] in ('c','i')
+
+
+def test_native_different_query_results_cannot_publish_or_bypass_proof_on_recovery(native,objects,monkeypatch):
+    source_dsn,local_dsn = native
+    from psycopg2.extensions import parse_dsn
+    def observe(conn):return dict(database_is_source=parse_dsn(conn.dsn)['dbname']=='project_r2_source')
+    with pytest.raises(ValueError,match='observations differ'):
+        project.export_and_verify(source_dsn,local_dsn,objects=objects,observer=observe)
+    import gzip
+    references = [{'_backtest_object':dict(version=1,bucket=objects.bucket,key=key,
+                   sha256=key.split('/')[-1].split('.')[0],raw_bytes=len(gzip.decompress(body)))}
+                  for key,body in objects.client.data.items() if '/manifests/' in key]
+    assert len(references) == 1 and objects.read(references[0])['phase'] == 'unverified'
+    monkeypatch.setattr(project,'object_store',lambda:objects)
+    with pytest.raises(ValueError,match='matching observer'):
+        project.recover_and_verify(references[0],local_dsn)
+
+
+def test_native_observer_cannot_write_to_source(native,objects):
+    source_dsn,local_dsn = native
+    def observe(conn):
+        with conn.cursor() as cur:cur.execute('DELETE FROM parent')
+    with pytest.raises(psycopg2.errors.ReadOnlySqlTransaction):
+        project.export_and_verify(source_dsn,local_dsn,objects=objects,observer=observe)
+    assert set(objects.client.data) == {'project/v1/maintenance-lease.json'}
+
+
+def test_native_reference_inventory_matches_restored_embedded_json(native, objects):
+    import json
+    source_dsn, local_dsn = native
+    conn = psycopg2.connect(source_dsn)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute('UPDATE public.parent SET payload=%s::jsonb',
+                        (json.dumps({'archive':json.dumps({'checkpoint':'a'*64,
+                            'path':'project/v1/probes/123/head.json'})}),))
+    finally:conn.close()
+    report = project.export_and_verify(source_dsn,local_dsn,objects=objects)
+    manifest = objects.read(report['manifest'])
+    audit = manifest['reference_inventory']
+    assert audit['rows'] == sum(t['rows'] for t in report['tables'].values())
+    assert audit['paths'] == ['project/v1/probes/123/head.json']
+    assert audit['checkpoints'] == ['a'*64]
+    assert audit['requires_resolution'] is True
+
+
+def test_native_recovery_rejects_forged_reference_inventory(native, objects, monkeypatch):
+    source_dsn, local_dsn = native
+    report = project.export_and_verify(source_dsn,local_dsn,objects=objects)
+    manifest = objects.read(report['manifest'])
+    manifest['phase'] = 'unverified'
+    manifest['reference_inventory']['rows'] += 1
+    staged = objects.write(manifest)
+    conn = psycopg2.connect(local_dsn)
+    try:
+        with conn,conn.cursor() as cur:cur.execute('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
+    finally:conn.close()
+    monkeypatch.setattr(project,'object_store',lambda:objects)
+    with pytest.raises(ValueError,match='reference inventory differs'):
+        project.recover_and_verify(staged,local_dsn)

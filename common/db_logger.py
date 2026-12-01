@@ -79,6 +79,7 @@ from datetime import date, datetime
 
 import psycopg2
 from psycopg2 import sql
+from common.project_db import connect as project_connect
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,14 @@ _DB_URL_ENV = "SUPABASE_DB_URL"
 # Als de DSN zelf ongeldig blijkt (config-fout), zetten we dit op True
 # zodat we niet bij elke ticker dezelfde fout opnieuw proberen/loggen.
 _dsn_invalid = False
+
+
+def _require_storage_success():
+    """An R2 worker may not swallow storage failures and report success."""
+    from common.project_db import configured_backend
+    if os.getenv('PROJECT_DB_BACKEND') == 'r2' or configured_backend() == 'r2':
+        from common.project_commit import DurabilityFailure
+        raise DurabilityFailure('Selection storage was not confirmed; stop the R2 worker') from None
 
 # Kolommen die daadwerkelijk als aparte kolom in `selecties` bestaan
 # (ALTER TABLE al uitgevoerd op 2026-08-08, uitgebreid op 2026-08-17). Enkel
@@ -176,7 +185,7 @@ def _get_connection():
             f"met 'postgresql://' of 'postgres://'. Controleer op een per "
             f"ongeluk meegekopieerde spatie, aanhalingsteken of regeleinde."
         )
-    return psycopg2.connect(db_url, connect_timeout=15)
+    return project_connect(db_url, connect_timeout=15)
 
 
 def _bouw_insert(parameters: dict):
@@ -274,17 +283,20 @@ def log_selectie(ticker: str, datum, strategie: str, beurs: str = None,
     """True means persisted or already present; reruns preserve valid snapshots."""
     global _dsn_invalid
     if _dsn_invalid:
+        _require_storage_success()
         return False
     try:
         row = _prepare_row(dict(ticker=ticker, datum=datum, strategie=strategie,
                                 beurs=beurs, koers=koers, parameters=parameters))
     except (ValueError, TypeError) as exc:
         logger.error("db_logger: ongeldige selectie %s: %s", ticker, exc)
+        _require_storage_success()
         return False
     try:
         conn = _get_connection()
     except Exception as exc:
         logger.error("db_logger: kon geen DB-connectie opzetten: %s", exc)
+        _require_storage_success()
         return False
     try:
         with conn.cursor() as cur:
@@ -295,6 +307,7 @@ def log_selectie(ticker: str, datum, strategie: str, beurs: str = None,
     except Exception as exc:
         conn.rollback()
         logger.error("db_logger: opslag voor %s (%s) mislukt: %s", ticker, strategie, exc)
+        _require_storage_success()
         return False
     finally:
         conn.close()
@@ -307,13 +320,17 @@ def log_selecties_bulk(rows: list, connection=None) -> int:
     Savepoints isolate row failures; counts are returned only after commit.
     Sort keys to keep advisory lock acquisition deterministic across batches.
     """
-    if not rows or _dsn_invalid:
+    if not rows:
+        return 0
+    if _dsn_invalid:
+        _require_storage_success()
         return 0
     own_connection = connection is None
     try:
         conn = _get_connection() if own_connection else connection
     except Exception as exc:
         logger.error("db_logger: kon geen DB-connectie opzetten: %s", exc)
+        _require_storage_success()
         return 0
     count = 0
     try:
@@ -323,6 +340,7 @@ def log_selecties_bulk(rows: list, connection=None) -> int:
                 prepared.append(_prepare_row(row))
             except (ValueError, TypeError) as exc:
                 logger.error("db_logger: ongeldige rij (%s): %s", row.get("ticker"), exc)
+                _require_storage_success()
         def order(row):
             return json.dumps(_selectie_key(row), ensure_ascii=True, separators=(",", ":"))
         with conn.cursor() as cur:
@@ -337,11 +355,13 @@ def log_selecties_bulk(rows: list, connection=None) -> int:
                     cur.execute("ROLLBACK TO SAVEPOINT selectie_row")
                     cur.execute("RELEASE SAVEPOINT selectie_row")
                     logger.error("db_logger: rij overgeslagen (%s): %s", row["ticker"], exc)
+                    _require_storage_success()
         conn.commit()
         return count
     except Exception as exc:
         conn.rollback()
         logger.error("db_logger: bulkopslag mislukt: %s", exc)
+        _require_storage_success()
         return 0
     finally:
         if own_connection:

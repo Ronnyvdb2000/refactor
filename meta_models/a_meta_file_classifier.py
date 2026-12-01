@@ -48,6 +48,7 @@ Env:
   SUPABASE_DB_URL (verplicht), TELEGRAM_TOKEN/TELEGRAM_CHAT_ID,
   EMAIL_USER/EMAIL_PASS/EMAIL_RECEIVER (optioneel).
 """
+from common.project_db import connect as project_connect
 
 from common.temporal_contract import purge_interval_before
 from common.sel_par_inputs import sel_par_query
@@ -528,7 +529,7 @@ def main():
     else:
         print("Modus: rolling walk-forward (geen OOS-cutoff)")
 
-    conn = psycopg2.connect(SUPABASE_DB_URL)
+    conn = project_connect(SUPABASE_DB_URL)
     try:
         df = haal_data(conn, list(MODEL_FEATURES), args.horizon)
         print(f"{len(df)} rijen opgehaald.")

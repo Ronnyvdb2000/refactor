@@ -6,6 +6,7 @@ a_meta_model.py — META-MODEL OP PARAMETER-FEATURES v2.0
 Refactor: gebruikt nu common/ voor alle gedeelde bouwstenen.
 Bouwt een Ridge-regressiemodel met expanding-window walk-forward validatie.
 """
+from common.project_db import connect as project_connect
 
 from common.temporal_contract import purge_before
 from common.sel_par_inputs import sel_par_query
@@ -231,7 +232,7 @@ def main():
 
     features = list(MODEL_FEATURES)
 
-    conn = psycopg2.connect(SUPABASE_DB_URL)
+    conn = project_connect(SUPABASE_DB_URL)
     try:
         df = haal_data(conn, features)
         print(f"{len(df)} rijen opgehaald voor {MODEL_TARGET}.")

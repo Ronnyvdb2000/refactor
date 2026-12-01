@@ -1,4 +1,5 @@
 """Run a model only while its exact Supabase input manifest remains released."""
+from common.project_db import connect as project_connect
 import argparse
 import os
 import subprocess
@@ -6,6 +7,7 @@ import sys
 
 from common.feature_pipeline import load_feature_context
 from common.run_manifest import ready_input
+from common.project_process import run as run_model
 
 
 def main():
@@ -18,10 +20,10 @@ def main():
     if context is None:
         raise RuntimeError('Bevestigd featuremanifest ontbreekt')
     import psycopg2
-    conn=psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=30)
+    conn=project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=30)
     try:
         with ready_input(conn,context):
-            return subprocess.run([sys.executable,'-m',args.module,*forwarded],check=False).returncode
+            return run_model([sys.executable,'-m',args.module,*forwarded],check=False).returncode
     finally:
         conn.close()
 

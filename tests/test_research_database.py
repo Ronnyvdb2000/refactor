@@ -49,7 +49,7 @@ def test_connection_is_read_only_and_closed(monkeypatch):
     cursor = connection.cursor.return_value.__enter__.return_value
     cursor.fetchall.return_value = [row()]
     connect = MagicMock(return_value=connection)
-    monkeypatch.setitem(sys.modules, 'psycopg2', SimpleNamespace(connect=connect))
+    monkeypatch.setattr('research.database.project_connect', connect)
     monkeypatch.setitem(sys.modules, 'psycopg2.extras', SimpleNamespace(RealDictCursor=object))
     monkeypatch.setenv('SUPABASE_DB_URL', 'private-url')
     assert load_basket(today=TODAY)['signals'][0]['ticker'] == 'A'

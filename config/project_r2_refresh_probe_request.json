@@ -1,0 +1,16 @@
+{
+  "mode": "paused",
+  "request_id": "bounded-transaction-batches-20261201",
+  "cutoff": "2026-11-30",
+  "checkpoint_reference": {
+    "_backtest_object": {
+      "version": 1,
+      "key": "project/v1/manifests/3b/3bb057fb76d764555360005b610b07d8e24eb320b03bf942e6e3ec2c8cbb75b7.json.gz",
+      "sha256": "3bb057fb76d764555360005b610b07d8e24eb320b03bf942e6e3ec2c8cbb75b7",
+      "raw_bytes": 299043
+    }
+  },
+  "last_verified_run": "46637128253",
+  "verified_scope": "historical_seed_and_exact_recovery",
+  "full_daily_chain_verified": false
+}

@@ -11,6 +11,8 @@ concurrency:
 
 jobs:
   report-x:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -84,3 +86,94 @@ jobs:
             weekly_dekking_*.csv
             weekly_marktdekking_*.csv
           if-no-files-found: warn
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  report-x-r2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      PYTHONUNBUFFERED: '1'
+      WEEKLY_CHECKPOINT_DIR: .weekly-cache
+      PROJECT_DB_BACKEND: r2
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v5
+    - name: Set up Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+    - name: Install dependencies
+      run: pip install yfinance pandas numpy requests python-dotenv psycopg2-binary
+    - name: Verify weekly import
+      run: python -c "import weekly.weekly_report_x"
+    - name: Bepaal cacheweek
+      id: cacheweek
+      run: python -c "import os; from weekly.shared import weekgrenzen; print('vrijdag='+str(weekgrenzen()[1]), file=open(os.environ['GITHUB_OUTPUT'], 'a'))"
+    - name: Herstel bewaarde weekkoersen
+      id: herstel
+      uses: actions/cache/restore@v4
+      with:
+        path: .weekly-cache
+        key: ${{ runner.os }}-weekly-x-v1-${{ steps.cacheweek.outputs.vrijdag }}-${{ hashFiles('weekly/*.py', 'weekly/symbols.csv', 'tickers*.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: '${{ runner.os }}-weekly-x-v1-${{ steps.cacheweek.outputs.vrijdag }}-${{ hashFiles(''weekly/*.py'', ''weekly/symbols.csv'', ''tickers*.txt'') }}-
+
+          ${{ runner.os }}-weekly-x-v1-${{ steps.cacheweek.outputs.vrijdag }}-
+
+          '
+    - name: Run Report X
+      timeout-minutes: 75
+      env:
+        EMAIL_USER: ${{ secrets.EMAIL_USER }}
+        EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+        EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: weekly.weekly_report_x
+        argv-json: '[]'
+    - name: Opslaan laatste_toppers_x.json
+      if: success() && github.ref == 'refs/heads/main'
+      run: "git config --local user.email \"github-actions[bot]@users.noreply.github.com\"\ngit config --local user.name \"github-actions[bot]\"\ngit add -f weekly/laatste_toppers_x.json\nif git diff --cached --quiet; then\n  echo \"Geen wijzigingen gevonden.\"\nelse\n  git commit -m \"Weekly toppers X update $(date +%Y-%m-%d)\"\n  for poging in 1 2 3; do\n    git pull --rebase origin main\n    if git push origin HEAD:main; then exit 0; fi\n  done\n  exit 1\nfi\n"
+    - name: Bewaar voortgang ook bij providerstop
+      if: always() && steps.herstel.outcome == 'success' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@v4
+      with:
+        path: .weekly-cache
+        key: ${{ steps.herstel.outputs.cache-primary-key }}
+    - name: Bewaar weekrapport
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: weekly-rapport-${{ github.run_id }}
+        path: 'weekly_rapport_*.txt
+
+          weekly_dekking_*.csv
+
+          weekly_marktdekking_*.csv
+
+          '
+        if-no-files-found: warn
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max

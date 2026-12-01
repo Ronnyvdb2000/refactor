@@ -1,4 +1,5 @@
 """Append-only basket archive; repeat publications keep the first timestamp."""
+from common.project_db import connect as project_connect
 import hashlib
 import json
 import os
@@ -28,7 +29,10 @@ def record(conn, result):
     key = basket_id(result)
     payload = json.dumps(result, allow_nan=False)
     with conn.cursor() as cur:
-        cur.execute(DDL)
+        from common.project_schema import prepared_table
+        if not prepared_table(cur,'research_basket_log',dict(basket_id='text',
+            recorded_at='timestamp with time zone',source_run='text',payload='jsonb'),('basket_id',)):
+            cur.execute(DDL)
         cur.execute('''INSERT INTO public.research_basket_log (basket_id,source_run,payload)
             VALUES (%s,%s,%s::jsonb) ON CONFLICT (basket_id) DO NOTHING
             RETURNING recorded_at''', (key, os.getenv('GITHUB_RUN_ID', 'local'), payload))
@@ -44,7 +48,7 @@ def archive(result):
     import psycopg2
     conn = None
     try:
-        conn = psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=20)
+        conn = project_connect(os.environ['SUPABASE_DB_URL'], connect_timeout=20)
         with conn:
             with conn.cursor() as cur:
                 cur.execute("SET LOCAL statement_timeout = '30s'")

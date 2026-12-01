@@ -23,6 +23,15 @@ INSERT = '''INSERT INTO public.xgboost_prediction_log
     VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING'''
 
 
+def ensure_journal(cur):
+    from common.project_schema import prepared_table
+    if not prepared_table(cur,'xgboost_prediction_log',dict(run_key='text',ticker='text',
+        selection_date='date',horizon='text',score='double precision',model_sha256='text',
+        source_sha='text',predicted_at='timestamp with time zone'),
+        ('run_key','ticker','selection_date','horizon')):
+        cur.execute(DDL)
+
+
 def prepare_journal(model_files):
     """Hash the very files loaded by the scorer, without changing model_versie."""
     run_id = os.environ.get('GITHUB_RUN_ID')

@@ -91,8 +91,8 @@ def main():
     if args.wake:
         wake(os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'])
         return
-    import psycopg2
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
+    from common.project_db import connect
+    with connect(connect_timeout=30) as conn:
         controller(conn, os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'], os.environ['GITHUB_SHA'])
 
 

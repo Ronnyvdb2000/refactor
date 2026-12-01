@@ -36,6 +36,8 @@ concurrency:
 
 jobs:
   train-xgboostv4:
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
     name: train-xgboostv4
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -122,3 +124,99 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
 
+  backend:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  train-xgboostv4-r2:
+    name: train-xgboostv4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      EMAIL_USER: ${{ secrets.EMAIL_USER }}
+      EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+      EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+      XGB_TARGET_MODE: ${{ github.event.inputs.target_mode || 'abs' }}
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      GITHUB_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      FEATURE_BUILD_MANIFEST: feature-build/feature_build.json
+      FEATURE_BUILD_REQUIRED: '1'
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v5
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - name: Setup Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+        cache: pip
+    - name: Install dependencies
+      run: 'python -m pip install --upgrade pip
+
+        python -m pip install -r requirements-xgboost-legacy.txt
+
+        '
+    - name: Verify installed versions
+      run: 'python --version
+
+        python -c "import numpy;     print(''numpy'',     numpy.__version__)"
+
+        python -c "import pandas;    print(''pandas'',    pandas.__version__)"
+
+        python -c "import sklearn;   print(''sklearn'',   sklearn.__version__)"
+
+        python -c "import xgboost;   print(''xgboost'',   xgboost.__version__)"
+
+        python -c "import joblib;    print(''joblib'',    joblib.__version__)"
+
+        python -c "import psycopg2;  print(''psycopg2 OK'')"
+
+        python -c "import requests;  print(''requests'',  requests.__version__)"
+
+        '
+    - name: Execute trusted feature handoff and xgboost-v4
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["xgboost-v4"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - name: Controle XGBoostV4 modellen
+      if: always()
+      run: "echo \"Controle XGBoostV4 modellen:\"\nshopt -s nullglob\nmodellen=(models/xgboostV4_*_*.pkl)\nif [ ${#modellen[@]} -eq 0 ]; then\n  echo \"WAARSCHUWING: geen enkel XGBoostV4-model gegenereerd.\"\nelse\n  for m in \"${modellen[@]}\"; do\n    echo \"OK: $(basename \"$m\") ($(stat -c%s \"$m\") bytes)\"\n  done\nfi\necho \"\"\necho \"Bestanden in werkdirectory:\"\nls -lh models/xgboostV4_*.pkl 2>/dev/null || echo \"(geen .pkl bestanden)\"\n"
+    - name: Upload XGBoostV4 models
+      if: always()
+      uses: actions/upload-artifact@v5
+      with:
+        name: xgboostv4-models-${{ github.run_id }}-r2
+        path: 'models/xgboostV4_*.pkl
+
+          results/model_candidates/
+
+          '
+        retention-days: '90'
+        if-no-files-found: warn
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max

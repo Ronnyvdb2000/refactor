@@ -3,6 +3,7 @@
 Claims commit BEFORE the HTTP request. Ambiguous requests are not retried;
 confirmed API rejections may be retried. Telegram and PostgreSQL are not atomic.
 """
+from common.project_db import connect as project_connect
 import hashlib
 import math
 import os
@@ -152,8 +153,8 @@ def main():
     import psycopg2
     token, chat = os.getenv('TELEGRAM_TOKEN',''),os.getenv('TELEGRAM_CHAT_ID','')
     if not token or not chat:
-        raise SystemExit('Telegraminstellingen ontbreken; resultaten staan in Supabase')
-    with psycopg2.connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
+        raise SystemExit('Telegraminstellingen ontbreken; resultaten zijn wel opgeslagen')
+    with project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         count = notify(conn,token,chat)
     print(f'Paperproef: {count} nieuwe Telegramberichten bevestigd.')
 

@@ -8,6 +8,7 @@ Belangrijkste wijziging t.o.v. v2.3: Newey-West HAC-correctie op de
 t-toets van de IC-reeks. Dit corrigeert voor de overlappende forward
 returns (autocorrelatie), die de p-waarden anders te optimistisch maakt.
 """
+from common.project_db import connect as project_connect
 from common.horizons import SUPPORTED_HORIZONS
 
 from common.sel_par_inputs import sel_par_query
@@ -343,7 +344,7 @@ def main():
     if args.min_strategieen > 1:
         print(f"Filter actief: parameters met < {args.min_strategieen} strategieën worden overgeslagen.\n")
 
-    conn = psycopg2.connect(SUPABASE_DB_URL)
+    conn = project_connect(SUPABASE_DB_URL)
     try:
         numeriek, boolean = haal_feature_kolommen(conn)
         numeriek = sorted(set(numeriek) | set(GENERIEKE_TECHNICALS_KOLOMMEN))
