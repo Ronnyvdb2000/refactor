@@ -579,3 +579,8 @@ slechts één job heeft de voorbereide R2-route (paper). Dit aantal omvat ook
 onderzoeks-, onderhouds- en proefjobs en betekent niet 84 dagelijkse productietaken.
 Bronbots, sel_par-verversing, parameter-/meta-productie en XGBoost-scoring moeten
 nog via voorbereide runtimes worden uitgevoerd en bewezen. Supabase blijft actief.
+
+De echte verwijder- en herstelproef is geslaagd; zie
+[het bewijsrapport van 1 december](project_r2_cleanup_report_20261201.md).
+De 139 PostgreSQL 17-opslagtests en alle vijf overige bijbehorende GitHub-runs
+zijn geslaagd. Het proefverzoek is opnieuw gepauzeerd.
