@@ -1,6 +1,6 @@
 {
   "mode": "verify",
-  "request_id": "bounded-real-vcp-source-on-r2-20261203",
+  "request_id": "bounded-real-vcp-source-on-r2-complete-test-runtime-20261203",
   "checkpoint_reference": {
     "_backtest_object": {
       "version": 1,
@@ -8,5 +8,6 @@
       "sha256": "7687658b6ad1f801981f56e0082d074b18c8ae3783b0151adf7c9188f2d66599",
       "raw_bytes": 314556
     }
-  }
+  },
+  "setup_failed_run": "46996397138"
 }
