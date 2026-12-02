@@ -10,7 +10,7 @@ from typing import List, Optional
 import numpy as np
 import pandas as pd
 import yfinance as yf
-from .yahoo import download_workers, stop_on_throttle, YahooRateLimited
+from .yahoo import download_workers, history_batch_budget, stop_on_throttle, YahooRateLimited
 
 BEURS_NAMEN = {
     "tickers_041x.txt": "041 Benelux Ierland",
@@ -106,6 +106,37 @@ def _normalise(df_raw, ticker: str) -> Optional[pd.DataFrame]:
 
 
 def download_history(tickers: List[str], period: str = "2y",
+                     start: Optional[str] = None, end: Optional[str] = None,
+                     auto_adjust: bool = True, *,
+                     request_timeout: Optional[float] = None) -> pd.DataFrame:
+    """Fetch every requested ticker in bounded, paced groups.
+
+    Throttling still aborts the whole operation before any subsequent group or
+    individual fallback. A partial download never becomes a completed scan.
+    """
+    if not tickers:
+        return pd.DataFrame()
+    size, pause = history_batch_budget()
+    download_workers()  # Reject invalid configuration before the first request.
+    frames = []
+    total = (len(tickers) + size - 1) // size
+    for number, offset in enumerate(range(0, len(tickers), size), 1):
+        if offset and pause:
+            time.sleep(pause)
+        group = tickers[offset:offset+size]
+        print(f'Yahoo history batch {number}/{total}: {len(group)} requested', flush=True)
+        frame = _download_history_batch(group, period=period, start=start, end=end,
+                                        auto_adjust=auto_adjust, request_timeout=request_timeout)
+        if not frame.empty:
+            frames.append(frame)
+    if not frames:
+        return pd.DataFrame()
+    result = pd.concat(frames, ignore_index=True)
+    result.sort_values(['Ticker', 'Date'], inplace=True)
+    return result
+
+
+def _download_history_batch(tickers: List[str], period: str = "2y",
                      start: Optional[str] = None, end: Optional[str] = None,
                      auto_adjust: bool = True, *,
                      request_timeout: Optional[float] = None) -> pd.DataFrame:

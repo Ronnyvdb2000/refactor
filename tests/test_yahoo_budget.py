@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture(autouse=True)
 def isolate(monkeypatch):
     monkeypatch.delenv('YAHOO_DOWNLOAD_WORKERS', raising=False)
+    monkeypatch.delenv('YAHOO_HISTORY_BATCH_SIZE', raising=False)
+    monkeypatch.delenv('YAHOO_HISTORY_PAUSE_SECONDS', raising=False)
     monkeypatch.setattr(io.time, 'sleep', lambda *_: None)
 
 
@@ -25,13 +27,14 @@ def frame():
                         index=pd.DatetimeIndex(['2026-11-13'], name='Date'))
 
 
-def test_default_batch_download_preserves_every_ticker_with_four_workers():
+def test_default_history_download_preserves_every_ticker_in_paced_serial_groups():
     tickers = [f'T{i:03}' for i in range(205)]
     raw = pd.concat({ticker:frame() for ticker in tickers}, axis=1)
     with patch.object(io.yf, 'download', return_value=raw) as download:
         result = io.download_history(tickers)
-    download.assert_called_once()
-    assert download.call_args.kwargs['threads'] == 4
+    assert download.call_count == 21
+    assert all(call.kwargs['threads'] == 1 for call in download.call_args_list)
+    assert [t for call in download.call_args_list for t in call.kwargs['tickers']] == tickers
     assert set(result.Ticker) == set(tickers)
 
 
@@ -131,7 +134,35 @@ def test_filter_batch_also_uses_worker_limit_and_preserves_tickers(monkeypatch):
         raw = pd.concat({'A':history,'B':history}, axis=1)
         with patch.object(module.yf,'download',return_value=raw) as download:
             result = module.batch_download(['A','B'])
-        assert download.call_args.kwargs['threads'] == 4
+        assert download.call_args.kwargs['threads'] == 1
         assert set(result) == {'A','B'}
     finally:
         logger.setLevel(old)
+
+
+def test_history_pacing_keeps_exact_values_and_stops_before_later_groups(monkeypatch):
+    tickers = [f'T{i:02}' for i in range(25)]
+    pauses = []
+    monkeypatch.setattr(io.time,'sleep',pauses.append)
+    def fetch(**kwargs):
+        group=kwargs['tickers']
+        if group[0]=='T10':
+            logging.getLogger('yfinance').error('HTTP Error 429: Too Many Requests')
+            return pd.DataFrame()
+        return pd.concat({ticker:frame() for ticker in group},axis=1)
+    with patch.object(io.yf,'download',side_effect=fetch) as download:
+        with pytest.raises(YahooRateLimited):io.download_history(tickers)
+    assert download.call_count==2
+    assert pauses==[3]
+    assert not any('T20' in call.kwargs['tickers'] for call in download.call_args_list)
+
+
+@pytest.mark.parametrize('name,value',[
+    ('YAHOO_HISTORY_BATCH_SIZE','0'),('YAHOO_HISTORY_BATCH_SIZE','101'),
+    ('YAHOO_HISTORY_BATCH_SIZE','1.5'),('YAHOO_HISTORY_PAUSE_SECONDS','nan'),
+    ('YAHOO_HISTORY_PAUSE_SECONDS','inf'),('YAHOO_HISTORY_PAUSE_SECONDS','-1')])
+def test_invalid_history_budget_never_calls_provider(monkeypatch,name,value):
+    monkeypatch.setenv(name,value)
+    with patch.object(io.yf,'download') as download,pytest.raises(ValueError,match='batch budget'):
+        io.download_history(['A'])
+    download.assert_not_called()

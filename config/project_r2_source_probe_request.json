@@ -1,0 +1,12 @@
+{
+  "mode": "verify",
+  "request_id": "bounded-real-vcp-source-on-r2-20261203",
+  "checkpoint_reference": {
+    "_backtest_object": {
+      "version": 1,
+      "key": "project/v1/manifests/76/7687658b6ad1f801981f56e0082d074b18c8ae3783b0151adf7c9188f2d66599.json.gz",
+      "sha256": "7687658b6ad1f801981f56e0082d074b18c8ae3783b0151adf7c9188f2d66599",
+      "raw_bytes": 314556
+    }
+  }
+}

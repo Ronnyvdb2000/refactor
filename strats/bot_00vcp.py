@@ -331,7 +331,7 @@ def format_bericht(exchange_name: str, signalen: List[VCPSignaal], portfolio_waa
 # LIVE ENGINE
 # ============================================================
 
-def run_live_engine():
+def run_live_engine(*, notify=True):
     print(f"VCP ENGINE — LIVE {today_str()}")
     exchanges, missing = {}, []
     for path in bouw_bestandslijst():
@@ -384,7 +384,7 @@ def run_live_engine():
             saved += bool(log_selectie(ticker=signal.ticker,datum=today_str(),strategie="bot_00vcp",
                 beurs=exchange,koers=signal.price,parameters={k:v for k,v in row.items() if k not in ("ticker","datum","beurs","koers")}))
     partial = bool(skipped or missing or errors or saved < len(rows))
-    payload = dict(tickers=sorted({r["ticker"] for r in rows}),datum=today_str(),
+    payload = dict(tickers=sorted({r["ticker"] for r in rows}),datum=today_str(),notifications_enabled=notify,
         complete=not partial,coverage=dict(requested=len(tickers),analysed=len(cache),skipped=skipped,errors=errors,missing_files=missing),
         database=dict(saved=saved,requested=len(rows)))
     columns = ["ticker","datum","beurs","koers","score","total_score","n_contracties","pivot","laatste_pct","breakout","breakout_vol","stage2","atr","stop","price_unit","signal_date"]
@@ -397,15 +397,18 @@ def run_live_engine():
     body += "\n\nOvergeslagen:\n" + "\n".join(f"{t}: {r}" for t,r in skipped.items())
     body += "\nOntbrekende/lege lijsten: " + (", ".join(missing) or "geen")
     body += "\nAnalysefouten: " + ("; ".join(errors) or "geen")
-    if os.getenv("TELEGRAM_TOKEN") and os.getenv("TELEGRAM_CHAT_ID"):
+    if notify and os.getenv("TELEGRAM_TOKEN") and os.getenv("TELEGRAM_CHAT_ID"):
         for report in reports:
             if not send_telegram(report,parse_mode="Markdown"): print("[WARN] Telegram niet verstuurd")
     else:
         print("Telegram uitgeschakeld (geen configuratie)")
     print(f"Database: {saved}/{len(rows)} selecties opgeslagen")
-    if not send_email(f"{'[ONVOLLEDIG] ' if partial else ''}VCP rapport {today_str()}",body):
-        raise RuntimeError("E-mail niet verstuurd")
-    print("E-mail verstuurd")
+    if notify:
+        if not send_email(f"{'[ONVOLLEDIG] ' if partial else ''}VCP rapport {today_str()}",body):
+            raise RuntimeError("E-mail niet verstuurd")
+        print("E-mail verstuurd")
+    else:
+        print("Externe meldingen expliciet uitgeschakeld voor deze broncontrole")
     if not cache or errors or saved < len(rows):
         raise RuntimeError("Scan/opslag onvolledig; zie rapport en artifacts")
     print("Klaar met gemelde databeperkingen." if partial else "Klaar.")
