@@ -5,6 +5,7 @@ import json
 import os
 import re
 import pickle
+import traceback
 from pathlib import Path
 
 from common.backtest_storage import MARKER,R2Store,store
@@ -78,7 +79,16 @@ def main():
             expected=request.get('expected_before_sha256')
             if expected and report['before']['fingerprint']['sha256']!=expected:
                 raise ValueError('Resume state differs from the verified repair baseline')
-            report['enrichment']=enrich(conn,date.fromisoformat(request['cutoff']),max_tickers=tickers,budget_minutes=minutes)
+            operation=request.get('operation','repair')
+            if operation not in ('repair','verify_existing'):
+                raise ValueError('Unknown isolated label operation')
+            if operation=='verify_existing':
+                if not expected:
+                    raise ValueError('Existing repair verification requires an exact saved fingerprint')
+                report.update(provider_calls_skipped=True,
+                              recovered_repair_run=request['previous_repair_run'])
+            else:
+                report['enrichment']=enrich(conn,date.fromisoformat(request['cutoff']),max_tickers=tickers,budget_minutes=minutes)
             report.update(status='label_repair_stored_waiting_restart',after=state(conn))
             save(report)  # Keep a completed repair inspectable if optional inference fails.
             if request.get('include_candidates'):
@@ -100,7 +110,10 @@ def main():
         save(report)
         print('Isolated label repair: '+report['status'],flush=True)
     except BaseException as error:
-        report.update(status='failed',failed_mode=mode,error_type=type(error).__name__)
+        report.update(status='failed',failed_mode=mode,error_type=type(error).__name__,
+                      error_frames=[dict(file=Path(frame.filename).name,
+                                         function=frame.name,line=frame.lineno)
+                                    for frame in traceback.extract_tb(error.__traceback__)[-8:]])
         save(report)
         raise RuntimeError('Isolated label probe failed; inspect redacted report') from None
     finally:conn.close()

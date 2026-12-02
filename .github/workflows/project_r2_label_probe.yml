@@ -1,7 +1,7 @@
 name: Project R2 - bounded historical label repair
 on:
   push:
-    branches: ['codex/project-db-factory']
+    branches: ['codex/project-db-factory', 'codex/r2-label-recovery']
     paths: ['config/project_r2_label_probe_request.json']
   workflow_dispatch:
 permissions:
@@ -55,7 +55,7 @@ jobs:
         run: python -m maintenance.project_r2_label_probe snapshot
       - name: Repair historical labels within explicit request budget; stop on provider throttle
         if: steps.request.outputs.enabled == 'true'
-        run: python -m maintenance.project_r2_run --config results/project-r2-label-probe-config.json --module maintenance.project_r2_label_probe --argv-json '["write"]'
+        run: python -m maintenance.project_r2_run --config results/project-r2-label-probe-config.json --module maintenance.project_r2_label_probe --argv-json '["write"]' --compact-now
       - if: steps.request.outputs.enabled == 'true'
         run: python -m maintenance.project_r2_label_probe discard
       - name: Verify the exact repaired labels after fresh R2 recovery
@@ -68,6 +68,8 @@ jobs:
           path: |
             results/project_r2_label_probe.json
             results/project_r2_commit_failure.json
+            results/project_r2_compaction.json
+            results/project_r2_storage_*.json
           if-no-files-found: warn
           retention-days: 30
       - name: Stop disposable PostgreSQL

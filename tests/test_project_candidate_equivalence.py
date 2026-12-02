@@ -51,3 +51,17 @@ def test_candidate_observer_rejects_live_manifest_before_network_or_training(mon
     observer=CandidateObserver()
     with pytest.raises(ValueError,match='live feature'):observer(None)
     assert not observer.frozen
+
+
+def test_empty_60d_training_window_is_wait_data_instead_of_timezone_type_error(monkeypatch):
+    from models import catboostV1 as cat,xLightgbmV2_gecontroleerd as light
+    def no_fit(*args, **kwargs):
+        pytest.fail('A training window emptied by the embargo must never fit')
+    monkeypatch.setattr(cat,'fit_model',no_fit)
+    monkeypatch.setattr(light,'model_fit',no_fit)
+    # Enough observed dates to reach split(), but the unchanged 86-day embargo
+    # places the training cutoff before the first observation.
+    frame=data().iloc[:70*12]
+    result=CandidateObserver().candidates(frame,horizons=('60d',))
+    assert all(family['60d']['status']=='WAIT_DATA' for family in result['models'].values())
+    assert result['all_requested_horizons_verified'] is False
