@@ -5,6 +5,7 @@ import json
 import os
 import re
 import pickle
+import traceback
 from pathlib import Path
 
 from common.backtest_storage import MARKER,R2Store,store
@@ -109,7 +110,10 @@ def main():
         save(report)
         print('Isolated label repair: '+report['status'],flush=True)
     except BaseException as error:
-        report.update(status='failed',failed_mode=mode,error_type=type(error).__name__)
+        report.update(status='failed',failed_mode=mode,error_type=type(error).__name__,
+                      error_frames=[dict(file=Path(frame.filename).name,
+                                         function=frame.name,line=frame.lineno)
+                                    for frame in traceback.extract_tb(error.__traceback__)[-8:]])
         save(report)
         raise RuntimeError('Isolated label probe failed; inspect redacted report') from None
     finally:conn.close()

@@ -280,3 +280,13 @@ def test_xgboost_weekend_keeps_dates_through_prediction_to_notification():
     assert results[0]['technische_datum'] == pd.Timestamp('2026-11-13')
     message = xgb.bouw_telegram_bericht(xgb.bepaal_top_resultaten(results))
     assert 'Selectiedatum: 2026-11-14; koersdatum: 2026-11-13' in message
+
+
+@pytest.mark.parametrize('zone', ['UTC','Europe/Brussels'])
+def test_empty_dates_keep_the_naive_local_calendar_day_contract(zone):
+    from common.model_inputs import dates
+    values=pd.Series([],dtype='datetime64[ns, '+zone+']',name='datum')
+    result=dates(values)
+    assert str(result.dtype)=='datetime64[ns]'
+    assert result.index.equals(values.index)
+    assert result.name=='datum'

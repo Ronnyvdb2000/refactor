@@ -50,6 +50,10 @@ def technical_day_sql(selection="s.datum"):
 
 
 def dates(values):
+    # map() preserves a timezone-aware dtype on an empty Series without calling
+    # local_day. Return the same naive calendar-day contract as nonempty input.
+    if values.empty:
+        return pd.Series(index=values.index, dtype='datetime64[ns]', name=values.name)
     return pd.to_datetime(values.map(local_day))
 
 

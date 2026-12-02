@@ -14,8 +14,9 @@
   "max_tickers": 2000,
   "budget_minutes": 150,
   "include_candidates": true,
-  "request_id": "recover-stored-label-repair-and-candidate-inference-20261202",
+  "request_id": "recover-stored-label-repair-empty-embargo-fix-20261202",
   "previous_verified_run": "46711371535",
   "operation": "verify_existing",
-  "previous_repair_run": "46715961435"
+  "previous_repair_run": "46715961435",
+  "previous_failed_verification": "46962096858"
 }
