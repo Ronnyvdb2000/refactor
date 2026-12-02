@@ -78,7 +78,16 @@ def main():
             expected=request.get('expected_before_sha256')
             if expected and report['before']['fingerprint']['sha256']!=expected:
                 raise ValueError('Resume state differs from the verified repair baseline')
-            report['enrichment']=enrich(conn,date.fromisoformat(request['cutoff']),max_tickers=tickers,budget_minutes=minutes)
+            operation=request.get('operation','repair')
+            if operation not in ('repair','verify_existing'):
+                raise ValueError('Unknown isolated label operation')
+            if operation=='verify_existing':
+                if not expected:
+                    raise ValueError('Existing repair verification requires an exact saved fingerprint')
+                report.update(provider_calls_skipped=True,
+                              recovered_repair_run=request['previous_repair_run'])
+            else:
+                report['enrichment']=enrich(conn,date.fromisoformat(request['cutoff']),max_tickers=tickers,budget_minutes=minutes)
             report.update(status='label_repair_stored_waiting_restart',after=state(conn))
             save(report)  # Keep a completed repair inspectable if optional inference fails.
             if request.get('include_candidates'):

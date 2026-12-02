@@ -1,7 +1,7 @@
 name: Project R2 - bounded historical label repair
 on:
   push:
-    branches: ['codex/project-db-factory']
+    branches: ['codex/project-db-factory', 'codex/r2-label-recovery']
     paths: ['config/project_r2_label_probe_request.json']
   workflow_dispatch:
 permissions:

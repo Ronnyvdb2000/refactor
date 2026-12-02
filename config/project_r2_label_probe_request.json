@@ -10,10 +10,12 @@
     }
   },
   "resume_namespace": "project/v1/probes/46711371535",
-  "expected_before_sha256": "626c18d2ab59b1baebba3cec24b88e04e22c1f3c4d0e05cca7068271feb31605",
+  "expected_before_sha256": "6b1b4a10118dde3fd4d400e3eed5c7077d8c69688c049a6de21c67c4717da788",
   "max_tickers": 2000,
   "budget_minutes": 150,
   "include_candidates": true,
-  "request_id": "resume-observed-label-repair-and-frozen-inference-20261201",
-  "previous_verified_run": "46711371535"
+  "request_id": "recover-stored-label-repair-and-candidate-inference-20261202",
+  "previous_verified_run": "46711371535",
+  "operation": "verify_existing",
+  "previous_repair_run": "46715961435"
 }
