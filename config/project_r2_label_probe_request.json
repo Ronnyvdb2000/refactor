@@ -1,12 +1,12 @@
 {
-  "mode": "verify",
+  "mode": "paused",
   "cutoff": "2026-11-30",
   "checkpoint_reference": {
     "_backtest_object": {
       "version": 1,
-      "key": "project/v1/manifests/7c/7c741b98f4bf22e5534b3eb06da2fcd393397b51608f7addf376f694732f0633.json.gz",
-      "sha256": "7c741b98f4bf22e5534b3eb06da2fcd393397b51608f7addf376f694732f0633",
-      "raw_bytes": 311767
+      "key": "project/v1/manifests/76/7687658b6ad1f801981f56e0082d074b18c8ae3783b0151adf7c9188f2d66599.json.gz",
+      "sha256": "7687658b6ad1f801981f56e0082d074b18c8ae3783b0151adf7c9188f2d66599",
+      "raw_bytes": 314556
     }
   },
   "resume_namespace": "project/v1/probes/46711371535",
@@ -14,9 +14,31 @@
   "max_tickers": 2000,
   "budget_minutes": 150,
   "include_candidates": true,
-  "request_id": "recover-stored-label-repair-empty-embargo-fix-20261202",
+  "request_id": "verified-label-recovery-20261202-paused",
   "previous_verified_run": "46711371535",
   "operation": "verify_existing",
   "previous_repair_run": "46715961435",
-  "previous_failed_verification": "46962096858"
+  "previous_failed_verification": "46962096858",
+  "last_verified_run": "46968102781",
+  "last_verified_artifact": "15656690823",
+  "last_verified_scope": "repaired_labels_legacy_models_and_frozen_10d_30d_candidates_after_restart",
+  "last_verified_labels": {
+    "10d": 28861,
+    "30d": 21891,
+    "60d": 10229
+  },
+  "last_verified_candidates": {
+    "catboost": {
+      "10d": "FROZEN_INFERENCE_VERIFIED",
+      "30d": "FROZEN_INFERENCE_VERIFIED",
+      "60d": "WAIT_DATA"
+    },
+    "lightgbm": {
+      "10d": "FROZEN_INFERENCE_VERIFIED",
+      "30d": "FROZEN_INFERENCE_VERIFIED",
+      "60d": "WAIT_DATA"
+    }
+  },
+  "candidate_quality_accepted": false,
+  "production_input_released": false
 }
