@@ -8,6 +8,7 @@ import sys
 
 
 REQUEST = Path('config/sel_par_recovery_request.json')
+MAX_ENRICHMENT_PASSES = 2
 
 
 def requested_days(request, today):
@@ -23,7 +24,7 @@ def recover(request, today, runner=subprocess.run):
     days = requested_days(request,today)
     output = Path('results/sel_par_recovery')
     output.mkdir(parents=True,exist_ok=True)
-    report = dict(request_id=request['request_id'],mode=request['mode'],seeded=[],
+    report = dict(request_id=request['request_id'],mode=request['mode'],seeded=[],attempts=[],
                   status='running',live_release_requested=False)
     def save():
         (output/'report.json').write_text(json.dumps(report,indent=2)+'\n')
@@ -37,8 +38,38 @@ def recover(request, today, runner=subprocess.run):
             runner(command,check=True)
             shutil.copyfile('results/sel_par_refresh.json',output/f'seed_{day}.json')
             report['seeded'].append(str(day));save()
-        runner([sys.executable,'-m','maintenance.refresh_sel_par','--cutoff',str(days[-1]),
-                '--stage-only','--wait-minutes','0'],check=True)
+        for attempt in range(1, MAX_ENRICHMENT_PASSES+1):
+            current=Path('results/sel_par_refresh.json')
+            current.unlink(missing_ok=True)  # A failed launch cannot reuse a seed report.
+            try:
+                runner([sys.executable,'-m','maintenance.refresh_sel_par','--cutoff',str(days[-1]),
+                        '--stage-only','--wait-minutes','0'],check=True)
+            except subprocess.CalledProcessError:
+                payload=json.loads(current.read_text()) if current.exists() else {}
+                enrichment=payload.get('enrichment',{})
+                report['attempts'].append(dict(attempt=attempt,enrichment=enrichment))
+                if current.exists():shutil.copyfile(current,output/f'enrich_{attempt}.json')
+                save()
+                # Only continue a confirmed, error-free ticker-count stop. Never
+                # automatically retry provider, time-budget, DB or launch errors.
+                can_continue=(payload.get('status')=='failed'
+                    and payload.get('error_type')=='SystemExit'
+                    and payload.get('selecties_tot')==str(days[-1])
+                    and enrichment.get('stop_reason')=='ticker_limit'
+                    and enrichment.get('errors')==[]
+                    and type(enrichment.get('deferred')) is int and enrichment['deferred']>0
+                    and type(enrichment.get('tickers_processed')) is int
+                    and enrichment['tickers_processed']>0)
+                if not can_continue or attempt==MAX_ENRICHMENT_PASSES:raise
+                print(f'Historisch herstel hervat na tickerlimiet; poging {attempt+1}/'
+                      f'{MAX_ENRICHMENT_PASSES}, {enrichment["deferred"]} tickers uitgesteld',flush=True)
+                continue
+            if current.exists():
+                payload=json.loads(current.read_text())
+                report['attempts'].append(dict(attempt=attempt,enrichment=payload.get('enrichment',{})))
+                shutil.copyfile(current,output/f'enrich_{attempt}.json')
+            save()
+            break
         report['status']='historical_staged_not_released'
     except Exception:
         report['status']='partial_or_blocked'
