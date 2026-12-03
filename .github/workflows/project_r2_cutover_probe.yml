@@ -33,9 +33,13 @@ jobs:
           python - <<'PY'
           import json,os
           from pathlib import Path
-          mode=json.loads(Path('config/project_r2_cutover_probe_request.json').read_text())['mode']
+          request=json.loads(Path('config/project_r2_cutover_probe_request.json').read_text())
+          mode=request['mode']
           if mode not in ('paused','verify'):raise ValueError('Unknown rehearsal mode')
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('enabled='+str(mode=='verify').lower()+'\n')
+          locale_only=request.get('locale_only',False)
+          if type(locale_only) is not bool:raise ValueError('Invalid locale-only mode')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              f.write('enabled='+str(mode=='verify').lower()+'\nlocale_only='+str(locale_only).lower()+'\n')
           PY
       - uses: ./.github/actions/project-postgres
         if: steps.request.outputs.enabled == 'true'
@@ -48,30 +52,35 @@ jobs:
       - name: Validate isolation and local transition guards
         if: steps.request.outputs.enabled == 'true'
         run: python -m pytest tests/test_project_cutover_probe.py tests/test_project_source_freeze.py -q
+      - name: Check original source locale without repeating the data round trip
+        if: steps.request.outputs.enabled == 'true' && steps.request.outputs.locale_only == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python -m maintenance.project_r2_cutover_probe locale-check
       - name: Read-only source snapshot with full restored-row verification
-        if: steps.request.outputs.enabled == 'true'
+        if: steps.request.outputs.enabled == 'true' && steps.request.outputs.locale_only != 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python -m maintenance.project_r2_cutover_probe snapshot
       - name: Freeze only the copied source and initialize an isolated R2 head
-        if: steps.request.outputs.enabled == 'true'
+        if: steps.request.outputs.enabled == 'true' && steps.request.outputs.locale_only != 'true'
         run: python -m maintenance.project_r2_cutover_probe freeze-copy
-      - if: steps.request.outputs.enabled == 'true'
+      - if: steps.request.outputs.enabled == 'true' && steps.request.outputs.locale_only != 'true'
         run: python -m maintenance.project_r2_cutover_probe discard
       - name: Confirm two R2 canary commits and compact the latest state
-        if: steps.request.outputs.enabled == 'true'
+        if: steps.request.outputs.enabled == 'true' && steps.request.outputs.locale_only != 'true'
         env:
           PROJECT_DB_BACKEND: r2
         run: python -m maintenance.project_r2_run --config results/project-r2-cutover-probe-config.json --module maintenance.project_r2_cutover_probe --argv-json '["write"]' --compact-now
-      - if: steps.request.outputs.enabled == 'true'
+      - if: steps.request.outputs.enabled == 'true' && steps.request.outputs.locale_only != 'true'
         run: python -m maintenance.project_r2_cutover_probe discard
       - name: Recover latest R2 state after discarding all local writes
-        if: steps.request.outputs.enabled == 'true'
+        if: steps.request.outputs.enabled == 'true' && steps.request.outputs.locale_only != 'true'
         env:
           PROJECT_DB_BACKEND: r2
         run: python -m maintenance.project_r2_run --config results/project-r2-cutover-probe-config.json --module maintenance.project_r2_cutover_probe --argv-json '["verify"]'
       - name: Return recovered state to the copied source identity and commit natively
-        if: steps.request.outputs.enabled == 'true'
+        if: steps.request.outputs.enabled == 'true' && steps.request.outputs.locale_only != 'true'
         env:
           PROJECT_DB_BACKEND: supabase
         run: python -m maintenance.project_r2_cutover_probe native-fallback
@@ -81,6 +90,7 @@ jobs:
           name: project-r2-cutover-probe-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             results/project_r2_cutover_probe.json
+            results/project_r2_cutover_locale.json
             results/project_r2_compaction.json
             results/project_r2_storage_*.json
           if-no-files-found: warn
