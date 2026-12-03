@@ -1,0 +1,67 @@
+name: Project R2 - production cutover
+on:
+  push:
+    branches: [main]
+    paths: ['config/project_r2_activation_request.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: project-r2-production-cutover
+  cancel-in-progress: false
+  queue: max
+jobs:
+  activate:
+    if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: request
+        run: |
+          python - <<'PY'
+          import json,os
+          request=json.load(open('config/project_r2_activation_request.json'))
+          mode=request['mode']
+          if mode not in ('paused','execute'):raise ValueError('Invalid cutover mode')
+          if mode=='execute' and request.get('production_activation') is not True:raise ValueError('Explicit activation required')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('execute='+str(mode=='execute').lower()+'\n')
+          PY
+      - uses: ./.github/actions/project-postgres
+        if: steps.request.outputs.execute == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.request.outputs.execute == 'true'
+        with:
+          python-version: '3.11'
+      - if: steps.request.outputs.execute == 'true'
+        run: python -m pip install -r requirements-ci.txt
+      - name: Drain source writers, freeze, bootstrap and activate R2 production
+        if: steps.request.outputs.execute == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.project_r2_activate
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.request.outputs.execute == 'true'
+        with:
+          name: project-r2-production-cutover-${{ github.run_id }}
+          path: results/project_r2_activation.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop disposable PostgreSQL
+        if: always() && steps.request.outputs.execute == 'true'
+        run: |
+          if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
+            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
+          fi
