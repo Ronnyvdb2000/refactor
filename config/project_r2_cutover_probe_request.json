@@ -1,5 +1,5 @@
 {
-  "mode": "paused",
+  "mode": "verify",
   "request_id": "isolated-source-fence-r2-native-roundtrip-20261203",
   "production_activation": false,
   "external_notifications": false
