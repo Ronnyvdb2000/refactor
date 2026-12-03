@@ -76,7 +76,10 @@ R2-rijen, herstel van het publieke structurele schema en een native schrijf- en
 terugleescontrole zijn geslaagd. De oorspronkelijke bronkopie bleef behouden.
 
 Deze volledige run dateert van vóór de aanvullende expliciete controle van de
-sorteerinstellingen van de originele Supabase-bron. Die controle wordt apart
-uitgevoerd; een metadataresultaat telt niet als herhaling van de volledige proef.
+sorteerinstellingen van de originele Supabase-bron. De aparte alleen-lezen
+[run 47156391789](https://github.com/Ronnyvdb2000/refactor/actions/runs/47156391789)
+op commit `18dfde1be3e8c258c8be9e77d22f90d09c10a5de` is eveneens geslaagd
+(artifact `15749809643`, status `verified_source_locale_compatibility`).
+Een metadataresultaat telt niet als herhaling van de volledige proef.
 Het rapport bevestigt ook `production_cutover_executed: false`,
 `production_fallback_tested: false` en `production_acl_restore_tested: false`.
