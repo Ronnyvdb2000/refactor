@@ -48,6 +48,22 @@ def test_workflow_state_confirmation_polls_fresh_metadata(monkeypatch):
     assert api.call.call_args.kwargs['headers']=={'Cache-Control':'no-cache'}
 
 
+def test_dynamic_run_counts_may_change_but_static_catalogue_must_be_complete():
+    api=object.__new__(activate.GitHub)
+    api.call=MagicMock(return_value={'total_count':2,'workflow_runs':[{'id':1}]})
+    assert api.pages('/actions/runs','workflow_runs',dynamic=True)==[{'id':1}]
+    with pytest.raises(ValueError,match='Incomplete'):api.pages('/actions/runs','workflow_runs')
+
+
+def test_drain_requires_two_empty_observations_and_only_cancels_unstarted_work(monkeypatch):
+    monkeypatch.setenv('GITHUB_RUN_ID','123')
+    monkeypatch.setattr(activate.time,'sleep',lambda *a:None)
+    api=MagicMock();api.pages.return_value=[]
+    activate.drain(api,[{'id':7}])
+    assert api.pages.call_count==10
+    api.call.assert_not_called()
+
+
 def test_resume_preserves_aborted_attempt_and_refuses_activation_ambiguity(objects):
     state=activate.State(objects)
     state.save(run_id='1',status='aborted_source_resumed',activation_started=False,r2_activated=False)
@@ -129,7 +145,7 @@ def test_production_workflow_is_main_only_explicit_and_never_uploads_private_sta
     path=Path(__file__).resolve().parents[1]/'.github/workflows/project_r2_activate.yml'
     value=yaml.load(path.read_text(),Loader=yaml.BaseLoader)
     assert value['permissions']=={'contents':'write','actions':'write'}
-    job=value['jobs']['activate'];assert job['if']=="github.ref == 'refs/heads/main'"
+    job=value['jobs']['activate'];assert job['if'].startswith("github.ref == 'refs/heads/main'")
     assert job['concurrency']['group']=='project-r2-writer'
     artifact=next(s for s in job['steps'] if s.get('uses','').startswith('actions/upload-artifact'))
     assert artifact['with']['path']=='results/project_r2_activation.json'

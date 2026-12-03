@@ -1,6 +1,6 @@
 {
-  "mode": "execute",
-  "production_activation": true,
+  "mode": "paused",
+  "production_activation": false,
   "request_id": "20261203-production-r2-cutover-confirmed-resume",
   "retry_previous_run": 47166754706
 }

@@ -2,7 +2,7 @@ name: Project R2 - production cutover
 on:
   push:
     branches: [main]
-    paths: ['config/project_r2_activation_request.json']
+    paths: ['config/project_r2_activation_request.json', 'config/retired_workflow_cleanup_request.json']
   workflow_dispatch:
 permissions:
   contents: write
@@ -13,7 +13,7 @@ concurrency:
   queue: max
 jobs:
   activate:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[cleanup-retired-workflow]')
     concurrency:
       group: project-r2-writer
       cancel-in-progress: false
@@ -65,3 +65,25 @@ jobs:
           if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
             sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
           fi
+  cleanup-retired-workflow:
+    if: github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[cleanup-retired-workflow]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Remove exactly the approved 77 old failed workflow runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m maintenance.remove_retired_workflow
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retired-workflow-cleanup-${{ github.run_id }}
+          path: results/retired_workflow_cleanup.json
+          if-no-files-found: warn
+          retention-days: 90

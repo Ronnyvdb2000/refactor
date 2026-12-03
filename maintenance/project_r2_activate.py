@@ -52,13 +52,14 @@ class GitHub:
             raise RuntimeError('GitHub '+method+' failed: HTTP '+str(response.status_code))
         return response.json() if response.content else None
 
-    def pages(self,path,key):
+    def pages(self,path,key,*,dynamic=False):
         rows=[]
         for page in range(1,101):
             value=self.call('GET',path,params={'per_page':100,'page':page})
             batch=value[key];rows.extend(batch)
             if len(batch)<100:
-                if value.get('total_count',len(rows))!=len(rows):raise ValueError('Incomplete GitHub inventory')
+                if not dynamic and value.get('total_count',len(rows))!=len(rows):
+                    raise ValueError('Incomplete GitHub inventory: '+path)
                 return rows
         raise ValueError('GitHub inventory exceeds bounded pagination')
 
@@ -156,16 +157,23 @@ def workflow_plan(root,workflows):
 def drain(api,workflows,*,deadline_seconds=1800):
     identities={w['id'] for w in workflows};own=int(os.environ['GITHUB_RUN_ID'])
     deadline=time.monotonic()+deadline_seconds
+    previous_empty=False
     while True:
         # All incomplete runs, including queued jobs, across all branches.
         runs=[]
         for status in ('queued','in_progress','waiting','pending','requested'):
-            runs.extend(api.pages('/actions/runs?status='+status+'&exclude_pull_requests=true','workflow_runs'))
+            runs.extend(api.pages('/actions/runs?status='+status+'&exclude_pull_requests=true',
+                                  'workflow_runs',dynamic=True))
         active=[r['id'] for r in runs if r['workflow_id'] in identities and r['id']!=own
                 and r['status']!='completed']
-        if not active:return
+        if not active:
+            if previous_empty:return
+            previous_empty=True
+            time.sleep(2)
+            continue
+        previous_empty=False
         for identity in sorted(set(active)):
-            jobs=api.pages('/actions/runs/'+str(identity)+'/jobs','jobs')
+            jobs=api.pages('/actions/runs/'+str(identity)+'/jobs','jobs',dynamic=True)
             if jobs and not any(j['status']=='in_progress' for j in jobs):
                 # Old queued jobs must not start later with a pre-cutover checkout.
                 # Running jobs always finish; only unstarted work is cancelled.
