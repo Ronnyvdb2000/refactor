@@ -39,6 +39,9 @@ De nieuwe proef voert de volgende stappen uit op tijdelijke localhost-databases:
    publieke schema en alle laatste R2-rijen controleren. Vervolgens via de
    gewone native adapter een controlewijziging bevestigen en teruglezen.
 
+Vóór het afschermen vergelijkt de proef ook de vastgelegde sorteerinstellingen
+van de echte bron met de tijdelijke database; afwijkingen worden geweigerd.
+
 Alleen de eerste snapshotstap ontvangt de echte Supabase-DSN. De andere stappen
 hebben uitsluitend localhost-verbindingen en R2-opslagcredentials. Geen stap
 ontvangt notificatiecredentials. Een workflowherhaling krijgt een nieuwe
@@ -51,7 +54,7 @@ de bestaande no-owner/no-acl-export; herstel van originele Supabase-rechten is
 hier dus nadrukkelijk niet getest. De productieconfiguratie blijft Supabase en
 de R2-productiehead wordt niet gewijzigd.
 
-Lokale validatie: 18 gerichte tests geslaagd; twee bestaande native tests vereisen
-hun aparte databasefixture. De volledige suite slaagt met 1.691 tests en
+Lokale validatie: 20 gerichte tests geslaagd; twee bestaande native tests vereisen
+hun aparte databasefixture. De volledige suite slaagt met 1.693 tests en
 19 subtests, met 73 skips. De daadwerkelijke R2-overgangsproef moet afzonderlijk
 worden uitgevoerd en beoordeeld voordat deze als geslaagd wordt geregistreerd.
