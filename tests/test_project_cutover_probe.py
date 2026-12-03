@@ -39,6 +39,26 @@ def test_retry_uses_new_head_and_cannot_alias_production(isolated,monkeypatch):
     with pytest.raises(ValueError):probe.identity()
 
 
+@pytest.mark.parametrize('mismatch',[False,True])
+def test_snapshot_checks_real_source_locale_before_freezing_copy(isolated,monkeypatch,mismatch):
+    monkeypatch.setenv('SUPABASE_DB_URL','readonly-source')
+    source=dict(encoding='UTF8',provider='i',locale='en-US',recorded_version='74',actual_version='74')
+    target=dict(source,locale='nl-BE' if mismatch else 'en-US')
+    tables={name:{} for name in ('source_bot_cycles','source_bot_items','source_bot_events')}
+    monkeypatch.setattr(probe,'export_and_verify',lambda *a:dict(tables=tables,database_locale=source))
+    snapshot=MagicMock();monkeypatch.setattr(probe,'snapshot_connection',lambda *a:snapshot)
+    monkeypatch.setattr(probe,'database_locale',lambda *a:target)
+    schema=MagicMock(return_value={});monkeypatch.setattr(probe,'schema_signature',schema)
+    if mismatch:
+        with pytest.raises(ValueError,match='sort contract'):probe.run('snapshot')
+        schema.assert_not_called()
+        assert not probe.PRIVATE.exists()
+    else:
+        probe.run('snapshot')
+        report=json.loads(probe.REPORT.read_text())
+        assert report['source_locale']==report['runner_locale']==source
+
+
 @pytest.mark.parametrize('url',[
     'postgresql://postgres:secret@production.example/project_r2_verify',
     'postgresql://postgres:secret@127.0.0.1/postgres',
