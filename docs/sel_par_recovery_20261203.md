@@ -51,3 +51,22 @@ De nieuwe herstelrun [47126777494](https://github.com/Ronnyvdb2000/refactor/acti
 hervat de opgeslagen voortgang tot 2 december. De aanvraag gebruikt de reeds
 bevestigde laatste selectiedag en zet de twee eerdere dagen niet opnieuw
 apart over. De nieuwe uitvoeringsuitkomst moet nog worden bevestigd.
+
+## Hervatting succesvol afgerond
+
+[Run 47126777494](https://github.com/Ronnyvdb2000/refactor/actions/runs/47126777494)
+voltooide het historische herstel op 3 december om 15:03 UTC (16:03 Belgische
+tijd). Alle 1.159 geselecteerde tickers zijn verwerkt: errors=[], deferred=0,
+complete_execution=true. Extra aanvullingen: 162 technische rijen,
+16 fundamentele rijen en 644 labelrijen. De 167 expliciete controle-items zijn
+behouden. Artifact: 15739336041.
+
+De eindcontrole van de drie overgezette dagen bevestigt 822 van 848 rijen met
+technische kenmerken en 838 van 848 met fundamentals. Voor 2 december zijn
+dat 282 en 285 van de 285 rijen. De resterende ontbrekende kenmerken en
+controle-items zijn geen verzonnen data geworden. Voltooide verwerking is
+niet hetzelfde als volledige oorspronkelijke brondekking of live-vrijgave.
+
+De volgende verificatie, in PR #46, combineert de bestaande bronfence,
+R2-bootstrap, duurzaam schrijven, verse herstart en terugkeer naar de native
+adapter op uitsluitend tijdelijke kopieën. Productie is hiermee niet omgezet.
