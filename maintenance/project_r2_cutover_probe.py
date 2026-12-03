@@ -15,6 +15,7 @@ from common.project_checkpoint import (export_and_verify, fingerprint, schema_si
                                        snapshot_connection, validate_local)
 from common.project_db import connect, current_runtime, configured_backend
 from common.project_journal import Journal
+from common.project_locale import database_locale, require_compatible
 from common.project_source_freeze import freeze, unfreeze
 from maintenance.project_r2_paper_probe import discard
 
@@ -131,9 +132,13 @@ def run(mode):
         proof=export_and_verify(os.environ['SUPABASE_DB_URL'],local)
         required={'source_bot_cycles','source_bot_items','source_bot_events'}
         if not required<=set(proof['tables']):raise ValueError('Source progress tables required')
-        with snapshot_connection(local) as conn:original_schema=schema_signature(conn)
+        with snapshot_connection(local) as conn:
+            runner_locale=database_locale(conn)
+            require_compatible(proof['database_locale'],runner_locale)
+            original_schema=schema_signature(conn)
         save(PRIVATE,dict(original_schema=original_schema,original_tables=proof['tables']))
-        report.update(status='snapshot_verified',original_tables=proof['tables'])
+        report.update(status='snapshot_verified',original_tables=proof['tables'],
+                      source_locale=proof['database_locale'],runner_locale=runner_locale)
         save(REPORT,report)
         return
     report=json.loads(REPORT.read_text())
