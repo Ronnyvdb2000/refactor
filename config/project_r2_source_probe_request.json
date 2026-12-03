@@ -1,6 +1,6 @@
 {
   "mode": "verify",
-  "request_id": "bounded-real-vcp-source-on-r2-complete-test-runtime-20261203",
+  "request_id": "bounded-real-vcp-prepared-logger-20261203",
   "checkpoint_reference": {
     "_backtest_object": {
       "version": 1,
@@ -9,5 +9,6 @@
       "raw_bytes": 314556
     }
   },
-  "setup_failed_run": "46996397138"
+  "setup_failed_run": "46996397138",
+  "storage_failed_run": "46996693231"
 }
