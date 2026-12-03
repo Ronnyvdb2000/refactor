@@ -40,6 +40,9 @@ class GitHub:
             Accept='application/vnd.github+json',**{'X-GitHub-Api-Version':'2022-11-28'})
 
     def call(self,method,path,**kwargs):
+        if method=='GET':
+            kwargs['params']={**kwargs.get('params',{}),'_cutover_read':str(time.time_ns())}
+            kwargs['headers']={**kwargs.get('headers',{}),'Cache-Control':'no-cache'}
         if method not in ('GET','HEAD'):
             delay=self.last_mutation+1.05-time.monotonic()
             if delay>0:time.sleep(delay)
@@ -73,8 +76,12 @@ class GitHub:
     def workflow(self,identity,action):
         self.call('PUT','/actions/workflows/'+str(identity)+'/'+action)
         expected='disabled_manually' if action=='disable' else 'active'
-        actual=self.call('GET','/actions/workflows/'+str(identity))
-        if actual['state']!=expected:raise ValueError('Workflow state change not confirmed')
+        for attempt in range(10):
+            actual=self.call('GET','/actions/workflows/'+str(identity),
+                             params={'_cutover_verify':str(time.time_ns())},headers={'Cache-Control':'no-cache'})
+            if actual['state']==expected:return
+            time.sleep(2)
+        raise ValueError('Workflow state change not confirmed: '+str(identity)+'='+actual['state'])
 
 
 class State:
@@ -96,6 +103,27 @@ class State:
             raise ValueError('Cutover state publication differs')
         self.value=value;self.etag=response['ETag']
 
+    def resume_aborted(self,previous_run,catalog):
+        response=self.objects.client.get_object(Bucket=self.objects.bucket,Key=STATE)
+        body=response['Body']
+        try:raw=body.read(65537)
+        finally:body.close()
+        if len(raw)>65536:raise ValueError('Cutover state exceeds bound')
+        old=json.loads(raw)
+        if (str(old.get('run_id'))!=str(previous_run)
+                or old.get('status') not in ('aborted_source_resumed','requires_reconciliation')
+                or old.get('activation_started') is not False or old.get('r2_activated') is not False):
+            raise ValueError('Previous cutover cannot be resumed automatically')
+        states={row['id']:row['state'] for row in catalog}
+        for row in old.get('workflows',[]):
+            if Path(row['path']).exists() and states.get(row['id'])!='active':
+                raise ValueError('Previous source workflows have not been restored')
+        # execute has independently checked native configuration, absent R2
+        # head, absent source guard and restored workflow states before this CAS.
+        history=R2Store(self.objects.client,self.objects.bucket,'project/v1/cutover/history').write(old)
+        self.value=old;self.etag=response['ETag']
+        self.save(previous_attempt=history,receipt=None,activation_started=False,r2_activated=False)
+
 
 def workflow_plan(root,workflows):
     result=[]
@@ -109,7 +137,7 @@ def workflow_plan(root,workflows):
             # GitHub retains active historical entries after a workflow file is
             # removed/renamed. Pause and drain their old runs as legacy work;
             # never reactivate a missing workflow on the R2 backend.
-            result.append(dict(id=row['id'],path=str(path),resume_on_r2=False))
+            result.append(dict(id=row['id'],path=str(path),resume_on_r2=False,removed_file=True))
             continue
         text=file.read_text()
         if not re.search(r'SUPABASE_(?:DB_URL|URL|KEY|SERVICE_ROLE_KEY)',text):continue
@@ -168,6 +196,7 @@ def absent(journal):
 def resume(api,workflows,*,r2):
     failures=[]
     for row in workflows:
+        if row.get('removed_file'):continue
         if r2 and not row['resume_on_r2']:continue
         try:api.workflow(row['id'],'enable')
         except Exception:failures.append(row['id'])
@@ -188,13 +217,20 @@ def execute(api,objects,local,source,request):
     require_capacity(usage(inventory(objects),max_bytes=config['max_project_bytes']))
     journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
     absent(journal)
-    workflows=workflow_plan(Path('.'),api.pages('/actions/workflows','workflows'))
+    catalog=api.pages('/actions/workflows','workflows')
+    workflows=workflow_plan(Path('.'),catalog)
     state=State(objects)
+    if request.get('retry_previous_run'):
+        with snapshot_connection(source) as conn,conn.cursor() as cur:
+            cur.execute("SELECT to_regprocedure('public.project_r2_cutover_source_guard()')")
+            if cur.fetchone()[0] is not None:raise ValueError('Previous source guard requires reconciliation')
+        state.resume_aborted(request['retry_previous_run'],catalog)
     state.save(version=1,status='pausing',run_id=os.environ['GITHUB_RUN_ID'],
                source_sha=os.environ['GITHUB_SHA'],workflows=workflows)
     receipt=None;activation_started=False;activated=False
     try:
-        for row in workflows:api.workflow(row['id'],'disable')
+        for row in workflows:
+            if not row.get('removed_file'):api.workflow(row['id'],'disable')
         drain(api,workflows)
         if api.current_main()!=os.environ['GITHUB_SHA']:
             raise ValueError('Main changed while source jobs drained; no source fence applied')

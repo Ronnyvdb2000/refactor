@@ -36,7 +36,25 @@ def test_plan_rejects_unpaired_scheduled_source_writer(tmp_path):
 
 def test_removed_historical_workflows_are_drained_and_never_resumed_on_r2(tmp_path):
     plan=activate.workflow_plan(tmp_path,[dict(id=42,path='.github/workflows/removed.yml',state='active')])
-    assert plan==[dict(id=42,path='.github/workflows/removed.yml',resume_on_r2=False)]
+    assert plan==[dict(id=42,path='.github/workflows/removed.yml',resume_on_r2=False,removed_file=True)]
+
+
+def test_workflow_state_confirmation_polls_fresh_metadata(monkeypatch):
+    api=object.__new__(activate.GitHub)
+    api.call=MagicMock(side_effect=[None,{'state':'active'},{'state':'disabled_manually'}])
+    sleep=MagicMock();monkeypatch.setattr(activate.time,'sleep',sleep)
+    api.workflow(7,'disable')
+    assert api.call.call_count==3 and sleep.call_count==1
+    assert api.call.call_args.kwargs['headers']=={'Cache-Control':'no-cache'}
+
+
+def test_resume_preserves_aborted_attempt_and_refuses_activation_ambiguity(objects):
+    state=activate.State(objects)
+    state.save(run_id='1',status='aborted_source_resumed',activation_started=False,r2_activated=False)
+    resumed=activate.State(objects);resumed.resume_aborted('1',[])
+    assert resumed.value['previous_attempt'] and resumed.value['receipt'] is None
+    resumed.save(status='requires_reconciliation',activation_started=True)
+    with pytest.raises(ValueError,match='cannot be resumed'):activate.State(objects).resume_aborted('1',[])
 
 
 @pytest.mark.parametrize('bad_request',[{},dict(mode='execute',production_activation=False)])
