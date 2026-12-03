@@ -192,3 +192,28 @@ def test_existing_return_mismatch_never_gets_a_guessed_label_date():
 def test_existing_end_date_and_values_are_preserved():
     values,dates=labels(history(),row(koers_5d=105.,rendement_5d_pct=5.,koersdatums={'5':'2026-01-12'}),date(2026,1,12))
     assert values=={} and dates=={}
+
+
+def test_ticker_limit_preserves_first_commit_and_reports_unattempted_work(monkeypatch):
+    from unittest.mock import MagicMock
+    import yfinance
+    import maintenance.sel_par_direct as direct
+    from scripts import bouw_generieke_technicals as technicals
+    conn=MagicMock()
+    conn.cursor.return_value.__enter__.return_value.fetchall.return_value=[
+        dict(ticker=t,datum='2026-01-02',technicals_aanwezig=True,fundamentals_aanwezig=True,
+             **{'tech_'+k:1. for k in direct.REQUIRED}) for t in ('FIRST','SECOND')]
+    calls=[]
+    def provider(ticker):
+        calls.append(ticker)
+        return MagicMock(history=lambda **kw:history())
+    monkeypatch.setattr(yfinance,'Ticker',provider)
+    monkeypatch.setattr(technicals,'bereken_indicatoren',lambda *a:pd.DataFrame())
+    monkeypatch.setattr(direct,'labels',lambda *a:({},{}))
+    monkeypatch.setattr(direct,'update_row',lambda *a:None)
+    monkeypatch.setattr(direct.time,'sleep',lambda _:None)
+    report=direct.enrich(conn,date(2026,1,30),max_tickers=1)
+    assert calls==['^GSPC','FIRST']
+    conn.commit.assert_called_once()
+    assert report['tickers_processed']==1 and report['deferred']==1
+    assert report['stop_reason']=='ticker_limit' and report['complete_execution'] is False
