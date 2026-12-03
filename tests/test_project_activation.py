@@ -34,6 +34,11 @@ def test_plan_rejects_unpaired_scheduled_source_writer(tmp_path):
         activate.workflow_plan(tmp_path,[dict(id=1,path='.github/workflows/unsafe.yml',state='active')])
 
 
+def test_removed_historical_workflows_are_drained_and_never_resumed_on_r2(tmp_path):
+    plan=activate.workflow_plan(tmp_path,[dict(id=42,path='.github/workflows/removed.yml',state='active')])
+    assert plan==[dict(id=42,path='.github/workflows/removed.yml',resume_on_r2=False)]
+
+
 @pytest.mark.parametrize('bad_request',[{},dict(mode='execute',production_activation=False)])
 def test_no_mutations_without_explicit_request(monkeypatch,bad_request):
     api=MagicMock();storage=MagicMock()

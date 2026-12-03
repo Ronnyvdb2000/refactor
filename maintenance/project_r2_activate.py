@@ -105,7 +105,12 @@ def workflow_plan(root,workflows):
         if path.parent!=Path('.github/workflows'):raise ValueError('Unexpected workflow path')
         if path.name=='project_r2_activate.yml':continue
         file=root/path
-        if not file.exists():raise ValueError('Workflow inventory differs from checked out main')
+        if not file.exists():
+            # GitHub retains active historical entries after a workflow file is
+            # removed/renamed. Pause and drain their old runs as legacy work;
+            # never reactivate a missing workflow on the R2 backend.
+            result.append(dict(id=row['id'],path=str(path),resume_on_r2=False))
+            continue
         text=file.read_text()
         if not re.search(r'SUPABASE_(?:DB_URL|URL|KEY|SERVICE_ROLE_KEY)',text):continue
         value=yaml.load(text,Loader=yaml.BaseLoader)
