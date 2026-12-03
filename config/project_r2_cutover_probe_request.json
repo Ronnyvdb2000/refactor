@@ -1,6 +1,8 @@
 {
   "mode": "verify",
-  "request_id": "isolated-source-fence-r2-native-roundtrip-20261203",
+  "request_id": "20261203-source-locale-check",
   "production_activation": false,
-  "external_notifications": false
+  "external_notifications": false,
+  "locale_only": true,
+  "previous_full_roundtrip_run": 47151775094
 }
