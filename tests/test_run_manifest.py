@@ -93,7 +93,7 @@ def test_release_updates_ready_only_after_manifest_and_row_validation(monkeypatc
     conn.commit.assert_not_called()  # Commit belongs to the outer transaction.
 
 
-@pytest.mark.parametrize('part',['missing','active','failed_sources'])
+@pytest.mark.parametrize('part',['active'])
 def test_failed_or_unfinished_required_scan_never_releases_partial_selections(monkeypatch,part):
     value=released();value['bronruns'][part]=['source']
     conn,cur=connection(value)
@@ -139,7 +139,7 @@ def test_launcher_passes_arguments_only_inside_a_confirmed_central_release(monke
     ctx=context();conn,cur=connection(released(ctx))
     monkeypatch.setattr(run_ready,'load_feature_context',lambda:ctx)
     monkeypatch.setenv('SUPABASE_DB_URL','offline')
-    monkeypatch.setattr(psycopg2,'connect',lambda *args,**kwargs:conn)
+    monkeypatch.setattr(run_ready,'project_connect',lambda *args,**kwargs:conn)
     monkeypatch.setattr('sys.argv',['run_ready','meta_models.a_par_model','--geen-notify'])
     def run(command,check):
         assert not any('unlock' in c.args[0] for c in cur.execute.call_args_list)
@@ -156,7 +156,7 @@ def test_launcher_refuses_artifact_when_database_release_disappears(monkeypatch)
     ctx=context();conn,cur=connection({})
     monkeypatch.setattr(run_ready,'load_feature_context',lambda:ctx)
     monkeypatch.setenv('SUPABASE_DB_URL','offline')
-    monkeypatch.setattr(psycopg2,'connect',lambda *args,**kwargs:conn)
+    monkeypatch.setattr(run_ready,'project_connect',lambda *args,**kwargs:conn)
     monkeypatch.setattr('sys.argv',['run_ready','models.xgboostV4'])
     child=MagicMock();monkeypatch.setattr(run_ready.subprocess,'run',child)
     with pytest.raises(RuntimeError,match='vrijgegeven'):run_ready.main()
@@ -230,3 +230,40 @@ def test_future_source_snapshot_cannot_authorize_old_feature_day():
     ctx['readiness']['source_manifests'] = [dict(manifest=payload, manifest_hash=hashed)]
     with pytest.raises(ValueError):
         validate_release(ctx)
+
+
+@pytest.mark.parametrize('gap',['missing','failed_sources'])
+def test_partial_sources_release_and_remain_bound_to_manifest(monkeypatch, gap):
+    from common.run_manifest import source_coverage, validate_stored
+    ctx=context(); value=released(ctx)
+    value['bronruns'][gap]=['bot']
+    ctx['readiness']['source_coverage']=source_coverage(value['bronruns'])
+    value['manifest_hash']=manifest_hash(ctx)
+    assert validate_release(ctx)==ctx
+    assert validate_stored(value,ctx)==value
+    conn,cur=connection(value)
+    def publish(*args,**kwargs):
+        assert kwargs['source_coverage']['status']=='partial'
+        return ctx
+    monkeypatch.setattr('maintenance.sel_par_direct.publish_input_manifest',publish)
+    refresh.release_input(conn,date.fromisoformat(DAY))
+    value['bronruns'][gap]=[]
+    with pytest.raises(RuntimeError):validate_stored(value,ctx)
+
+
+def test_partial_marker_cannot_hide_active_scans_or_bad_coverage():
+    from common.run_manifest import source_coverage
+    ctx=context()
+    ctx['readiness']['source_coverage']=source_coverage(dict(missing=['bot'],active=[],failed_sources=[]))
+    ctx['readiness']['source_coverage']['active']=['running']
+    with pytest.raises(ValueError):validate_release(ctx)
+
+
+def test_partial_source_notice_names_missing_and_failed_bots():
+    from common.feature_pipeline import source_coverage_notice
+    from common.run_manifest import source_coverage
+    ctx=context()
+    ctx['readiness']['source_coverage']=source_coverage(dict(missing=['missing.yml@date'],active=[],failed_sources=[dict(workflow='failed.yml')]))
+    notice=source_coverage_notice(ctx)
+    assert 'missing.yml' in notice and 'failed.yml' in notice
+    assert source_coverage_notice(context())==''

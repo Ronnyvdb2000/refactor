@@ -47,7 +47,7 @@ def test_seed_only_never_calls_provider_or_release(monkeypatch,tmp_path):
         elif 'zaai_sel_par' in sql:cur.fetchone.return_value=({'status':'seeded'},)
         elif 'pg_try_advisory' in sql:cur.fetchone.return_value=(True,)
     cur.execute.side_effect=execute
-    monkeypatch.setattr(psycopg2,'connect',lambda *a,**k:conn)
+    monkeypatch.setattr('common.project_db.connect',lambda *a,**k:conn)
     monkeypatch.setattr(refresh,'completed_refresh',lambda *a:None)
     monkeypatch.setattr(refresh,'wait_for_sources',lambda *a:dict(missing=['scan'],active=[],failed_sources=[]))
     enrich=MagicMock();release=MagicMock()

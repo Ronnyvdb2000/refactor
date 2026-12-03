@@ -23,6 +23,10 @@ def validate_release(context):
         readiness = context['readiness']
         if any(readiness['required_parts'].get(k) is not True for k in PARTS):
             raise ValueError()
+        if 'source_coverage' in readiness:
+            coverage = readiness['source_coverage']
+            if coverage != source_coverage(coverage):
+                raise ValueError()
         counts = readiness['coverage_by_selection_date']
         if not counts or readiness['latest_selection_date'] != max(counts):
             raise ValueError()
@@ -62,6 +66,18 @@ def sources_ready(report):
         for k in ('missing','active','failed_sources'))
 
 
+def source_coverage(report):
+    """Freeze source gaps; active or malformed input is never releasable."""
+    keys = ('missing', 'active', 'failed_sources')
+    if not isinstance(report, dict) or any(not isinstance(report.get(k), list) for k in keys):
+        raise ValueError('Bronrapport ontbreekt of is ongeldig')
+    if report['active']:
+        raise ValueError('Bronruns zijn nog bezig; geen vrijgave')
+    return dict(policy='available_valid_selections_v1',
+                status='complete' if sources_ready(report) else 'partial',
+                **{k: report[k] for k in keys})
+
+
 def assert_ready(conn, context):
     """Caller must hold shared/exclusive advisory lock (741206,11)."""
     validate_release(context)
@@ -76,7 +92,12 @@ def assert_ready(conn, context):
 def validate_stored(result, context):
     validate_release(context)
     sources=result.get('bronruns')
-    if (not sources_ready(sources)
+    coverage = context['readiness'].get('source_coverage')
+    try:
+        accepted = sources_ready(sources) if coverage is None else source_coverage(sources) == coverage
+    except ValueError:
+        accepted = False
+    if (not accepted
             or sources.get('source_manifests', []) != context['readiness'].get('source_manifests', [])
             or result.get('input_released') is not True or result.get('data_ready') is not True
             or result.get('enrichment',{}).get('complete_execution') is not True

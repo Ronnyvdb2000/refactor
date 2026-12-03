@@ -19,3 +19,21 @@ kolomnamen blijven beschikbaar als queryprojecties; er worden geen kopieën van 
 oude tabellen gemaakt en er is geen terugval naar die tabellen. Lees
 [sel_par.md](sel_par.md) voor herkomst, historische beschikbaarheid, strategieën,
 herstarts en de grenzen van de koersopvolging.
+
+
+## Gedeeltelijke brondekking
+
+Nieuwe vrijgaven gebruiken `available_valid_selections_v1`. Ontbrekende of
+mislukte geplande bots blokkeren beschikbare gecontroleerde selecties niet.
+Actieve bronruns en ontbrekende/ongeldige bronrapporten blokkeren wel.
+Er geldt geen percentage geslaagde bots: de ongewijzigde kwaliteitsgrens is
+minstens 80% bruikbare technische snapshots op de nieuwste selectiedatum,
+berekend over de daadwerkelijk opgeslagen canonieke selecties. Dit percentage
+is geen maat voor de volledigheid van alle geplande bots.
+
+Het gehashte manifest bewaart `readiness.source_coverage`, inclusief de status
+`partial` of `complete` en de exacte lijsten ontbrekende/mislukte bronnen.
+Consumenten vergelijken die lijsten opnieuw met de databasevrijgave. Oude
+manifesten zonder dit veld blijven de volledige bronbevestiging vereisen.
+Peildatum, herkomst, bevroren bronbewijzen en kenmerkencontroles blijven gelden.
+Modelberichten vermelden gedeeltelijke dekking en de betreffende bots.

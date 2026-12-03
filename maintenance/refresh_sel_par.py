@@ -154,7 +154,7 @@ def completed_refresh(conn, cutoff):
 def release_input(conn, cutoff):
     """Publish the central release atomically, after all checks and row updates."""
     from maintenance.sel_par_direct import publish_input_manifest
-    from common.run_manifest import manifest_hash, sources_ready
+    from common.run_manifest import manifest_hash, sources_ready, source_coverage
     from psycopg2.extras import Json
     with conn.cursor() as cur:
         cur.execute('SELECT pg_try_advisory_xact_lock(741206,11)')
@@ -164,12 +164,16 @@ def release_input(conn, cutoff):
         row=cur.fetchone()
     result=row[0] if row else {}
     sources=result.get('bronruns')
+    try:
+        coverage=source_coverage(sources)
+    except ValueError as exc:
+        raise RuntimeError('Brononderdelen zijn nog niet volledig bevestigd; geen vrijgave') from exc
     parts=dict(selection_seed=bool(row),
-               source_scans=sources_ready(sources),
+               source_scans=True,
                feature_enrichment=result.get('enrichment',{}).get('complete_execution') is True)
     if not all(parts.values()):
         raise RuntimeError('Brononderdelen zijn nog niet volledig bevestigd; geen vrijgave')
-    options = dict(required_parts=parts)
+    options = dict(required_parts=parts, source_coverage=coverage)
     if sources.get('source_manifests'):
         options['source_manifests'] = sources['source_manifests']
     context=publish_input_manifest(conn,cutoff,**options)
@@ -237,8 +241,10 @@ def _run():
     report = wait_for_sources(os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'],
                               cutoff, args.wait_minutes)
     write_report(dict(status='checking_sources',selecties_tot=cutoff,stage_only=args.stage_only,bronruns=report))
-    if args.require_sources and report['missing']:
-        raise RuntimeError('Bronruns ontbreken nog; volgende herstelpoging wacht op dezelfde selectiedag')
+    from common.run_manifest import source_coverage
+    coverage = source_coverage(report)
+    if coverage['status'] == 'partial':
+        print('::warning::Gedeeltelijke brondekking; alleen beschikbare gecontroleerde selecties worden vrijgegeven', flush=True)
     # A completed but failed strategy can have stored partial selections. Preserve
     # those; record its failure rather than claiming the dataset is complete.
     for failure in report['failed_sources']:

@@ -66,8 +66,19 @@ def load_feature_context(*, now=None):
     return context
 
 
+def source_coverage_notice(context):
+    coverage = (context or {}).get('readiness', {}).get('source_coverage', {})
+    if coverage.get('status') != 'partial':
+        return ''
+    missing = coverage['missing']
+    failed = [x.get('workflow', str(x)) if isinstance(x, dict) else str(x)
+              for x in coverage['failed_sources']]
+    return ('Gedeeltelijke brondekking — ontbrekend: ' + ', '.join(missing)
+            + '; mislukt: ' + ', '.join(failed) + '.\n')
+
+
 def context_summary(context):
-    return (f"Featurebron: run {context['source_run_id']} poging {context['source_run_attempt']}, commit {context['source_sha'][:12]}, "
+    return (source_coverage_notice(context) + f"Featurebron: run {context['source_run_id']} poging {context['source_run_attempt']}, commit {context['source_sha'][:12]}, "
             f"selecties t/m {context['selection_cutoff']}")
 
 

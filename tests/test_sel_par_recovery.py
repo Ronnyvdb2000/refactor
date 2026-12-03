@@ -101,7 +101,7 @@ def test_completed_day_only_revalidates_and_publishes_manifest(monkeypatch):
     monkeypatch.setattr('sys.argv', ['refresh', '--wait-minutes', '0', '--require-sources'])
     monkeypatch.setenv('SUPABASE_DB_URL', 'unused')
     monkeypatch.setenv('REFRESH_STARTED_AT', '2026-11-26T08:15:00Z')
-    monkeypatch.setattr(psycopg2, 'connect', MagicMock())
+    monkeypatch.setattr('common.project_db.connect', MagicMock())
     monkeypatch.setattr(refresh, 'completed_refresh', lambda *a: {'ready': True})
     release = MagicMock()
     sources = MagicMock(side_effect=AssertionError('geen bron- of providerwerk bij herhaling'))
@@ -112,7 +112,7 @@ def test_completed_day_only_revalidates_and_publishes_manifest(monkeypatch):
     sources.assert_not_called()
 
 
-def test_late_source_stops_attempt_before_transfer_and_can_recover(monkeypatch):
+def test_active_source_stops_attempt_before_transfer_and_can_recover(monkeypatch):
     import psycopg2
     monkeypatch.setattr('sys.argv', ['refresh', '--wait-minutes', '0', '--require-sources'])
     monkeypatch.setenv('SUPABASE_DB_URL', 'unused')
@@ -120,10 +120,10 @@ def test_late_source_stops_attempt_before_transfer_and_can_recover(monkeypatch):
     monkeypatch.setenv('GITHUB_REPOSITORY', 'Ronnyvdb2000/refactor')
     monkeypatch.setenv('GH_TOKEN', 'unused')
     connect = MagicMock()
-    monkeypatch.setattr(psycopg2, 'connect', connect)
+    monkeypatch.setattr('common.project_db.connect', connect)
     monkeypatch.setattr(refresh, 'completed_refresh', lambda *a: None)
-    monkeypatch.setattr(refresh, 'wait_for_sources', lambda *a: {'missing': ['scan'], 'active': [], 'failed_sources': []})
-    with pytest.raises(RuntimeError, match='Bronruns ontbreken'):
+    monkeypatch.setattr(refresh, 'wait_for_sources', lambda *a: {'missing': [], 'active': ['scan'], 'failed_sources': []})
+    with pytest.raises(ValueError, match='Bronruns zijn nog bezig'):
         refresh.main()
     assert connect.call_count == 1  # only the completion check, no transfer
 
@@ -158,7 +158,7 @@ def test_partial_enrichment_can_resume_then_release(monkeypatch, tmp_path):
         elif 'pg_try_advisory' in sql:
             cur.fetchone.return_value = (True,)
     cur.execute.side_effect = execute
-    monkeypatch.setattr(psycopg2, 'connect', lambda *a, **kw: conn)
+    monkeypatch.setattr('common.project_db.connect', lambda *a, **kw: conn)
     monkeypatch.setattr(refresh, 'completed_refresh', lambda *a: None)
     monkeypatch.setattr(refresh, 'wait_for_sources', lambda *a: {'missing': [], 'active': [], 'failed_sources': []})
     enrich = MagicMock(side_effect=[{'complete_execution': False}, {'complete_execution': True}])
@@ -189,7 +189,7 @@ def test_ready_manual_model_run_keeps_arguments_and_uses_once_guard(monkeypatch)
     monkeypatch.setenv('SUPABASE_DB_URL','offline')
     monkeypatch.setattr('sys.argv',['score_once','a_par','--geen-notify'])
     monkeypatch.setattr(score_once,'load_feature_context',lambda:dict(selection_cutoff='2026-11-20'))
-    monkeypatch.setattr(psycopg2,'connect',MagicMock())
+    monkeypatch.setattr(score_once,'project_connect',MagicMock())
     guarded=MagicMock(return_value=0)
     monkeypatch.setattr(score_once,'score',guarded)
     assert score_once.main()==0

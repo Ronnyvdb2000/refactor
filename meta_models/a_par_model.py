@@ -106,7 +106,7 @@ _PARAMETER_DEFAULTS = parameter_scoring_defaults()
 from common.reports import write_csv
 from common.temporal_contract import known_labels, input_fingerprint, label_column
 from common.sel_par_inputs import sel_par_query
-from common.feature_pipeline import load_feature_context, context_summary
+from common.feature_pipeline import load_feature_context, context_summary, source_coverage_notice
 
 
 # ============================================================
@@ -1113,7 +1113,7 @@ def main(argv: list[str] | None = None) -> int:
                 score_datum,
                 horizons=cfg.horizons,
             )
-            send_telegram(bericht)
+            send_telegram(html.escape(source_coverage_notice(context)) + bericht)
 
         print("\n✅ Klaar.")
         return 0

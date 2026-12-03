@@ -277,7 +277,7 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
     return report
 
 
-def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=None):
+def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=None, source_coverage=None):
     """Release scoring only for sufficiently covered, correctly dated sel_par rows."""
     import os
     from psycopg2.extras import RealDictCursor
@@ -326,6 +326,8 @@ def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=Non
         raise ValueError(f'Nieuwste selectiedatum {latest}: slechts {good}/{total} bruikbare technische snapshots; geen vrijgave')
     os.environ['FEATURE_SELECTION_CUTOFF']=cutoff.isoformat()
     provenance = {'source_manifests': source_manifests} if source_manifests else {}
+    if source_coverage is not None:
+        provenance['source_coverage'] = source_coverage
     return write_feature_manifest(diagnosis,.80,readiness=dict(
         latest_selection_date=latest, minimum_coverage=.80,
         coverage_by_selection_date=coverage,required_parts=required_parts,**provenance))
