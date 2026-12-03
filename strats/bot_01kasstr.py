@@ -17,6 +17,7 @@ from typing import List, Dict, Optional
 
 import pandas as pd
 import yfinance as yf
+from common.yahoo import YahooRateLimited, stop_on_throttle
 
 from common import (
     today_str, safe_float, yahoo_link,
@@ -389,9 +390,14 @@ def run_live_engine():
             if ticker in cache:
                 continue
             try:
-                cache[ticker] = analyse_ticker(ticker,fx_cache=rates)
+                with stop_on_throttle():
+                    cache[ticker] = analyse_ticker(ticker,fx_cache=rates)
                 if cache[ticker].data_notes:
                     issues.append(f"{ticker}: {cache[ticker].data_notes}")
+            except YahooRateLimited:
+                # Provider refusal is not a ticker-specific data limitation.
+                # Stop before further requests or publishing this partial scan.
+                raise
             except DataUnavailable as exc:
                 cache[ticker] = None
                 issues.append(f"{ticker}: {exc}")
