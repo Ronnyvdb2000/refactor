@@ -1,5 +1,6 @@
 {
-  "mode": "paused",
+  "mode": "verify",
   "production_activation": false,
-  "external_notifications": false
+  "external_notifications": false,
+  "request_id": "20261203-original-public-rights"
 }
