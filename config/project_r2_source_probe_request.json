@@ -1,5 +1,5 @@
 {
-  "mode": "verify",
+  "mode": "paused",
   "request_id": "bounded-real-vcp-clean-post-test-restore-20261203",
   "checkpoint_reference": {
     "_backtest_object": {
@@ -11,5 +11,9 @@
   },
   "setup_failed_run": "46996397138",
   "storage_failed_run": "46996693231",
-  "restore_setup_failed_run": "47045309217"
+  "restore_setup_failed_run": "47045309217",
+  "last_verified_run": "47045969261",
+  "verified_scope": "isolated_full_vcp_storage_compaction_and_exact_restart",
+  "production_acceptance": false,
+  "full_daily_chain_verified": false
 }
