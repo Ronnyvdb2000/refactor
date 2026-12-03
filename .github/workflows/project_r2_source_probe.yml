@@ -53,6 +53,9 @@ jobs:
           python -m pip install -r requirements-ci.txt pytest==8.4.2 PyYAML==6.0.3
       - if: steps.request.outputs.enabled == 'true'
         run: python -m pytest tests/test_yahoo_budget.py tests/test_scan_pacing.py tests/test_00vcp.py tests/test_project_source_probe.py tests/test_project_selection_storage.py -q
+      - name: Clear native test fixtures from the validated disposable database
+        if: steps.request.outputs.enabled == 'true'
+        run: python -m maintenance.project_r2_source_probe discard
       - if: steps.request.outputs.enabled == 'true'
         run: python -m maintenance.project_r2_source_probe snapshot
       - name: Execute full VCP source universe with bounded provider requests; no notifications

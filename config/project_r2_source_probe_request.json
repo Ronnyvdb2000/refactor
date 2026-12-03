@@ -1,6 +1,6 @@
 {
   "mode": "verify",
-  "request_id": "bounded-real-vcp-prepared-logger-20261203",
+  "request_id": "bounded-real-vcp-clean-post-test-restore-20261203",
   "checkpoint_reference": {
     "_backtest_object": {
       "version": 1,
@@ -10,5 +10,6 @@
     }
   },
   "setup_failed_run": "46996397138",
-  "storage_failed_run": "46996693231"
+  "storage_failed_run": "46996693231",
+  "restore_setup_failed_run": "47045309217"
 }
