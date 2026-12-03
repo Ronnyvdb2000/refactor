@@ -35,10 +35,15 @@ class GitHub:
         if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',repo):raise ValueError('Invalid repository')
         self.root='https://api.github.com/repos/'+repo
         self.session=requests.Session()
+        self.last_mutation=0
         self.session.headers.update(Authorization='Bearer '+os.environ['GH_TOKEN'],
             Accept='application/vnd.github+json',**{'X-GitHub-Api-Version':'2022-11-28'})
 
     def call(self,method,path,**kwargs):
+        if method not in ('GET','HEAD'):
+            delay=self.last_mutation+1.05-time.monotonic()
+            if delay>0:time.sleep(delay)
+            self.last_mutation=time.monotonic()
         response=self.session.request(method,self.root+path,timeout=45,allow_redirects=False,**kwargs)
         if response.status_code not in (200,201,204):
             raise RuntimeError('GitHub '+method+' failed: HTTP '+str(response.status_code))
@@ -186,6 +191,8 @@ def execute(api,objects,local,source,request):
     try:
         for row in workflows:api.workflow(row['id'],'disable')
         drain(api,workflows)
+        if api.current_main()!=os.environ['GITHUB_SHA']:
+            raise ValueError('Main changed while source jobs drained; no source fence applied')
         state.save(status='drained')
         print('Source workflows drained; capturing recovery rights',flush=True)
         # The rights archive is captured before adding the temporary source guard.
