@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 import json
@@ -13,8 +13,17 @@ DAY = date(2026, 11, 25)
 
 @pytest.fixture(autouse=True)
 def ready_context_file(tmp_path,monkeypatch):
+    # This fixture models the Nov 25 release, independent of the test run date.
+    now = datetime(2026, 11, 26, 8, 15, tzinfo=timezone.utc)
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz) if tz else now.replace(tzinfo=None)
+    monkeypatch.setattr('common.feature_pipeline.datetime', Clock)
     path=tmp_path/'feature_build.json'
-    path.write_text(json.dumps(release_context()))
+    context = release_context()
+    context['generated_at'] = now.isoformat()
+    path.write_text(json.dumps(context))
     monkeypatch.setenv('FEATURE_BUILD_MANIFEST',str(path))
     for key in ['FEATURE_EXPECTED_RUN_ID','FEATURE_EXPECTED_RUN_ATTEMPT','FEATURE_EXPECTED_SHA']:
         monkeypatch.delenv(key,raising=False)
