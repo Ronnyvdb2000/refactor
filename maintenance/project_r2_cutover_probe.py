@@ -21,6 +21,7 @@ from maintenance.project_r2_paper_probe import discard
 
 REQUEST = Path('config/project_r2_cutover_probe_request.json')
 REPORT = Path('results/project_r2_cutover_probe.json')
+LOCALE_REPORT = Path('results/project_r2_cutover_locale.json')
 PRIVATE = Path('results/project_r2_cutover_probe_private.json')
 CONFIG = Path('results/project-r2-cutover-probe-config.json')
 SOURCE = 'project_r2_source'
@@ -61,7 +62,7 @@ def guard(mode):
             raise ValueError('Prepared execution must expose only its own local DSN')
     elif current_runtime() is not None:
         raise RuntimeError('Local cutover operations cannot run inside a bound R2 runtime')
-    elif mode!='snapshot' and os.getenv('SUPABASE_DB_URL'):
+    elif mode not in ('snapshot','locale-check') and os.getenv('SUPABASE_DB_URL'):
         raise ValueError('Only the read-only snapshot phase may receive a source DSN')
     if mode=='native-fallback' and os.getenv('PROJECT_DB_BACKEND')!='supabase':
         raise RuntimeError('Explicit native adapter required')
@@ -124,6 +125,17 @@ def rename_source(local, *, returning=False):
 
 def run(mode):
     local,namespace,cycle=guard(mode)
+    if mode=='locale-check':
+        # This independent read-only gate need not repeat the data round trip.
+        with snapshot_connection(os.environ['SUPABASE_DB_URL']) as conn:
+            source_locale=database_locale(conn)
+        with snapshot_connection(local) as conn:runner_locale=database_locale(conn)
+        require_compatible(source_locale,runner_locale)
+        save(LOCALE_REPORT,dict(status='verified_source_locale_compatibility',
+            source_locale=source_locale,runner_locale=runner_locale,source_modified=False,
+            production_head_modified=False,production_cutover_executed=False,
+            full_roundtrip_executed=False))
+        return
     if mode=='snapshot':
         report=dict(status='snapshot_started',source_modified=False,production_head_modified=False,
             production_cutover_executed=False,production_fallback_tested=False,
@@ -235,7 +247,7 @@ def run(mode):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode',choices=('snapshot','freeze-copy','discard','write','verify','native-fallback'))
+    parser.add_argument('mode',choices=('locale-check','snapshot','freeze-copy','discard','write','verify','native-fallback'))
     mode=parser.parse_args().mode
     started=time.monotonic()
     try:run(mode)
