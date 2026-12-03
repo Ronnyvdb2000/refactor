@@ -1,8 +1,17 @@
 {
-  "backend": "supabase",
+  "backend": "r2",
   "namespace": "project/v1",
-  "checkpoint_reference": null,
+  "checkpoint_reference": {
+    "_backtest_object": {
+      "version": 1,
+      "bucket": "refactor-backtests",
+      "key": "project/v1/manifests/9e/9efc8a1ff97de5ec51650c8731ad902b272239caaa7f9ee776f3e4a145b9eb70.json.gz",
+      "sha256": "9efc8a1ff97de5ec51650c8731ad902b272239caaa7f9ee776f3e4a145b9eb70",
+      "raw_bytes": 310093
+    }
+  },
   "compact_after_transactions": 5000,
   "max_project_bytes": 4294967296,
-  "production_activation": "blocked"
+  "production_activation": "approved",
+  "cutover_run_id": "47170397564"
 }
