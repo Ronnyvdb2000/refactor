@@ -1,6 +1,6 @@
 {
-  "mode": "paused",
-  "production_activation": false,
-  "request_id": "20261203-production-r2-cutover-confirmed-resume",
-  "retry_previous_run": 47166754706
+  "mode": "execute",
+  "production_activation": true,
+  "request_id": "20261203-production-r2-cutover-after-retired-cleanup",
+  "retry_previous_run": 47168209062
 }
