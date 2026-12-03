@@ -1,6 +1,6 @@
 {
-  "mode": "execute",
-  "production_activation": true,
-  "request_id": "20261203-production-r2-cutover-after-retired-cleanup",
-  "retry_previous_run": 47168209062
+  "mode": "paused",
+  "production_activation": false,
+  "last_successful_run": 47170397564,
+  "artifact_id": 15758108475
 }
