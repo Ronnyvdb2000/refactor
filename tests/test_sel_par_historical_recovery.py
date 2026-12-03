@@ -1,5 +1,6 @@
 from datetime import date,datetime,timezone
 import json
+import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -90,3 +91,75 @@ def test_strategy_snapshot_update_does_not_rewrite_identical_json():
     root=Path(__file__).resolve().parents[1]
     sql=(root/'maintenance/sql/20261122_sel_par_selection_snapshots.sql').read_text()
     assert 'p.strategie_details IS DISTINCT FROM x.details' in sql
+
+
+def recovery_runner(tmp_path, monkeypatch, outcomes):
+    monkeypatch.chdir(tmp_path)
+    calls=[]
+    def run(command,check):
+        calls.append(command)
+        current=Path('results/sel_par_refresh.json')
+        current.parent.mkdir(exist_ok=True)
+        if '--seed-only' in command:
+            current.write_text('{}')
+            return
+        outcome=outcomes.pop(0)
+        if outcome is None:
+            raise subprocess.CalledProcessError(1,command)
+        current.write_text(json.dumps(outcome))
+        if outcome.get('status')=='failed':
+            raise subprocess.CalledProcessError(1,command)
+    return run,calls
+
+
+def ticker_limit_report(**changes):
+    result=dict(status='failed',error_type='SystemExit',selecties_tot='2026-12-02',
+        enrichment=dict(stop_reason='ticker_limit',errors=[],deferred=112,tickers_processed=2000))
+    result.update(changes)
+    return result
+
+
+def test_ticker_limit_continues_saved_progress_without_reseeding(monkeypatch,tmp_path):
+    success=dict(status='historical_staged_not_released',enrichment=dict(complete_execution=True))
+    runner,calls=recovery_runner(tmp_path,monkeypatch,[ticker_limit_report(),success])
+    recovery.recover(dict(request_id='resume',mode='historical_stage_only',cutoffs=['2026-12-02']),
+                     date(2026,12,3),runner=runner)
+    assert len(calls)==3 and '--seed-only' in calls[0]
+    assert all('--seed-only' not in call and '--stage-only' in call for call in calls[1:])
+    report=json.loads(Path('results/sel_par_recovery/report.json').read_text())
+    assert report['status']=='historical_staged_not_released'
+    assert len(report['attempts'])==2 and report['live_release_requested'] is False
+    assert json.loads(Path('results/sel_par_recovery/enrich_1.json').read_text())['enrichment']['deferred']==112
+
+
+@pytest.mark.parametrize('change',[
+    dict(enrichment=dict(stop_reason='provider_stop',errors=[{'reason':'providerstop'}],deferred=112,tickers_processed=1)),
+    dict(enrichment=dict(stop_reason='time_budget',errors=[],deferred=112,tickers_processed=1)),
+    dict(error_type='OperationalError'),
+    dict(selecties_tot='2026-12-01'),
+    dict(enrichment=dict(stop_reason='ticker_limit',errors=[],deferred=112,tickers_processed=0)),
+])
+def test_provider_budget_database_and_invalid_reports_never_trigger_retry(monkeypatch,tmp_path,change):
+    runner,calls=recovery_runner(tmp_path,monkeypatch,[ticker_limit_report(**change)])
+    with pytest.raises(subprocess.CalledProcessError):
+        recovery.recover(dict(request_id='blocked',mode='historical_stage_only',cutoffs=['2026-12-02']),
+                         date(2026,12,3),runner=runner)
+    assert len(calls)==2
+
+
+def test_failed_launch_cannot_reuse_previous_attempt_and_continuation_is_bounded(monkeypatch,tmp_path):
+    runner,calls=recovery_runner(tmp_path,monkeypatch,[ticker_limit_report(),None])
+    with pytest.raises(subprocess.CalledProcessError):
+        recovery.recover(dict(request_id='launch',mode='historical_stage_only',cutoffs=['2026-12-02']),
+                         date(2026,12,3),runner=runner)
+    assert len(calls)==3
+    report=json.loads(Path('results/sel_par_recovery/report.json').read_text())
+    assert report['status']=='partial_or_blocked' and report['attempts'][-1]['enrichment']=={}
+
+
+def test_second_ticker_limit_exhausts_continuation_budget(monkeypatch,tmp_path):
+    runner,calls=recovery_runner(tmp_path,monkeypatch,[ticker_limit_report(),ticker_limit_report()])
+    with pytest.raises(subprocess.CalledProcessError):
+        recovery.recover(dict(request_id='bounded',mode='historical_stage_only',cutoffs=['2026-12-02']),
+                         date(2026,12,3),runner=runner)
+    assert len(calls)==3

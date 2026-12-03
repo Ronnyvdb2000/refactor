@@ -201,7 +201,11 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
     if benchmark is not None and not benchmark.empty:
         index = closed_history(benchmark, cutoff).Close
     for ticker, selections in grouped.items():
-        if report['tickers_processed'] >= max_tickers or time.monotonic() >= deadline:
+        if report['tickers_processed'] >= max_tickers:
+            report['stop_reason'] = 'ticker_limit'
+            break
+        if time.monotonic() >= deadline:
+            report['stop_reason'] = 'time_budget'
             break
         report['tickers_processed'] += 1
         changed = dict(technical_rows=0, fundamental_rows=0, label_rows=0)
@@ -254,6 +258,7 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
                 report[key] += value
         except YahooRateLimited:
             conn.rollback()
+            report['stop_reason'] = 'provider_stop'
             report['errors'].append({'ticker':ticker,'reason':'providerstop'})
             break
         except DataUnavailable as exc:
