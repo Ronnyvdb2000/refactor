@@ -42,7 +42,7 @@ De nieuwe proef voert de volgende stappen uit op tijdelijke localhost-databases:
 Vóór het afschermen vergelijkt de proef ook de vastgelegde sorteerinstellingen
 van de echte bron met de tijdelijke database; afwijkingen worden geweigerd.
 
-Alleen de eerste snapshotstap ontvangt de echte Supabase-DSN. De andere stappen
+Alleen de alleen-lezen snapshot- en localecontrole ontvangen de echte Supabase-DSN. De andere stappen
 hebben uitsluitend localhost-verbindingen en R2-opslagcredentials. Geen stap
 ontvangt notificatiecredentials. Een workflowherhaling krijgt een nieuwe
 proefnamespace. Bestaande databases worden niet overschreven of geforceerd gesloten.
@@ -54,7 +54,29 @@ de bestaande no-owner/no-acl-export; herstel van originele Supabase-rechten is
 hier dus nadrukkelijk niet getest. De productieconfiguratie blijft Supabase en
 de R2-productiehead wordt niet gewijzigd.
 
-Lokale validatie: 20 gerichte tests geslaagd; twee bestaande native tests vereisen
-hun aparte databasefixture. De volledige suite slaagt met 1.693 tests en
-19 subtests, met 73 skips. De daadwerkelijke R2-overgangsproef moet afzonderlijk
-worden uitgevoerd en beoordeeld voordat deze als geslaagd wordt geregistreerd.
+Met `locale_only: true` voert dezelfde workflow uitsluitend de alleen-lezen
+localecontrole uit. Alle stappen die gegevens kopiëren of wijzigen worden dan
+overgeslagen. Het afzonderlijke rapport vermeldt expliciet dat geen volledige
+overgangsproef is uitgevoerd.
+
+Lokale validatie: 22 gerichte tests geslaagd; twee bestaande native tests vereisen
+hun aparte databasefixture. De volledige suite slaagt met 1.695 tests en
+19 subtests, met 73 skips.
+
+## Werkelijk uitgevoerd bewijs
+
+[Run 47151775094](https://github.com/Ronnyvdb2000/refactor/actions/runs/47151775094)
+is geslaagd op commit `76929e132e9f89eb786dc852acf00c5b3f3bb95a`.
+Voltooid op 3 december om 17:55 Belgische tijd, in ongeveer 23 minuten.
+Artifact: `15749894397`, rapportstatus `verified_isolated_cutover_roundtrip`.
+Alle 36 basistabellen zijn vergeleken, met 367.363 rijen in de gecontroleerde
+laatste R2-toestand. Twee bevestigde controletransacties, de bronkopiefence,
+compactie, herstel na weggooien van de werkkopie, terugzetten van de laatste
+R2-rijen, herstel van het publieke structurele schema en een native schrijf- en
+terugleescontrole zijn geslaagd. De oorspronkelijke bronkopie bleef behouden.
+
+Deze volledige run dateert van vóór de aanvullende expliciete controle van de
+sorteerinstellingen van de originele Supabase-bron. Die controle wordt apart
+uitgevoerd; een metadataresultaat telt niet als herhaling van de volledige proef.
+Het rapport bevestigt ook `production_cutover_executed: false`,
+`production_fallback_tested: false` en `production_acl_restore_tested: false`.
