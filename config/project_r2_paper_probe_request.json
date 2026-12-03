@@ -1,53 +1,9 @@
 {
-  "mode": "paused",
-  "request_id": "historic-trial-confirmed-transport-recovery-20261201",
+  "mode": "verify",
+  "request_id": "fresh-source-real-paper-cycle-20261203",
   "production_acceptance": false,
-  "external_notifications": "one_confirmed_migration_test",
-  "checkpoint_reference": {
-    "_backtest_object": {
-      "bucket": "refactor-backtests",
-      "key": "project/v1/manifests/98/98bb16177c65c3eddbaa03d838fde0e556f0d3d042268fc2513aa7d85c0b8a94.json.gz",
-      "raw_bytes": 299043,
-      "sha256": "98bb16177c65c3eddbaa03d838fde0e556f0d3d042268fc2513aa7d85c0b8a94",
-      "version": 1
-    }
-  },
-  "source_snapshot_run": "46582528145",
-  "previous_failed_run": "46582528145",
-  "resume_namespace": "project/v1/probes/46583791929",
-  "expected_paper_state": {
-    "paper_trials": {
-      "rows": 2,
-      "sha256": "b5e058584522cf683b19b01c7b7d1845caedbc7cbc013d4009a4ad713d89218b"
-    },
-    "paper_batches": {
-      "rows": 1,
-      "sha256": "a87b933a5ee14b04b695c0406bfd3c4253a8ebb66adac3c98e99cb4f4c325252"
-    },
-    "paper_prices": {
-      "rows": 233,
-      "sha256": "03a2aba0cbd303d11c5d0782920f48fcc6855ba0f2f2d893395ae9b8cc249777"
-    },
-    "paper_nav": {
-      "rows": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    "paper_reports": {
-      "rows": 8,
-      "sha256": "c29cc73ccc9b8f192fa995103be33add9cabcc4cc5135c9d451b8426e2093ce1"
-    },
-    "paper_notices": {
-      "rows": 2,
-      "sha256": "076f1a49c72d0e60d39de324a0c341d8c4cd68e7c8dabc9c168b35067b2a65c9"
-    }
-  },
-  "previous_write_run": "46583791929",
-  "last_verified_recovery_run": "46711016615",
-  "last_verified_write_run": "46583791929",
-  "recovered_transactions": 238,
-  "full_daily_chain_verified": false,
+  "external_notifications": "captured_only",
   "send_migration_test": false,
-  "previous_delivery_probe_failed_run": "46709128359",
-  "last_verified_transport_run": "46711016615",
-  "last_verified_native_fallback_rehearsal_run": "46711016615"
+  "full_daily_chain_verified": false,
+  "previous_verified_transport_run": "46711016615"
 }
