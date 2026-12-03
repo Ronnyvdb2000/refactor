@@ -1,6 +1,8 @@
 {
-  "mode": "verify",
+  "mode": "paused",
   "production_activation": false,
   "external_notifications": false,
-  "request_id": "20261203-explicit-schema-acl"
+  "request_id": "20261203-explicit-schema-acl",
+  "last_successful_run": 47162413526,
+  "artifact_id": 15752784427
 }

@@ -40,4 +40,14 @@ rol-lidmaatschappen, schema's buiten `public`, databasebrede rechten en het lade
 van de laatste R2-rijen in deze rechtengetrouwe schemakopie vallen buiten deze
 afzonderlijke proef. Productie blijft Supabase en de productiehead verandert niet.
 
-Uitvoeringsresultaat: nog te bevestigen met de nieuwe gerichte workflow.
+Uitvoeringsresultaat: [run 47162413526](https://github.com/Ronnyvdb2000/refactor/actions/runs/47162413526)
+is geslaagd op commit `00b22ec232bb53211031346469d21b89d019fa01`.
+Artifact `15752784427` bevestigt `verified_public_ownership_and_grants`:
+45 relaties, 6 routines, 6 standaardrechten en 6 vereiste rollen. De volledige
+suite slaagt lokaal met 1.708 tests en 19 subtests (74 skips); de gerichte native
+controle en de CI op deze code zijn groen. PR #47 is samengevoegd.
+
+De eerste gerichte fixturetest vond een afwijking op de bijzondere public-schema-ACL
+en stopte vóór bronopname. De expliciete schema-ACL-terugzetting verhelpt dit; de
+succesvolle run controleert zowel die fixture als de echte bronrechten.
+De aanvraag staat na deze geslaagde uitvoering gepauzeerd.
