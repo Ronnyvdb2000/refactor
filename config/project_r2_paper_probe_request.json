@@ -1,9 +1,16 @@
 {
-  "mode": "verify",
+  "mode": "paused",
   "request_id": "fresh-source-real-paper-cycle-20261203",
   "production_acceptance": false,
   "external_notifications": "captured_only",
   "send_migration_test": false,
   "full_daily_chain_verified": false,
-  "previous_verified_transport_run": "46711016615"
+  "previous_verified_transport_run": "46711016615",
+  "last_verified_run": "47055932975",
+  "last_verified_artifact": "15696686849",
+  "last_verified_scope": "fresh_source_real_paper_calculation_and_exact_restart",
+  "verified_paper_prices": 700,
+  "verified_paper_reports": 13,
+  "verified_nav_rows": 0,
+  "recovered_transactions": 236
 }
