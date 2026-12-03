@@ -19,6 +19,7 @@ def isolated(monkeypatch,tmp_path):
     monkeypatch.setattr(probe,'REQUEST',request)
     monkeypatch.setattr(probe,'REPORT',tmp_path/'report.json')
     monkeypatch.setattr(probe,'PRIVATE',tmp_path/'private.json')
+    monkeypatch.setattr(probe,'LOCALE_REPORT',tmp_path/'locale.json')
     monkeypatch.setattr(probe,'configured_backend',lambda:'supabase')
     monkeypatch.setattr(probe,'current_runtime',lambda:None)
     monkeypatch.setenv('GITHUB_RUN_ID','123')
@@ -152,7 +153,14 @@ def test_workflow_only_exposes_source_secret_to_snapshot_and_excludes_private_st
     assert job['concurrency']['group']=='project-r2-writer'
     assert 'SUPABASE_DB_URL' not in job['env']
     source_steps=[s for s in job['steps'] if 'SUPABASE_DB_URL' in s.get('env',{})]
-    assert len(source_steps)==1 and source_steps[0]['run'].endswith(' snapshot')
+    assert {s['run'].split()[-1] for s in source_steps}=={'snapshot','locale-check'}
+    for step in source_steps:
+        expected="== 'true'" if step['run'].endswith('locale-check') else "!= 'true'"
+        assert 'locale_only '+expected in step['if']
+    for step in job['steps']:
+        command=step.get('run','')
+        if 'python -m maintenance.project_r2_' in command and not command.endswith('locale-check'):
+            assert "locale_only != 'true'" in step['if']
     artifacts=next(s for s in job['steps'] if s.get('uses','').startswith('actions/upload-artifact'))
     assert 'private' not in artifacts['with']['path']
     assert 'TELEGRAM_TOKEN' not in json.dumps(workflow)
@@ -193,3 +201,26 @@ def test_native_return_preserves_latest_rows_and_requires_original_schema(isolat
     assert events[2]==('blocked',native) and events[3]==('unfreeze',native,receipt)
     old.rollback.assert_called()
     old.commit.assert_not_called()
+
+
+@pytest.mark.parametrize('mismatch',[False,True])
+def test_locale_only_reads_metadata_and_never_copies_or_mutates(isolated,monkeypatch,mismatch):
+    monkeypatch.setenv('SUPABASE_DB_URL','readonly-source')
+    source=dict(encoding='UTF8',provider='i',locale='en-US',recorded_version='74',actual_version='74')
+    target=dict(source,locale='nl-BE' if mismatch else 'en-US')
+    snapshot=MagicMock();monkeypatch.setattr(probe,'snapshot_connection',snapshot)
+    locales=iter([source,target]);monkeypatch.setattr(probe,'database_locale',lambda *a:next(locales))
+    def forbidden(*a,**kw):raise AssertionError('metadata check must not mutate or copy')
+    for name in ('export_and_verify','rename_source','freeze','store','connect'):
+        monkeypatch.setattr(probe,name,forbidden)
+    if mismatch:
+        with pytest.raises(ValueError,match='sort contract'):probe.run('locale-check')
+        assert not probe.LOCALE_REPORT.exists()
+    else:
+        probe.run('locale-check')
+        report=json.loads(probe.LOCALE_REPORT.read_text())
+        assert report['status']=='verified_source_locale_compatibility'
+        assert report['full_roundtrip_executed'] is False
+        assert report['source_modified'] is False
+    assert snapshot.call_count==2
+    assert not probe.PRIVATE.exists() and not probe.REPORT.exists()
