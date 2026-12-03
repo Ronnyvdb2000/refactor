@@ -1,8 +1,10 @@
 {
-  "mode": "verify",
-  "request_id": "20261203-source-locale-check",
+  "mode": "paused",
+  "request_id": "20261203-verified-and-paused",
   "production_activation": false,
   "external_notifications": false,
-  "locale_only": true,
-  "previous_full_roundtrip_run": 47151775094
+  "locale_only": false,
+  "previous_full_roundtrip_run": 47151775094,
+  "last_full_roundtrip_run": 47151775094,
+  "last_locale_check_run": 47156391789
 }
