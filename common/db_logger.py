@@ -79,7 +79,7 @@ from datetime import date, datetime
 
 import psycopg2
 from psycopg2 import sql
-from common.project_db import connect as project_connect
+from common.project_db import connect as project_connect, current_runtime
 
 logger = logging.getLogger(__name__)
 
@@ -170,6 +170,10 @@ def _sanitize(value):
 
 
 def _get_connection():
+    # A prepared R2 runtime owns the connection and durability boundary. Its
+    # local libpq keyword DSN is not a Supabase URL and must not be URL-checked.
+    if current_runtime() is not None:
+        return project_connect(connect_timeout=15)
     db_url = os.environ.get(_DB_URL_ENV, "")
     # .strip() vangt de meest voorkomende oorzaak van "invalid dsn":
     # een per ongeluk meegekopieerde spatie/tab/regeleinde in de secret.

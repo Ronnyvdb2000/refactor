@@ -6,6 +6,36 @@ from common.project_commit import DurabilityFailure
 from test_project_checkpoint import native
 
 
+@pytest.mark.parametrize('dsn', ['', 'host=127.0.0.1 port=55432 dbname=project_r2_verify'])
+def test_logger_uses_prepared_runtime_without_supabase_url(monkeypatch, dsn):
+    from common.project_db import runtime_session
+    calls = []
+    connection = object()
+    def connect(**kwargs):
+        calls.append(kwargs)
+        return connection
+    monkeypatch.setenv('PROJECT_DB_BACKEND', 'r2')
+    monkeypatch.setenv('SUPABASE_DB_URL', dsn)
+    with runtime_session(SimpleNamespace(connect=connect)):
+        assert logger._get_connection() is connection
+    assert calls == [dict(connect_timeout=15)]
+
+
+def test_logger_prepared_runtime_cannot_use_supabase_backend(monkeypatch):
+    from common.project_db import runtime_session
+    monkeypatch.setenv('PROJECT_DB_BACKEND', 'supabase')
+    with runtime_session(SimpleNamespace(connect=lambda **kwargs: pytest.fail('must not connect'))):
+        with pytest.raises(RuntimeError, match='explicit PROJECT_DB_BACKEND=r2'):
+            logger._get_connection()
+
+
+def test_logger_unprepared_r2_cannot_fall_back_to_supabase(monkeypatch):
+    monkeypatch.setenv('PROJECT_DB_BACKEND', 'r2')
+    monkeypatch.setenv('SUPABASE_DB_URL', 'postgresql://unused@production.example/postgres')
+    with pytest.raises(RuntimeError, match='not enabled'):
+        logger._get_connection()
+
+
 def test_r2_logger_cannot_turn_connection_failure_into_successful_scan(monkeypatch):
     monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
     monkeypatch.setattr(logger,'_dsn_invalid',False)
@@ -34,7 +64,7 @@ def test_native_bulk_savepoints_recover_through_same_factory_without_duplicates(
     journal.initialize(proof['manifest'][MARKER]['sha256'],proof['manifest'])
     monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
     monkeypatch.setattr(logger,'_dsn_invalid',False)
-    monkeypatch.setattr(logger,'_get_connection',connect)
+    monkeypatch.setenv('SUPABASE_DB_URL', local_dsn)
     row=dict(ticker='A',datum='2026-12-01',strategie='probe',beurs=None,koers=10,parameters={})
     clear_runner(local_dsn)
     with prepared(local_dsn,journal,proof['manifest'],objects):
