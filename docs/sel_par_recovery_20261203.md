@@ -27,3 +27,27 @@ Dit herstelt alle reeds opgeslagen selecties in de onderzoekstabel. Het
 reconstrueert geen nooit opgeslagen uitkomsten van oorspronkelijke mislukte
 bronscans; die blijven afzonderlijk in de broncontrole vermeld. De volledige
 dagelijkse productieketen is daarom nog niet als voltooid geregistreerd.
+
+## Verwerkte voortgang en begrensde hervatting
+
+Run 47059494382 eindigde na 2.000 van 2.112 tickers op de ingestelde
+maximale omvang, met nul verwerkingsfouten en 112 uitgestelde tickers. De
+bevestigde aanvullingen waren 662 technische rijen, 823 fundamentele rijen
+en 30.561 labelrijen (over de hele historische tabel). Daarnaast waren er
+135 expliciete controle-items; die zijn niet als herstelde labels aangemerkt.
+
+Rechtstreekse controle van alleen de drie nieuw overgezette dagen bevestigde
+661 rijen met technische kenmerken en 822 met fundamentals, op 848 rijen.
+
+PR #45 (c8ce972) voegt expliciete stopredenen en maximaal één vervolgpassage
+na een foutloze tickerlimiet toe. Providerstops, tijdslimieten, databasefouten,
+ontbrekende of afwijkende rapporten en mislukte starts worden niet automatisch
+herhaald. Per poging blijft een afzonderlijk rapport behouden. Alle bestaande
+as-of-, split-, bron- en vrijgavecontroles blijven actief. De 51 gerichte tests,
+de volledige suite (1.674 tests en 19 subtests, 73 skips) en beide GitHub Actions
+controles slaagden.
+
+De nieuwe herstelrun [47126777494](https://github.com/Ronnyvdb2000/refactor/actions/runs/47126777494)
+hervat de opgeslagen voortgang tot 2 december. De aanvraag gebruikt de reeds
+bevestigde laatste selectiedag en zet de twee eerdere dagen niet opnieuw
+apart over. De nieuwe uitvoeringsuitkomst moet nog worden bevestigd.
