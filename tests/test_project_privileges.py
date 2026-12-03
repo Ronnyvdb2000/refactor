@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import json
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -22,6 +24,21 @@ def signature():
 def test_required_roles_cover_owners_grantors_grantees_column_grants_and_defaults():
     assert privileges.required_roles(signature())==[
         'column reader','default owner','function owner','owner','reader','type owner']
+
+
+@pytest.mark.parametrize('bad',['size','checksum','encoding','body'])
+def test_archive_rejects_bad_encoding_size_and_digest(bad):
+    raw=b'PGDMP-test';value=dict(encoding='base64',body=base64.b64encode(raw).decode(),
+                               bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest())
+    assert privileges.archive_bytes(value)==raw
+    value[dict(size='bytes',checksum='sha256',encoding='encoding',body='body')[bad]]={
+        'size':len(raw)+1,'checksum':'0'*64,'encoding':'other','body':'%%%'}[bad]
+    with pytest.raises(ValueError):privileges.archive_bytes(value)
+
+
+def test_schema_acl_repair_refuses_remote_connection():
+    class Remote:dsn='host=remote.example dbname=project_r2_verify'
+    with pytest.raises(ValueError,match='localhost'):privileges.restore_public_schema_acl(Remote(),[])
 
 
 @pytest.mark.parametrize('url',[

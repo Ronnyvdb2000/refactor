@@ -11,14 +11,19 @@ hiervoor niet stilzwijgend als volledig Supabase-herstel aangemerkt.
 De nieuwe proef maakt uitsluitend een schema-archief van `public`, met de
 oorspronkelijke eigenaars, objectrechten, kolomrechten en standaardrechten.
 Een alleen-lezen, geëxporteerde snapshot bindt dit archief aan de vastgelegde
-schema- en rechtencatalogus. Zowel het archief als het manifest krijgen een
-inhoudsafhankelijke R2-referentie en gecontroleerde teruglezing.
+schema- en rechtencatalogus. Het archief zit met een eigen
+checksum in één zelfvoorzienend, inhoudsafhankelijk R2-object onder
+`project/v1/privileges`. Dit valt buiten de automatische opschoning van gewone
+gegevenscheckpoints; een losse archiefafhankelijkheid kan daardoor niet vervallen.
+De opgeslagen bytes worden gecontroleerd teruggelezen.
 
 Een apart proces zonder Supabase-verbindingsgegevens haalt het archief uit R2
 op en herstelt het naar een lege localhost-database, met originele eigenaars en
 ACLs. Het vergelijkt het publieke schema, routines, views, RLS en de volledige
 vastgelegde rechtencatalogus. Het weigert een bestaande bestemming en controleert
 de sorteerinstellingen voordat lokaal rollen of schema's worden gewijzigd.
+De oorspronkelijke schema-ACL wordt expliciet teruggezet en vóór commit vergeleken,
+omdat CREATE SCHEMA niet dezelfde uitgangsrechten als initdb hoeft op te leveren.
 
 Ontbrekende rollen krijgen alleen in de tijdelijke testcluster veilige NOLOGIN-
 plaatsaanduidingen, zonder superuser-, bypassrls-, replicatie- of beheerrechten.
