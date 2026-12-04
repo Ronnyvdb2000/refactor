@@ -257,7 +257,7 @@ def main():
             for _, r in df.iterrows()
         ]
         with conn.cursor() as cur:
-            psycopg2.extras.execute_batch(cur, insert, rijen, page_size=500)
+            cur.executemany(insert, rijen)
         conn.commit()
         print(f"{len(rijen)} scores opgeslagen in meta_model_scores.")
 

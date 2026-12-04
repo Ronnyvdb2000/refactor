@@ -10,7 +10,7 @@ from common.run_manifest import assert_ready
 from maintenance.project_r2_run import execute
 
 CUTOFF='2026-12-02'
-FAILED_RUN='47229964783'
+FAILED_RUN='47281665412'
 
 
 def reset_meta(conn, context):
@@ -28,7 +28,7 @@ def reset_meta(conn, context):
         if cur.fetchone()[0]:
             raise RuntimeError('Meta scores already exist; registration retained for review')
         audit=dict(previous=previous,reviewed_run=FAILED_RUN,
-                   reason='InputUnavailable before score calculation and writes; no stored scores',
+                   reason='Reviewed SQL batch rejection before score writes; no stored scores',
                    recovered_at=datetime.now(timezone.utc).isoformat())
         cur.execute("UPDATE public.sel_par_runs SET resultaat=jsonb_set(resultaat #- '{scoring,a_meta}', "
                     "'{meta_recovery}', %s, true) WHERE selecties_tot=%s",(Json(audit),CUTOFF))
