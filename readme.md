@@ -4,11 +4,21 @@ Python-repository voor aandelenscreening, technische en fundamentele features, f
 
 Deze handleiding beschrijft de code op `main`. De repository `Ronnyvdb2000/refactor-lab` is een afzonderlijk project; gebruik daarvoor eigen code, configuratie en documentatie.
 
+## Productiestatus — 4 december 2026
+
+De productieconfiguratie staat op **R2** (`backend=r2`, `production_activation=approved`). PostgreSQL 17 draait tijdelijk op de Actions-runner; checkpoints en transactiejournalen worden duurzaam in R2 bewaard. R2 vervangt de opslag, niet de SQL-engine.
+
+**De volledige dagelijkse keten is nog niet geaccepteerd.** XGBoost, het parametermodel, modelbeoordeling en een echte paper-cyclus zijn op R2 uitgevoerd. De vijf resterende modelcontroles zijn uitgevoerd, maar onder meer de 60d-horizon heeft onvoldoende historie. Het meta-herstel, de nieuwe featurebouw en de nieuwe paper-cyclus wachten bij deze controle nog op uitvoering.
+
+Alle R2-schrijftaken delen `project-r2-writer`. Lange bronbots blokkeren daardoor ook modellen en rapportage. Twee dubbele wachtende featurebouwruns zijn geannuleerd; de oorspronkelijke keten blijft behouden. Deze wachtrij en de totale doorlooptijd zijn nog openstaande productieproblemen. Een vroegere cron lost de exclusieve schrijfbezetting niet op.
+
+Zie [de actuele evaluatie met uitvoeringsbewijs en resterende criteria](docs/EVALUATION.md). Succesvolle uitvoering bewijst geen voorspellende meerwaarde of voldoende onderzoekshistorie.
+
 ## Dataflow
 
 1. Tickerlijsten (`data/tickers_*.txt`) vormen het universum voor de scanners.
 2. Strategieën (`strats/bot_*.py`) produceren selecties en rapporten.
-3. Feature-builders vullen technische en fundamentele gegevens in Supabase/PostgreSQL.
+3. Feature-builders vullen technische en fundamentele gegevens in de voorbereide PostgreSQL-runtime; productieopslag loopt via R2.
 4. `scripts/bouw_forward_returns.py` koppelt selecties aan latere rendementen.
 5. Analyse- en modelscripts gebruiken deze gegevens voor evaluatie, training en scoring.
 6. Workflows bewaren, afhankelijk van het script, CSV-bestanden, modelresultaten of andere rapporten en sturen notificaties.
@@ -27,15 +37,15 @@ Alle aanvullende documentatie staat in [docs/](docs/readme.md), met een overzich
 | [tests/](tests/) | Tests voor gedeelde functies en verschillende bots |
 | [strats/](strats/README.md) | Alle `bot_00*`- en `bot_01*`-strategieën en scanners |
 | [combiners/](combiners/) | Combineerders van strategische signalen |
-| `a_*.py` | Parameter- en meta-modellen |
+| [meta_models/](meta_models/) | Parameter- en meta-modellen, training, scoring en vergelijkingen |
 | `scripts/bouw_*.py` | Feature-stores en forward returns |
 | [weekly/](weekly/) | Weekrapporten a/x met gedeelde winnaaropslag, winnaarsanalyse en weekly-correlaties |
 | [data/](data/) | Tickeruniversums, filter-masterlijsten, actieve lijsten en delisted-caches |
 | [scripts/](scripts/) | Uitvoerbare tools voor tickerlijstvoorbereiding |
 | [maintenance/](maintenance/) | Handmatige backfills en onderhoud |
-| `analyse_*.py`, `analyseer_*.py` | Rendements-, parameter- en correlatieanalyses |
+| [analyses/](analyses/) | Rendements-, parameter-, portefeuille- en correlatieanalyses |
 | [.github/workflows/](.github/workflows/) | Planning, dependencies, secrets en uitvoercommando's per taak |
-| [EVALUATION.md](docs/EVALUATION.md) | Eerdere architectuurevaluatie; voortgangsclaims daarin opnieuw controleren |
+| [EVALUATION.md](docs/EVALUATION.md) | Actuele architectuur, R2-uitvoeringsbewijs en openstaande acceptatiecriteria |
 | [docs/controles/](docs/controles/) | Gerichte controlerapporten van afzonderlijke bots |
 
 ### Gedeelde functies
@@ -47,7 +57,7 @@ Importeer gedeelde functies via `from common import ...`. Deze exports worden pa
 - [notify.py](common/notify.py): Telegram en e-mail.
 - [sizing.py](common/sizing.py): positiegrootte, ATR-stops en transactiekosten.
 - [features.py](common/features.py): gedeelde featurelijsten, modelhorizon en doelkolom voor analyses en meta-modellen.
-- [db_logger.py](common/db_logger.py): gedeelde opslag van selecties in Supabase, inclusief controles tegen dubbele invoer.
+- [db_logger.py](common/db_logger.py): gedeelde opslag van selecties via de projectdatabase, inclusief controles tegen dubbele invoer.
 - [fundamentals.py](common/fundamentals.py): beschikbaarheidscontrole voor opgeslagen fundamentals.
 - [horizons.py](common/horizons.py): horizons en kalenderembargo.
 - [reports.py](common/reports.py): JSON-rapporten en optionele CSV-export.
@@ -108,7 +118,7 @@ De rendementsopmaak in dit script verwacht forward returns in procentpunten: `2.
 
 ### Eerst databeschikbaarheid controleren
 
-[lightgbm_v2_preflight.py](common/lightgbm_v2_preflight.py) controleert de buitenste train/test-split zonder training of schrijfacties naar Supabase:
+[lightgbm_v2_preflight.py](common/lightgbm_v2_preflight.py) controleert de buitenste train/test-split zonder training of databasewijzigingen:
 
 ```bash
 python -m common.lightgbm_v2_preflight --database --output preflight.json
@@ -124,7 +134,7 @@ python -m common.lightgbm_v2_preflight --csv trainingsdata.csv
 
 ### Training uitvoeren
 
-Installeer eerst de dependencies uit de V2-workflow en stel `SUPABASE_DB_URL` in.
+Gebruik voor productie de R2-route in de V2-workflow. Die bereidt PostgreSQL, herstel uit R2 en duurzame commits voor. Onderstaande modulecommando's beschrijven de applicatie-opties; start ze alleen binnen een daarvoor voorbereide databaseomgeving. Alleen een `SUPABASE_DB_URL` instellen activeert geen R2-runtime.
 
 ```bash
 python -m models.xLightgbmV2 --horizons 10d --geen-notify
@@ -165,7 +175,9 @@ Veelgebruikte omgevingsvariabelen:
 
 | Variabele | Gebruik |
 | --- | --- |
-| `SUPABASE_DB_URL` | PostgreSQL-verbinding voor scripts die Supabase gebruiken |
+| `PROJECT_DB_BACKEND` | Expliciete backendkeuze; productie gebruikt `r2` |
+| `R2_ENDPOINT_URL`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2-opslagcredentials voor de voorbereide runtime |
+| `SUPABASE_DB_URL` | Legacy verbindingsnaam die sommige modules intern behouden; bij R2 verwijst de voorbereide runtime naar tijdelijke lokale PostgreSQL |
 | `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` | Telegram-notificaties waar ingeschakeld |
 | `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_RECEIVER` | E-mailrapporten waar ingeschakeld |
 | `RUN_URL` | Link naar de Actions-run, onder meer in V2 |
@@ -183,15 +195,16 @@ Voorbeelden van de huidige YAML-configuratie:
 
 | Taak | Planning / uitvoering |
 | --- | --- |
+| Dagelijkse featurebouw (`refresh_sel_par`) | Dagelijks 02:45 UTC; herstelpogingen 08:15, 12:15 en 16:15 UTC; handmatig startbaar |
 | Generieke technicals | Dagelijks 22:15 UTC en handmatig; legt een feature-peildatum en bronmanifest vast |
 | Forward returns | Dagelijks 22:00 UTC en handmatig; commando `python -m scripts.bouw_forward_returns build` |
 | Kritische selectie | Maandag–vrijdag 19:45 UTC en handmatig; commando `python -m strats.bot_00kr live` |
 | LightGBM V2 | Zondag 02:15 UTC en handmatig |
 | CatBoost V1 kandidaat-evaluatie | Zondag 03:15 UTC en handmatig; Telegram-rapport |
 
-Geselecteerde Yahoo-jobs delen vier aparte wachtrijen, zodat lange scans de dagelijkse, feature- en tijdgebonden groepen niet bezet houden. De gedeelde koersdownloader gebruikt maximaal vier workers.
+Naast de Yahoo-wachtrijen gebruiken R2-schrijftaken de gedeelde exclusieve wachtrij `project-r2-writer`. Die kan bronbots, featurebouw en modellen alsnog achter elkaar laten wachten. De gedeelde koersdownloader gebruikt maximaal vier workers.
 
-Productie-XGBoost- en Ridge-meta-scoring starten automatisch na een geslaagde technicals-bouwrun op `main`, met het manifest en de peildatum van die bronrun. Nieuwere selecties wachten op een volgende bouwrun; per toegelaten datum blijven de bestaande dekkingscontroles vereist. De zondagse meta-hertraining blijft apart. Zie [de dagdataketen](docs/feature_pipeline.md).
+Het parametermodel, productie-XGBoost- en Ridge-meta-scoring starten automatisch na een geslaagde `sel_par - dagelijkse onderzoekstabel`-run op `main`, met het manifest en de peildatum van die bronrun. Nieuwere selecties wachten op een volgende bouwrun; per toegelaten datum blijven de bestaande dekkingscontroles vereist. De zondagse meta-hertraining blijft apart. Zie [de dagdataketen](docs/feature_pipeline.md).
 
 Ridge-meta- en productie-XGBoost-scoring controleren [datum en invoerdekking vóór publicatie](docs/model_inputs.md). Voor weekendselecties wordt uitsluitend de voorafgaande vrijdag als koersdatum gebruikt; beide datums worden vermeld. Op werkdagen blijft dezelfde datum vereist.
 
@@ -217,4 +230,4 @@ Bij verdere wijzigingen:
 - Houd rekening met ontbrekende of gewijzigde Yahoo Finance-data.
 - Controleer per analyse hoe overlappende rendementen en meerdere toetsen worden behandeld.
 - Controleer database- en bestandsgebruik voordat dezelfde pipeline vanuit een andere repository wordt gestart.
-- Gebruik `docs/controles/controle_*.md` en `docs/EVALUATION.md` als achtergrond; actuele code en nieuwe controles bepalen de huidige status.
+- Gebruik `docs/controles/controle_*.md` voor gerichte controles en `docs/EVALUATION.md` voor de gedateerde productiestatus; actuele code en uitvoeringsbewijs bepalen de huidige status.

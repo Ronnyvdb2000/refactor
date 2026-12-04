@@ -1,65 +1,82 @@
-# Fantasie — Evaluatie en Audit
+# refactor — Evaluatie en productieacceptatie
 
-## Repo-overzicht en architectuur
+Statuscontrole: **4 december 2026**. Dit document vervangt de eerdere globale fase-inschatting. Runstatussen hieronder zijn een momentopname; controleer de gekoppelde uitvoeringen voor latere wijzigingen.
 
-De repo is geen standaard applicatie, maar een quant/research pipeline voor aandelenselectie en modelbouw. De kern van het project is als volgt:
+## Oordeel
 
-- De tickers van verschillende beurzen staan in bestanden als `tickers_0??a.txt`, waarbij `??` varieert van `01` tot `099`.
-- Deze tickers worden wekelijks geselecteerd op kwaliteit volgens `bot_041m.py`.
-- De selectie wordt aangevuld of verwijderd en opgeslagen in bestanden zoals `tickers_0??m.txt`.
-- De geselecteerde aandelen worden in een Supabase-database weggeschreven, samen met de parameters waarop ze geselecteerd zijn.
-- Naast deze selectieparameters worden ook alle andere relevante parameters berekend.
-- Op basis van deze selecties worden verschillende meta-modellen opgebouwd die aandelen selecteren met een verwachte koersstijging voor verschillende horizonten:
-  - 5 dagen
-  - 10 dagen
-  - 20 dagen
-  - 30 dagen
-  - 60 dagen
+**R2 is de actieve productiebackend; de volledige dagelijkse keten is nog niet afgevinkt.** Er is uitvoeringsbewijs voor meerdere productietaken, inclusief een echte paper-cyclus en de vijf resterende modelcontroles. Meta-herstel, actuele brondekking en een aanvaardbare totale doorlooptijd blijven open.
 
-Deze structuur wijst op een dataflow van:
+Een groene workflow betekent dat de taak technisch is uitgevoerd. `WAIT_DATA`, `insufficient_data` en `insufficient_history` zijn beperkingen van de beschikbare data; ze bewijzen geen modelkwaliteit of winstgevendheid.
 
-1. Ticker-bronnen verzamelen
-2. Selectie op kwaliteit
-3. Opslaan in database
-4. Feature-engineering / parameterberekening
-5. Training / validatie van meta-modellen
-6. Scoring en selectie van kansrijke aandelen per horizon
+## Architectuur en gegevensstroom
 
-## Sterke punten
-- 25+ strategieën, allemaal naar één `selecties`-tabel
-- Twee modellen met walk-forward validatie (`a_par_model`, `a_meta_model`)
-- Feature-stores (technicals + fundamentals + forward_returns)
-- Uitstekende documentatie in docstrings
-- Bewustzijn van eigen beperkingen (XGBoost AUC 0.51-0.53 = geen edge)
-- Duidelijke data- en modelstroom voor selectie van tickers en modellen
-- Relevante scheiding tussen bron-data, selectie, database en modeleren
+1. Tickerlijsten in `data/` vormen het universum.
+2. Bronbots in `strats/` produceren selecties en bijbehorende parameters.
+3. Featurebouw verrijkt de gegevens met technicals, fundamentals en forward returns.
+4. Een bevestigd featuremanifest koppelt de vrijgegeven selectiedag aan de gebruikte bronrun.
+5. Parameter-, meta- en XGBoost-modellen lezen deze invoer met hun dekkings- en datumcontroles.
+6. Modelbeoordeling, paper-opvolging en Telegram-/e-mailrapportage volgen via de bijbehorende workflows.
 
-## Zwakke punten
-1. **Codeduplicatie**: `download_history`, `_normalise`, `send_telegram`, etc. waren 15-25x gekopieerd.
-2. **Inconsistente Wilder-implementaties**: loop vs ewm met/zonder min_periods. Dit is nu opgelost in `common/indicators.py`.
-3. **Geen unit tests**: nu opgelost met `tests/`.
-4. **Yahoo Finance = single point of failure**: nog niet opgelost (Fase 4).
-5. **Feature-store wordt niet overal gebruikt**: bots berekenen nog eigen indicatoren.
-6. **Forward-return overlap**: te optimistische p-waarden in IC-analyses (Fase 3).
-7. **FDR per horizon**: zou over alle horizonten samen moeten (Fase 3).
-8. **Architectuur is nog deels script-gebaseerd**: veel logica ligt verspreid over losse Python-bestanden in plaats van in een centrale service- of package-architectuur.
+[De productieconfiguratie](../config/project_runtime.json) gebruikt `backend=r2`, namespace `project/v1` en goedgekeurde productieactivering. PostgreSQL 17 draait tijdelijk op de runner; checkpoints en transactiejournalen worden duurzaam naar R2 geschreven. SQL-bewaking en een exclusieve schrijver beschermen deze opslagroute. Sommige modules behouden de legacy variabelenaam `SUPABASE_DB_URL`; binnen de voorbereide R2-runtime is dit een lokale PostgreSQL-verbinding.
 
-## Methodologische kanttekeningen
-- Newey-West of block-bootstrap nodig voor IC-t-toetsen (Fase 3).
-- Backtests zijn kort (1-5 jaar), gebruiken soms technische proxy's.
-- Geen rekening met werkelijke liquiditeit bij slippage.
-- Modelresultaten zijn mogelijk gevoelig voor selectie bias en data snooping, vooral bij meerdere horizonten en meerdere kandidaatmodellen.
-- Het gebruik van meerdere verschillende modelvarianten kan de interpretatie van prestaties bemoeilijken als er geen duidelijke validatieroute is.
+De gecontroleerde backendgestuurde R2-uitvoeringen slaan hun Supabase-job over. Dit is geen bewijs dat iedere historische, onderzoeks- of onderhoudsworkflow al afzonderlijk in productie is gevalideerd. Supabase is hiermee ook niet aantoonbaar uitgeschakeld of gewist.
 
-## Voortgang
-- [x] **Fase 1: Fundament** — `common/` package, `tests/`, `common.py` shim.
-- [ ] **Fase 2: Bots migreren** — per bot vervangen door `common/`.
-- [ ] **Fase 3: Statistiek** — Newey-West, FDR over alle horizonten.
-- [ ] **Fase 4: Databron** — fallback voor Yahoo.
-- [ ] **Fase 5: CI** — GitHub Actions voor pytest.
+## Bevestigd uitvoeringsbewijs
 
-## Conclusie
+| Onderdeel | Bewijs | Uitkomst en beperking |
+| --- | --- | --- |
+| Featurebouw | [47217406244](https://github.com/Ronnyvdb2000/refactor/actions/runs/47217406244) | Selecties t/m 2 december vrijgegeven; gedeeltelijke brondekking expliciet vermeld. |
+| XGBoost-scoring | [47229964490](https://github.com/Ronnyvdb2000/refactor/actions/runs/47229964490) | 282 instrumenten, 846 scores voor 10d/30d/60d opgeslagen; Telegram en e-mail bevestigd. |
+| Parameterherstel | [47271711350](https://github.com/Ronnyvdb2000/refactor/actions/runs/47271711350) | 50 picks over vijf horizons opgeslagen; Telegram bevestigd. Herstel was gericht op de eerder geannuleerde poging. |
+| Modelbeoordeling | [47238755531, poging 2](https://github.com/Ronnyvdb2000/refactor/actions/runs/47238755531/attempts/2) | R2-uitvoering geslaagd; 21.984 scores, 176 cohorten, 140 complete cohorten, 0 vergelijkingen; kostenscenario 20 basispunten. |
+| Vijf resterende modelcontroles | [47270301927](https://github.com/Ronnyvdb2000/refactor/actions/runs/47270301927) | Gecontroleerde LightGBM, gecontroleerde XGBoost, 10d-vergelijking, alle-horizonsvergelijking en diagnose uitgevoerd. Onder meer 60d meldt onvoldoende data/geen folds. |
+| Echte paper-cyclus | [47173368161](https://github.com/Ronnyvdb2000/refactor/actions/runs/47173368161) | `paper-r2` geslaagd; Supabase-job overgeslagen. Uitvoer blijft `insufficient_history`; v1 meldt ook ontbrekende koersen voor DV. Geen aangetoond portefeuillerendement. |
+| Native opslagtests | [47271844476](https://github.com/Ronnyvdb2000/refactor/actions/runs/47271844476) | 211 tests met PostgreSQL 17 geslaagd, inclusief herstel/replay en plannerstatistieken. Nieuwere opslagrun [47405284460](https://github.com/Ronnyvdb2000/refactor/actions/runs/47405284460) eveneens geslaagd. |
+| Repository-CI | [47405284391](https://github.com/Ronnyvdb2000/refactor/actions/runs/47405284391) | Geslaagd na de cronwijziging. Dit vervangt geen dagelijkse productie-uitvoering. |
 
-De repo is een goed voorbeeld van een quant research pipeline die in opbouw is naar een meer structureel en reproduceerbaar systeem. De kernidee is sterk: een wekelijkse tickerselectie op kwaliteit, gestuwd door feature-engineering en meta-modellen voor verschillende rendementshorizonten. De architectuur is functioneel begrijpelijk en logisch, maar nog niet volledig gestandaardiseerd of gedecentraliseerd.
+De gecontroleerde XGBoost-proef in de bundel resterende modelcontroles had geen Telegram-configuratie. De bevestigde Telegram-bezorging hierboven betreft de productiescorers; niet iedere onderzoekstaak heeft een verzendbewijs.
 
-De belangrijkste verbetering zit in de refactor- en consolidatiewerkzaamheden: het reduceren van duplicatie, centraliseren van indicatorlogica, standaardiseren van de feature-store en verbeteren van de statistische validatie. Als die stappen worden voltooid, heeft de repo een veel grotere kans om robust, reproduceerbaar en production-vriendelijk te worden.
+## Meta-herstel en huidige wachtrij
+
+De eerste meta-scoring faalde op invoerdekking: 198 van 317 complete snapshots (62,5%, minimum 80%). De latere aanpassing onderscheidt bronnen zonder botscore van modelgeschikte invoer; ontbrekende botscores worden niet verzonnen.
+
+Herstelrun [47281665412](https://github.com/Ronnyvdb2000/refactor/actions/runs/47281665412) bereikte daarna de opslag maar faalde doordat `execute_batch` meerdere SQL-opdrachten samenvoegde. De SQL-bewaking weigerde dit. [Reparatie 0f9da49](https://github.com/Ronnyvdb2000/refactor/commit/0f9da490bad5a21b9e5ef76c462e11cf55784855) gebruikt `executemany` met één bewaakte statement en behoudt de controles op eerder opgeslagen scores. 158 gerichte tests en de daaropvolgende repository-CI slaagden.
+
+Bij deze controle wachten nog:
+
+| Taak | Uitvoering | Status |
+| --- | --- | --- |
+| Meta-herstel met opslagreparatie | [47335508543](https://github.com/Ronnyvdb2000/refactor/actions/runs/47335508543) | Wachtend; nog geen bewezen productieresultaat van de reparatie. |
+| Nieuwe dagelijkse featurebouw | [47335725698](https://github.com/Ronnyvdb2000/refactor/actions/runs/47335725698) | Wachtend; vervolgmodellen starten na een geslaagde featurebouw. |
+| Nieuwe paper-cyclus | [47345280758](https://github.com/Ronnyvdb2000/refactor/actions/runs/47345280758) | Wachtend; eerdere geslaagde paper-run blijft het beschikbare uitvoeringsbewijs. |
+
+De dubbele, nog niet gestarte featurebouwruns [47348872231](https://github.com/Ronnyvdb2000/refactor/actions/runs/47348872231) en [47381492939](https://github.com/Ronnyvdb2000/refactor/actions/runs/47381492939) zijn geannuleerd. Graham en Darvas zijn inmiddels geslaagd; CAN SLIM draait bij deze controle. De wachtrij beweegt dus, maar veel taken wachten nog.
+
+## Planning en doorlooptijd
+
+De dagelijkse featurebouw staat op **02:45 UTC**: 03:45 Belgische wintertijd en 04:45 zomertijd. Dit is twee uur vroeger dan de vorige primaire cron. Herstelpogingen blijven op 08:15, 12:15 en 16:15 UTC. De bestaande broncontroles blijven actief; de cron garandeert geen onmiddellijke start of complete brondekking.
+
+Alle R2-schrijftaken delen `project-r2-writer`. Lange bronbots bezetten daardoor dezelfde exclusieve plek als featurebouw, modellen en paper-opvolging. Het vervroegen van de cron en annuleren van dubbele aanvragen lossen deze structurele bottleneck niet op.
+
+De eerdere featurebouw duurde circa 77 minuten. De daaropvolgende XGBoost-workflow duurde circa 59 minuten inclusief wachten en voorbereiding. Dit is geen totale duur van een volledige dagelijkse keten. De nieuwe keten wacht al meerdere uren. Een maximale aanvaardbare doorlooptijd is nog niet vastgelegd.
+
+## Resterende acceptatiecriteria
+
+- [x] Actieve productieconfiguratie op R2.
+- [x] Uitvoeringsbewijs voor parameter- en XGBoost-scoring, modelbeoordeling en een echte paper-cyclus op R2.
+- [x] Alle vijf genoemde resterende modelcontroles uitgevoerd; databeperkingen afzonderlijk gerapporteerd.
+- [x] Native opslagtests en actuele repository-CI geslaagd.
+- [ ] Meta-opslagreparatie in productie uitgevoerd, met opgeslagen scores en bevestigd Telegram-rapport.
+- [ ] Eén volledige dagelijkse keten met actuele, gecontroleerde brondekking en onderling aansluitende manifesten en resultaten.
+- [ ] Per relevante productietaak de R2-route en noodzakelijke notificaties aantoonbaar gecontroleerd; geen algemene afrondingsclaim op basis van alleen configuratie.
+- [ ] Totale doorlooptijd inclusief wachtrij gemeten en getoetst aan een vastgelegde grens.
+- [ ] Bezettingsduur van de exclusieve R2-schrijfplek teruggebracht zodat de dagelijkse keten tijdig kan doorstromen.
+- [ ] Voldoende onafhankelijke historie en koersen voor de nog geblokkeerde horizons en paper-beoordeling.
+
+## Onderzoekskwaliteit en onderhoud
+
+De gedeelde `common/`-package, inputmanifesten, opslagbewaking, modelpublicatieblokkades en CI zijn aanwezige bouwstenen. De eerdere vermelding dat CI nog moest worden toegevoegd is achterhaald.
+
+Blijvende aandachtspunten zijn afhankelijkheid van Yahoo Finance, lokale duplicatie in scripts, tijdige beschikbaarheid van fundamentals, overlappende forward returns, meerdere statistische toetsen, selectie-effecten en aannames over kosten en liquiditeit. Beoordeel dit per model en rapport; technische migratie naar R2 verhelpt deze methodologische beperkingen niet.
+
+Aanvullend bewijs en historische context: [productieverificatie 4 december](project_r2_remaining_acceptance_20261204.md), [workflowinventaris](project_r2_workflow_inventory.md), [modelinvoer](model_inputs.md), [modelpublicatie](model_publication.md) en [paper-protocol](../analyses/paper_trial.py).
