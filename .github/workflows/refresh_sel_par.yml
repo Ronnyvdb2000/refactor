@@ -2,7 +2,8 @@ name: sel_par - dagelijkse onderzoekstabel
 
 on:
   schedule:
-    - cron: '45 4 * * *'
+    # Eerste poging twee uur vroeger; broncontroles blijven actief (UTC).
+    - cron: '45 2 * * *'
     # Herstel na late bronruns of een tijdelijke providerstoring (UTC).
     - cron: '15 8,12,16 * * *'
   workflow_dispatch:
