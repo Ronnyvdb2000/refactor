@@ -124,7 +124,7 @@ def test_database_transaction_is_readonly(monkeypatch):
             calls.append('rollback')
         def close(self):
             calls.append('close')
-    monkeypatch.setattr(psycopg2, 'connect', lambda *a, **k: Connection())
+    monkeypatch.setattr(cat, 'project_connect', lambda *a, **k: Connection())
     monkeypatch.setattr(pd, 'read_sql_query', lambda *a: pd.DataFrame())
     cat.load_database('unused')
     assert calls[0] == {'readonly': True}
