@@ -29,9 +29,6 @@ jobs:
       - run: pip install yfinance pandas numpy requests python-dotenv psycopg2-binary
       - name: Run bouw_forward_returns
         env:
-          SUPABASE_DB_URL:  ${{ secrets.SUPABASE_DB_URL }}
-          TELEGRAM_TOKEN:   ${{ secrets.TELEGRAM_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           HORIZONS: "5,10,20,30,60"
           MAX_TICKERS_PER_RUN: "2000"
         run: python -m maintenance.retired_feature_builder
