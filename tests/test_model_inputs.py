@@ -122,15 +122,14 @@ def test_meta_input_failure_precedes_every_score_write(monkeypatch):
     model=dict(versie='test',horizon_dagen=meta.MODEL_HORIZON,features=meta.MODEL_FEATURES,
                coefs=[1.]*7,scaler_mean=[0.]*7,scaler_std=[1.]*7)
     with patch.object(meta.argparse.ArgumentParser,'parse_args',return_value=SimpleNamespace(datum=None)), \
-         patch.object(meta,'project_connect'), \
+         patch.object(meta,'project_connect') as connect, \
          patch.object(meta,'haal_laatste_model',return_value=model), \
          patch.object(meta,'haal_selecties',return_value=(raw,'2026-11-13')), \
          patch.object(meta,'send_telegram',return_value=True) as telegram, \
-         patch.object(meta.psycopg2.extras,'execute_batch') as write, \
          pytest.raises(SystemExit) as error:
         meta.main()
     assert error.value.code==1
-    write.assert_not_called()
+    connect.return_value.cursor.return_value.__enter__.return_value.executemany.assert_not_called()
     assert 'FOUT' in telegram.call_args.args[0]
 
 
@@ -146,10 +145,10 @@ def test_meta_complete_snapshot_retains_scoring_and_notification(monkeypatch):
          patch.object(meta,'haal_laatste_model',return_value=model), \
          patch.object(meta,'haal_selecties',return_value=(raw,'2026-11-13')), \
          patch.object(meta,'scoring_inputs',side_effect=lambda *a,**k: original(*a,**k,today=TODAY)), \
-         patch.object(meta,'send_telegram',return_value=True) as telegram, \
-         patch.object(meta.psycopg2.extras,'execute_batch') as write:
+         patch.object(meta,'send_telegram',return_value=True) as telegram:
         meta.main()
-    assert len(write.call_args.args[2])==20
+    write = connect.return_value.cursor.return_value.__enter__.return_value.executemany
+    assert len(write.call_args.args[1])==20
     connect.return_value.commit.assert_called_once()
     assert 'Top 10' in telegram.call_args.args[0]
 
