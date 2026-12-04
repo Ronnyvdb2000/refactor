@@ -1,0 +1,36 @@
+name: Project R2 - production workflow execution evidence
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 6 * * *'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: project-r2-workflow-acceptance
+  cancel-in-progress: false
+  queue: max
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install requests==2.34.2 PyYAML==6.0.3
+      - name: Require actual successful R2 jobs on current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m maintenance.project_r2_workflow_acceptance
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: project-r2-workflow-acceptance-${{ github.run_id }}
+          path: results/project_r2_workflow_acceptance.json
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,421 @@
+{
+  "inspected_at": "2026-12-02T20:11:40.100491+00:00",
+  "revision": "3dba0c3f8bc3c1fb61251e2b4363646f150a45ac",
+  "configured_scope": "paired_production_routes",
+  "routes": [
+    {
+      "workflow": "a__meta_model_production.yml",
+      "job": "run-r2",
+      "status": "workflow_failed",
+      "run_id": 46819400005,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46819400005"
+    },
+    {
+      "workflow": "a__parameter_model_production.yml",
+      "job": "run-par-model-r2",
+      "status": "workflow_failed",
+      "run_id": 46819399877,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46819399877"
+    },
+    {
+      "workflow": "a_meta_labeling_classifier.yml",
+      "job": "classifier-r2",
+      "status": "different_revision",
+      "run_id": 46270665896,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46270665896"
+    },
+    {
+      "workflow": "a_meta_model.yml",
+      "job": "run-r2",
+      "status": "workflow_failed",
+      "run_id": 46934164168,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46934164168"
+    },
+    {
+      "workflow": "a_trade.yml",
+      "job": "beste-signaal-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46916239312,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46916239312"
+    },
+    {
+      "workflow": "a_trade_combi.yml",
+      "job": "bot-combi-volatiel-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46770455657,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46770455657"
+    },
+    {
+      "workflow": "a_trade_q.yml",
+      "job": "vers-signaal-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46917243323,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46917243323"
+    },
+    {
+      "workflow": "analyse_correlatie_parameters.yml",
+      "job": "analyse-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46932872474,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46932872474"
+    },
+    {
+      "workflow": "analyse_forward_correlaties.yml",
+      "job": "forward-correlatie-analyse-r2",
+      "status": "different_revision",
+      "run_id": 46112835466,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46112835466"
+    },
+    {
+      "workflow": "analyse_parameter_ic.yml",
+      "job": "analyse-ic-r2",
+      "status": "different_revision",
+      "run_id": 46714142578,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46714142578"
+    },
+    {
+      "workflow": "backtest_diagnostic.yml",
+      "job": "diagnostic-r2",
+      "status": "different_revision",
+      "run_id": 46714142927,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46714142927"
+    },
+    {
+      "workflow": "catboostV1_gecontroleerd.yml",
+      "job": "evaluate-r2",
+      "status": "different_revision",
+      "run_id": 46260118061,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46260118061"
+    },
+    {
+      "workflow": "evaluate_models.yml",
+      "job": "evaluate-r2",
+      "status": "workflow_failed",
+      "run_id": 46904443490,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46904443490"
+    },
+    {
+      "workflow": "evaluate_xgboost.yml",
+      "job": "evaluate-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46801063131,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46801063131"
+    },
+    {
+      "workflow": "filter_ab.yml",
+      "job": "observe-r2",
+      "status": "different_revision",
+      "run_id": 46714142861,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46714142861"
+    },
+    {
+      "workflow": "lightgbmV2_gecontroleerd.yml",
+      "job": "proefrun-r2",
+      "status": "different_revision",
+      "run_id": 44824937763,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/44824937763"
+    },
+    {
+      "workflow": "paper_trial.yml",
+      "job": "paper-r2",
+      "status": "workflow_failed",
+      "run_id": 46819429102,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46819429102"
+    },
+    {
+      "workflow": "refresh_sel_par.yml",
+      "job": "refresh-r2",
+      "status": "workflow_failed",
+      "run_id": 46819270129,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46819270129"
+    },
+    {
+      "workflow": "research_evaluation.yml",
+      "job": "evaluate-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46814152343,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46814152343"
+    },
+    {
+      "workflow": "research_simulation.yml",
+      "job": "simulate-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46809587313,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46809587313"
+    },
+    {
+      "workflow": "run_00cs.yml",
+      "job": "bot-00cs-r2",
+      "status": "workflow_failed",
+      "run_id": 46921398128,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46921398128"
+    },
+    {
+      "workflow": "run_00db.yml",
+      "job": "bot-00db-r2",
+      "status": "workflow_failed",
+      "run_id": 46919398427,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46919398427"
+    },
+    {
+      "workflow": "run_00dm.yml",
+      "job": "bot-00dm-r2",
+      "status": "workflow_failed",
+      "run_id": 46918433172,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46918433172"
+    },
+    {
+      "workflow": "run_00fisher.yml",
+      "job": "bot-01fisher-r2",
+      "status": "different_revision",
+      "run_id": 46104019174,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46104019174"
+    },
+    {
+      "workflow": "run_00graham.yml",
+      "job": "bot-01graham-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46921310854,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46921310854"
+    },
+    {
+      "workflow": "run_00greenblatt.yml",
+      "job": "bot-00greenblatt-r2",
+      "status": "different_revision",
+      "run_id": 46104859620,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46104859620"
+    },
+    {
+      "workflow": "run_00kr.yml",
+      "job": "bot-00kr-r2",
+      "status": "workflow_failed",
+      "run_id": 46918659232,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46918659232"
+    },
+    {
+      "workflow": "run_00mrEOD.yml",
+      "job": "bot-00mr-eod-r2",
+      "status": "workflow_failed",
+      "run_id": 46918142896,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46918142896"
+    },
+    {
+      "workflow": "run_00mrORB.yml",
+      "job": "bot-00mr-orb-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46888555927,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46888555927"
+    },
+    {
+      "workflow": "run_00ms.yml",
+      "job": "bot-00ms-r2",
+      "status": "workflow_failed",
+      "run_id": 46919084629,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46919084629"
+    },
+    {
+      "workflow": "run_00oshaughnessy.yml",
+      "job": "bot-00oshaughnessy-r2",
+      "status": "different_revision",
+      "run_id": 46105394406,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46105394406"
+    },
+    {
+      "workflow": "run_00supervar.yml",
+      "job": "bot-00super-eu-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46874318332,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46874318332"
+    },
+    {
+      "workflow": "run_00supervar.yml",
+      "job": "bot-00super-na-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46874318332,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46874318332"
+    },
+    {
+      "workflow": "run_00ultxxxV2.yml",
+      "job": "run_global-r2",
+      "status": "workflow_failed",
+      "run_id": 46924381741,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46924381741"
+    },
+    {
+      "workflow": "run_00vcp.yml",
+      "job": "bot-00vcp-r2",
+      "status": "workflow_failed",
+      "run_id": 46921349241,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46921349241"
+    },
+    {
+      "workflow": "run_01beurssign.yml",
+      "job": "bot-01beurssig-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46921713111,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46921713111"
+    },
+    {
+      "workflow": "run_01beurssignfull.yml",
+      "job": "bot-01beurssig-full-r2",
+      "status": "different_revision",
+      "run_id": 46388565545,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46388565545"
+    },
+    {
+      "workflow": "run_01cointr.yml",
+      "job": "run-bot-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46919159714,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46919159714"
+    },
+    {
+      "workflow": "run_01hoogl.yml",
+      "job": "bot-01hoogl-r2",
+      "status": "workflow_failed",
+      "run_id": 46919312079,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46919312079"
+    },
+    {
+      "workflow": "run_01hoogl_full.yml",
+      "job": "bot-01hoogl-full-r2",
+      "status": "different_revision",
+      "run_id": 46440679068,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46440679068"
+    },
+    {
+      "workflow": "run_01kasstr.yml",
+      "job": "bot-01kasstr-r2",
+      "status": "workflow_failed",
+      "run_id": 46919084938,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46919084938"
+    },
+    {
+      "workflow": "run_01marktsent.yml",
+      "job": "bot-01marktsent-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46919169922,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46919169922"
+    },
+    {
+      "workflow": "run_01repititief.yml",
+      "job": "seizoensbot-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46810450035,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46810450035"
+    },
+    {
+      "workflow": "run_01volatieledipscan.yml",
+      "job": "bot-01volhunter-r2",
+      "status": "different_revision",
+      "run_id": 46108747305,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46108747305"
+    },
+    {
+      "workflow": "run_02XLightGBM V2 Trading.yml",
+      "job": "run-lightgbm-r2",
+      "status": "different_revision",
+      "run_id": 46251432208,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46251432208"
+    },
+    {
+      "workflow": "run_02xgboostV3.yml",
+      "job": "train-and-update-r2",
+      "status": "workflow_failed",
+      "run_id": 46935400625,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46935400625"
+    },
+    {
+      "workflow": "run_02xgboostV4.yml",
+      "job": "train-xgboostv4-r2",
+      "status": "different_revision",
+      "run_id": 46714142568,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46714142568"
+    },
+    {
+      "workflow": "run__filtertickersmungerV2.yml",
+      "job": "filter_tickers-r2",
+      "status": "different_revision",
+      "run_id": 46248782406,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46248782406"
+    },
+    {
+      "workflow": "run_analyse_selecties.yml",
+      "job": "analyse-r2",
+      "status": "different_revision",
+      "run_id": 46165222276,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46165222276"
+    },
+    {
+      "workflow": "score_xgboost.yml",
+      "job": "score-selecties-r2",
+      "status": "workflow_failed",
+      "run_id": 46819399973,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46819399973"
+    },
+    {
+      "workflow": "source_bot_controller.yml",
+      "job": "resume-r2",
+      "status": "r2_job_skipped",
+      "run_id": 46928629639,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46928629639"
+    },
+    {
+      "workflow": "tradingagentsbridge.yml",
+      "job": "run-bridge-r2",
+      "status": "workflow_failed",
+      "run_id": 46935425332,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46935425332"
+    },
+    {
+      "workflow": "vergelijk_meta_par_10d.yml",
+      "job": "vergelijk-r2",
+      "status": "different_revision",
+      "run_id": 43160430457,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/43160430457"
+    },
+    {
+      "workflow": "vergelijk_meta_par_horizons.yml",
+      "job": "vergelijk-r2",
+      "status": "different_revision",
+      "run_id": 43310976664,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/43310976664"
+    },
+    {
+      "workflow": "vergelijk_meta_par_horizons_diagnose.yml",
+      "job": "vergelijk-r2",
+      "status": "different_revision",
+      "run_id": 43311134657,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/43311134657"
+    },
+    {
+      "workflow": "weekly_run.yml",
+      "job": "report-r2",
+      "status": "different_revision",
+      "run_id": 46107946329,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46107946329"
+    },
+    {
+      "workflow": "weekly_run_x.yml",
+      "job": "report-x-r2",
+      "status": "different_revision",
+      "run_id": 46108819083,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/46108819083"
+    },
+    {
+      "workflow": "xgboostV3_gecontroleerd.yml",
+      "job": "proefrun-r2",
+      "status": "different_revision",
+      "run_id": 43158342468,
+      "url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/43158342468"
+    }
+  ],
+  "all_routes_executed": false,
+  "production_acceptance": false,
+  "limitations": [
+    "Job success requires separate result, input-release, recovery and delivery verification.",
+    "WAIT_DATA does not qualify candidate model quality or investment performance."
+  ],
+  "configured_backend": "supabase",
+  "production_activation": "blocked"
+}
