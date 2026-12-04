@@ -16,6 +16,10 @@ class LeaseLost(BaseException):
     """Fatal: this runner no longer owns the mutable project database."""
 
 
+class LeaseBusy(LeaseLost):
+    """An unexpired owner still holds the lease; acquisition may be retried."""
+
+
 def synchronized(method):
     @wraps(method)
     def locked(self,*args,**kwargs):
@@ -90,7 +94,7 @@ class Lease:
         current, etag = self._read()
         now = int(self.clock())
         if current is not None and current['expires_at'] > now:
-            raise LeaseLost('Another runner holds the project writer lease')
+            raise LeaseBusy('Another runner holds the project writer lease')
         self._write(dict(version=1,owner=self.owner,expires_at=now+self.ttl),etag)
         self.require()
         return self

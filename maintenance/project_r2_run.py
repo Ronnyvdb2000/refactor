@@ -6,6 +6,10 @@ from pathlib import Path
 import re
 import runpy
 import sys
+import time
+from contextlib import contextmanager, ExitStack
+
+from common.project_lease import LeaseBusy
 
 from common.backtest_storage import R2Store,store,MARKER
 from common.project_journal import Journal
@@ -60,6 +64,28 @@ def execute(module, arguments, local_dsn):
             os.environ['SUPABASE_DB_URL'] = previous_url
 
 
+@contextmanager
+def available_runtime(*args, timeout=960, clock=time.monotonic, pause=time.sleep):
+    """Wait for a cancelled runner's lease to expire without stealing it.
+
+    Retry only context entry. Once an application starts, no failure can replay
+    it automatically or duplicate committed scores/notifications.
+    """
+    deadline = clock() + timeout
+    with ExitStack() as stack:
+        while True:
+            try:
+                runtime = stack.enter_context(prepared(*args))
+                break
+            except LeaseBusy:
+                remaining = deadline - clock()
+                if remaining <= 0:
+                    raise
+                print('Project R2 lease still active; waiting for safe acquisition', flush=True)
+                pause(min(30, remaining))
+        yield runtime
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config',required=True)
@@ -84,7 +110,7 @@ def main():
     checkpoints = R2Store(base.client,base.bucket,'project/v1/manifests')
     reference = checkpoint_reference(config,journal.read()[0])
     reference[MARKER].setdefault('bucket',base.bucket)
-    with prepared(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,reference,checkpoints) as runtime:
+    with available_runtime(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,reference,checkpoints) as runtime:
         execute(args.module,arguments,runtime.dsn)
         if args.compact_now or (threshold and journal.read()[0]['sequence'] >= threshold):
             from common.project_compaction import compact
