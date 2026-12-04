@@ -93,6 +93,12 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
             install(admin)
             admin.commit()
             recover(admin,journal,state['checkpoint'])
+            # pg_dump does not preserve planner statistics. Refresh them after
+            # journal replay, before any application joins the restored tables.
+            with admin.cursor() as cur:
+                cur.execute('ANALYZE')
+            admin.commit()
+            print('Project R2 planner statistics refreshed', flush=True)
             password = secrets.token_urlsafe(32)
             configure(admin,password)
             admin.commit()

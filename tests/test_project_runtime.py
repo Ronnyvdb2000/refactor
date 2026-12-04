@@ -43,6 +43,8 @@ def test_native_full_runtime_bootstrap_and_restart(native,monkeypatch):
     with prepared(local_dsn,journal,report['manifest'],objects):
         with connect('postgresql://never-contact-source.invalid/db') as conn:
             with conn.cursor() as cur:
+                cur.execute("SELECT count(*) FROM pg_stats WHERE schemaname='public' AND tablename='parent'")
+                assert cur.fetchone()[0] > 0
                 cur.execute('UPDATE parent SET precise=7 WHERE id=1')
     assert journal.read()[0]['sequence'] == 1
     clear_runner(local_dsn)

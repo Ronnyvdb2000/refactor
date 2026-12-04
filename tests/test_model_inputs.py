@@ -105,7 +105,7 @@ def test_training_filters_nonfinite_targets_and_unmatured_dates():
 def test_empty_retraining_exits_failed_and_never_inserts(monkeypatch):
     monkeypatch.setattr(train,'SUPABASE_DB_URL','offline')
     with patch.object(train.argparse.ArgumentParser,'parse_args',return_value=SimpleNamespace(alpha=1.,notities='')), \
-         patch.object(train.psycopg2,'connect') as connect, \
+         patch.object(train,'project_connect') as connect, \
          patch.object(train,'haal_training_data',return_value=pd.DataFrame()), \
          patch.object(train,'send_telegram',return_value=True) as telegram:
         assert train.main()==1
@@ -122,7 +122,7 @@ def test_meta_input_failure_precedes_every_score_write(monkeypatch):
     model=dict(versie='test',horizon_dagen=meta.MODEL_HORIZON,features=meta.MODEL_FEATURES,
                coefs=[1.]*7,scaler_mean=[0.]*7,scaler_std=[1.]*7)
     with patch.object(meta.argparse.ArgumentParser,'parse_args',return_value=SimpleNamespace(datum=None)), \
-         patch.object(meta.psycopg2,'connect'), \
+         patch.object(meta,'project_connect'), \
          patch.object(meta,'haal_laatste_model',return_value=model), \
          patch.object(meta,'haal_selecties',return_value=(raw,'2026-11-13')), \
          patch.object(meta,'send_telegram',return_value=True) as telegram, \
@@ -142,7 +142,7 @@ def test_meta_complete_snapshot_retains_scoring_and_notification(monkeypatch):
                coefs=[1.]*7,scaler_mean=[0.]*7,scaler_std=[1.]*7)
     original=meta.scoring_inputs
     with patch.object(meta.argparse.ArgumentParser,'parse_args',return_value=SimpleNamespace(datum=None)), \
-         patch.object(meta.psycopg2,'connect') as connect, \
+         patch.object(meta,'project_connect') as connect, \
          patch.object(meta,'haal_laatste_model',return_value=model), \
          patch.object(meta,'haal_selecties',return_value=(raw,'2026-11-13')), \
          patch.object(meta,'scoring_inputs',side_effect=lambda *a,**k: original(*a,**k,today=TODAY)), \
@@ -187,7 +187,7 @@ def test_valid_training_inserts_one_finite_model_after_input_checks(monkeypatch)
     monkeypatch.setattr(train,'SUPABASE_DB_URL','offline')
     monkeypatch.setattr(train,'today_str',lambda:TODAY)
     with patch.object(train.argparse.ArgumentParser,'parse_args',return_value=SimpleNamespace(alpha=1.,notities='offline')), \
-         patch.object(train.psycopg2,'connect') as connect, \
+         patch.object(train,'project_connect') as connect, \
          patch.object(train,'haal_training_data',return_value=pd.concat(rows,ignore_index=True)), \
          patch.object(train,'send_telegram',return_value=True):
         assert train.main()==0

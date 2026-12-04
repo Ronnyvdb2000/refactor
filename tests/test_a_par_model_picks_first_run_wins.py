@@ -33,3 +33,14 @@ def test_first_run_writes_all_horizons():
     rows = bulk.call_args.args[0]
     assert {r['parameters']['horizon'] for r in rows} == {'5d', '10d'}
     assert len(rows) == 4
+
+
+def test_input_timeout_survives_until_query_and_passes_r2_guard():
+    from common.project_sql_guard import validate
+    conn = MagicMock()
+    cur = conn.cursor.return_value.__enter__.return_value
+    cur.execute.side_effect = lambda sql, params: validate(sql)
+    par._set_session_timeout(conn, 600000)
+    cur.execute.assert_called_once_with('SET LOCAL statement_timeout = %s;', (600000,))
+    conn.commit.assert_not_called()  # A commit would immediately clear SET LOCAL.
+    conn.rollback.assert_not_called()
