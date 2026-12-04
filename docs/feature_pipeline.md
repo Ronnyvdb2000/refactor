@@ -37,3 +37,20 @@ Consumenten vergelijken die lijsten opnieuw met de databasevrijgave. Oude
 manifesten zonder dit veld blijven de volledige bronbevestiging vereisen.
 Peildatum, herkomst, bevroren bronbewijzen en kenmerkencontroles blijven gelden.
 Modelberichten vermelden gedeeltelijke dekking en de betreffende bots.
+
+
+## Meta-model: sources without a raw bot score
+
+The stored ridge model requires all seven features, including the original bot
+score. The production audit on 4 December 2026 confirmed that `bot_00mr_orb`,
+`bot_00supervar` and `bot_combi_volatiel` do not populate that feature. A missing
+score from these sources makes the selection inapplicable to this model, and
+excludes it from the coverage denominator. It is never imputed or scored.
+Missing scores from other strategies still count against the 80% minimum.
+Every scored row still requires all features and the correct technical date.
+
+Percentile ranks remain calculated over the full original date cohort before
+dropping incomplete rows, exactly as in training. Source exclusions, the total
+cohort, eligible cohort and scored count are reported explicitly. For the
+reviewed 2 December input: 317 total, 117 without an applicable source score,
+200 eligible, 198 complete (99%). The model and its coefficients are unchanged.

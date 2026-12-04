@@ -290,3 +290,36 @@ def test_empty_dates_keep_the_naive_local_calendar_day_contract(zone):
     assert str(result.dtype)=='datetime64[ns]'
     assert result.index.equals(values.index)
     assert result.name=='datum'
+
+
+def test_scoreless_sources_do_not_block_valid_meta_cohort_or_change_ranks():
+    raw=inputs(317)
+    raw['score']=np.arange(317.)
+    raw.loc[200:, 'strategie']='bot_00mr_orb'
+    raw.loc[200:, 'score']=np.nan
+    raw.loc[:1, 'y']=np.nan
+    ready,coverage=scoring_inputs(raw,['x','y','score'],date_column='datum',today=TODAY,
+                                 rank_features=True,scoreless_strategies=meta.SCORELESS_STRATEGIES)
+    assert len(ready)==198
+    assert coverage[0]['total']==317
+    assert coverage[0]['eligible']==200
+    assert coverage[0]['excluded_no_source_score']==117
+    assert coverage[0]['ratio']==.99
+    # Ranking uses the same full date cohort as training, before dropping NaNs.
+    assert ready.iloc[0]['x']==raw.x.rank(pct=True).iloc[2]
+    assert ready.iloc[0]['score']==raw.score.rank(pct=True).iloc[2]
+
+
+def test_unexpected_missing_bot_scores_still_fail_eighty_percent_guard():
+    raw=inputs(20);raw['score']=1.
+    raw.loc[:4,'score']=np.nan
+    with pytest.raises(InputUnavailable,match='15/20'):
+        scoring_inputs(raw,['x','y','score'],date_column='datum',today=TODAY,
+                       scoreless_strategies=meta.SCORELESS_STRATEGIES)
+
+
+def test_scoreless_sources_alone_cannot_produce_a_successful_empty_run():
+    raw=inputs(20);raw['score']=np.nan;raw['strategie']='bot_00mr_orb'
+    with pytest.raises(InputUnavailable,match='0/0'):
+        scoring_inputs(raw,['x','y','score'],date_column='datum',today=TODAY,
+                       scoreless_strategies=meta.SCORELESS_STRATEGIES)

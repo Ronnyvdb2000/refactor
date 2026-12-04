@@ -173,6 +173,11 @@ def haal_selecties(conn, features, datum=None):
 # MAIN
 # ============================================================
 
+# Verified by the 2026-12-04 production input audit: these source strategies
+# do not populate the trained model's raw bot-score feature. No score is imputed.
+SCORELESS_STRATEGIES = frozenset(('bot_00mr_orb', 'bot_00supervar', 'bot_combi_volatiel'))
+
+
 def model_parameters(model_row):
     features = list(model_row["features"])
     if features != list(MODEL_FEATURES):
@@ -232,6 +237,7 @@ def main():
             df, features, date_column="datum", min_rows=MIN_COMPLETE_RIJEN,
             min_coverage=MIN_FEATURE_COVERAGE, max_age=MAX_INPUT_AGE_DAYS,
             historical=args.datum is not None, rank_features=True,
+            scoreless_strategies=SCORELESS_STRATEGIES,
         )
         print(f"[invoer] {coverage}")
         n_gescoord = len(df)
@@ -261,9 +267,10 @@ def main():
 
         bericht = bouw_telegram_bericht(df, datum, versie)
         summary = coverage[-1]
-        bericht = (f"Invoerdekking: {summary['usable']}/{summary['total']} complete snapshots "
+        bericht = (f"Invoerdekking: {summary['usable']}/{summary.get('eligible', summary['total'])} complete modelgeschikte snapshots "
                    f"voor selectiedatum {summary['datum']}, koersdatum {summary['technische_datum']}; "
-                   f"overige rijen overgeslagen.\n\n") + bericht
+                   f"{summary.get('excluded_no_source_score', 0)} selecties uit bronnen zonder botscore niet beoordeeld; "
+                   f"overige onvolledige rijen overgeslagen.\n\n") + bericht
 
         if feature_context:
             bericht = esc(context_summary(feature_context)) + "\n\n" + bericht

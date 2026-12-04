@@ -87,7 +87,8 @@ def unique_snapshots(frame, keys, values):
 
 
 def scoring_inputs(frame, features, *, date_column, min_rows=1, min_coverage=.8,
-                   max_age=7, historical=False, today=None, rank_features=False):
+                   max_age=7, historical=False, today=None, rank_features=False,
+                   scoreless_strategies=()):
     if not 0 < min_coverage <= 1 or min_rows < 1:
         raise ValueError('Ongeldige minimumdekking of minimumrijen')
     if frame.empty:
@@ -103,6 +104,11 @@ def scoring_inputs(frame, features, *, date_column, min_rows=1, min_coverage=.8,
         raise InputUnavailable('Ongeldige ticker of selectiedatum in modelinvoer')
     keys = ['ticker', date_column] + (['strategie'] if 'strategie' in out else [])
     out = unique_snapshots(out, keys, list(features) + ['technische_datum'])
+    eligible = pd.Series(True, index=out.index)
+    if scoreless_strategies:
+        if 'score' not in features or 'strategie' not in out:
+            raise ValueError('Scoreless source policy requires score and strategy')
+        eligible &= ~(out.strategie.isin(scoreless_strategies) & out['score'].isna())
     latest = out[date_column].max()
     score_date(latest, today=today, max_age=max_age, historical=historical)
     expected = dates(out[date_column].map(technical_day))
@@ -117,13 +123,17 @@ def scoring_inputs(frame, features, *, date_column, min_rows=1, min_coverage=.8,
     accepted, coverage = [], []
     for day, group in out.groupby(date_column, sort=True):
         usable = group.loc[valid.loc[group.index]]
-        ratio = len(usable) / len(group)
+        eligible_count = int(eligible.loc[group.index].sum())
+        ratio = len(usable) / eligible_count if eligible_count else 0.0
         feature_day = technical_day(day).date().isoformat()
         coverage.append(dict(datum=day.date().isoformat(), technische_datum=feature_day,
                              total=len(group), usable=len(usable), ratio=ratio,
                              weekend=day.weekday() >= 5))
+        if scoreless_strategies:
+            coverage[-1].update(eligible=eligible_count,
+                                excluded_no_source_score=len(group)-eligible_count)
         if len(usable) < min_rows or ratio < min_coverage:
-            message = f'{day.date()}: {len(usable)}/{len(group)} complete snapshots voor koersdatum {feature_day} ({ratio:.1%}); vereist {min_coverage:.0%} en {min_rows} rij(en)'
+            message = f'{day.date()}: {len(usable)}/{eligible_count} complete snapshots voor koersdatum {feature_day} ({ratio:.1%}); vereist {min_coverage:.0%} en {min_rows} rij(en)'
             if day == latest:
                 raise InputUnavailable(message)
             print('[invoer] oudere datum overgeslagen: ' + message, flush=True)
