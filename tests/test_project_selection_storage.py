@@ -25,7 +25,7 @@ def test_logger_prepared_runtime_cannot_use_supabase_backend(monkeypatch):
     from common.project_db import runtime_session
     monkeypatch.setenv('PROJECT_DB_BACKEND', 'supabase')
     with runtime_session(SimpleNamespace(connect=lambda **kwargs: pytest.fail('must not connect'))):
-        with pytest.raises(RuntimeError, match='explicit PROJECT_DB_BACKEND=r2'):
+        with pytest.raises(RuntimeError, match='explicit rollback'):
             logger._get_connection()
 
 

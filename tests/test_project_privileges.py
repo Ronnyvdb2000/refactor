@@ -73,6 +73,7 @@ def test_role_placeholders_have_no_login_or_admin_capabilities(monkeypatch):
 
 
 def test_cold_recovery_never_receives_source_secret(monkeypatch,tmp_path):
+    monkeypatch.setattr(probe, 'backend', lambda *a, **k: 'supabase')
     path=tmp_path/'request.json';path.write_text(json.dumps(dict(mode='verify',production_activation=False,external_notifications=False)))
     monkeypatch.setattr(probe,'REQUEST',path)
     monkeypatch.setenv('LOCAL_PROJECT_VERIFY_DB_URL','host=localhost dbname=project_r2_verify')

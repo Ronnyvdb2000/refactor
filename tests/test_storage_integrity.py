@@ -191,7 +191,11 @@ def test_missing_price_repair_targets_existing_id():
     assert cur.execute.call_args.args==('UPDATE selecties SET koers = %s WHERE id = %s',(20.25,7))
 
 
-def test_bulk_savepoint_recovery_and_commit_count():
+def test_bulk_savepoint_recovery_and_commit_count(monkeypatch):
+    # This test covers the legacy partial-write contract. R2 fatal failures
+    # are covered separately in test_project_selection_storage.
+    monkeypatch.setenv("PROJECT_DB_BACKEND", "supabase")
+    monkeypatch.setattr("common.project_db.configured_backend", lambda: "supabase")
     from unittest.mock import MagicMock
     conn=MagicMock();cur=conn.cursor.return_value.__enter__.return_value
     with patch.object(db,'_write_selectie',side_effect=[ValueError('bad row'),True,False]):
@@ -202,7 +206,11 @@ def test_bulk_savepoint_recovery_and_commit_count():
     conn.commit.assert_called_once();conn.close.assert_not_called()
 
 
-def test_bulk_failed_commit_reports_zero_and_rolls_back():
+def test_bulk_failed_commit_reports_zero_and_rolls_back(monkeypatch):
+    # This test covers the legacy partial-write contract. R2 fatal failures
+    # are covered separately in test_project_selection_storage.
+    monkeypatch.setenv("PROJECT_DB_BACKEND", "supabase")
+    monkeypatch.setattr("common.project_db.configured_backend", lambda: "supabase")
     from unittest.mock import MagicMock
     conn=MagicMock();conn.commit.side_effect=psycopg2.OperationalError('commit failed')
     with patch.object(db,'_write_selectie',return_value=True):

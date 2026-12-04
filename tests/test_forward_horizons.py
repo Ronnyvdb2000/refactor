@@ -159,7 +159,7 @@ def test_parameter_model_does_not_subtract_horizon_twice(monkeypatch):
     monkeypatch.setattr(par, 'SUPABASE_DB_URL', 'offline')
     with (
         patch.object(par, 'parse_args', return_value=args),
-        patch.object(par.psycopg2, 'connect'),
+        patch.object(par, 'project_connect'),
         patch.object(par, 'get_data', return_value=df),
         patch.object(par, 'ic_met_fallback', return_value=(pd.DataFrame(), 'geen', pd.Timestamp('2026-01-01'),pd.Timestamp('2026-08-19'))) as ic,
         patch.object(par, 'schrijf_model_metrics'),

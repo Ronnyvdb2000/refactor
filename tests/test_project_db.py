@@ -4,6 +4,7 @@ from common import project_db
 
 
 def test_native_connection_and_arguments_are_preserved(monkeypatch):
+    monkeypatch.setattr(project_db, "configured_backend", lambda: "supabase")
     monkeypatch.delenv('PROJECT_DB_BACKEND', raising=False)
     calls = []
     native = object()
@@ -23,6 +24,7 @@ def test_unavailable_backend_never_opens_supabase(monkeypatch, backend):
 
 
 def test_environment_dsn_and_missing_configuration(monkeypatch):
+    monkeypatch.setattr(project_db, "configured_backend", lambda: "supabase")
     monkeypatch.delenv('PROJECT_DB_BACKEND', raising=False)
     monkeypatch.delenv('SUPABASE_DB_URL', raising=False)
     with pytest.raises(RuntimeError, match='ontbreekt'):

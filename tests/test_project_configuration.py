@@ -37,7 +37,7 @@ def test_paper_workflow_selects_backend_and_r2_never_receives_source_credentials
     monkeypatch.setenv('GITHUB_OUTPUT',str(path))
     result=subprocess.run(['bash','-e'],input=script,text=True,capture_output=True)
     assert result.returncode==0,result.stderr
-    assert path.read_text()=='backend=supabase\n'
+    assert path.read_text()=='backend=r2\n'
     r2=jobs['paper-r2']
     assert r2['concurrency']['group']=='project-r2-writer'
     assert 'SUPABASE_DB_URL' not in json.dumps(r2)

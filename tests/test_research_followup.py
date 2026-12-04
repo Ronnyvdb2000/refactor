@@ -111,7 +111,7 @@ def test_archive_failure_rolls_back_and_hides_connection_details(monkeypatch):
     import psycopg2
     conn = MagicMock()
     monkeypatch.setenv('SUPABASE_DB_URL', 'secret')
-    monkeypatch.setattr(psycopg2, 'connect', lambda *a, **k: conn)
+    monkeypatch.setattr(journal, 'project_connect', lambda *a, **k: conn)
     def fail(*args):
         raise ValueError('secret')
     monkeypatch.setattr(journal, 'record', fail)
