@@ -91,3 +91,42 @@ def test_active_source_still_blocks_transfer_after_timeout(monkeypatch):
     monkeypatch.setattr(module,'get_runs',lambda *a:[run('scan.yml','2026-11-20T20:05:00Z',status='in_progress')])
     with pytest.raises(RuntimeError,match='nog bezig'):
         wait_for_sources('repo','unused',date(2026,11,20),0)
+
+
+@pytest.mark.parametrize('failure',[None,'query','commit'])
+def test_source_polling_closes_connections_even_with_runtime_retention(monkeypatch,failure):
+    """The runtime retains connections; transaction exit alone does not close them."""
+    from unittest.mock import MagicMock
+    from common import project_db, source_manifest
+    from maintenance import refresh_sel_par as module
+    retained=[]
+    active=set()
+    events=[]
+    def connect(**kwargs):
+        if len(active)>=2:
+            raise RuntimeError('connection slots exhausted')
+        conn=MagicMock()
+        retained.append(conn)
+        active.add(id(conn))
+        conn.__enter__.return_value=conn
+        def exit_transaction(kind,value,traceback):
+            events.append('rollback' if kind else 'commit')
+            if failure=='commit' and kind is None:raise ValueError('commit failed')
+            return False
+        conn.__exit__.side_effect=exit_transaction
+        conn.close.side_effect=lambda: (events.append('close'),active.remove(id(conn)))
+        cursor=conn.cursor.return_value.__enter__.return_value
+        cursor.fetchall.return_value=[]
+        if failure=='query':cursor.execute.side_effect=ValueError('query failed')
+        return conn
+    monkeypatch.setattr(project_db,'connect',connect)
+    monkeypatch.setattr(source_manifest,'project_source_runs',lambda rows,cycles,cutoff:rows)
+    for _ in range(250):
+        if failure:
+            with pytest.raises(ValueError,match=failure+' failed'):
+                module.durable_source_runs([],date(2026,12,4))
+        else:
+            assert module.durable_source_runs([],date(2026,12,4))==[]
+        assert not active
+    assert len(retained)==250
+    assert events==(['rollback','close'] if failure=='query' else ['commit','close'])*250
