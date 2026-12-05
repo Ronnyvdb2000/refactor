@@ -45,3 +45,9 @@ Pas na een geslaagde preflight gaat `refresh-r2` de schrijfqueue in. De starttij
 Deze wijziging voorkomt wachten op bronbots terwijl dezelfde bots de exclusieve schrijver nodig hebben. Reeds ingeplande runs gebruiken hun vastgelegde oude commit en veranderen niet achteraf. Een structurele capaciteitswinst voor de hele keten moet nog met nieuwe productie-uitvoeringen worden gemeten.
 
 De tabellen `source_bot_cycles`, `source_bot_items` en `source_bot_attempts` bewaren de hervatbare bronverwerking. De planner leest voor startbeslissingen de GitHub-runstatus en herstelt daarvoor geen database. De duurzame bronmanifests blijven de controle voor featurevrijgave.
+
+## Telegram-waarschuwingen
+
+De stuurworkflow meldt langdurig actieve/wachtende bots (na 30 minuten), overgeslagen mislukte runs en fouten in de sturing via de bestaande `TELEGRAM_TOKEN` en `TELEGRAM_CHAT_ID`. Het bericht bevat botnamen, runnummers, het gevolg voor de planning en een link naar het centrale overzicht. Meerdere blokkades worden samengevoegd; details staan in de Summary en artifacts.
+
+Een verzendbewijs wordt na Telegram-bevestiging in een GitHub Actions-cache bewaard. De geserialiseerde stuurworkflow hergebruikt die cache, zodat dezelfde runwaarschuwing normaal niet elk kwartier terugkomt. Cacheverwijdering of een onzekere netwerkrespons kan een dubbel bericht veroorzaken; dit is geen garantie van exact één aflevering. Zonder bevestiging volgt een waarschuwing in GitHub en kan de volgende controle opnieuw proberen. Een Telegram-storing stopt de botplanning niet. `pipeline_alerts.json` bewaart de bezorgstatus zonder tokens of chat-ID.

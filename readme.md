@@ -240,3 +240,5 @@ Bij verdere wijzigingen:
 - Gebruik `docs/controles/controle_*.md` voor gerichte controles en `docs/EVALUATION.md` voor de gedateerde productiestatus; actuele code en uitvoeringsbewijs bepalen de huidige status.
 
 De centrale bronplanning gebruikt nu een vaste volgorde (`config/pipeline_policy.json`), één bot tegelijk en maximaal drie pogingen (eerste + twee herpogingen). Na uitputting gaat de onafhankelijke bronplanning verder; duurzame featurecontroles blijven vereist. Nieuwe R2-bronjobs stoppen na maximaal 90 minuten per poging; oude wachtende runs behouden hun oude code en limieten.
+
+De centrale sturing meldt langdurige bronblokkades, overgeslagen mislukte runs en stuurfouten via Telegram. Verzendbewijzen in een Actions-cache beperken herhaalde meldingen; `pipeline_alerts.json` bewaart de bezorgstatus. Een Telegram-storing blokkeert geen bronstarts.

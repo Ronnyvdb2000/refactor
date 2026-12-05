@@ -71,12 +71,32 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install PyYAML==6.0.3
-      - name: Controleer fasen en bedien volgende batch
+      - uses: actions/cache/restore@v4
+        with:
+          path: .pipeline-alerts
+          key: pipeline-alerts-v1-main-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pipeline-alerts-v1-main-
+      - id: pipeline
+        name: Controleer fasen en bedien volgende batch
         run: python -m maintenance.pipeline_control
+      - name: Meld blokkades via Telegram
+        if: always()
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PIPELINE_OUTCOME: ${{ steps.pipeline.outcome }}
+        run: python -m maintenance.pipeline_alerts
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('.pipeline-alerts/receipts.json') != ''
+        with:
+          path: .pipeline-alerts
+          key: pipeline-alerts-v1-main-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: pipeline-control-${{ github.run_id }}
-          path: results/pipeline_control.json
+          path: |
+            results/pipeline_control.json
+            results/pipeline_alerts.json
           if-no-files-found: warn
           retention-days: 30

@@ -90,3 +90,5 @@ Blijvende aandachtspunten zijn afhankelijkheid van Yahoo Finance, lokale duplica
 Aanvullend bewijs en historische context: [productieverificatie 4 december](project_r2_remaining_acceptance_20261204.md), [workflowinventaris](project_r2_workflow_inventory.md), [modelinvoer](model_inputs.md), [modelpublicatie](model_publication.md) en [paper-protocol](../analyses/paper_trial.py).
 
 De centrale bronplanning gebruikt nu een vaste volgorde (`config/pipeline_policy.json`), één bot tegelijk en maximaal drie pogingen (eerste + twee herpogingen). Na uitputting gaat de onafhankelijke bronplanning verder; duurzame featurecontroles blijven vereist. Nieuwe R2-bronjobs stoppen na maximaal 90 minuten per poging; oude wachtende runs behouden hun oude code en limieten.
+
+De centrale sturing meldt langdurige bronblokkades, overgeslagen mislukte runs en stuurfouten via Telegram. Verzendbewijzen in een Actions-cache beperken herhaalde meldingen; `pipeline_alerts.json` bewaart de bezorgstatus. Een Telegram-storing blokkeert geen bronstarts.

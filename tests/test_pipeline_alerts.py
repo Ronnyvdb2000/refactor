@@ -1,0 +1,61 @@
+import json
+from unittest.mock import Mock
+from pathlib import Path
+import pytest
+from maintenance import pipeline_alerts as alerts
+
+
+def report():
+    return dict(queue_warning=[42],source_status=dict(active=[dict(id=42,workflow='bot.yml')]),
+                skipped=[dict(run_id=43,workflow='other.yml',attempts=3)])
+
+
+def test_delivered_warnings_are_not_repeated(monkeypatch):
+    monkeypatch.setenv('GITHUB_REPOSITORY','owner/repo');monkeypatch.setenv('GITHUB_RUN_ID','99')
+    ledger={};sender=Mock(return_value=(True,'delivered'))
+    assert alerts.notify(report(),'success',ledger,sender)['sent']==2
+    message=sender.call_args.args[0]
+    assert 'bot.yml' in message and 'drie pogingen' in message and '/actions/runs/99' in message
+    assert alerts.notify(report(),'success',ledger,sender)['status']=='no_new_alerts'
+    assert sender.call_count==1
+
+
+def test_unconfirmed_delivery_can_be_retried(monkeypatch):
+    monkeypatch.setenv('GITHUB_REPOSITORY','owner/repo');monkeypatch.setenv('GITHUB_RUN_ID','99')
+    ledger={};sender=Mock(return_value=(False,'TimeoutError'))
+    assert alerts.notify(report(),'success',ledger,sender)['sent']==0
+    assert ledger=={}
+    sender.return_value=(True,'delivered')
+    assert alerts.notify(report(),'success',ledger,sender)['sent']==2
+
+
+def test_failure_before_report_still_alerts_and_controller_is_deduplicated(monkeypatch):
+    monkeypatch.setenv('GITHUB_REPOSITORY','owner/repo');monkeypatch.setenv('GITHUB_RUN_ID','99')
+    ledger={};sender=Mock(return_value=(True,'delivered'))
+    assert alerts.notify({},'failure',ledger,sender)['sent']==1
+    assert 'STURING GEBLOKKEERD' in sender.call_args.args[0]
+    assert alerts.notify({},'failure',ledger,sender)['sent']==0
+
+
+def test_missing_credentials_and_token_errors_are_sanitized(monkeypatch,capsys):
+    monkeypatch.delenv('TELEGRAM_TOKEN',raising=False)
+    assert alerts.send('test')==(False,'missing_credentials')
+    monkeypatch.setenv('TELEGRAM_TOKEN','secret-token');monkeypatch.setenv('TELEGRAM_CHAT_ID','private-chat')
+    def fail(*args,**kwargs):raise RuntimeError('https://api.telegram.org/botsecret-token/sendMessage')
+    monkeypatch.setattr(alerts,'urlopen',fail)
+    assert alerts.send('test')==(False,'RuntimeError')
+    assert 'secret-token' not in capsys.readouterr().out
+
+
+def test_no_alerts_does_not_send_and_workflow_saves_receipts_always(monkeypatch):
+    sender=Mock()
+    assert alerts.notify({},'success',{},sender)['status']=='no_new_alerts'
+    sender.assert_not_called()
+    import yaml
+    workflow=yaml.load(Path('.github/workflows/pipeline_control.yml').read_text(),Loader=yaml.BaseLoader)
+    steps=workflow['jobs']['control']['steps']
+    telegram=next(s for s in steps if s.get('name')=='Meld blokkades via Telegram')
+    assert telegram['if']=='always()'
+    assert telegram['env']['TELEGRAM_TOKEN']=='${{ secrets.TELEGRAM_TOKEN }}'
+    assert any(s.get('uses')=='actions/cache/restore@v4' for s in steps)
+    assert any(s.get('uses')=='actions/cache/save@v4' and 'always()' in s['if'] for s in steps)
