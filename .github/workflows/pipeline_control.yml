@@ -1,4 +1,4 @@
-name: Pipeline - centraal status en volgende batch
+name: ___ Pipeline - centraal status en volgende batch
 on:
   workflow_run:
     workflows:
