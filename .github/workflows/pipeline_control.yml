@@ -1,7 +1,40 @@
 name: Pipeline - centraal status en volgende batch
 on:
+  workflow_run:
+    workflows:
+      - "A trade - Beste Signaal"
+      - "A trade Q - Beste Signaal"
+      - "Bot 00: FULL Scanner (041-059) CAN SLIM"
+      - "Bot 00: FULL Scanner (041-059) Darvas Box"
+      - "Bot 00: FULL Scanner (041-059) Dual Momentum"
+      - "Bot 00: FULL scanner (041-059) Fisher wekelijks"
+      - "Bot 00: FULL scanner (041-059) Graham"
+      - "Bot 00: FULL Scanner (041-059) Greenblatt wekelijks"
+      - "Bot 00: FULL scanner (041-059) krititische selectie"
+      - "Bot 00: FULL Scanner (01-09) mail"
+      - "Bot 00: FULL Scanner (041-059) MR EOD"
+      - "Bot 00: FULL Scanner (041-059) MR ORB"
+      - "Bot 00: FULL scanner (041-059) Minervini SEPA"
+      - "Bot 00: FULL scanner (041-059) O'Shaughnessy - wekelijks"
+      - "Bot 00: FULL scanner (041-059) Superbot (open-timing EU + NA)"
+      - "Bot 00: FULL Scanner (01-09) ult+mail"
+      - "Bot 00: FULL Scanner (041-059) xxx V2"
+      - "Bot 00: FULL Scanner (041-059) VCP"
+      - "Bot 01: FULL Scanner (041-059) BeursSignalen-methodiek nagebouwd (x-lijsten) — dagelijks"
+      - "Bot 01: BeursSignalen-methodiek nagebouwd (a-lijsten, VOLLEDIG universum) — wekelijks"
+      - "Bot 01: FULL scanner (041-059) Pairs trading"
+      - "Bot 01: FULL scanner (041-059) quality scanner (x-lijsten) GARP onderwaardering (Hoogland) — dagelijks"
+      - "Bot 01: FULL scanner (041-059) GARP onderwaardering (Hoogland) — wekelijks"
+      - "Bot 01: FULL scanner (041-059) kasstroom onderwaardering + Piotroski"
+      - "Bot 01: FULL scanner (041-059) Marktsentiment (technisch + nieuwssentiment)"
+      - "Bot 01: Seizoenseffecten (x-lijsten)"
+      - "Bot 01: FULL scanner (041-059) Volatiele Dip-Scan — hoge-ATR mean reversion (a-lijsten) — wekelijks"
+      - "Weekly Report"
+      - "Weekly Report X"
+    types: [completed]
+    branches: [main]
   schedule:
-    # Eén korte stuurcontrole per kwartier; bots behouden hun datatijden (UTC).
+    # Vangnet voor nieuwe datatijden of een gemiste afrondingsmelding.
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
     inputs:
@@ -23,7 +56,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   control:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:

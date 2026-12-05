@@ -8,7 +8,7 @@ De [volledige inventaris](project_r2_complete_inventory_20261205.md) omvat alle 
 
 ## Wachtrij en bediening — aanvulling 5 december
 
-Het [GitHub-bedieningspunt](pipeline_control.md) neemt nu de crons van 29 bronworkflows over met een automatische kwartiercontrole en maximaal twee actieve/wachtende beheerde bronruns. De oorspronkelijke datatijden staan in `config/pipeline_sources.json`. Ochtend- en avondslots blijven onderscheiden; Superbot ontvangt zijn EU/NA-regio. Featurebouw en model/paper-triggers blijven behouden. Oude wachtrij-items worden meegeteld en niet geannuleerd. De featurebouw wacht buiten het exclusieve R2-schrijfslot en controleert daarna de duurzame bronstatus opnieuw. Minder wachtrij en een volledige keten vóór de ochtend moeten nog in productie worden aangetoond.
+Het [GitHub-bedieningspunt](pipeline_control.md) neemt nu de crons van 29 bronworkflows over met sturing na elke bronafronding, een kwartiercontrole als vangnet en één actieve/wachtende beheerde bronrun. De oorspronkelijke datatijden staan in `config/pipeline_sources.json`. Ochtend- en avondslots blijven onderscheiden; Superbot ontvangt zijn EU/NA-regio. Featurebouw en model/paper-triggers blijven behouden. Oude wachtrij-items worden meegeteld en niet geannuleerd. De featurebouw wacht buiten het exclusieve R2-schrijfslot en controleert daarna de duurzame bronstatus opnieuw. Minder wachtrij en een volledige keten vóór de ochtend moeten nog in productie worden aangetoond.
 
 ## Oordeel
 

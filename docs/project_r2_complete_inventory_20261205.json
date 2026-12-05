@@ -1639,7 +1639,7 @@
       "workflow": "pipeline_control.yml",
       "name": "Pipeline - centraal status en volgende batch",
       "status": "Geen DB-route gevonden",
-      "action": "Centrale kwartierplanning neemt 29 broncrons over; maximaal twee actieve/wachtende bronnen. Geen databasecredentials. Productiedoorlooptijd nog aantonen.",
+      "action": "Centrale kwartierplanning neemt 29 broncrons over; één actieve/wachtende bron. Geen databasecredentials. Productiedoorlooptijd nog aantonen.",
       "latest_run": null,
       "r2_evidence": null
     }

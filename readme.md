@@ -191,7 +191,7 @@ De vereiste variabelen en extra providerconfiguratie verschillen per workflow. B
 
 ## GitHub Actions
 
-De [centrale pipelinebediening](docs/pipeline_control.md) neemt de losse crons van 29 bronbots over. Elke vijftien minuten start hij maximaal twee beheerde bronruns tegelijk, pas na hun bestaande datatijden; actieve en wachtende runs tellen mee. `status` toont alleen het overzicht, `next` bedient een handmatige volgende batch. Featurebouw en model/paper-vervolgtriggers blijven behouden. De featurebouw wacht buiten het exclusieve R2-schrijfslot en controleert daarna de duurzame bronmanifests opnieuw.
+De [centrale pipelinebediening](docs/pipeline_control.md) neemt de losse crons van 29 bronbots over. Na afronding van een bronrun start hij de volgende, met één beheerde bronrun tegelijk; een kwartiercontrole dient als vangnet, pas na hun bestaande datatijden; actieve en wachtende runs tellen mee. `status` toont alleen het overzicht, `next` bedient een handmatige volgende batch. Featurebouw en model/paper-vervolgtriggers blijven behouden. De featurebouw wacht buiten het exclusieve R2-schrijfslot en controleert daarna de duurzame bronmanifests opnieuw.
 
 
 Zie het [volledige workflowoverzicht](docs/workflow_planning.md) en de [controle van runbeveiliging, planning en Git-publicatie](docs/controles/controle_workflow_planning_20261115.md).

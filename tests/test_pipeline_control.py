@@ -15,9 +15,9 @@ CONFIG={'a.yml':['0 20 * * *'],'b.yml':['0 20 * * *'],'c.yml':['0 20 * * *']}
 
 def test_control_limits_starts_and_respects_queued_work():
     p=control.plan(CONFIG,[],DAY,NOW)
-    assert p['dispatch']==['a.yml','b.yml']
+    assert p['dispatch']==['a.yml']
     rows=[run('a.yml','2026-12-04T20:01:00Z',status='pending',conclusion=None)]
-    assert control.plan(CONFIG,rows,DAY,NOW)['dispatch']==['b.yml']
+    assert control.plan(CONFIG,rows,DAY,NOW)['dispatch']==[]
     rows.append(run('b.yml','2026-12-04T20:02:00Z',status='in_progress',conclusion=None))
     assert control.plan(CONFIG,rows,DAY,NOW)['dispatch']==[]
 
@@ -56,7 +56,7 @@ def test_next_rechecks_queue_immediately_before_dispatch(monkeypatch,tmp_path):
         monkeypatch.setenv(key,value)
     monkeypatch.setattr(control,'sources',lambda:CONFIG)
     snapshots=iter([[],[run(k,NOW.isoformat(),status='pending',conclusion=None) for k in CONFIG]])
-    monkeypatch.setattr(control,'get_runs',lambda *a:next(snapshots))
+    monkeypatch.setattr(control,'snapshot',lambda *a:next(snapshots))
     # Fix the cycle so this test does not depend on execution date.
     monkeypatch.setattr(control,'cycle_date',lambda now:DAY)
     dispatch=MagicMock();monkeypatch.setattr(control,'dispatch',dispatch)
@@ -144,7 +144,7 @@ def test_automatic_schedule_preserves_morning_and_evening_slots():
 def test_automatic_global_capacity_and_failure_isolation():
     now=datetime(2026,12,4,20,7,tzinfo=timezone.utc)
     failed=[run('a.yml','2026-12-04T20:01:00Z',conclusion='failure')]
-    assert control.automatic_plan(CONFIG,failed,now)['dispatch']==['b.yml','c.yml']
+    assert control.automatic_plan(CONFIG,failed,now)['dispatch']==['b.yml']
     old=[run(k,'2026-12-02T20:01:00Z',status='pending',conclusion=None) for k in ('a.yml','b.yml')]
     assert control.automatic_plan(CONFIG,old,now)['dispatch']==[]
 
@@ -170,7 +170,7 @@ def test_failed_controller_pauses_automatic_starts_until_review():
     result=control.automatic_plan(CONFIG,rows,now)
     assert result['blocked'] and result['dispatch']==[]
     rows.append(run('pipeline_control.yml','2026-12-04T20:05:00Z'))
-    assert control.automatic_plan(CONFIG,rows,now)['dispatch']==['a.yml','b.yml']
+    assert control.automatic_plan(CONFIG,rows,now)['dispatch']==['a.yml']
 
 
 def test_snapshot_includes_queue_older_than_date_window(monkeypatch):
@@ -182,3 +182,23 @@ def test_snapshot_includes_queue_older_than_date_window(monkeypatch):
         def read(self):return json.dumps({'workflow_runs':[old]}).encode()
     monkeypatch.setattr(control,'urlopen',lambda *a,**kw:Response())
     assert control.snapshot('owner/repo','unused',DAY,True)==[old]
+
+
+def test_completion_advances_exactly_one_source_without_waiting_for_cron():
+    now=datetime(2026,12,4,20,7,tzinfo=timezone.utc)
+    running=[run('a.yml','2026-12-04T20:01:00Z',status='in_progress',conclusion=None)]
+    assert control.automatic_plan(CONFIG,running,now)['dispatch']==[]
+    running[0].update(status='completed',conclusion='success')
+    assert control.automatic_plan(CONFIG,running,now)['dispatch']==['b.yml']
+    running.append(run('b.yml','2026-12-04T20:06:00Z',status='queued',conclusion=None))
+    assert control.automatic_plan(CONFIG,running,now)['dispatch']==[]
+
+
+def test_completion_trigger_covers_exact_managed_sources():
+    workflow=yaml.load(Path('.github/workflows/pipeline_control.yml').read_text(),Loader=yaml.BaseLoader)
+    cfg=json.loads(Path('config/pipeline_sources.json').read_text())
+    expected={yaml.load(Path('.github/workflows',n).read_text(),Loader=yaml.BaseLoader)['name'] for n in cfg}
+    trigger=workflow['on']['workflow_run']
+    assert set(trigger['workflows'])==expected
+    assert trigger['types']==['completed'] and trigger['branches']==['main']
+    assert workflow['concurrency']['cancel-in-progress']=='false'
