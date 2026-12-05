@@ -1,8 +1,13 @@
 name: "Bot 01: BeursSignalen-methodiek nagebouwd (a-lijsten, VOLLEDIG universum) — wekelijks"
 
+run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
 on:
   workflow_dispatch:
     inputs:
+      pipeline_slot:
+        description: Centrale cyclus en tijdslot; normaal leeg laten
+        type: string
+        required: false
       cycle_id:
         description: "Bestaande cyclus hervatten; leeg maakt een nieuwe cyclus"
         type: string

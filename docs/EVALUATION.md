@@ -92,3 +92,5 @@ Aanvullend bewijs en historische context: [productieverificatie 4 december](proj
 De centrale bronplanning gebruikt nu een vaste volgorde (`config/pipeline_policy.json`), één bot tegelijk en maximaal drie pogingen (eerste + twee herpogingen). Na uitputting gaat de onafhankelijke bronplanning verder; duurzame featurecontroles blijven vereist. Nieuwe R2-bronjobs stoppen na maximaal 90 minuten per poging; oude wachtende runs behouden hun oude code en limieten.
 
 De centrale sturing meldt langdurige bronblokkades, overgeslagen mislukte runs en stuurfouten via Telegram. Verzendbewijzen in een Actions-cache beperken herhaalde meldingen; `pipeline_alerts.json` bewaart de bezorgstatus. Een Telegram-storing blokkeert geen bronstarts.
+
+De centrale workflow heeft nu `restart_day` met een verplichte UTC-`selection_date`: behoud van geslaagde slots, opnieuw starten van geannuleerde/ontbrekende slots en automatische voortzetting via expliciete GitHub-slotlabels. Bestaande mislukte slots vragen gericht herstel; de herstart vervalst geen historische beschikbaarheid. GARP/Hoogland dagelijks (`run_01hoogl.yml`) blijft de eerste avondbron.

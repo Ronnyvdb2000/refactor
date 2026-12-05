@@ -143,6 +143,71 @@ def automatic_plan(config, runs, now):
     return result
 
 
+def restart_intent(runs, now):
+    marker='Pipeline control | restart_day | '
+    candidates=[r for r in runs if r.get('head_branch')=='main'
+        and r.get('path','').split('/')[-1]=='pipeline_control.yml'
+        and r.get('display_title','').startswith(marker)
+        and r.get('event')=='workflow_dispatch']
+    if not candidates:return None
+    row=max(candidates,key=lambda r:r['created_at'])
+    try:day=date.fromisoformat(row['display_title'][len(marker):].strip())
+    except ValueError:return None
+    if not now.date()-timedelta(days=2)<=day<=now.date():return None
+    return dict(day=day,started=row['created_at'],request_id=row['id'])
+
+
+def restart_plan(config,runs,now,intent):
+    """Use explicit slot tags, never timestamps of new runs as historical proof."""
+    day=intent['day'];rules=policy()
+    result=plan(config,runs,day,now)
+    result.update(dispatch=[],retry=None,skipped=[],restart_day=str(day),restart_request=intent['request_id'],dispatch_slot=None)
+    if result['source_status']['active']:
+        result['reason']='Herstart wacht op afronding van alle actieve/wachtende bronnen'
+        return result
+    previous=latest([r for r in runs if r['status']=='completed'], 'pipeline_control.yml', now-timedelta(days=2))
+    if previous and previous.get('conclusion') not in ('success','skipped') and previous['created_at']>=intent['started']:
+        result.update(blocked=True,reason='Herstartdispatch onzeker; controleer de sturing vóór hervatten')
+        return result
+    rank={name:i for i,name in enumerate(rules['order'])}
+    tasks=[]
+    for name,crons in config.items():
+        slots=expected_starts(crons,day)
+        for slot in slots:
+            phase=0 if slot.hour<19 else 1
+            tasks.append(((phase,slot if phase==0 else rank.get(name,999),name),name,slot))
+    for _,name,slot in sorted(tasks):
+        tag='Pipeline source | '+slot.isoformat()+' | '
+        tagged=[r for r in runs if r.get('head_branch')=='main' and r.get('path','').split('/')[-1]==name
+            and r.get('display_title','').startswith(tag)]
+        originals=[r for r in runs if r.get('head_branch')=='main' and r.get('path','').split('/')[-1]==name
+            and not r.get('display_title','').startswith('Pipeline source | ')
+            and slot<=datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))
+            and r['created_at']<intent['started']
+            and datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))<min((t for t in slots if t>slot),default=slot+timedelta(days=1))]
+        if any(r.get('conclusion')=='success' for r in originals+tagged):continue
+        row=max(tagged,key=lambda r:r['created_at']) if tagged else None
+        if slot>now:
+            result['reason']='Herstart wacht op datatijd '+slot.isoformat();return result
+        if row and row.get('conclusion')=='cancelled' and row['created_at']<intent['started']:
+            row=None  # explicit later restart may re-arm an earlier cancelled slot
+        if row:
+            attempt=int(row.get('run_attempt',1))
+            if row.get('conclusion') in ('failure','timed_out') and attempt<rules['max_attempts'] and row.get('head_sha')==os.getenv('GITHUB_SHA'):
+                result['retry']=dict(workflow=name,run_id=row['id'],attempt=attempt+1)
+                result['reason']='Herstart: herpoging '+str(attempt+1)+' van 3';return result
+            result['skipped'].append(dict(workflow=name,run_id=row['id'],attempts=attempt,reason='Herstartpogingen uitgeput of handmatig gestopt'))
+            continue
+        # Keep failed old jobs for diagnosis; restart cancelled/missing slots only.
+        if any(r.get('conclusion') not in ('cancelled','success') for r in originals):
+            row=max(originals,key=lambda r:r['created_at'])
+            result['skipped'].append(dict(workflow=name,run_id=row['id'],attempts=int(row.get('run_attempt',1)),reason='Oude mislukte run vereist gericht herstel'));continue
+        result.update(dispatch=[name],dispatch_slot=slot.isoformat(),reason='Herstart geannuleerd/ontbrekend tijdslot: '+name)
+        return result
+    result.update(restart_complete=True,reason='Herstart afgerond; ontbrekende geldige brondata blijft onder de bestaande vrijgavecontrole')
+    return result
+
+
 def retry_failed(repository,token,command):
     request=Request('https://api.github.com/repos/'+quote(repository,safe='/')+'/actions/runs/'+str(int(command['run_id']))+'/rerun-failed-jobs',
         data=b'{}',method='POST',headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json'})
@@ -150,15 +215,16 @@ def retry_failed(repository,token,command):
         if response.status!=201:raise RuntimeError('Herpoging niet bevestigd')
 
 
-def dispatch(repository, token, filename, allowed):
+def dispatch(repository, token, filename, allowed, slot=None):
     if filename not in allowed:raise ValueError('Workflow is not in the reviewed pipeline allowlist')
     url='https://api.github.com/repos/'+quote(repository,safe='/')+'/actions/workflows/'+quote(filename,safe='')+'/dispatches'
     body=dict(ref='main')
+    if slot is not None:body['inputs']=dict(pipeline_slot=slot)
     if filename=='run_00supervar.yml':
         now=datetime.now(timezone.utc)
         slots=expected_starts(sources()[filename],now.date()-timedelta(days=1))+expected_starts(sources()[filename],now.date())
-        slot=max(t for t in slots if t<=now)
-        body['inputs']=dict(region='europa' if slot.hour==6 else 'namerika')
+        region_slot=datetime.fromisoformat(slot) if slot else max(t for t in slots if t<=now)
+        body.setdefault('inputs',{})['region']='europa' if region_slot.hour==6 else 'namerika'
     if filename==FEATURE:body['inputs']=dict(force=False,source_wait_minutes=120)
     request=Request(url,data=json.dumps(body).encode(),method='POST',headers={
         'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -184,18 +250,19 @@ def summary(cutoff, result, runs):
     for filename in result['source_workflows']:
         run=latest(runs,filename,since)
         value='Geen run waargenomen' if run is None else str(run.get('conclusion') or run['status'])+' (run '+str(run['id'])+')'
-        text.append('| '+filename+' | '+value+' |')
+        label='GARP/Hoogland dagelijks (`'+filename+'`)' if filename=='run_01hoogl.yml' else filename
+        text.append('| '+label+' | '+value+' |')
     text+=['','## Bronblokkades','']
     for row in report['active']:text.append(f'- {row["workflow"]}: {row["status"]}, run {row["id"]}')
     for row in report['failed_sources']:text.append(f'- {row["workflow"]}: {row["conclusion"]}, run {row["id"]}')
-    text+=['','Herpoging: '+str(result.get('retry') or 'geen'), 'Langdurige blokkade (run IDs): '+str(result.get('queue_warning',[])), 'Overgeslagen na blokkade: '+str(result.get('skipped',[])), 'Wacht op: '+str(result.get('waiting_for') or 'geen'), '', 'Voorgestelde volgende starts: '+(', '.join(result['dispatch']) or 'geen')+'.',
+    text+=['','Herpoging: '+str(result.get('retry') or 'geen'), 'Langdurige blokkade (run IDs): '+str(result.get('queue_warning',[])), 'Overgeslagen na blokkade: '+str(result.get('skipped',[])), 'Wacht op: '+str(result.get('waiting_for') or 'geen'), 'Herstartdag: '+str(result.get('restart_day') or 'geen'), '', 'Voorgestelde volgende starts: '+(', '.join(result['dispatch']) or 'geen')+'.',
            'De 29 beheerde bronbots hebben geen eigen cron meer; één bronrun tegelijk. Featurebouw en vervolgfasen behouden hun eigen triggers.','']
     return '\n'.join(text)
 
 
 def main():
     action=os.getenv('PIPELINE_ACTION') or 'status'
-    if action not in ('status','next','auto'):raise ValueError('Unknown pipeline action')
+    if action not in ('status','next','auto','restart_day'):raise ValueError('Unknown pipeline action')
     if os.getenv('GITHUB_REF')!='refs/heads/main':raise RuntimeError('Pipelinebediening vereist main')
     now=datetime.now(timezone.utc);cutoff=now.date() if action=='auto' else cycle_date(now)
     requested=os.getenv('PIPELINE_DATE','').strip()
@@ -204,18 +271,29 @@ def main():
         if not now.date()-timedelta(days=2)<=cutoff<=now.date():raise ValueError('Selectiedag buiten bedieningsvenster')
     if action=='next' and cutoff!=cycle_date(now):
         raise ValueError('Startbediening alleen voor de actuele cyclus; historisch herstel blijft apart')
+    if action=='restart_day' and not requested:raise ValueError('Herstart vereist een expliciete selection_date (UTC)')
     repository=os.environ['GITHUB_REPOSITORY'];token=os.environ['GH_TOKEN']
     config=sources();runs=snapshot(repository,token,cutoff,action!='status')
-    result=automatic_plan(config,runs,now) if action in ('auto','next') else plan(config,runs,cutoff,now)
+    intent=restart_intent(runs,now)
+    if action=='restart_day':intent=dict(day=cutoff,started=now.isoformat(),request_id=os.environ['GITHUB_RUN_ID'])
+    if intent and action!='status':
+        cutoff=intent['day']
+        runs=snapshot(repository,token,cutoff,True)
+    def choose(rows):
+        if intent and action!='status':
+            recovery=restart_plan(config,rows,now,intent)
+            if not recovery.get('restart_complete') or action=='restart_day':return recovery
+        return automatic_plan(config,rows,now) if action in ('auto','next') else plan(config,rows,cutoff,now)
+    result=choose(runs)
     result.update(action=action,selection_cutoff=str(cutoff),submitted=[])
     path=Path('results/pipeline_control.json');path.parent.mkdir(exist_ok=True)
     result['status']='status_report'
     try:
         if result.get('blocked'):raise RuntimeError(result['reason'])
-        if action in ('next','auto'):
+        if action in ('next','auto','restart_day'):
             # Recheck just before acting; a cron can have queued new work.
             runs=snapshot(repository,token,cutoff,action!='status')
-            result.update(automatic_plan(config,runs,now) if action in ('auto','next') else plan(config,runs,cutoff,now))
+            result.update(choose(runs))
             if result.get('blocked'):raise RuntimeError(result['reason'])
             if result.get('retry'):
                 result['pending_dispatch']=result['retry']
@@ -226,7 +304,7 @@ def main():
             for filename in result['dispatch']:
                 result['pending_dispatch']=filename
                 path.write_text(json.dumps(result,indent=2)+'\n')
-                dispatch(repository,token,filename,set(config)|{FEATURE})
+                dispatch(repository,token,filename,set(config)|{FEATURE},slot=result.get('dispatch_slot'))
                 result['submitted'].append(filename)
                 result['pending_dispatch']=None
             result['status']='commands_submitted' if result['submitted'] else 'no_commands'

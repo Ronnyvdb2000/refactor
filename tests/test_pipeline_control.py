@@ -267,3 +267,52 @@ def test_retry_api_targets_failed_jobs_and_requires_confirmation(monkeypatch):
     assert seen==[('https://api.github.com/repos/owner/repo/actions/runs/123/rerun-failed-jobs','POST')]
     Response.status=500
     with pytest.raises(RuntimeError):control.retry_failed('owner/repo','unused',dict(run_id=123))
+
+
+def test_restart_preserves_success_and_rearms_cancelled_slot():
+    intent=dict(day=DAY,started='2026-12-05T07:00:00Z',request_id=99)
+    rows=[run('a.yml','2026-12-04T20:01:00Z'),run('b.yml','2026-12-04T20:02:00Z',conclusion='cancelled')]
+    result=control.restart_plan(CONFIG,rows,NOW,intent)
+    assert result['dispatch']==['b.yml'] and result['dispatch_slot']=='2026-12-04T20:00:00+00:00'
+    # The next control uses the explicit old slot, even though collection happens today.
+    recovered=run('b.yml','2026-12-05T07:01:00Z')
+    recovered['display_title']='Pipeline source | 2026-12-04T20:00:00+00:00 | Bot B'
+    assert control.restart_plan(CONFIG,rows+[recovered],NOW,intent)['dispatch']==['c.yml']
+
+
+def test_restart_waits_on_old_active_writer_and_does_not_repeat_failed_original():
+    intent=dict(day=DAY,started='2026-12-05T07:00:00Z',request_id=99)
+    row=run('a.yml','2026-12-03T20:01:00Z',status='in_progress',conclusion=None)
+    assert control.restart_plan(CONFIG,[row],NOW,intent)['dispatch']==[]
+    failed=run('a.yml','2026-12-04T20:01:00Z',conclusion='failure')
+    result=control.restart_plan(CONFIG,[failed],NOW,intent)
+    assert result['dispatch']==['b.yml'] and result['skipped'][0]['workflow']=='a.yml'
+
+
+def test_restart_intent_is_durable_in_github_run_title():
+    request=run('pipeline_control.yml','2026-12-05T06:59:00Z',event='workflow_dispatch')
+    request['display_title']='Pipeline control | restart_day | 2026-12-04'
+    intent=control.restart_intent([request],NOW)
+    assert intent['day']==DAY and intent['request_id']==request['id']
+    request['display_title']='Pipeline control | restart_day | nonsense'
+    assert control.restart_intent([request],NOW) is None
+
+
+def test_restart_retries_tagged_slot_at_most_twice(monkeypatch):
+    monkeypatch.setenv('GITHUB_SHA','reviewed')
+    intent=dict(day=DAY,started='2026-12-05T06:00:00Z',request_id=99)
+    row=run('a.yml','2026-12-05T06:01:00Z',conclusion='failure')
+    row.update(display_title='Pipeline source | 2026-12-04T20:00:00+00:00 | A',head_sha='reviewed',run_attempt=2)
+    assert control.restart_plan(CONFIG,[row],NOW,intent)['retry']['attempt']==3
+    row['run_attempt']=3
+    assert control.restart_plan(CONFIG,[row],NOW,intent)['dispatch']==['b.yml']
+
+
+def test_restart_slot_is_supported_in_all_managed_workflows():
+    cfg=json.loads(Path('config/pipeline_sources.json').read_text())
+    for name in cfg:
+        data=yaml.load(Path('.github/workflows',name).read_text(),Loader=yaml.BaseLoader)
+        assert data['on']['workflow_dispatch']['inputs']['pipeline_slot']['required']=='false'
+        assert 'inputs.pipeline_slot' in data['run-name']
+    data=yaml.load(Path('.github/workflows/pipeline_control.yml').read_text(),Loader=yaml.BaseLoader)
+    assert 'restart_day' in data['on']['workflow_dispatch']['inputs']['action']['options']

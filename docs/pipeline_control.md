@@ -18,7 +18,7 @@ De vaste planning staat in `config/pipeline_policy.json`; datatijden staan in `c
 | Blok | Volgorde |
 | --- | --- |
 | Ochtend en marktopening | Geplande tijd: Superbot EU, seizoensscan, MR ORB, Superbot NA, tweede MR ORB |
-| Kernbronnen avond | Hoogland dagelijks → BeursSignalen dagelijks |
+| Kernbronnen avond | GARP/Hoogland dagelijks (`run_01hoogl.yml`) → BeursSignalen dagelijks |
 | Technische scans | VCP → Minervini → CAN SLIM → Darvas → Dual Momentum → MR EOD |
 | Aanvullende scans | Graham → kasstroom/Piotroski → marktsentiment → pairs → kritische selectie → xxx V2 → mail → ultmail |
 | Weekbronnen, op hun weekdag | Fisher → Greenblatt → O'Shaughnessy → BeursSignalen volledig → Hoogland volledig → volatiele dipscan |
@@ -51,3 +51,11 @@ De tabellen `source_bot_cycles`, `source_bot_items` en `source_bot_attempts` bew
 De stuurworkflow meldt langdurig actieve/wachtende bots (na 30 minuten), overgeslagen mislukte runs en fouten in de sturing via de bestaande `TELEGRAM_TOKEN` en `TELEGRAM_CHAT_ID`. Het bericht bevat botnamen, runnummers, het gevolg voor de planning en een link naar het centrale overzicht. Meerdere blokkades worden samengevoegd; details staan in de Summary en artifacts.
 
 Een verzendbewijs wordt na Telegram-bevestiging in een GitHub Actions-cache bewaard. De geserialiseerde stuurworkflow hergebruikt die cache, zodat dezelfde runwaarschuwing normaal niet elk kwartier terugkomt. Cacheverwijdering of een onzekere netwerkrespons kan een dubbel bericht veroorzaken; dit is geen garantie van exact één aflevering. Zonder bevestiging volgt een waarschuwing in GitHub en kan de volgende controle opnieuw proberen. Een Telegram-storing stopt de botplanning niet. `pipeline_alerts.json` bewaart de bezorgstatus zonder tokens of chat-ID.
+
+## Geannuleerde dagcyclus hervatten
+
+Kies **Run workflow → action: `restart_day` → selection_date: YYYY-MM-DD (UTC) → main**. De datum is verplicht en mag vandaag of een van de twee vorige dagen zijn. Dit annuleert zelf geen runs. Laat de actieve schrijver afronden en annuleer desgewenst eerst uitsluitend wachtende runs.
+
+De sturing bewaart de herstartopdracht in de GitHub-runtitel. Nieuwe bronruns krijgen een expliciet dag-/tijdslotlabel; afrondingsmeldingen en kwartiercontroles vervolgen dezelfde cyclus zonder opnieuw op de knop te drukken. Geslaagde slots blijven behouden. Geannuleerde en ontbrekende slots worden op de huidige main-code opnieuw gestart, ook buiten de normale twaalfuursgrens. Oude mislukte slots blijven zichtbaar voor gericht herstel. Nieuw gestarte slots behouden de limiet van drie pogingen. Een nieuwe expliciete herstart kan eerder geannuleerde herstartslots opnieuw activeren.
+
+Zolang er nog een beheerde bronrun actief of wachtend is, start de herstart niets. Datatijden in de toekomst blijven gelden. Na afronding hervat de normale planning. Een herstart op een vorige datum maakt nieuwe koers-/fundamentalswaarnemingen niet historisch beschikbaar: duurzame manifests en de feitelijke beschikbaarheid blijven bepalend voor feature- en modelvrijgave. Er wordt geen peildatum in de database vervalst.

@@ -1,4 +1,5 @@
 name: ___ Pipeline - centraal status en volgende batch
+run-name: Pipeline control | ${{ inputs.action || 'auto' }} | ${{ inputs.selection_date || '' }}
 on:
   workflow_run:
     workflows:
@@ -39,9 +40,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'Status bekijken of volgende gecontroleerde batch starten'
+        description: 'Status, volgende stap of geannuleerde dagcyclus hervatten'
         type: choice
-        options: [status, next]
+        options: [status, next, restart_day]
         default: status
       selection_date:
         description: 'Optionele UTC-selectiedag (YYYY-MM-DD); leeg kiest avond/huidige of ochtend/vorige dag'
