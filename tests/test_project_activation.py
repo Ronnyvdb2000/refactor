@@ -17,14 +17,21 @@ def test_state_claim_cannot_overwrite_another_cutover(objects):
     assert state.value['status']=='drained'
 
 
-def test_plan_includes_every_automatic_database_workflow_and_preserves_manual_pause():
+def test_plan_includes_automatic_database_and_newly_paired_recovery_workflows():
     root=Path(__file__).resolve().parents[1]
     rows=[dict(id=i,path=str(p.relative_to(root)),state='active') for i,p in
           enumerate(sorted((root/'.github/workflows').glob('*.yml')),1)]
     plan=activate.workflow_plan(root,rows)
     assert any(p['path'].endswith('paper_trial.yml') and p['resume_on_r2'] for p in plan)
-    assert any(p['path'].endswith('sel_par_recovery.yml') and not p['resume_on_r2'] for p in plan)
+    assert any(p['path'].endswith('sel_par_recovery.yml') and p['resume_on_r2'] for p in plan)
     assert not any(p['path'].endswith('project_r2_activate.yml') for p in plan)
+
+
+def test_unpaired_manual_workflow_remains_paused(tmp_path):
+    path=tmp_path/'.github/workflows/manual.yml';path.parent.mkdir(parents=True)
+    path.write_text('on:\n  workflow_dispatch:\njobs:\n  read:\n    env:\n      SUPABASE_DB_URL: secret\n')
+    assert activate.workflow_plan(tmp_path,[dict(id=1,path='.github/workflows/manual.yml',state='active')])==[
+        dict(id=1,path='.github/workflows/manual.yml',resume_on_r2=False)]
 
 
 def test_plan_rejects_unpaired_scheduled_source_writer(tmp_path):
