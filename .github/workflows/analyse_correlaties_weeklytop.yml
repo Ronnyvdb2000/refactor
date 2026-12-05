@@ -1,41 +1,92 @@
 name: Correlatie-analyse Weekly Toppers
-
-# Bewust GEEN 'schedule' -- dit script is pas zinvol na een aantal weken
-# accumulatie van data in weekly_toppers/weekly_topper_parameters. Draai
-# handmatig via de "Run workflow"-knop in de GitHub Actions-tab wanneer er
-# genoeg data verzameld is.
-on:
-  workflow_dispatch:
-
+'on':
+  workflow_dispatch: ''
 jobs:
   correlatie-analyse:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      PYTHONUNBUFFERED: "1"
+      PYTHONUNBUFFERED: '1'
     steps:
-      - uses: actions/checkout@v5
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.11"
-      - name: Install dependencies
-        run: pip install pandas numpy scipy requests python-dotenv psycopg2-binary
-      - name: Verify weekly import
-        run: python -c "import weekly.analyseer_weekly_correlaties"
-      - name: Run Correlatie-analyse
-        env:
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          EMAIL_USER: ${{ secrets.EMAIL_USER }}
-          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
-          EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
-        run: python -m weekly.analyseer_weekly_correlaties
-      - name: Upload volledig rapport als artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: correlatie-rapport
-          path: correlatie_rapport.csv
-          if-no-files-found: ignore
+    - uses: actions/checkout@v5
+    - name: Set up Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+    - name: Install dependencies
+      run: pip install pandas numpy scipy requests python-dotenv psycopg2-binary
+    - name: Verify weekly import
+      run: python -c "import weekly.analyseer_weekly_correlaties"
+    - name: Run Correlatie-analyse
+      env:
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        EMAIL_USER: ${{ secrets.EMAIL_USER }}
+        EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+        EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+      run: python -m weekly.analyseer_weekly_correlaties
+    - name: Upload volledig rapport als artifact
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: correlatie-rapport
+        path: correlatie_rapport.csv
+        if-no-files-found: ignore
+    needs: backend
+    if: needs.backend.outputs.backend == 'supabase'
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+  correlatie-analyse-r2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PYTHONUNBUFFERED: '1'
+      PROJECT_DB_BACKEND: r2
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      EMAIL_USER: ${{ secrets.EMAIL_USER }}
+      EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+      EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+    - run: pip install pandas numpy scipy requests python-dotenv psycopg2-binary boto3==1.40.76
+    - name: Execute research task with R2 project inputs
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_research_step
+        argv-json: '["weekly-correlation"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - name: Upload volledig rapport als artifact
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: correlatie-rapport
+        path: correlatie_rapport.csv
+        if-no-files-found: ignore
+permissions:
+  contents: read

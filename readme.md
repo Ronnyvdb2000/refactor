@@ -16,6 +16,8 @@ De [volledige inventaris van alle 110 workflows](docs/project_r2_complete_invent
 
 Zie [de actuele evaluatie met uitvoeringsbewijs en resterende criteria](docs/EVALUATION.md). Succesvolle uitvoering bewijst geen voorspellende meerwaarde of voldoende onderzoekshistorie.
 
+De volgende aanpassingsronde heeft ook de tien resterende actieve analyse-/onderzoeksroutes op R2 aangesloten. Twee oude backtestmigratieworkflows bleken al uitgeschakeld en bevatten geen secrets meer. De [inventaris](docs/project_r2_complete_inventory_20261205.md) markeert de nieuwe routes als nog te testen; de volledige migratie is daarmee niet als productie afgerond.
+
 ## Dataflow
 
 1. Tickerlijsten (`data/tickers_*.txt`) vormen het universum voor de scanners.

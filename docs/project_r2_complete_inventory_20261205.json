@@ -1,14 +1,13 @@
 {
   "date": "2026-12-05",
-  "scope": "110 workflows; static routes and 300 recent runs",
+  "scope": "110 workflows; static routes and 300 recent runs; remaining route fixes applied, not live executed",
   "counts": {
-    "Nog te testen": 44,
+    "Nog te testen": 54,
     "Werkt (uitvoeringsbewijs)": 22,
-    "Aanpassen": 12,
+    "Buiten gebruik": 5,
     "Geen DB-route gevonden": 6,
     "Handmatig beoordelen": 10,
-    "Migratie/probe": 13,
-    "Buiten gebruik": 3
+    "Migratie/probe": 13
   },
   "workflows": [
     {
@@ -181,8 +180,8 @@
     {
       "workflow": "analyse_correlaties_weeklytop.yml",
       "name": "Correlatie-analyse Weekly Toppers",
-      "status": "Aanpassen",
-      "action": "Geen voorbereide R2-route voor: correlatie-analyse.",
+      "status": "Nog te testen",
+      "action": "Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.",
       "latest_run": null,
       "r2_evidence": null
     },
@@ -221,8 +220,8 @@
     {
       "workflow": "backtest_archive.yml",
       "name": "Backtest - beperkte read-only duplicatenback-up",
-      "status": "Aanpassen",
-      "action": "Geen voorbereide R2-route voor: backup.",
+      "status": "Buiten gebruik",
+      "action": "Reeds expliciet uitgeschakeld; ongebruikte secrets verwijderd. Geen nieuwe migratie gestart.",
       "latest_run": null,
       "r2_evidence": null
     },
@@ -237,64 +236,64 @@
     {
       "workflow": "backtest_elastic_net.yml",
       "name": "Backtest Elastic Net - gematchte regressieproef",
-      "status": "Aanpassen",
-      "action": "Geen voorbereide R2-route voor: comparison.",
+      "status": "Nog te testen",
+      "action": "Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.",
       "latest_run": null,
       "r2_evidence": null
     },
     {
       "workflow": "backtest_europe.yml",
       "name": "Backtest A Parameter Europa - EUR en Europese kalender",
-      "status": "Aanpassen",
-      "action": "Geen voorbereide R2-route voor: europe.",
+      "status": "Nog te testen",
+      "action": "Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.",
       "latest_run": null,
       "r2_evidence": null
     },
     {
       "workflow": "backtest_europe_horizons.yml",
       "name": "Backtest Europa - overige horizons en ML",
-      "status": "Aanpassen",
-      "action": "Geen voorbereide R2-route voor: comparison.",
+      "status": "Nog te testen",
+      "action": "Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.",
       "latest_run": null,
       "r2_evidence": null
     },
     {
       "workflow": "backtest_europe_ml.yml",
       "name": "Backtest ML Europa - gematchte EUR-vergelijking",
-      "status": "Aanpassen",
-      "action": "Geen voorbereide R2-route voor: comparison.",
+      "status": "Nog te testen",
+      "action": "Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.",
       "latest_run": null,
       "r2_evidence": null
     },
     {
       "workflow": "backtest_extra_trees.yml",
       "name": "Backtest Extra Trees - gematchte regressieproef",
-      "status": "Aanpassen",
-      "action": "Geen voorbereide R2-route voor: comparison.",
+      "status": "Nog te testen",
+      "action": "Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.",
       "latest_run": null,
       "r2_evidence": null
     },
     {
       "workflow": "backtest_ml.yml",
       "name": "Backtest ML-modellen - gematchte historische vergelijking",
-      "status": "Aanpassen",
-      "action": "Geen voorbereide R2-route voor: comparison.",
+      "status": "Nog te testen",
+      "action": "Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.",
       "latest_run": null,
       "r2_evidence": null
     },
     {
       "workflow": "backtest_parameter.yml",
       "name": "Backtest A Parameter-model - historische reconstructie",
-      "status": "Aanpassen",
-      "action": "Geen voorbereide R2-route voor: backtest.",
+      "status": "Nog te testen",
+      "action": "Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.",
       "latest_run": null,
       "r2_evidence": null
     },
     {
       "workflow": "backtest_storage.yml",
       "name": "Backtest - R2 opslagmigratie",
-      "status": "Aanpassen",
-      "action": "Geen voorbereide R2-route voor: migrate.",
+      "status": "Buiten gebruik",
+      "action": "Reeds expliciet uitgeschakeld; ongebruikte secrets verwijderd. Geen nieuwe migratie gestart.",
       "latest_run": null,
       "r2_evidence": null
     },
@@ -371,8 +370,8 @@
     {
       "workflow": "factor_evaluation.yml",
       "name": "OOS-factoranalyse - vaste scores en opgeslagen koersen",
-      "status": "Aanpassen",
-      "action": "Geen voorbereide R2-route voor: evaluate.",
+      "status": "Nog te testen",
+      "action": "Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.",
       "latest_run": null,
       "r2_evidence": null
     },
@@ -1485,8 +1484,8 @@
     {
       "workflow": "sel_par_recovery.yml",
       "name": "sel_par - afgeschermd historisch herstel",
-      "status": "Aanpassen",
-      "action": "Geen voorbereide R2-route voor: recover.",
+      "status": "Nog te testen",
+      "action": "Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.",
       "latest_run": {
         "id": 47126777494,
         "status": "completed",

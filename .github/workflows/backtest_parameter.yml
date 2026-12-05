@@ -1,15 +1,22 @@
 name: Backtest A Parameter-model - historische reconstructie
-on:
+'on':
   push:
-    branches: [main]
-    paths: ['analyses/backtest_parameter.py', 'analyses/backtest_replay.py', 'analyses/backtest_telegram.py', 'maintenance/sql/backtest_notices.sql', '.github/workflows/backtest_parameter.yml']
+    branches:
+    - main
+    paths:
+    - analyses/backtest_parameter.py
+    - analyses/backtest_replay.py
+    - analyses/backtest_telegram.py
+    - maintenance/sql/backtest_notices.sql
   workflow_dispatch:
     inputs:
       source:
         description: 'cached: herbereken vastgelegde selecties/koersen; fresh: haal nieuwe data op'
         type: choice
         default: cached
-        options: [cached, fresh]
+        options:
+        - cached
+        - fresh
 permissions:
   contents: read
 concurrency:
@@ -30,10 +37,15 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        horizon: [5, 10, 20, 30, 60]
+        horizon:
+        - '5'
+        - '10'
+        - '20'
+        - '30'
+        - '60'
     env:
       BACKTEST_HORIZON: ${{ matrix.horizon }}
-    if: github.ref == 'refs/heads/main'
+    if: needs.backend.outputs.backend == 'supabase' && (github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -42,36 +54,110 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: runner-only
           POSTGRES_DB: backtest_research
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready --health-interval 5s
-          --health-timeout 5s --health-retries 10
+        ports:
+        - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     timeout-minutes: 90
     concurrency:
       group: refactor-yahoo-features
       cancel-in-progress: false
       queue: max
     steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-      - run: python -m pip install -r requirements-paper.txt
-      - name: Herbereken selecties en historische virtuele portefeuilles
-        id: backtest
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -r requirements-paper.txt
+    - name: Herbereken selecties en historische virtuele portefeuilles
+      id: backtest
+      env:
+        SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        BACKTEST_SOURCE: ${{ inputs.source || 'cached' }}
+      run: python -m analyses.backtest_parameter
+    - name: Verstuur backtestresultaat via Telegram
+      if: ${{ !cancelled() && (steps.backtest.outcome == 'success' || steps.backtest.outcome == 'failure') }}
+      env:
+        SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      run: python -m analyses.backtest_telegram
+    - name: Verdicht het duurzame R2 checkpoint
+      if: ${{ !cancelled() }}
+      run: python -m maintenance.migrate_research_tables compact
+    needs: backend
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+    - id: select
+      uses: ./.github/actions/project-backend
+    if: github.ref == 'refs/heads/main'
+  backtest-r2:
+    name: Backtest ${{ matrix.horizon }} handelsdagen
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        horizon:
+        - '5'
+        - '10'
+        - '20'
+        - '30'
+        - '60'
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          BACKTEST_SOURCE: ${{ inputs.source || 'cached' }}
-        run: python -m analyses.backtest_parameter
-      - name: Verstuur backtestresultaat via Telegram
-        if: ${{ !cancelled() && (steps.backtest.outcome == 'success' || steps.backtest.outcome == 'failure') }}
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python -m analyses.backtest_telegram
-      - name: Verdicht het duurzame R2 checkpoint
-        if: ${{ !cancelled() }}
-        run: python -m maintenance.migrate_research_tables compact
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: runner-only
+          POSTGRES_DB: backtest_research
+        ports:
+        - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    timeout-minutes: 180
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2' && (github.ref == 'refs/heads/main')
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      BACKTEST_HORIZON: ${{ matrix.horizon }}
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      BACKTEST_SOURCE: ${{ inputs.source || 'cached' }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -r requirements-paper.txt
+    - name: Execute research task with R2 project inputs
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_research_step
+        argv-json: '["backtest-parameter"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: research-r2-${{ github.job }}-${{ github.run_id }}-${{ strategy.job-index }}
+        path: results/
+        if-no-files-found: warn
+        retention-days: 30

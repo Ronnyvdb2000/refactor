@@ -4,7 +4,7 @@ Statuscontrole: **4 december 2026**. Dit document vervangt de eerdere globale fa
 
 ## Aanvulling — workflowinventaris 5 december 2026
 
-De [volledige inventaris](project_r2_complete_inventory_20261205.md) omvat alle 110 workflowbestanden en 300 recente Actions-runs. De vier handmatige tools `a_voorl`, `backfill_rank_kolommen`, `run_top_dist_sma50` en `backfill` bereiden nu een R2-runtime voor. Hun dry-rundefaults en bestaande notificatieopties blijven behouden. Ze zijn in deze wijziging niet live uitgevoerd. Nog 12 workflows vereisen een routeaanpassing en 10 een afzonderlijke beoordeling; zie de inventaris voor de concrete namen en beperkingen. De oudere momentopname hieronder blijft historisch uitvoeringsbewijs.
+De [volledige inventaris](project_r2_complete_inventory_20261205.md) omvat alle 110 workflowbestanden en 300 recente Actions-runs. De vier handmatige tools `a_voorl`, `backfill_rank_kolommen`, `run_top_dist_sma50` en `backfill` bereiden nu een R2-runtime voor. Hun dry-rundefaults en bestaande notificatieopties blijven behouden. Ze zijn in deze wijziging niet live uitgevoerd. De volgende controleronde heeft deze 12 punten behandeld: 10 actieve workflows kregen een voorbereide R2-route en 2 workflows bleken al uitgeschakeld. Voor de 10 nieuwe routes ontbreekt nog live-uitvoeringsbewijs; 10 andere workflows vereisen nog afzonderlijke beoordeling. Zie de inventaris voor de concrete namen en beperkingen. De oudere momentopname hieronder blijft historisch uitvoeringsbewijs.
 
 ## Oordeel
 

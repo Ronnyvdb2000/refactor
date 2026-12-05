@@ -20,7 +20,28 @@ def requested_days(request, today):
     return sorted(days)
 
 
-def recover(request, today, runner=subprocess.run):
+def run_refresh(command, *, check):
+    from common.project_db import current_runtime, configured_backend
+    runtime = current_runtime()
+    if runtime is None:
+        if configured_backend() == 'r2':
+            raise RuntimeError('Historical recovery requires a prepared R2 runtime')
+        return subprocess.run(command, check=check)
+    if command[:3] != [sys.executable, '-m', 'maintenance.refresh_sel_par']:
+        raise ValueError('Historical recovery only executes the reviewed refresh module')
+    from maintenance.project_r2_run import execute
+    code = 0
+    try:
+        execute(command[2], command[3:], runtime.dsn)
+    except SystemExit as error:
+        code = error.code if isinstance(error.code, int) else 1
+    if code and check:
+        raise subprocess.CalledProcessError(code, command)
+    return subprocess.CompletedProcess(command, code)
+
+
+def recover(request, today, runner=None):
+    runner = run_refresh if runner is None else runner
     days = requested_days(request,today)
     output = Path('results/sel_par_recovery')
     output.mkdir(parents=True,exist_ok=True)

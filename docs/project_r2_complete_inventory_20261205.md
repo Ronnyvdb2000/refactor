@@ -8,18 +8,19 @@ De categorie Werkt vereist een daadwerkelijk geslaagde job met een R2-jobnaam. E
 
 | Categorie | Workflows |
 | --- | ---: |
-| Aanpassen | 12 |
-| Buiten gebruik | 3 |
+| Buiten gebruik | 5 |
 | Geen DB-route gevonden | 6 |
 | Handmatig beoordelen | 10 |
 | Migratie/probe | 13 |
-| Nog te testen | 44 |
+| Nog te testen | 54 |
 | Werkt (uitvoeringsbewijs) | 22 |
 
 ## Eerstvolgende werkzaamheden
 
 - De vier bevestigde handmatige blokkades zijn aangesloten op de bestaande R2-runner. Geen apply-backfill of notificatierun gestart; productie-uitvoeringsbewijs ontbreekt nog.
-- Overige niet-gemigreerde analyse-, backtest- en onderhoudsroutes staan hieronder als Aanpassen, niet als afgerond.
+- De twaalf eerder als Aanpassen gemarkeerde workflows zijn nagekeken: tien kregen een voorbereide R2-route; twee bleken al expliciet uitgeschakeld en zijn van ongebruikte secrets ontdaan. Live-bewijs voor de tien nieuwe routes ontbreekt nog.
+- Backtests behouden de eigen research-R2-opslag; projectinvoer wordt via de voorbereide projectruntime gelezen. Historisch herstel houdt stage-only/seed-only aan en start geen subprocess buiten die runtime.
+- Configuratie-only wijzigingen aan de aangepaste onderzoeksworkflows starten geen nieuwe zware backtests; scriptwijzigingen en bestaande handmatige triggers blijven behouden.
 - Migratie/probe-workflows kunnen bewust een Supabase-bron nodig hebben; die zijn geen actieve terugvalroute van de dagelijkse keten.
 - Handmatig beoordelen en Geen DB-route gevonden zijn expliciet geen gelijkstelling aan Werkt.
 
@@ -36,27 +37,27 @@ De categorie Werkt vereist een daadwerkelijk geslaagde job met een R2-jobnaam. E
 | [a_trade_q.yml](../.github/workflows/a_trade_q.yml) | Werkt (uitvoeringsbewijs) | [47463712399](https://github.com/Ronnyvdb2000/refactor/actions/runs/47463712399) — pending | Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen. Bewijs: [47311144956](https://github.com/Ronnyvdb2000/refactor/actions/runs/47311144956). |
 | [a_voorl.yml](../.github/workflows/a_voorl.yml) | Nog te testen | Geen in onderzochte 300 runs | In deze wijziging aangesloten op R2; dry-rundefaults behouden; nog niet live uitgevoerd. |
 | [analyse_correlatie_parameters.yml](../.github/workflows/analyse_correlatie_parameters.yml) | Werkt (uitvoeringsbewijs) | [47472208126](https://github.com/Ronnyvdb2000/refactor/actions/runs/47472208126) — pending | Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen. Bewijs: [47320090778](https://github.com/Ronnyvdb2000/refactor/actions/runs/47320090778). |
-| [analyse_correlaties_weeklytop.yml](../.github/workflows/analyse_correlaties_weeklytop.yml) | Aanpassen | Geen in onderzochte 300 runs | Geen voorbereide R2-route voor: correlatie-analyse. |
+| [analyse_correlaties_weeklytop.yml](../.github/workflows/analyse_correlaties_weeklytop.yml) | Nog te testen | Geen in onderzochte 300 runs | Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.
 | [analyse_forward_correlaties.yml](../.github/workflows/analyse_forward_correlaties.yml) | Nog te testen | Geen in onderzochte 300 runs | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
 | [analyse_parameter_ic.yml](../.github/workflows/analyse_parameter_ic.yml) | Nog te testen | Geen in onderzochte 300 runs | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
 | [backfill.yml](../.github/workflows/backfill.yml) | Nog te testen | Geen in onderzochte 300 runs | In deze wijziging aangesloten op R2; dry-rundefaults behouden; nog niet live uitgevoerd. |
 | [backfill_rank_kolommen.yml](../.github/workflows/backfill_rank_kolommen.yml) | Nog te testen | Geen in onderzochte 300 runs | In deze wijziging aangesloten op R2; dry-rundefaults behouden; nog niet live uitgevoerd. |
-| [backtest_archive.yml](../.github/workflows/backtest_archive.yml) | Aanpassen | Geen in onderzochte 300 runs | Geen voorbereide R2-route voor: backup. |
+| [backtest_archive.yml](../.github/workflows/backtest_archive.yml) | Buiten gebruik | Geen in onderzochte 300 runs | Reeds expliciet uitgeschakeld; ongebruikte secrets verwijderd. Geen nieuwe migratie gestart.
 | [backtest_diagnostic.yml](../.github/workflows/backtest_diagnostic.yml) | Nog te testen | Geen in onderzochte 300 runs | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
-| [backtest_elastic_net.yml](../.github/workflows/backtest_elastic_net.yml) | Aanpassen | Geen in onderzochte 300 runs | Geen voorbereide R2-route voor: comparison. |
-| [backtest_europe.yml](../.github/workflows/backtest_europe.yml) | Aanpassen | Geen in onderzochte 300 runs | Geen voorbereide R2-route voor: europe. |
-| [backtest_europe_horizons.yml](../.github/workflows/backtest_europe_horizons.yml) | Aanpassen | Geen in onderzochte 300 runs | Geen voorbereide R2-route voor: comparison. |
-| [backtest_europe_ml.yml](../.github/workflows/backtest_europe_ml.yml) | Aanpassen | Geen in onderzochte 300 runs | Geen voorbereide R2-route voor: comparison. |
-| [backtest_extra_trees.yml](../.github/workflows/backtest_extra_trees.yml) | Aanpassen | Geen in onderzochte 300 runs | Geen voorbereide R2-route voor: comparison. |
-| [backtest_ml.yml](../.github/workflows/backtest_ml.yml) | Aanpassen | Geen in onderzochte 300 runs | Geen voorbereide R2-route voor: comparison. |
-| [backtest_parameter.yml](../.github/workflows/backtest_parameter.yml) | Aanpassen | Geen in onderzochte 300 runs | Geen voorbereide R2-route voor: backtest. |
-| [backtest_storage.yml](../.github/workflows/backtest_storage.yml) | Aanpassen | Geen in onderzochte 300 runs | Geen voorbereide R2-route voor: migrate. |
+| [backtest_elastic_net.yml](../.github/workflows/backtest_elastic_net.yml) | Nog te testen | Geen in onderzochte 300 runs | Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.
+| [backtest_europe.yml](../.github/workflows/backtest_europe.yml) | Nog te testen | Geen in onderzochte 300 runs | Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.
+| [backtest_europe_horizons.yml](../.github/workflows/backtest_europe_horizons.yml) | Nog te testen | Geen in onderzochte 300 runs | Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.
+| [backtest_europe_ml.yml](../.github/workflows/backtest_europe_ml.yml) | Nog te testen | Geen in onderzochte 300 runs | Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.
+| [backtest_extra_trees.yml](../.github/workflows/backtest_extra_trees.yml) | Nog te testen | Geen in onderzochte 300 runs | Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.
+| [backtest_ml.yml](../.github/workflows/backtest_ml.yml) | Nog te testen | Geen in onderzochte 300 runs | Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.
+| [backtest_parameter.yml](../.github/workflows/backtest_parameter.yml) | Nog te testen | Geen in onderzochte 300 runs | Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.
+| [backtest_storage.yml](../.github/workflows/backtest_storage.yml) | Buiten gebruik | Geen in onderzochte 300 runs | Reeds expliciet uitgeschakeld; ongebruikte secrets verwijderd. Geen nieuwe migratie gestart.
 | [catboostV1_gecontroleerd.yml](../.github/workflows/catboostV1_gecontroleerd.yml) | Nog te testen | Geen in onderzochte 300 runs | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
 | [delete_backtest_archive.yml](../.github/workflows/delete_backtest_archive.yml) | Geen DB-route gevonden | Geen in onderzochte 300 runs | Statische analyse vindt geen databasepad; geen claim van geslaagde live-uitvoering. |
 | [diag_koersen.yml](../.github/workflows/diag_koersen.yml) | Geen DB-route gevonden | Geen in onderzochte 300 runs | Statische analyse vindt geen databasepad; geen claim van geslaagde live-uitvoering. |
 | [evaluate_models.yml](../.github/workflows/evaluate_models.yml) | Werkt (uitvoeringsbewijs) | [47480114826](https://github.com/Ronnyvdb2000/refactor/actions/runs/47480114826) — pending | Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen. Bewijs: [47238755531](https://github.com/Ronnyvdb2000/refactor/actions/runs/47238755531). |
 | [evaluate_xgboost.yml](../.github/workflows/evaluate_xgboost.yml) | Nog te testen | [47362511560](https://github.com/Ronnyvdb2000/refactor/actions/runs/47362511560) — pending | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
-| [factor_evaluation.yml](../.github/workflows/factor_evaluation.yml) | Aanpassen | Geen in onderzochte 300 runs | Geen voorbereide R2-route voor: evaluate. |
+| [factor_evaluation.yml](../.github/workflows/factor_evaluation.yml) | Nog te testen | Geen in onderzochte 300 runs | Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.
 | [filter_ab.yml](../.github/workflows/filter_ab.yml) | Nog te testen | Geen in onderzochte 300 runs | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
 | [lightgbmV2_gecontroleerd.yml](../.github/workflows/lightgbmV2_gecontroleerd.yml) | Nog te testen | Geen in onderzochte 300 runs | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
 | [model_archive_checks.yml](../.github/workflows/model_archive_checks.yml) | Handmatig beoordelen | [47270301896](https://github.com/Ronnyvdb2000/refactor/actions/runs/47270301896) — failure | Dynamische/import- of inline-route vereist afzonderlijke controle. |
@@ -124,7 +125,7 @@ De categorie Werkt vereist een daadwerkelijk geslaagde job met een R2-jobnaam. E
 | [run_generieke_technicals.yml](../.github/workflows/run_generieke_technicals.yml) | Buiten gebruik | Geen in onderzochte 300 runs | Vervangen door refresh_sel_par; geen secrets meer. |
 | [run_top_dist_sma50.yml](../.github/workflows/run_top_dist_sma50.yml) | Nog te testen | Geen in onderzochte 300 runs | In deze wijziging aangesloten op R2; dry-rundefaults behouden; nog niet live uitgevoerd. |
 | [score_xgboost.yml](../.github/workflows/score_xgboost.yml) | Werkt (uitvoeringsbewijs) | [47480100609](https://github.com/Ronnyvdb2000/refactor/actions/runs/47480100609) — skipped | Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen. Bewijs: [47229964490](https://github.com/Ronnyvdb2000/refactor/actions/runs/47229964490). |
-| [sel_par_recovery.yml](../.github/workflows/sel_par_recovery.yml) | Aanpassen | [47126777494](https://github.com/Ronnyvdb2000/refactor/actions/runs/47126777494) — success | Geen voorbereide R2-route voor: recover. |
+| [sel_par_recovery.yml](../.github/workflows/sel_par_recovery.yml) | Nog te testen | [47126777494](https://github.com/Ronnyvdb2000/refactor/actions/runs/47126777494) — success | Exclusieve R2-route aangesloten; bronlezing in voorbereide projectruntime. Nog geen live-uitvoeringsbewijs voor deze wijziging.
 | [source_bot_controller.yml](../.github/workflows/source_bot_controller.yml) | Werkt (uitvoeringsbewijs) | [47460630694](https://github.com/Ronnyvdb2000/refactor/actions/runs/47460630694) — pending | Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen. Bewijs: [47309855216](https://github.com/Ronnyvdb2000/refactor/actions/runs/47309855216). |
 | [source_bot_tests.yml](../.github/workflows/source_bot_tests.yml) | Handmatig beoordelen | [47045973964](https://github.com/Ronnyvdb2000/refactor/actions/runs/47045973964) — success | Dynamische/import- of inline-route vereist afzonderlijke controle. |
 | [test_telegram.yml](../.github/workflows/test_telegram.yml) | Geen DB-route gevonden | Geen in onderzochte 300 runs | Statische analyse vindt geen databasepad; geen claim van geslaagde live-uitvoering. |
