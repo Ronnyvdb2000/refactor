@@ -1,6 +1,9 @@
 """Run the four manual tools inside the existing prepared R2 context."""
 import argparse
 import os
+import sys
+from pathlib import Path
+from contextlib import redirect_stdout, redirect_stderr
 from common.project_db import current_runtime
 from maintenance.project_r2_run import execute
 
@@ -18,6 +21,19 @@ def plan(task, env):
     raise ValueError('Unknown manual task')
 
 
+class Tee:
+    def __init__(self, stream, log):
+        self.stream, self.log = stream, log
+
+    def write(self, text):
+        self.log.write(text)
+        return self.stream.write(text)
+
+    def flush(self):
+        self.log.flush()
+        self.stream.flush()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('task', choices=('forward-returns', 'rank-backfill', 'top-dist-sma50', 'technical-backfill'))
@@ -26,7 +42,13 @@ def main():
     if os.getenv('PROJECT_DB_BACKEND') != 'r2' or runtime is None:
         raise RuntimeError('Manual task requires a prepared R2 runtime')
     module, arguments = plan(args.task, os.environ)
-    execute(module, arguments, runtime.dsn)
+    if args.task == 'technical-backfill':
+        Path('results').mkdir(exist_ok=True)
+        with Path('results/backfill_log.txt').open('w') as log:
+            with redirect_stdout(Tee(sys.stdout, log)), redirect_stderr(Tee(sys.stderr, log)):
+                execute(module, arguments, runtime.dsn)
+    else:
+        execute(module, arguments, runtime.dsn)
 
 
 if __name__ == '__main__':
