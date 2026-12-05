@@ -2,6 +2,10 @@
 
 Statuscontrole: **4 december 2026**. Dit document vervangt de eerdere globale fase-inschatting. Runstatussen hieronder zijn een momentopname; controleer de gekoppelde uitvoeringen voor latere wijzigingen.
 
+## Aanvulling — workflowinventaris 5 december 2026
+
+De [volledige inventaris](project_r2_complete_inventory_20261205.md) omvat alle 110 workflowbestanden en 300 recente Actions-runs. De vier handmatige tools `a_voorl`, `backfill_rank_kolommen`, `run_top_dist_sma50` en `backfill` bereiden nu een R2-runtime voor. Hun dry-rundefaults en bestaande notificatieopties blijven behouden. Ze zijn in deze wijziging niet live uitgevoerd. Nog 12 workflows vereisen een routeaanpassing en 10 een afzonderlijke beoordeling; zie de inventaris voor de concrete namen en beperkingen. De oudere momentopname hieronder blijft historisch uitvoeringsbewijs.
+
 ## Oordeel
 
 **R2 is de actieve productiebackend; de volledige dagelijkse keten is nog niet afgevinkt.** Er is uitvoeringsbewijs voor meerdere productietaken, inclusief een echte paper-cyclus en de vijf resterende modelcontroles. Meta-herstel, actuele brondekking en een aanvaardbare totale doorlooptijd blijven open.

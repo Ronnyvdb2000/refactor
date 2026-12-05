@@ -106,8 +106,9 @@ def test_budget_uses_four_shared_groups_and_no_branch_bypass():
 
 
 def test_long_jobs_cannot_take_daily_or_timed_lane():
-    for filename in ['run_01hoogl_full.yml','run_01beurssignfull.yml','run_01volatieledipscan.yml','backfill.yml']:
+    for filename in ['run_01hoogl_full.yml','run_01beurssignfull.yml','run_01volatieledipscan.yml']:
         assert set(JOB_LANES[filename].values()) == {'full'}
+    assert 'backfill.yml' not in JOB_LANES  # Covered by the exclusive R2 writer budget.
     assert JOB_LANES['run_00mrORB.yml']['bot-00mr-orb'] == 'timed'
     assert set(JOB_LANES['run_00supervar.yml'].values()) == {'timed'}
     assert set(JOB_LANES['run_forward_returns.yml'].values()) == {'features'}

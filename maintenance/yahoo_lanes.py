@@ -13,7 +13,7 @@ JOB_LANES = {
     'analyse_forward_correlaties.yml': {'forward-correlatie-analyse': 'features'},
     'run_analyse_selecties.yml': {'analyse': 'features'},
     'diag_koersen.yml': {'diag': 'features'},
-    'backfill.yml': {'backfill': 'full'},
+    # backfill.yml now uses the exclusive project-r2-writer budget.
     'run_00cs.yml': {'bot-00cs': 'daily'},
     'run_00db.yml': {'bot-00db': 'daily'},
     'run_00dm.yml': {'bot-00dm': 'daily'},

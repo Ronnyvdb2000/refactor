@@ -1,49 +1,61 @@
-name: "A Top tickers - laagste pct_from_ma50"
-
-# Enkel handmatig te starten -- geen cron. Dit is een opzoektool, geen
-# geautomatiseerd rapport: output staat in de run-log en wordt via Telegram/e-mail verstuurd.
-on:
+name: A Top tickers - laagste pct_from_ma50
+'on':
   workflow_dispatch:
     inputs:
       dagen:
-        description: "Hoe recent de technicals-meting moet zijn (dagen)"
+        description: Hoe recent de technicals-meting moet zijn (dagen)
         required: false
-        default: "15"
+        default: '15'
       top:
-        description: "Aantal tickers om te tonen"
+        description: Aantal tickers om te tonen
         required: false
-        default: "10"
-
+        default: '10'
 concurrency:
   group: workflow-run_top_dist_sma50-${{ github.ref }}
   cancel-in-progress: false
   queue: max
-
 jobs:
   top-dist-sma50:
-    timeout-minutes: 15
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      INPUT_DAGEN: ${{ inputs.dagen }}
+      INPUT_TOP: ${{ inputs.top }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      EMAIL_USER: ${{ secrets.EMAIL_USER }}
+      EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+      EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Installeer dependencies
-        run: pip install pandas psycopg2-binary requests yfinance
-
-      - name: Draai analyses.a_top_dist_sma50 (enkel lezen, geen DB-wijzigingen)
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          EMAIL_USER: ${{ secrets.EMAIL_USER }}
-          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
-          EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
-        run: >
-          python -m analyses.a_top_dist_sma50
-          --dagen ${{ github.event.inputs.dagen }}
-          --top ${{ github.event.inputs.top }}
-          --telegram
-          --email
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -r requirements-paper.txt
+    - name: Execute manual task in prepared durable R2 runtime
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_manual_step
+        argv-json: '["top-dist-sma50"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: manual-r2-${{ github.run_id }}
+        path: results/
+        if-no-files-found: warn
+        retention-days: 30
+permissions:
+  contents: read

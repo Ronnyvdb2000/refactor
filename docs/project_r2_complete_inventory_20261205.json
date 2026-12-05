@@ -1,0 +1,1640 @@
+{
+  "date": "2026-12-05",
+  "scope": "110 workflows; static routes and 300 recent runs",
+  "counts": {
+    "Nog te testen": 44,
+    "Werkt (uitvoeringsbewijs)": 22,
+    "Aanpassen": 12,
+    "Geen DB-route gevonden": 6,
+    "Handmatig beoordelen": 10,
+    "Migratie/probe": 13,
+    "Buiten gebruik": 3
+  },
+  "workflows": [
+    {
+      "workflow": "a__meta_model_production.yml",
+      "name": "A A Meta-model train + score",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47480100669,
+        "status": "completed",
+        "conclusion": "skipped",
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "a__parameter_model_production.yml",
+      "name": "A A Parameter-model",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47480100593,
+        "status": "completed",
+        "conclusion": "skipped",
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "a_meta_labeling_classifier.yml",
+      "name": "A Meta-labeling Classifier",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "a_meta_model.yml",
+      "name": "A Meta-model walk-forward",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47474859306,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "a_trade.yml",
+      "name": "A trade - Beste Signaal",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47463630212,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47311116761,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "beste-signaal-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "beste-signaal",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "a_trade_combi.yml",
+      "name": "A trade volatiel: Q score x volatiliteit",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47349083253,
+        "status": "in_progress",
+        "conclusion": null,
+        "sha": "2559c86bf49b71d41d944e8dbab83e088f92f9f9"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "a_trade_q.yml",
+      "name": "A trade Q - Beste Signaal",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47463712399,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47311144956,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "vers-signaal-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "vers-signaal",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "a_voorl.yml",
+      "name": "Analyse: Forward Returns per strategie (met BH-correctie) — handmatig",
+      "status": "Nog te testen",
+      "action": "In deze wijziging aangesloten op R2; dry-rundefaults behouden; nog niet live uitgevoerd.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "analyse_correlatie_parameters.yml",
+      "name": "Analyse Parameter-correlatie",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47472208126,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47320090778,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "analyse-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "analyse",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "analyse_correlaties_weeklytop.yml",
+      "name": "Correlatie-analyse Weekly Toppers",
+      "status": "Aanpassen",
+      "action": "Geen voorbereide R2-route voor: correlatie-analyse.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "analyse_forward_correlaties.yml",
+      "name": "Forward-correlatie-analyse (N weken)",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "analyse_parameter_ic.yml",
+      "name": "Parameter IC analyse",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "backfill.yml",
+      "name": "Backfill technische features",
+      "status": "Nog te testen",
+      "action": "In deze wijziging aangesloten op R2; dry-rundefaults behouden; nog niet live uitgevoerd.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "backfill_rank_kolommen.yml",
+      "name": "Backfill rank-kolommen (eenmalig)",
+      "status": "Nog te testen",
+      "action": "In deze wijziging aangesloten op R2; dry-rundefaults behouden; nog niet live uitgevoerd.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "backtest_archive.yml",
+      "name": "Backtest - beperkte read-only duplicatenback-up",
+      "status": "Aanpassen",
+      "action": "Geen voorbereide R2-route voor: backup.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "backtest_diagnostic.yml",
+      "name": "Backtest - beperkte model-SPY vergelijking",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "backtest_elastic_net.yml",
+      "name": "Backtest Elastic Net - gematchte regressieproef",
+      "status": "Aanpassen",
+      "action": "Geen voorbereide R2-route voor: comparison.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "backtest_europe.yml",
+      "name": "Backtest A Parameter Europa - EUR en Europese kalender",
+      "status": "Aanpassen",
+      "action": "Geen voorbereide R2-route voor: europe.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "backtest_europe_horizons.yml",
+      "name": "Backtest Europa - overige horizons en ML",
+      "status": "Aanpassen",
+      "action": "Geen voorbereide R2-route voor: comparison.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "backtest_europe_ml.yml",
+      "name": "Backtest ML Europa - gematchte EUR-vergelijking",
+      "status": "Aanpassen",
+      "action": "Geen voorbereide R2-route voor: comparison.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "backtest_extra_trees.yml",
+      "name": "Backtest Extra Trees - gematchte regressieproef",
+      "status": "Aanpassen",
+      "action": "Geen voorbereide R2-route voor: comparison.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "backtest_ml.yml",
+      "name": "Backtest ML-modellen - gematchte historische vergelijking",
+      "status": "Aanpassen",
+      "action": "Geen voorbereide R2-route voor: comparison.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "backtest_parameter.yml",
+      "name": "Backtest A Parameter-model - historische reconstructie",
+      "status": "Aanpassen",
+      "action": "Geen voorbereide R2-route voor: backtest.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "backtest_storage.yml",
+      "name": "Backtest - R2 opslagmigratie",
+      "status": "Aanpassen",
+      "action": "Geen voorbereide R2-route voor: migrate.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "catboostV1_gecontroleerd.yml",
+      "name": "CatBoost V1 - wekelijkse kandidaat-evaluatie",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "delete_backtest_archive.yml",
+      "name": "Verwijder gekozen backtest-back-uparchief",
+      "status": "Geen DB-route gevonden",
+      "action": "Statische analyse vindt geen databasepad; geen claim van geslaagde live-uitvoering.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "diag_koersen.yml",
+      "name": "Diag koersen",
+      "status": "Geen DB-route gevonden",
+      "action": "Statische analyse vindt geen databasepad; geen claim van geslaagde live-uitvoering.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "evaluate_models.yml",
+      "name": "Modelbeoordeling - Supabase",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47480114826,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47238755531,
+        "sha": "e4a84741217a9b3c37ecc4e6d24cef9f6d5629c8",
+        "jobs": [
+          {
+            "name": "evaluate-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "evaluate",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "evaluate_xgboost.yml",
+      "name": "XGBoost V3 — evaluatie na publicatie",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47362511560,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "2559c86bf49b71d41d944e8dbab83e088f92f9f9"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "factor_evaluation.yml",
+      "name": "OOS-factoranalyse - vaste scores en opgeslagen koersen",
+      "status": "Aanpassen",
+      "action": "Geen voorbereide R2-route voor: evaluate.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "filter_ab.yml",
+      "name": "Filterproef A-B - waarnemingen en dekking",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "lightgbmV2_gecontroleerd.yml",
+      "name": "LightGBM V2 gecontroleerd - handmatige proefrun",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "model_archive_checks.yml",
+      "name": "Modelarchief checks",
+      "status": "Handmatig beoordelen",
+      "action": "Dynamische/import- of inline-route vereist afzonderlijke controle.",
+      "latest_run": {
+        "id": 47270301896,
+        "status": "completed",
+        "conclusion": "failure",
+        "sha": "ed1f4e942b1adb4b4b6d50d5e2c2ce2ab92fd4f9"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "model_layout_checks.yml",
+      "name": "Repository layout and workflow checks",
+      "status": "Handmatig beoordelen",
+      "action": "Dynamische/import- of inline-route vereist afzonderlijke controle.",
+      "latest_run": {
+        "id": 47422330944,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "paper_trial.yml",
+      "name": "Paperproef 10d - vaste virtuele portefeuille",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47480106214,
+        "status": "completed",
+        "conclusion": "skipped",
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47345280758,
+        "sha": "2559c86bf49b71d41d944e8dbab83e088f92f9f9",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "paper-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "paper",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "patch_xgboost.yml",
+      "name": "XGBoost V3 patch voorbereiden",
+      "status": "Geen DB-route gevonden",
+      "action": "Statische analyse vindt geen databasepad; geen claim van geslaagde live-uitvoering.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_cutover_readiness.yml",
+      "name": "Project R2 - live cutover prerequisites",
+      "status": "Migratie/probe",
+      "action": "Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie.",
+      "latest_run": {
+        "id": 47055783751,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "1e0bdb6d6348ffe134849aa8637444d10ac68f09"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_activate.yml",
+      "name": "Project R2 - production cutover",
+      "status": "Migratie/probe",
+      "action": "Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie.",
+      "latest_run": {
+        "id": 47174122073,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "df049e643fc0f479ba0eef0f618c895e30fd7338"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_bootstrap_probe.yml",
+      "name": "Project R2 - algemene runner en voortgangsherstel",
+      "status": "Handmatig beoordelen",
+      "action": "Dynamische/import- of inline-route vereist afzonderlijke controle.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_cutover_probe.yml",
+      "name": "Project R2 - source fence and native return rehearsal",
+      "status": "Migratie/probe",
+      "action": "Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie.",
+      "latest_run": {
+        "id": 47156814597,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "1347743c6e56a7905ce158ccf819ce8fd12760a9"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_equivalence.yml",
+      "name": "Project R2 - query en bevroren modelvergelijking",
+      "status": "Migratie/probe",
+      "action": "Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_label_probe.yml",
+      "name": "Project R2 - bounded historical label repair",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 46973722099,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "970f96d580ecf0c0d50fb9db56b8ed023340eb9c"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_meta_recovery.yml",
+      "name": "Project R2 - herstel meta-scoring",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47335508543,
+        "status": "completed",
+        "conclusion": "failure",
+        "sha": "0f9da490bad5a21b9e5ef76c462e11cf55784855"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_model_recovery.yml",
+      "name": "Project R2 - gericht parameterherstel en meta-invoeraudit",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47271711350,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "e4e74e6b53aa1087adba9d32f4a29674433a4f3d"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_paper_probe.yml",
+      "name": "Project R2 - echte paper-cyclus en herstart",
+      "status": "Migratie/probe",
+      "action": "Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie.",
+      "latest_run": {
+        "id": 47055932975,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "74fecce32e001cec9b1c19ad6f81cfaea0d6b59c"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_privilege_probe.yml",
+      "name": "Project R2 - original public ownership and grants recovery",
+      "status": "Migratie/probe",
+      "action": "Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie.",
+      "latest_run": {
+        "id": 47162413526,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "00b22ec232bb53211031346469d21b89d019fa01"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_progress.yml",
+      "name": "Project R2 - alleen-lezen voortgang",
+      "status": "Handmatig beoordelen",
+      "action": "Dynamische/import- of inline-route vereist afzonderlijke controle.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_refresh_probe.yml",
+      "name": "Project R2 - echte feature-seed en herstart",
+      "status": "Migratie/probe",
+      "action": "Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_remaining_checks.yml",
+      "name": "Project R2 - resterende modelcontroles",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47270301927,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "ed1f4e942b1adb4b4b6d50d5e2c2ce2ab92fd4f9"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_runtime_probe.yml",
+      "name": "Project R2 - echte commit en herstartproef",
+      "status": "Migratie/probe",
+      "action": "Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_shadow.yml",
+      "name": "Project R2 - volledige herstelproef",
+      "status": "Migratie/probe",
+      "action": "Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_source_probe.yml",
+      "name": "Project R2 - bounded VCP source execution",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47045969261,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "31a9ade2e04579a68933d6c96d395fd7fd060bb6"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "project_r2_tests.yml",
+      "name": "Project R2 - opslagtests",
+      "status": "Handmatig beoordelen",
+      "action": "Dynamische/import- of inline-route vereist afzonderlijke controle.",
+      "latest_run": {
+        "id": 47405284460,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "0384858660269232b965748256a325f4463c7df0"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "r2_migration_batch.yml",
+      "name": "Backtest - geverifieerde R2 migratiebatch",
+      "status": "Migratie/probe",
+      "action": "Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "r2_storage_probe.yml",
+      "name": "Backtest - beperkte R2 kopieproef",
+      "status": "Migratie/probe",
+      "action": "Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "refresh_sel_par.yml",
+      "name": "sel_par - dagelijkse onderzoekstabel",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47381492939,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "sha": "2559c86bf49b71d41d944e8dbab83e088f92f9f9"
+      },
+      "r2_evidence": {
+        "id": 47217406244,
+        "sha": "e4a84741217a9b3c37ecc4e6d24cef9f6d5629c8",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "refresh-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "refresh",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "research_checks.yml",
+      "name": "Research principles checks",
+      "status": "Handmatig beoordelen",
+      "action": "Dynamische/import- of inline-route vereist afzonderlijke controle.",
+      "latest_run": {
+        "id": 47270892017,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "6419d7bb5a5d04e4ae826ea69235029ce787c460"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "research_evaluation.yml",
+      "name": "Research mandjes - opvolging naar Telegram",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47375901141,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "2559c86bf49b71d41d944e8dbab83e088f92f9f9"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "research_r2_migration.yml",
+      "name": "Backtest - volledige R2 tabelmigratie",
+      "status": "Migratie/probe",
+      "action": "Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "research_r2_smoke.yml",
+      "name": "Backtest - R2 workflow herstelproef",
+      "status": "Migratie/probe",
+      "action": "Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "research_r2_tests.yml",
+      "name": "Backtest - native R2 opslagtests",
+      "status": "Handmatig beoordelen",
+      "action": "Dynamische/import- of inline-route vereist afzonderlijke controle.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "research_simulation.yml",
+      "name": "Research USD simulation to Telegram",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47371623965,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "2559c86bf49b71d41d944e8dbab83e088f92f9f9"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_00cs.yml",
+      "name": "Bot 00: FULL Scanner (041-059) CAN SLIM",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47466360722,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47312720222,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-00cs-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-00cs",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_00db.yml",
+      "name": "Bot 00: FULL Scanner (041-059) Darvas Box",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47465745161,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47312086006,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-00db",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "bot-00db-r2",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_00dm.yml",
+      "name": "Bot 00: FULL Scanner (041-059) Dual Momentum",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47465288205,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47311624366,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-00dm-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-00dm",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_00fisher.yml",
+      "name": "Bot 00: FULL scanner (041-059) Fisher wekelijks",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47472852491,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_00graham.yml",
+      "name": "Bot 00: FULL scanner (041-059) Graham",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47465954663,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47312378097,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-01graham",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "bot-01graham-r2",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_00greenblatt.yml",
+      "name": "Bot 00: FULL Scanner (041-059) Greenblatt wekelijks",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47473971329,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_00kr.yml",
+      "name": "Bot 00: FULL scanner (041-059) krititische selectie",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47465480263,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47311717527,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-00kr-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-00kr",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_00mail.yml",
+      "name": "Bot 00: FULL Scanner (01-09) mail",
+      "status": "Handmatig beoordelen",
+      "action": "Dynamische/import- of inline-route vereist afzonderlijke controle.",
+      "latest_run": {
+        "id": 47464534322,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_00mrEOD.yml",
+      "name": "Bot 00: FULL Scanner (041-059) MR EOD",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47464583219,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47311420766,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-00mr-eod-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-00mr-eod",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_00mrORB.yml",
+      "name": "Bot 00: FULL Scanner (041-059) MR ORB",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47440072280,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_00ms.yml",
+      "name": "Bot 00: FULL scanner (041-059) Minervini SEPA",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47465478610,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47311718146,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-00ms-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-00ms",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_00oshaughnessy.yml",
+      "name": "Bot 00: FULL scanner (041-059) O'Shaughnessy - wekelijks",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47474532129,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_00supervar.yml",
+      "name": "Bot 00: FULL scanner (041-059) Superbot (open-timing EU + NA)",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47428917520,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_00ultmail.yml",
+      "name": "Bot 00: FULL Scanner (01-09) ult+mail",
+      "status": "Handmatig beoordelen",
+      "action": "Dynamische/import- of inline-route vereist afzonderlijke controle.",
+      "latest_run": {
+        "id": 47465348410,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_00ultxxxV2.yml",
+      "name": "Bot 00: FULL Scanner (041-059) xxx V2",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47468169158,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47315447906,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "run_global-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "run_global",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_00vcp.yml",
+      "name": "Bot 00: FULL Scanner (041-059) VCP",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47467128554,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47313489383,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-00vcp-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "tradingagents-analyse",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "bot-00vcp",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_01beurssign.yml",
+      "name": "Bot 01: FULL Scanner (041-059) BeursSignalen-methodiek nagebouwd (x-lijsten) — dagelijks",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47467280372,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47313932417,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-01beurssig-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-01beurssig",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_01beurssignfull.yml",
+      "name": "Bot 01: BeursSignalen-methodiek nagebouwd (a-lijsten, VOLLEDIG universum) — wekelijks",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47475195920,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_01cointr.yml",
+      "name": "Bot 01: FULL scanner (041-059) Pairs trading",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47465546079,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47311794750,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "run-bot-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "run-bot",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_01hoogl.yml",
+      "name": "Bot 01: FULL scanner (041-059) quality scanner (x-lijsten) GARP onderwaardering (Hoogland) — dagelijks",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47465566523,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47311834838,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-01hoogl-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-01hoogl",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_01hoogl_full.yml",
+      "name": "Bot 01: FULL scanner (041-059) GARP onderwaardering (Hoogland) — wekelijks",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47476945853,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_01kasstr.yml",
+      "name": "Bot 01: FULL scanner (041-059) kasstroom onderwaardering + Piotroski",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47465531710,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47311780423,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-01kasstr-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-01kasstr",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_01marktsent.yml",
+      "name": "Bot 01: FULL scanner (041-059) Marktsentiment (technisch + nieuwssentiment)",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47465496822,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47311738309,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-01marktsent-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "bot-01marktsent",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "run_01repititief.yml",
+      "name": "Bot 01: Seizoenseffecten (x-lijsten)",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47370937707,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "2559c86bf49b71d41d944e8dbab83e088f92f9f9"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_01volatieledipscan.yml",
+      "name": "Bot 01: FULL scanner (041-059) Volatiele Dip-Scan — hoge-ATR mean reversion (a-lijsten) — wekelijks",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47477622235,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_02XLightGBM V2 Trading.yml",
+      "name": "XLightGBM V2 Trading Model",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_02xgboostV3.yml",
+      "name": "XGBoostV3 Model Retraining",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47476217052,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_02xgboostV4.yml",
+      "name": "XGBoostV4 training",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run__filtertickersmungerV2.yml",
+      "name": "filter_tickers MRA Nitro",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_analyse_selecties.yml",
+      "name": "Analyse Selecties",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_forward_returns.yml",
+      "name": "Feature Store: Forward Returns — koppelt selecties aan latere rendementen — dagelijks",
+      "status": "Buiten gebruik",
+      "action": "Vervangen door refresh_sel_par; geen secrets meer.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_generieke_fundamentals.yml",
+      "name": "Feature Store: Generieke Fundamentals — vult FCF/P.E/Piotroski/PEG voor nieuwe selecties — dagelijks",
+      "status": "Buiten gebruik",
+      "action": "Vervangen door refresh_sel_par; geen secrets meer.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_generieke_technicals.yml",
+      "name": "Feature Store: Generieke Technicals (ATR/RSI/MA/volume, strategie-onafhankelijk) — dagelijks",
+      "status": "Buiten gebruik",
+      "action": "Vervangen door refresh_sel_par; geen secrets meer.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "run_top_dist_sma50.yml",
+      "name": "A Top tickers - laagste pct_from_ma50",
+      "status": "Nog te testen",
+      "action": "In deze wijziging aangesloten op R2; dry-rundefaults behouden; nog niet live uitgevoerd.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "score_xgboost.yml",
+      "name": "XGBoostV3 Scoring — top nieuwe selecties naar Telegram en mail — dagelijks",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47480100609,
+        "status": "completed",
+        "conclusion": "skipped",
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47229964490,
+        "sha": "e4a84741217a9b3c37ecc4e6d24cef9f6d5629c8",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "score-selecties-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "score-selecties",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "sel_par_recovery.yml",
+      "name": "sel_par - afgeschermd historisch herstel",
+      "status": "Aanpassen",
+      "action": "Geen voorbereide R2-route voor: recover.",
+      "latest_run": {
+        "id": 47126777494,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "c8ce972e394d1a1fd31618df6c94de50de62d2bf"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "source_bot_controller.yml",
+      "name": "Resume paused source bots",
+      "status": "Werkt (uitvoeringsbewijs)",
+      "action": "Geslaagde R2-job waargenomen; model-/datakwaliteit afzonderlijk beoordelen.",
+      "latest_run": {
+        "id": 47460630694,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": {
+        "id": 47309855216,
+        "sha": "34d9dcac14b174af558133c5ae043cfd4b5bcbf5",
+        "jobs": [
+          {
+            "name": "backend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "resume-r2",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "resume",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    },
+    {
+      "workflow": "source_bot_tests.yml",
+      "name": "Source bot progress tests",
+      "status": "Handmatig beoordelen",
+      "action": "Dynamische/import- of inline-route vereist afzonderlijke controle.",
+      "latest_run": {
+        "id": 47045973964,
+        "status": "completed",
+        "conclusion": "success",
+        "sha": "31a9ade2e04579a68933d6c96d395fd7fd060bb6"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "test_telegram.yml",
+      "name": "Test Telegram",
+      "status": "Geen DB-route gevonden",
+      "action": "Statische analyse vindt geen databasepad; geen claim van geslaagde live-uitvoering.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "tradingagentsbridge.yml",
+      "name": "TradingAgents Bridge — LLM-analyse op VCP of a_par_model picks",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47477122197,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "vergelijk_meta_par_10d.yml",
+      "name": "Vergelijk Meta en Parameter Model 10d (alleen lezen)",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "vergelijk_meta_par_horizons.yml",
+      "name": "Vergelijk Meta Strategie vs Parameter vs MA50 - alle horizons",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "vergelijk_meta_par_horizons_diagnose.yml",
+      "name": "Diagnose Meta Strategie vs Parameter vs MA50 - alle horizons",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "verwijdercsv.yml",
+      "name": "Verwijder CSV Bestanden",
+      "status": "Geen DB-route gevonden",
+      "action": "Statische analyse vindt geen databasepad; geen claim van geslaagde live-uitvoering.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "weekly_run.yml",
+      "name": "Weekly Report",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47477021926,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "weekly_runV2.yml",
+      "name": "Weekly Report backtest",
+      "status": "Geen DB-route gevonden",
+      "action": "Statische analyse vindt geen databasepad; geen claim van geslaagde live-uitvoering.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "weekly_run_x.yml",
+      "name": "Weekly Report X",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": {
+        "id": 47478142701,
+        "status": "pending",
+        "conclusion": null,
+        "sha": "8accb5c36d4efdbfaa16b4c469fa9e801ff6ed24"
+      },
+      "r2_evidence": null
+    },
+    {
+      "workflow": "xgboostV3_gecontroleerd.yml",
+      "name": "XGBoost V3 gecontroleerd - handmatige proefrun",
+      "status": "Nog te testen",
+      "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    }
+  ]
+}
