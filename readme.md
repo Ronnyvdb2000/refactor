@@ -12,7 +12,7 @@ De productieconfiguratie staat op **R2** (`backend=r2`, `production_activation=a
 
 Alle R2-schrijftaken delen `project-r2-writer`. Lange bronbots blokkeren daardoor ook modellen en rapportage. Twee dubbele wachtende featurebouwruns zijn geannuleerd; de oorspronkelijke keten blijft behouden. Deze wachtrij en de totale doorlooptijd zijn nog openstaande productieproblemen. Een vroegere cron lost de exclusieve schrijfbezetting niet op.
 
-De [volledige inventaris van alle 110 workflows](docs/project_r2_complete_inventory_20261205.md) geeft per workflow de route, uitvoeringsstatus en resterende actie. De vier handmatige tools `a_voorl`, `backfill_rank_kolommen`, `run_top_dist_sma50` en `backfill` zijn nu aangesloten op de R2-runner; live-uitvoeringsbewijs ontbreekt nog.
+De [volledige inventaris van alle 111 workflows](docs/project_r2_complete_inventory_20261205.md) geeft per workflow de route, uitvoeringsstatus en resterende actie. De vier handmatige tools `a_voorl`, `backfill_rank_kolommen`, `run_top_dist_sma50` en `backfill` zijn nu aangesloten op de R2-runner; live-uitvoeringsbewijs ontbreekt nog.
 
 Zie [de actuele evaluatie met uitvoeringsbewijs en resterende criteria](docs/EVALUATION.md). Succesvolle uitvoering bewijst geen voorspellende meerwaarde of voldoende onderzoekshistorie.
 
@@ -190,6 +190,9 @@ Veelgebruikte omgevingsvariabelen:
 De vereiste variabelen en extra providerconfiguratie verschillen per workflow. Bewaar geheime waarden in GitHub Actions Secrets of de lokale omgeving, niet in broncode.
 
 ## GitHub Actions
+
+De [centrale pipelinebediening](docs/pipeline_control.md) toont fasen en botstatussen in één Actions-run. `status` start niets; `next` start na controles een beperkte volgende batch. Het avondoverzicht draait op werkdagen om 19:15 UTC (20:15 Belgische wintertijd). De losse botcrons blijven voorlopig actief. De featurebouw controleert wachtende GitHub-bronruns voortaan vóór het exclusieve R2-schrijfslot; de definitieve controle op bronmanifests blijft binnen de R2-runtime.
+
 
 Zie het [volledige workflowoverzicht](docs/workflow_planning.md) en de [controle van runbeveiliging, planning en Git-publicatie](docs/controles/controle_workflow_planning_20261115.md).
 

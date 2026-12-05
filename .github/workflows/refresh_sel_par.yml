@@ -85,8 +85,37 @@ jobs:
           name: feature-build-manifest
           path: results/feature_build.json
           if-no-files-found: error
-  refresh-r2:
+  source-preflight:
     needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 270
+    outputs:
+      started_at: ${{ steps.wait.outputs.started_at }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_WAIT: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.source_wait_minutes) || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install PyYAML==6.0.3
+      - name: Wait for GitHub source runs without taking the R2 writer
+        id: wait
+        run: python -m maintenance.project_r2_source_preflight
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: project-r2-source-preflight-${{ github.run_id }}-${{ github.run_attempt }}
+          path: results/project_r2_source_preflight.json
+          if-no-files-found: warn
+          retention-days: 30
+  refresh-r2:
+    needs: [backend, source-preflight]
     if: needs.backend.outputs.backend == 'r2'
     runs-on: ubuntu-24.04
     timeout-minutes: 330
@@ -99,7 +128,9 @@ jobs:
       PYTHONUNBUFFERED: '1'
       FEATURE_BUILD_MANIFEST: results/feature_build.json
       GH_TOKEN: ${{ github.token }}
-      SOURCE_WAIT: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.source_wait_minutes) || '0' }}
+      # Waiting happened before the writer queue; recheck all durable source guards now.
+      SOURCE_WAIT: '0'
+      REFRESH_STARTED_AT: ${{ needs.source-preflight.outputs.started_at }}
       FORCE_REFRESH: ${{ inputs.force || false }}
     steps:
       - uses: actions/checkout@v4
@@ -118,7 +149,6 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
-          export REFRESH_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           python -m maintenance.project_r2_run --config config/project_runtime.json --module maintenance.project_r2_daily_step --argv-json '["refresh"]'
       - name: Publiceer bevestigde sel_par-invoer voor scoring
         uses: actions/upload-artifact@v4

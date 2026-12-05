@@ -1,0 +1,49 @@
+name: Pipeline - centraal status en volgende batch
+on:
+  schedule:
+    # Start het avondoverzicht vóór de eerste huidige avondbots (UTC).
+    - cron: '15 19 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Status bekijken of volgende gecontroleerde batch starten'
+        type: choice
+        options: [status, next]
+        default: status
+      selection_date:
+        description: 'Optionele UTC-selectiedag (YYYY-MM-DD); leeg kiest avond/huidige of ochtend/vorige dag'
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  queue: max
+  group: pipeline-control-main
+  cancel-in-progress: false
+jobs:
+  control:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PIPELINE_ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'status' }}
+      PIPELINE_DATE: ${{ inputs.selection_date }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install PyYAML==6.0.3
+      - name: Controleer fasen en bedien volgende batch
+        run: python -m maintenance.pipeline_control
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pipeline-control-${{ github.run_id }}
+          path: results/pipeline_control.json
+          if-no-files-found: warn
+          retention-days: 30

@@ -1,11 +1,11 @@
 {
   "date": "2026-12-05",
-  "scope": "110 workflows; static routes and 300 recent runs; remaining route fixes applied, not live executed",
+  "scope": "111 workflows; static routes and 300 recent runs; remaining route fixes applied, not live executed",
   "counts": {
     "Nog te testen": 54,
     "Werkt (uitvoeringsbewijs)": 22,
     "Buiten gebruik": 5,
-    "Geen DB-route gevonden": 6,
+    "Geen DB-route gevonden": 7,
     "Handmatig beoordelen": 10,
     "Migratie/probe": 13
   },
@@ -1632,6 +1632,14 @@
       "name": "XGBoost V3 gecontroleerd - handmatige proefrun",
       "status": "Nog te testen",
       "action": "R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen.",
+      "latest_run": null,
+      "r2_evidence": null
+    },
+    {
+      "workflow": "pipeline_control.yml",
+      "name": "Pipeline - centraal status en volgende batch",
+      "status": "Geen DB-route gevonden",
+      "action": "Nieuwe GitHub-bediening: statuscron en handmatige next-batch. Geen databasecredentials; nog geen volledige cronovername.",
       "latest_run": null,
       "r2_evidence": null
     }

@@ -1,6 +1,6 @@
 # Volledige R2-workflowinventaris — 5 december 2026
 
-Alle 110 workflowbestanden op main zijn opgenomen. Statische routecontrole is gecombineerd met de 300 meest recente Actions-runs (60 verschillende workflows). Geen waargenomen run betekent niet dat een workflow nooit draaide. Dit rapport geeft geen volledige productieacceptatie.
+Alle 111 workflowbestanden op main zijn opgenomen. Statische routecontrole is gecombineerd met de 300 meest recente Actions-runs (60 verschillende workflows). Geen waargenomen run betekent niet dat een workflow nooit draaide. Dit rapport geeft geen volledige productieacceptatie.
 
 De categorie Werkt vereist een daadwerkelijk geslaagde job met een R2-jobnaam. Een groene backendselector, overgeslagen job of geslaagde CI-test telt daarvoor niet. Eerder bewezen hoofdroutes kunnen hier Nog te testen zijn als de meest recente uitvoering nog wacht of faalde; historische bewijzen blijven in [EVALUATION.md](EVALUATION.md).
 
@@ -9,7 +9,7 @@ De categorie Werkt vereist een daadwerkelijk geslaagde job met een R2-jobnaam. E
 | Categorie | Workflows |
 | --- | ---: |
 | Buiten gebruik | 5 |
-| Geen DB-route gevonden | 6 |
+| Geen DB-route gevonden | 7 |
 | Handmatig beoordelen | 10 |
 | Migratie/probe | 13 |
 | Nog te testen | 54 |
@@ -138,3 +138,4 @@ De categorie Werkt vereist een daadwerkelijk geslaagde job met een R2-jobnaam. E
 | [weekly_runV2.yml](../.github/workflows/weekly_runV2.yml) | Geen DB-route gevonden | Geen in onderzochte 300 runs | Statische analyse vindt geen databasepad; geen claim van geslaagde live-uitvoering. |
 | [weekly_run_x.yml](../.github/workflows/weekly_run_x.yml) | Nog te testen | [47478142701](https://github.com/Ronnyvdb2000/refactor/actions/runs/47478142701) — pending | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
 | [xgboostV3_gecontroleerd.yml](../.github/workflows/xgboostV3_gecontroleerd.yml) | Nog te testen | Geen in onderzochte 300 runs | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
+| [pipeline_control.yml](../.github/workflows/pipeline_control.yml) | Geen DB-route gevonden | Nog geen run | Nieuwe status-/batchbediening; geen databasecredentials; nog geen volledige cronovername. |
