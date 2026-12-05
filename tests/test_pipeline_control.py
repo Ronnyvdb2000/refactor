@@ -37,6 +37,46 @@ def test_feature_requires_closed_day_and_no_existing_feature_run():
     assert control.plan(CONFIG,rows,DAY,NOW)['dispatch']==[]
 
 
+def test_closed_sources_automatically_handoff_to_features():
+    rows=[run(k,'2026-12-04T20:01:00Z',ident=i+1) for i,k in enumerate(CONFIG)]
+    assert control.automatic_plan(CONFIG,rows,NOW)['dispatch']==[control.FEATURE]
+    intent=dict(day=DAY,started='2026-12-05T06:00:00Z',request_id=99)
+    assert control.restart_plan(CONFIG,rows,NOW,intent)['dispatch']==[control.FEATURE]
+    assert control.feature_handoff(CONFIG,rows,DAY,NOW.replace(day=4,hour=23)) is None
+
+
+@pytest.mark.parametrize('status,conclusion',[
+    ('pending',None),('in_progress',None),('completed','success'),('completed','cancelled')])
+def test_feature_handoff_does_not_duplicate_or_restart_manual_stop(status,conclusion):
+    rows=[run(k,'2026-12-04T20:01:00Z') for k in CONFIG]
+    rows.append(run(control.FEATURE,'2026-12-05T02:45:00Z',status=status,conclusion=conclusion))
+    assert control.feature_handoff(CONFIG,rows,DAY,NOW) is None
+
+
+def test_feature_handoff_retry_limit_and_backoff(monkeypatch):
+    rules=control.policy();rules['retry_delay_minutes']=5
+    monkeypatch.setattr(control,'policy',lambda:rules)
+    rows=[run(k,'2026-12-04T20:01:00Z') for k in CONFIG]
+    failed=run(control.FEATURE,'2026-12-05T02:45:00Z',conclusion='failure')
+    rows.append(failed)
+    assert control.feature_handoff(CONFIG,rows,DAY,NOW)['dispatch']==[control.FEATURE]
+    failed['updated_at']=NOW.isoformat()
+    assert control.feature_handoff(CONFIG,rows,DAY,NOW) is None
+    failed['updated_at']='2026-12-05T03:00:00Z'
+    failed['run_attempt']=3
+    assert control.feature_handoff(CONFIG,rows,DAY,NOW) is None
+
+
+def test_feature_handoff_keeps_source_guards():
+    rows=[run(k,'2026-12-04T20:01:00Z') for k in CONFIG]
+    assert control.feature_handoff(CONFIG,rows[:-1],DAY,NOW) is None
+    rows[-1]['conclusion']='failure'
+    assert control.feature_handoff(CONFIG,rows,DAY,NOW) is None
+    rows[-1]['conclusion']='success'
+    rows.append(run('a.yml','2026-12-05T06:00:00Z',status='pending',conclusion=None))
+    assert control.feature_handoff(CONFIG,rows,DAY,NOW) is None
+
+
 def test_scheduled_status_cannot_dispatch(monkeypatch,tmp_path):
     monkeypatch.chdir(tmp_path)
     for key,value in dict(GITHUB_REF='refs/heads/main',GITHUB_REPOSITORY='owner/repo',GH_TOKEN='unused',

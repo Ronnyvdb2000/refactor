@@ -90,6 +90,35 @@ def policy():
     return json.loads((Path(__file__).resolve().parents[1]/'config/pipeline_policy.json').read_text())
 
 
+def feature_handoff(config, runs, cutoff, now):
+    """Submit a closed, complete source cycle once, with bounded recovery.
+
+    GitHub readiness is advisory: refresh still verifies durable manifests.
+    Never submit behind an active feature run or retry a manually stopped run.
+    """
+    closed=datetime.combine(cutoff+timedelta(days=1),datetime.min.time(),timezone.utc)
+    if now<closed:return None
+    report=readiness(config,runs,cutoff)
+    if any(report[key] for key in ('missing','active','failed_sources')):return None
+    if any(r.get('head_branch')=='main' and r.get('path','').split('/')[-1] in config
+           and r['status']!='completed' for r in runs):return None
+    if any(r.get('head_branch')=='main' and r.get('path','').split('/')[-1]==FEATURE
+           and r['status']!='completed' for r in runs):return None
+    rows=[r for r in runs if r.get('head_branch')=='main'
+          and r.get('path','').split('/')[-1]==FEATURE
+          and datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))>=closed]
+    if any(r['status']!='completed' or r.get('conclusion')=='success' for r in rows):return None
+    previous=max(rows,key=lambda r:r['created_at']) if rows else None
+    rules=policy()
+    if previous:
+        if previous.get('conclusion') not in ('failure','timed_out'):return None
+        if sum(int(r.get('run_attempt',1)) for r in rows)>=rules['max_attempts']:return None
+        ended=datetime.fromisoformat(previous.get('updated_at',previous['created_at']).replace('Z','+00:00'))
+        if now<ended+timedelta(minutes=rules['retry_delay_minutes']):return None
+    return dict(dispatch=[FEATURE],retry=None,
+                reason='Afgesloten broncyclus gereed; featurebouw met duurzame broncontrole starten')
+
+
 def automatic_plan(config, runs, now):
     rules=policy()
     result=plan(config,runs,now.date(),now)
@@ -103,6 +132,10 @@ def automatic_plan(config, runs, now):
         result['reason']='Bron loopt of wacht; geen nieuwe start'
         result['queue_warning']=[r['id'] for r in runs if r['id'] in {a['id'] for a in active}
             and now-datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))>timedelta(minutes=rules['queue_warning_minutes'])]
+        return result
+    handoff=feature_handoff(config,runs,cycle_date(now),now)
+    if handoff:
+        result.update(handoff)
         return result
     rank={name:i for i,name in enumerate(rules['order'])}
     tasks=[]
@@ -203,6 +236,10 @@ def restart_plan(config,runs,now,intent):
             row=max(originals,key=lambda r:r['created_at'])
             result['skipped'].append(dict(workflow=name,run_id=row['id'],attempts=int(row.get('run_attempt',1)),reason='Oude mislukte run vereist gericht herstel'));continue
         result.update(dispatch=[name],dispatch_slot=slot.isoformat(),reason='Herstart geannuleerd/ontbrekend tijdslot: '+name)
+        return result
+    handoff=feature_handoff(config,runs,day,now)
+    if handoff:
+        result.update(handoff)
         return result
     result.update(restart_complete=True,reason='Herstart afgerond; ontbrekende geldige brondata blijft onder de bestaande vrijgavecontrole')
     return result
