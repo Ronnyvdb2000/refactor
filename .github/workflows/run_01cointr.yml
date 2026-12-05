@@ -1,9 +1,6 @@
 name: "Bot 01: FULL scanner (041-059) Pairs trading"
 
 on:
-  schedule:
-    # Weekdagen 19:50 UTC — binnen het bestaande 19:30-20:10 UTC-venster van de andere bots
-    - cron: '50 19 * * 1-5'
   workflow_dispatch:
     inputs:
       mode:

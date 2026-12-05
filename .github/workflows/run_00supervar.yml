@@ -1,10 +1,13 @@
 name: "Bot 00: FULL scanner (041-059) Superbot (open-timing EU + NA)"
 
 on:
-  schedule:
-    - cron: "30 6 * * 1-5"   # Europa: vóór open (~06:30 UTC)
-    - cron: "15 13 * * 1-5"  # Noord-Amerika: vóór open (~13:15 UTC)
   workflow_dispatch:
+    inputs:
+      region:
+        description: Markt voor deze start
+        type: choice
+        options: [both, europa, namerika]
+        default: both
 
 permissions:
   contents: read
@@ -17,7 +20,7 @@ concurrency:
 jobs:
   bot-00super-eu:
     needs: backend
-    if: needs.backend.outputs.backend == 'supabase' && (github.event.schedule == '30 6 * * 1-5' || github.event_name == 'workflow_dispatch')
+    if: needs.backend.outputs.backend == 'supabase' && (github.event.schedule == '30 6 * * 1-5' || (github.event_name == 'workflow_dispatch' && (inputs.region == 'both' || inputs.region == 'europa')))
     concurrency:
       group: "refactor-yahoo-timed"
       queue: max
@@ -43,7 +46,7 @@ jobs:
 
   bot-00super-na:
     needs: backend
-    if: needs.backend.outputs.backend == 'supabase' && (github.event.schedule == '15 13 * * 1-5' || github.event_name == 'workflow_dispatch')
+    if: needs.backend.outputs.backend == 'supabase' && (github.event.schedule == '15 13 * * 1-5' || (github.event_name == 'workflow_dispatch' && (inputs.region == 'both' || inputs.region == 'namerika')))
     concurrency:
       group: "refactor-yahoo-timed"
       queue: max
@@ -86,7 +89,7 @@ jobs:
       group: project-r2-writer
       cancel-in-progress: false
       queue: max
-    if: needs.backend.outputs.backend == 'r2' && (github.event.schedule == '30 6 * * 1-5' || github.event_name == 'workflow_dispatch')
+    if: needs.backend.outputs.backend == 'r2' && (github.event.schedule == '30 6 * * 1-5' || (github.event_name == 'workflow_dispatch' && (inputs.region == 'both' || inputs.region == 'europa')))
     timeout-minutes: 300
     runs-on: ubuntu-24.04
     steps:
@@ -118,7 +121,7 @@ jobs:
       group: project-r2-writer
       cancel-in-progress: false
       queue: max
-    if: needs.backend.outputs.backend == 'r2' && (github.event.schedule == '15 13 * * 1-5' || github.event_name == 'workflow_dispatch')
+    if: needs.backend.outputs.backend == 'r2' && (github.event.schedule == '15 13 * * 1-5' || (github.event_name == 'workflow_dispatch' && (inputs.region == 'both' || inputs.region == 'namerika')))
     timeout-minutes: 300
     runs-on: ubuntu-24.04
     steps:

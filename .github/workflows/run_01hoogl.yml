@@ -1,8 +1,6 @@
 name: "Bot 01: FULL scanner (041-059) quality scanner (x-lijsten) GARP onderwaardering (Hoogland) — dagelijks"
 
 on:
-  schedule:
-    - cron: "55 19 * * 1-5"
   workflow_dispatch:
 
 concurrency:

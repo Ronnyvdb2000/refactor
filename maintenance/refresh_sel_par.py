@@ -24,13 +24,15 @@ EXTRA_SOURCES = {
 
 
 def sources(root=ROOT):
+    registry = root / "config/pipeline_sources.json"
+    managed = json.loads(registry.read_text()) if registry.exists() else {}
     result = {}
     for path in sorted((root / '.github/workflows').glob('*.y*ml')):
         if not (path.name.startswith(('run_00', 'run_01')) or path.name in EXTRA_SOURCES):
             continue
         data = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
         triggers = data.get('on') or {}
-        result[path.name] = [x['cron'] for x in triggers.get('schedule', [])]
+        result[path.name] = managed.get(path.name, [x['cron'] for x in triggers.get('schedule', [])])
     return result
 
 

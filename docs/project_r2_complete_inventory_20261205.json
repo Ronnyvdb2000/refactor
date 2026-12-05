@@ -1639,7 +1639,7 @@
       "workflow": "pipeline_control.yml",
       "name": "Pipeline - centraal status en volgende batch",
       "status": "Geen DB-route gevonden",
-      "action": "Nieuwe GitHub-bediening: statuscron en handmatige next-batch. Geen databasecredentials; nog geen volledige cronovername.",
+      "action": "Centrale kwartierplanning neemt 29 broncrons over; maximaal twee actieve/wachtende bronnen. Geen databasecredentials. Productiedoorlooptijd nog aantonen.",
       "latest_run": null,
       "r2_evidence": null
     }

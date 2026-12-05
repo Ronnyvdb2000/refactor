@@ -1,8 +1,6 @@
 name: "Bot 00: FULL scanner (041-059) Minervini SEPA"
 
 on:
-  schedule:
-    - cron: "50 19 * * 1-5"
   workflow_dispatch:
 
 concurrency:

@@ -1,8 +1,4 @@
-"""GitHub-only pipeline status and guarded manual next-batch dispatch.
-
-Scheduled invocations are read-only. Existing source cron schedules and native
-feature/model dependencies remain authoritative until central takeover is tested.
-"""
+"""Central scheduled source dispatch and pipeline status; no database access."""
 from datetime import date, datetime, timedelta, timezone
 import json
 import os
@@ -10,7 +6,7 @@ from pathlib import Path
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-from maintenance.refresh_sel_par import get_runs, readiness, sources
+from maintenance.refresh_sel_par import expected_starts, get_runs, readiness, sources
 
 FEATURE='refresh_sel_par.yml'
 FOLLOWUPS={
@@ -71,10 +67,60 @@ def plan(config, runs, cutoff, now, limit=2):
     return result
 
 
+def snapshot(repository, token, cutoff, include_old_active=False):
+    rows=get_runs(repository,token,cutoff)
+    if not include_old_active:return rows
+    # Queue entries can predate the normal date window. Count those too.
+    found={r['id']:r for r in rows}
+    for status in ('queued','in_progress','waiting','pending','requested'):
+        for page in range(1,31):
+            url=('https://api.github.com/repos/'+quote(repository,safe='/')+
+                 '/actions/runs?branch=main&status='+status+'&per_page=100&page='+str(page))
+            request=Request(url,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json'})
+            with urlopen(request,timeout=30) as response:batch=json.load(response)['workflow_runs']
+            found.update({r['id']:r for r in batch})
+            if len(batch)<100:break
+        else:raise RuntimeError('Actieve queue niet volledig opgehaald; geen dispatch')
+    return list(found.values())
+
+
+def automatic_plan(config, runs, now):
+    """Current slots only: never turn an overdue slot into a later cycle's run."""
+    cutoff=now.date()
+    result=plan(config,runs,cutoff,now)
+    active=[r for r in runs if r.get('head_branch')=='main'
+            and r.get('path','').split('/')[-1] in config and r['status']!='completed']
+    previous=latest([r for r in runs if r['status']=='completed'], 'pipeline_control.yml', now-timedelta(days=2))
+    if previous and previous.get('conclusion') not in ('success','skipped'):
+        result.update(dispatch=[],blocked=True,reason='Vorige stuurcontrole mislukt of onzeker; controleer dispatch en voer status uit om te hervatten')
+        return result
+    capacity=max(0,2-len(active))
+    due=[]
+    for name,crons in config.items():
+        slots=expected_starts(crons,cutoff-timedelta(days=1))+expected_starts(crons,cutoff)
+        available=[slot for slot in slots if slot<=now]
+        if not available:continue
+        slot=max(available)
+        # Do not backfill a whole missed day automatically.
+        if now-slot>timedelta(hours=12):continue
+        if any(r.get('path','').split('/')[-1]==name for r in active):continue
+        if latest(runs,name,slot):continue  # includes failed/uncertain runs: no automatic retry
+        due.append((slot,name))
+    result['dispatch']=[name for _,name in sorted(due)[:capacity]]
+    result['reason']='Centrale bronplanning; maximaal twee actieve bronruns'
+    result['source_status']['active']=[dict(workflow=r['path'].split('/')[-1],id=r['id'],status=r['status']) for r in active]
+    return result
+
+
 def dispatch(repository, token, filename, allowed):
     if filename not in allowed:raise ValueError('Workflow is not in the reviewed pipeline allowlist')
     url='https://api.github.com/repos/'+quote(repository,safe='/')+'/actions/workflows/'+quote(filename,safe='')+'/dispatches'
     body=dict(ref='main')
+    if filename=='run_00supervar.yml':
+        now=datetime.now(timezone.utc)
+        slots=expected_starts(sources()[filename],now.date()-timedelta(days=1))+expected_starts(sources()[filename],now.date())
+        slot=max(t for t in slots if t<=now)
+        body['inputs']=dict(region='europa' if slot.hour==6 else 'namerika')
     if filename==FEATURE:body['inputs']=dict(force=False,source_wait_minutes=120)
     request=Request(url,data=json.dumps(body).encode(),method='POST',headers={
         'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -105,15 +151,15 @@ def summary(cutoff, result, runs):
     for row in report['active']:text.append(f'- {row["workflow"]}: {row["status"]}, run {row["id"]}')
     for row in report['failed_sources']:text.append(f'- {row["workflow"]}: {row["conclusion"]}, run {row["id"]}')
     text+=['','Voorgestelde volgende starts: '+(', '.join(result['dispatch']) or 'geen')+'.',
-           'Maximaal twee bronstarts via deze bediening. Bestaande losse crons vallen nog niet onder dit maximum.','']
+           'De 29 beheerde bronbots hebben geen eigen cron meer; maximaal twee actieve bronruns. Featurebouw en vervolgfasen behouden hun eigen triggers.','']
     return '\n'.join(text)
 
 
 def main():
     action=os.getenv('PIPELINE_ACTION') or 'status'
-    if action not in ('status','next'):raise ValueError('Unknown pipeline action')
+    if action not in ('status','next','auto'):raise ValueError('Unknown pipeline action')
     if os.getenv('GITHUB_REF')!='refs/heads/main':raise RuntimeError('Pipelinebediening vereist main')
-    now=datetime.now(timezone.utc);cutoff=cycle_date(now)
+    now=datetime.now(timezone.utc);cutoff=now.date() if action=='auto' else cycle_date(now)
     requested=os.getenv('PIPELINE_DATE','').strip()
     if requested:
         cutoff=date.fromisoformat(requested)
@@ -121,15 +167,18 @@ def main():
     if action=='next' and cutoff!=cycle_date(now):
         raise ValueError('Startbediening alleen voor de actuele cyclus; historisch herstel blijft apart')
     repository=os.environ['GITHUB_REPOSITORY'];token=os.environ['GH_TOKEN']
-    config=sources();runs=get_runs(repository,token,cutoff)
-    result=plan(config,runs,cutoff,now)
+    config=sources();runs=snapshot(repository,token,cutoff,action=='auto')
+    result=automatic_plan(config,runs,now) if action=='auto' else plan(config,runs,cutoff,now)
     result.update(action=action,selection_cutoff=str(cutoff),submitted=[])
     path=Path('results/pipeline_control.json');path.parent.mkdir(exist_ok=True)
     result['status']='status_report'
     try:
-        if action=='next':
+        if result.get('blocked'):raise RuntimeError(result['reason'])
+        if action in ('next','auto'):
             # Recheck just before acting; a cron can have queued new work.
-            runs=get_runs(repository,token,cutoff);result.update(plan(config,runs,cutoff,now))
+            runs=snapshot(repository,token,cutoff,action=='auto')
+            result.update(automatic_plan(config,runs,now) if action=='auto' else plan(config,runs,cutoff,now))
+            if result.get('blocked'):raise RuntimeError(result['reason'])
             for filename in result['dispatch']:
                 result['pending_dispatch']=filename
                 path.write_text(json.dumps(result,indent=2)+'\n')

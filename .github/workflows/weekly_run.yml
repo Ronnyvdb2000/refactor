@@ -1,8 +1,6 @@
 name: Weekly Report
 
 on:
-  schedule:
-    - cron: '0 23 * * 5'   # Vrijdag 23:00 UTC, na de reguliere sessies in alle seizoenen
   workflow_dispatch:
 
 concurrency:

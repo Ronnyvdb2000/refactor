@@ -100,10 +100,10 @@ def test_workflow_waits_before_writer_and_rechecks_durable_sources():
 
 def test_control_has_safe_schedule_and_no_database_credentials():
     d=yaml.load(Path('.github/workflows/pipeline_control.yml').read_text(),Loader=yaml.BaseLoader)
-    assert d['on']['schedule']==[{'cron':'15 19 * * 1-5'}]
+    assert d['on']['schedule']==[{'cron':'7,22,37,52 * * * *'}]
     assert d['on']['workflow_dispatch']['inputs']['action']['default']=='status'
     assert 'SUPABASE_DB_URL' not in json.dumps(d) and 'R2_SECRET' not in json.dumps(d)
-    assert "|| 'status'" in d['jobs']['control']['env']['PIPELINE_ACTION']
+    assert "|| 'auto'" in d['jobs']['control']['env']['PIPELINE_ACTION']
 
 
 def test_preflight_failure_cannot_publish_start_output(monkeypatch,tmp_path):
@@ -129,3 +129,56 @@ def test_preflight_passes_fixed_start_time_and_cutoff_to_worker(monkeypatch,tmp_
     preflight.main()
     started=datetime.fromisoformat((tmp_path/'output').read_text().strip().split('=',1)[1])
     assert captured==[(started.date()-timedelta(days=1),120)]
+
+
+def test_automatic_schedule_preserves_morning_and_evening_slots():
+    cfg={'scan.yml':['0 6 * * *','0 20 * * *']}
+    morning=datetime(2026,12,4,6,7,tzinfo=timezone.utc)
+    assert control.automatic_plan(cfg,[],morning)['dispatch']==['scan.yml']
+    rows=[run('scan.yml','2026-12-04T06:07:00Z')]
+    assert control.automatic_plan(cfg,rows,morning)['dispatch']==[]
+    evening=datetime(2026,12,4,20,7,tzinfo=timezone.utc)
+    assert control.automatic_plan(cfg,rows,evening)['dispatch']==['scan.yml']
+
+
+def test_automatic_global_capacity_and_failure_isolation():
+    now=datetime(2026,12,4,20,7,tzinfo=timezone.utc)
+    failed=[run('a.yml','2026-12-04T20:01:00Z',conclusion='failure')]
+    assert control.automatic_plan(CONFIG,failed,now)['dispatch']==['b.yml','c.yml']
+    old=[run(k,'2026-12-02T20:01:00Z',status='pending',conclusion=None) for k in ('a.yml','b.yml')]
+    assert control.automatic_plan(CONFIG,old,now)['dispatch']==[]
+
+
+def test_managed_crons_removed_and_registry_preserved():
+    cfg=json.loads(Path('config/pipeline_sources.json').read_text())
+    assert len(cfg)==29
+    from maintenance.refresh_sel_par import sources
+    for name,crons in cfg.items():
+        data=yaml.load(Path('.github/workflows',name).read_text(),Loader=yaml.BaseLoader)
+        assert 'schedule' not in data['on']
+        assert 'workflow_dispatch' in data['on']
+        assert sources()[name]==crons
+    superbot=yaml.load(Path('.github/workflows/run_00supervar.yml').read_text(),Loader=yaml.BaseLoader)
+    assert superbot['on']['workflow_dispatch']['inputs']['region']['default']=='both'
+    assert "inputs.region == 'europa'" in superbot['jobs']['bot-00super-eu-r2']['if']
+    assert "inputs.region == 'namerika'" in superbot['jobs']['bot-00super-na-r2']['if']
+
+
+def test_failed_controller_pauses_automatic_starts_until_review():
+    now=datetime(2026,12,4,20,7,tzinfo=timezone.utc)
+    rows=[run('pipeline_control.yml','2026-12-04T20:01:00Z',conclusion='failure')]
+    result=control.automatic_plan(CONFIG,rows,now)
+    assert result['blocked'] and result['dispatch']==[]
+    rows.append(run('pipeline_control.yml','2026-12-04T20:05:00Z'))
+    assert control.automatic_plan(CONFIG,rows,now)['dispatch']==['a.yml','b.yml']
+
+
+def test_snapshot_includes_queue_older_than_date_window(monkeypatch):
+    monkeypatch.setattr(control,'get_runs',lambda *args:[])
+    old=run('a.yml','2026-11-20T20:01:00Z',status='queued',conclusion=None)
+    class Response:
+        def __enter__(self):return self
+        def __exit__(self,*args):pass
+        def read(self):return json.dumps({'workflow_runs':[old]}).encode()
+    monkeypatch.setattr(control,'urlopen',lambda *a,**kw:Response())
+    assert control.snapshot('owner/repo','unused',DAY,True)==[old]

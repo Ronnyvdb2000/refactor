@@ -1,9 +1,6 @@
 name: "Bot 01: FULL scanner (041-059) GARP onderwaardering (Hoogland) — wekelijks"
 
 on:
-  schedule:
-    # Vrijdag 23:00 UTC (zaterdag 00:00/01:00 in België).
-    - cron: "0 23 * * 5"
   workflow_dispatch:
     inputs:
       cycle_id:

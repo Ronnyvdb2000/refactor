@@ -2,9 +2,6 @@ name: "Bot 00: FULL Scanner (041-059) MR EOD"
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "30 19 * * 1-5"
-
 permissions:
   contents: read
 

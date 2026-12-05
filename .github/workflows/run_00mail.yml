@@ -2,8 +2,6 @@ name: "Bot 00: FULL Scanner (01-09) mail"
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '30 19 * * 1-5'
 concurrency:
   group: workflow-run_00mail-${{ github.ref }}
   cancel-in-progress: false

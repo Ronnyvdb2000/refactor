@@ -1,8 +1,6 @@
 name: "Bot 01: FULL scanner (041-059) kasstroom onderwaardering + Piotroski"
 
 on:
-  schedule:
-    - cron: "50 19 * * 1-5"
   workflow_dispatch:
 
 concurrency:

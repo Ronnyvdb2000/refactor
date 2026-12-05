@@ -1,9 +1,6 @@
 name: A trade Q - Beste Signaal
 
 on:
-  schedule:
-    # Elke dag om 19:20 UTC, vijf minuten na de geplande a_trade-start.
-    - cron: '20 19 * * *'
   workflow_dispatch: {}
 
 concurrency:

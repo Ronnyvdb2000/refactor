@@ -1,9 +1,6 @@
 name: A trade - Beste Signaal
 
 on:
-  schedule:
-    # Elke dag om 19:15 UTC; afronding van andere workflows apart controleren.
-    - cron: '15 19 * * *'
   workflow_dispatch: {}
 
 concurrency:
