@@ -59,3 +59,12 @@ def test_no_alerts_does_not_send_and_workflow_saves_receipts_always(monkeypatch)
     assert telegram['env']['TELEGRAM_TOKEN']=='${{ secrets.TELEGRAM_TOKEN }}'
     assert any(s.get('uses')=='actions/cache/restore@v4' for s in steps)
     assert any(s.get('uses')=='actions/cache/save@v4' and 'always()' in s['if'] for s in steps)
+
+
+def test_read_only_plan_detects_old_active_run_without_dispatching():
+    from maintenance.pipeline_control import plan
+    from datetime import date,datetime,timezone
+    row=dict(id=42,path='.github/workflows/bot.yml',head_branch='main',status='in_progress',conclusion=None,event='workflow_dispatch',created_at='2026-12-05T05:00:00Z')
+    result=plan({'bot.yml':['0 5 * * *']},[row],date(2026,12,5),datetime(2026,12,5,7,tzinfo=timezone.utc))
+    assert result['queue_warning']==[42] and result['dispatch']==[]
+    assert alerts.alerts(result,'success')[0][0]=='long:42'

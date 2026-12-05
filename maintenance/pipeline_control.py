@@ -36,6 +36,7 @@ def plan(config, runs, cutoff, now, limit=1):
     report=readiness(config,runs,cutoff)
     report['active']=[dict(workflow=r['path'].split('/')[-1],id=r['id'],status=r['status']) for r in runs if r.get('head_branch')=='main' and r.get('path','').split('/')[-1] in config and r['status']!='completed']
     result=dict(source_status=report,source_workflows=sorted(config),dispatch=[],reason='status_only',release_verified=False)
+    result['queue_warning']=[r['id'] for r in runs if r['id'] in {a['id'] for a in report['active']} and now-datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))>timedelta(minutes=30)]
     if report['failed_sources']:
         result['reason']='Mislukte bronrun vereist beoordeling; geen automatische retry'
         return result
