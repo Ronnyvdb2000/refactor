@@ -85,32 +85,68 @@ def snapshot(repository, token, cutoff, include_old_active=False):
     return list(found.values())
 
 
+def policy():
+    return json.loads((Path(__file__).resolve().parents[1]/'config/pipeline_policy.json').read_text())
+
+
 def automatic_plan(config, runs, now):
-    """Current slots only: never turn an overdue slot into a later cycle's run."""
-    cutoff=now.date()
-    result=plan(config,runs,cutoff,now)
-    active=[r for r in runs if r.get('head_branch')=='main'
-            and r.get('path','').split('/')[-1] in config and r['status']!='completed']
+    rules=policy()
+    result=plan(config,runs,now.date(),now)
+    result.update(dispatch=[],retry=None,skipped=[],waiting_for=None)
+    active=result['source_status']['active']
     previous=latest([r for r in runs if r['status']=='completed'], 'pipeline_control.yml', now-timedelta(days=2))
     if previous and previous.get('conclusion') not in ('success','skipped'):
-        result.update(dispatch=[],blocked=True,reason='Vorige stuurcontrole mislukt of onzeker; controleer dispatch en voer status uit om te hervatten')
+        result.update(blocked=True,reason='Stuurcontrole mislukt of onzeker; controleer dispatch en voer status uit')
         return result
-    capacity=max(0,1-len(active))
-    due=[]
+    if active:
+        result['reason']='Bron loopt of wacht; geen nieuwe start'
+        result['queue_warning']=[r['id'] for r in runs if r['id'] in {a['id'] for a in active}
+            and now-datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))>timedelta(minutes=rules['queue_warning_minutes'])]
+        return result
+    rank={name:i for i,name in enumerate(rules['order'])}
+    tasks=[]
     for name,crons in config.items():
-        slots=expected_starts(crons,cutoff-timedelta(days=1))+expected_starts(crons,cutoff)
-        available=[slot for slot in slots if slot<=now]
-        if not available:continue
-        slot=max(available)
-        # Do not backfill a whole missed day automatically.
-        if now-slot>timedelta(hours=12):continue
-        if any(r.get('path','').split('/')[-1]==name for r in active):continue
-        if latest(runs,name,slot):continue  # includes failed/uncertain runs: no automatic retry
-        due.append((slot,name))
-    result['dispatch']=[name for _,name in sorted(due)[:capacity]]
-    result['reason']='Centrale bronplanning; één bronrun tegelijk'
-    result['source_status']['active']=[dict(workflow=r['path'].split('/')[-1],id=r['id'],status=r['status']) for r in active]
+        slots=expected_starts(crons,now.date()-timedelta(days=1))+expected_starts(crons,now.date())
+        # Preserve timed morning slots; use explicit order for the evening batch.
+        for slot in slots:
+            if now-slot>timedelta(hours=rules['slot_deadline_hours']):
+                continue
+            until=min((t for t in slots if t>slot),default=slot+timedelta(days=1))
+            if now>=until:continue
+            row=latest([r for r in runs if datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))<until],name,slot)
+            if row and row.get('conclusion')=='success':continue
+            phase=0 if slot.hour<19 else 1
+            key=(slot.date(),phase,slot if phase==0 else rank.get(name,999),name)
+            tasks.append((key,slot,name,row))
+    for _,slot,name,row in sorted(tasks):
+        if slot>now:
+            result.update(waiting_for=name,reason='Volgende vaste stap wacht op datatijd '+slot.isoformat())
+            return result
+        if row:
+            attempts=int(row.get('run_attempt',1))
+            # Old pinned code must not be retried after a deployment.
+            eligible=row.get('conclusion') in ('failure','timed_out') and bool(os.getenv('GITHUB_SHA')) and row.get('head_sha')==os.getenv('GITHUB_SHA')
+            if not eligible or attempts>=rules['max_attempts']:
+                result['skipped'].append(dict(workflow=name,run_id=row['id'],attempts=attempts,reason='uitgeput of geen automatische herstart toegestaan'))
+                continue
+            ended=row.get('updated_at',row['created_at'])
+            ready=datetime.fromisoformat(ended.replace('Z','+00:00'))+timedelta(minutes=rules['retry_delay_minutes'])
+            if now<ready:
+                result.update(waiting_for=name,reason='Herpoging wacht tot '+ready.isoformat())
+                return result
+            result.update(retry=dict(workflow=name,run_id=row['id'],attempt=attempts+1),reason='Herpoging '+str(attempts+1)+' van 3 voor '+name)
+            return result
+        result.update(dispatch=[name],reason='Volgende vaste stap: '+name)
+        return result
+    result['reason']='Geen bronstap gereed; mislukte stappen blijven zichtbaar voor vrijgavecontrole'
     return result
+
+
+def retry_failed(repository,token,command):
+    request=Request('https://api.github.com/repos/'+quote(repository,safe='/')+'/actions/runs/'+str(int(command['run_id']))+'/rerun-failed-jobs',
+        data=b'{}',method='POST',headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json'})
+    with urlopen(request,timeout=30) as response:
+        if response.status!=201:raise RuntimeError('Herpoging niet bevestigd')
 
 
 def dispatch(repository, token, filename, allowed):
@@ -151,7 +187,7 @@ def summary(cutoff, result, runs):
     text+=['','## Bronblokkades','']
     for row in report['active']:text.append(f'- {row["workflow"]}: {row["status"]}, run {row["id"]}')
     for row in report['failed_sources']:text.append(f'- {row["workflow"]}: {row["conclusion"]}, run {row["id"]}')
-    text+=['','Voorgestelde volgende starts: '+(', '.join(result['dispatch']) or 'geen')+'.',
+    text+=['','Herpoging: '+str(result.get('retry') or 'geen'), 'Langdurige blokkade (run IDs): '+str(result.get('queue_warning',[])), 'Overgeslagen na blokkade: '+str(result.get('skipped',[])), 'Wacht op: '+str(result.get('waiting_for') or 'geen'), '', 'Voorgestelde volgende starts: '+(', '.join(result['dispatch']) or 'geen')+'.',
            'De 29 beheerde bronbots hebben geen eigen cron meer; één bronrun tegelijk. Featurebouw en vervolgfasen behouden hun eigen triggers.','']
     return '\n'.join(text)
 
@@ -169,7 +205,7 @@ def main():
         raise ValueError('Startbediening alleen voor de actuele cyclus; historisch herstel blijft apart')
     repository=os.environ['GITHUB_REPOSITORY'];token=os.environ['GH_TOKEN']
     config=sources();runs=snapshot(repository,token,cutoff,action!='status')
-    result=automatic_plan(config,runs,now) if action=='auto' else plan(config,runs,cutoff,now)
+    result=automatic_plan(config,runs,now) if action in ('auto','next') else plan(config,runs,cutoff,now)
     result.update(action=action,selection_cutoff=str(cutoff),submitted=[])
     path=Path('results/pipeline_control.json');path.parent.mkdir(exist_ok=True)
     result['status']='status_report'
@@ -178,8 +214,14 @@ def main():
         if action in ('next','auto'):
             # Recheck just before acting; a cron can have queued new work.
             runs=snapshot(repository,token,cutoff,action!='status')
-            result.update(automatic_plan(config,runs,now) if action=='auto' else plan(config,runs,cutoff,now))
+            result.update(automatic_plan(config,runs,now) if action in ('auto','next') else plan(config,runs,cutoff,now))
             if result.get('blocked'):raise RuntimeError(result['reason'])
+            if result.get('retry'):
+                result['pending_dispatch']=result['retry']
+                path.write_text(json.dumps(result,indent=2)+'\n')
+                retry_failed(repository,token,result['retry'])
+                result['submitted'].append(result['retry'])
+                result['pending_dispatch']=None
             for filename in result['dispatch']:
                 result['pending_dispatch']=filename
                 path.write_text(json.dumps(result,indent=2)+'\n')

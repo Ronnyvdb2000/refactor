@@ -8,13 +8,29 @@ Open **Actions → Pipeline - centraal status en volgende batch → Run workflow
 | `next` | Controleert de actuele queue opnieuw. Start hoogstens één ontbrekende, reeds geplande bronbots, rekening houdend met waargenomen actieve bronruns. Start geen bot vóór zijn bestaande datatijd. |
 | `selection_date` | Optionele UTC-selectiedag voor het overzicht. Startbediening is beperkt tot de actuele cyclus; historisch herstel blijft een aparte workflow. |
 
-Als alle geplande bronruns afgerond zijn en de selectiedag gesloten is, kan `next` de featurebouw starten. Een bestaande featurebouw wordt niet opnieuw gestart. Mislukte bronruns vragen beoordeling; de bediening probeert ze niet automatisch opnieuw. Modellen, evaluatie en paper behouden hun bestaande vervolgtriggers en eigen invoercontroles.
-
+`next` en `auto` gebruiken dezelfde vaste bronvolgorde en foutafhandeling. Featurebouw, modellen, evaluatie en paper behouden hun bestaande triggers en invoercontroles.
 Na afronding van elke beheerde bronworkflow activeert `workflow_run: completed` de centrale sturing. Die start de volgende toegelaten bron, alleen als er geen bronrun meer actief of wachtend is. De stuurworkflow zelf is geserialiseerd. Een afrondingsmelding betekent dus geen blinde start.
 
 Als vangnet controleert de centrale cron **elk kwartier**, op minuut 07, 22, 37 en 52 (UTC). Hij begint daardoor ook vóór de ochtendbots en blijft tijdens de avond en nacht bijsturen. De oorspronkelijke datatijden van **29 bronworkflows** staan in `config/pipeline_sources.json`; hun eigen `schedule`-triggers zijn verwijderd. Een bot start pas na zijn datatijd en alleen als er geen actieve of wachtende beheerde bronruns zijn. Ook oude wachtrij-items buiten het normale datumvenster tellen mee. Handmatige starts kunnen dit maximum tijdelijk overschrijden.
 
-De cron gebruikt `auto`: hij start ontbrekende bronnen voor het meest recente tijdslot. Een bestaande run (ook een mislukte) wordt niet automatisch herhaald. Een gemist tijdslot wordt na 12 uur niet alsnog gestart; bij meerdere dagelijkse slots wordt een oud slot niet als een nieuwe cyclus uitgevoerd. Ontbrekende dekking blijft zichtbaar in de featurecontrole en vraagt gericht herstel. EU- en NA-starts van Superbot krijgen expliciet hun regio, zodat een centrale start niet beide markten tegelijk uitvoert.
+De vaste planning staat in `config/pipeline_policy.json`; datatijden staan in `config/pipeline_sources.json`.
+
+| Blok | Volgorde |
+| --- | --- |
+| Ochtend en marktopening | Geplande tijd: Superbot EU, seizoensscan, MR ORB, Superbot NA, tweede MR ORB |
+| Kernbronnen avond | Hoogland dagelijks → BeursSignalen dagelijks |
+| Technische scans | VCP → Minervini → CAN SLIM → Darvas → Dual Momentum → MR EOD |
+| Aanvullende scans | Graham → kasstroom/Piotroski → marktsentiment → pairs → kritische selectie → xxx V2 → mail → ultmail |
+| Weekbronnen, op hun weekdag | Fisher → Greenblatt → O'Shaughnessy → BeursSignalen volledig → Hoogland volledig → volatiele dipscan |
+| Rapporten en selecties | Weekly Report → Weekly Report X → A trade → A trade Q |
+
+Een eerdere vaste stap die nog op zijn datatijd wacht, wordt niet door een latere stap ingehaald. Niet-geplande weekbots worden overgeslagen. EU/NA krijgen expliciet de juiste regio.
+
+Bij `failure` of `timed_out` volgt maximaal **twee keer opnieuw proberen**, via herstart van de mislukte jobs van dezelfde run. GitHub `run_attempt` bewaart de teller: maximaal drie pogingen inclusief de eerste, zonder tellerreset bij een nieuwe stuurcontrole. Dit geldt alleen voor runs op de huidige commit; oude vastgezette code, handmatig geannuleerde en overgeslagen runs worden niet automatisch herhaald. Na uitputting verschijnt de bot als overgeslagen in het JSON-rapport en de Summary, en kiest de planner de volgende onafhankelijke bot. Een nieuwe selectiedag heeft eigen pogingen.
+
+Nieuwe R2-botjobs hebben een harde timeout van **90 minuten per job/poging**. Een actieve of wachtende run blijft een blokkade totdat GitHub hem als afgerond meldt; er wordt geen tweede schrijver naast gestart. Na 30 minuten verschijnt een waarschuwing met het runnummer in het JSON-rapport. Wachttijd vóór toewijzing van een runner valt buiten de jobtimeout. De bestaande wachtrij houdt haar oude tijdslimieten en wordt niet automatisch geannuleerd.
+
+Na 12 uur wordt een oud slot niet alsnog als verse scan gestart. Ontbrekende dekking blijft een probleem voor de featurevrijgave. De bronplanning gaat na een mislukte bot verder; afhankelijke feature-/modelstappen worden daarmee niet als geldig vrijgegeven. De bestaande duurzame manifest- en dekkingscontroles beslissen daarover.
 
 Featurebouw, modellen, evaluatie en paper behouden hun bestaande crons/vervolgtriggers en eigen invoercontroles. Andere workflows buiten deze 29 bronnen vallen buiten deze overname. De bestaande wachtrij wordt niet gewist of geannuleerd; oude runs houden hun vastgelegde code. Minder nieuwe bronstarts tegelijk moet de wachtrij beheersbaarder maken; de totale doorlooptijd en voltooiing vóór de ochtend zijn nog geen bewezen garantie.
 

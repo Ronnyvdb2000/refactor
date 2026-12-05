@@ -88,3 +88,5 @@ De gedeelde `common/`-package, inputmanifesten, opslagbewaking, modelpublicatieb
 Blijvende aandachtspunten zijn afhankelijkheid van Yahoo Finance, lokale duplicatie in scripts, tijdige beschikbaarheid van fundamentals, overlappende forward returns, meerdere statistische toetsen, selectie-effecten en aannames over kosten en liquiditeit. Beoordeel dit per model en rapport; technische migratie naar R2 verhelpt deze methodologische beperkingen niet.
 
 Aanvullend bewijs en historische context: [productieverificatie 4 december](project_r2_remaining_acceptance_20261204.md), [workflowinventaris](project_r2_workflow_inventory.md), [modelinvoer](model_inputs.md), [modelpublicatie](model_publication.md) en [paper-protocol](../analyses/paper_trial.py).
+
+De centrale bronplanning gebruikt nu een vaste volgorde (`config/pipeline_policy.json`), één bot tegelijk en maximaal drie pogingen (eerste + twee herpogingen). Na uitputting gaat de onafhankelijke bronplanning verder; duurzame featurecontroles blijven vereist. Nieuwe R2-bronjobs stoppen na maximaal 90 minuten per poging; oude wachtende runs behouden hun oude code en limieten.

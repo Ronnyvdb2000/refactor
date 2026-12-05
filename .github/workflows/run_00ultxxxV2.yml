@@ -70,7 +70,7 @@ jobs:
     - id: select
       uses: ./.github/actions/project-backend
   run_global-r2:
-    timeout-minutes: 300
+    timeout-minutes: 90
     runs-on: ubuntu-24.04
     concurrency:
       group: project-r2-writer

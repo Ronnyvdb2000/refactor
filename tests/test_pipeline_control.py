@@ -202,3 +202,68 @@ def test_completion_trigger_covers_exact_managed_sources():
     assert set(trigger['workflows'])==expected
     assert trigger['types']==['completed'] and trigger['branches']==['main']
     assert workflow['concurrency']['cancel-in-progress']=='false'
+
+
+def test_fixed_evening_order_waits_for_primary_source_time():
+    cfg={'run_01hoogl.yml':['55 19 * * *'],'run_00cs.yml':['0 19 * * *']}
+    now=datetime(2026,12,4,19,30,tzinfo=timezone.utc)
+    result=control.automatic_plan(cfg,[],now)
+    assert result['dispatch']==[] and result['waiting_for']=='run_01hoogl.yml'
+    now=now.replace(hour=20)
+    assert control.automatic_plan(cfg,[],now)['dispatch']==['run_01hoogl.yml']
+
+
+def test_two_retries_then_next_source(monkeypatch):
+    monkeypatch.setenv('GITHUB_SHA','reviewed')
+    now=datetime(2026,12,4,20,10,tzinfo=timezone.utc)
+    row=run('a.yml','2026-12-04T20:01:00Z',conclusion='failure')
+    row.update(head_sha='reviewed',updated_at='2026-12-04T20:02:00Z',run_attempt=1)
+    for attempt in (1,2):
+        row['run_attempt']=attempt
+        result=control.automatic_plan(CONFIG,[row],now)
+        assert result['retry']['attempt']==attempt+1 and not result['dispatch']
+    row['run_attempt']=3
+    result=control.automatic_plan(CONFIG,[row],now)
+    assert result['retry'] is None and result['dispatch']==['b.yml']
+    assert result['skipped'][0]['attempts']==3
+
+
+def test_retry_backoff_timeout_and_old_code(monkeypatch):
+    rules=control.policy();rules['retry_delay_minutes']=5
+    monkeypatch.setattr(control,'policy',lambda:rules)
+    monkeypatch.setenv('GITHUB_SHA','reviewed')
+    now=datetime(2026,12,4,20,10,tzinfo=timezone.utc)
+    row=run('a.yml','2026-12-04T20:01:00Z',conclusion='timed_out')
+    row.update(head_sha='reviewed',updated_at='2026-12-04T20:09:00Z',run_attempt=1)
+    result=control.automatic_plan(CONFIG,[row],now)
+    assert result['waiting_for']=='a.yml' and not result['dispatch'] and not result['retry']
+    row['updated_at']='2026-12-04T20:02:00Z'
+    assert control.automatic_plan(CONFIG,[row],now)['retry']['attempt']==2
+    row['head_sha']='old'
+    assert control.automatic_plan(CONFIG,[row],now)['dispatch']==['b.yml']
+
+
+def test_policy_covers_all_sources_and_bounds_r2_jobs():
+    cfg=json.loads(Path('config/pipeline_sources.json').read_text())
+    rules=control.policy()
+    assert len(set(rules['order']))==len(rules['order'])==len(cfg)
+    assert set(rules['order'])==set(cfg)
+    for name in cfg:
+        data=yaml.load(Path('.github/workflows',name).read_text(),Loader=yaml.BaseLoader)
+        for job in data['jobs'].values():
+            if job.get('env',{}).get('PROJECT_DB_BACKEND')=='r2':assert job['timeout-minutes']=='90'
+
+
+def test_retry_api_targets_failed_jobs_and_requires_confirmation(monkeypatch):
+    seen=[]
+    class Response:
+        status=201
+        def __enter__(self):return self
+        def __exit__(self,*args):pass
+    def send(request,timeout):
+        seen.append((request.full_url,request.method));return Response()
+    monkeypatch.setattr(control,'urlopen',send)
+    control.retry_failed('owner/repo','unused',dict(run_id=123))
+    assert seen==[('https://api.github.com/repos/owner/repo/actions/runs/123/rerun-failed-jobs','POST')]
+    Response.status=500
+    with pytest.raises(RuntimeError):control.retry_failed('owner/repo','unused',dict(run_id=123))

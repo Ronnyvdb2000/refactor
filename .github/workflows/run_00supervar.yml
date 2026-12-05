@@ -90,7 +90,7 @@ jobs:
       cancel-in-progress: false
       queue: max
     if: needs.backend.outputs.backend == 'r2' && (github.event.schedule == '30 6 * * 1-5' || (github.event_name == 'workflow_dispatch' && (inputs.region == 'both' || inputs.region == 'europa')))
-    timeout-minutes: 300
+    timeout-minutes: 90
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v4
@@ -122,7 +122,7 @@ jobs:
       cancel-in-progress: false
       queue: max
     if: needs.backend.outputs.backend == 'r2' && (github.event.schedule == '15 13 * * 1-5' || (github.event_name == 'workflow_dispatch' && (inputs.region == 'both' || inputs.region == 'namerika')))
-    timeout-minutes: 300
+    timeout-minutes: 90
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v4
