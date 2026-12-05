@@ -33,6 +33,7 @@ runs:
         name: project-r2-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
         path: |
           results/project_r2_storage_*.json
+          results/project_r2_recovery.json
           results/project_r2_commit_failure.json
           results/project_r2_daily_*.json
         if-no-files-found: warn
