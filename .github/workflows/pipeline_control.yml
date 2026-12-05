@@ -1,4 +1,4 @@
-name: "___ Pipeline - centraal status en volgende batch"
+name: A A Pipeline - centraal status en volgende batch
 run-name: Pipeline control | ${{ inputs.action || 'auto' }} | ${{ inputs.selection_date || '' }}
 on:
   workflow_run:
