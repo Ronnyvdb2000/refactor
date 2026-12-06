@@ -217,3 +217,40 @@ def test_ticker_limit_preserves_first_commit_and_reports_unattempted_work(monkey
     conn.commit.assert_called_once()
     assert report['tickers_processed']==1 and report['deferred']==1
     assert report['stop_reason']=='ticker_limit' and report['complete_execution'] is False
+
+
+def test_filled_snapshot_with_wrong_date_is_still_selected_for_repair():
+    from maintenance.sel_par_direct import technical_repair_needed,REQUIRED
+    snapshot=dict(datum='2026-12-04',tech_koersdatum=date(2026,12,3),technicals_aanwezig=True,
+                  **{'tech_'+k:1. for k in REQUIRED})
+    assert technical_repair_needed(snapshot)
+    snapshot['tech_koersdatum']=date(2026,12,4)
+    assert not technical_repair_needed(snapshot)
+    snapshot['tech_rsi14']=float('nan')
+    assert technical_repair_needed(snapshot)
+    snapshot['tech_rsi14']=1.
+    snapshot.update(datum='2026-12-05',tech_koersdatum=date(2026,12,4))
+    assert not technical_repair_needed(snapshot)
+
+
+def test_rejected_release_writes_snapshot_diagnosis_before_raising(monkeypatch,tmp_path):
+    import json
+    from maintenance.sel_par_direct import publish_input_manifest,REQUIRED
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('FEATURE_BUILD_MANIFEST',str(tmp_path/'manifest.json'))
+    snapshot=dict(ticker='TEST',datum='2026-12-04',bar_datum='2026-12-03',selection_seeded=True,
+                  koers_selectiedatum=100.,verrijking_status={'technicals':'aangevuld'},
+                  **{'tech_'+k:1. for k in REQUIRED})
+    class Cursor:
+        def __enter__(self):return self
+        def __exit__(self,*args):pass
+        def execute(self,*args):pass
+        def fetchall(self):return [snapshot]
+    class Conn:
+        def cursor(self,**kw):return Cursor()
+    with pytest.raises(ValueError,match='geen vrijgave'):
+        publish_input_manifest(Conn(),date(2026,12,4),required_parts={})
+    report=json.loads(Path('results/sel_par_input_diagnostics.json').read_text())
+    assert report['rejection_reasons']=={'2026-12-04':{'wrong_technical_date':1}}
+    assert report['rejected_snapshots'][0]['ticker']=='TEST'
+    assert not (tmp_path/'manifest.json').exists()

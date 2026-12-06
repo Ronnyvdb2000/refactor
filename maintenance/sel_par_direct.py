@@ -40,6 +40,26 @@ def finite(value):
         return None
 
 
+def technical_repair_needed(row):
+    from common.model_inputs import technical_day
+    return (not row.get('technicals_aanwezig')
+            or any(finite(row.get('tech_'+name)) is None for name in REQUIRED)
+            or str(row.get('tech_koersdatum') or row['datum']) != str(technical_day(row['datum']).date()))
+
+
+def snapshot_rejection_reasons(row):
+    from common.model_inputs import technical_day
+    if not row['selection_seeded']:return ['selection_not_seeded']
+    reasons=[]
+    if any(finite(row.get('tech_'+name)) is None for name in REQUIRED):
+        reasons.append('missing_or_nonfinite_features')
+    if row['bar_datum'] != str(technical_day(row['datum']).date()):
+        reasons.append('wrong_technical_date')
+    quote=finite(row.get('koers_selectiedatum'))
+    if quote is None or quote<=0:reasons.append('invalid_selection_price')
+    return reasons
+
+
 def fundamental_values(data, selection_day, observed):
     values = {'fund_'+key: value if isinstance(value,bool) else finite(value)
               for key,value in data.items()}
@@ -168,11 +188,14 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
     import yfinance as yf
     from psycopg2.extras import RealDictCursor
     from common.yahoo import stop_on_throttle, YahooRateLimited
+    from common.model_inputs import technical_day_sql
     from scripts.bouw_generieke_technicals import bereken_indicatoren
     from scripts.bouw_generieke_fundamentals import haal_fundamentals_op
     clauses = ["NOT coalesce(technicals_aanwezig,false)",
                "NOT coalesce(fundamentals_aanwezig,false)"]
     clauses.extend('tech_'+name+' IS NULL' for name in REQUIRED)
+    clauses.extend("tech_"+name+"::text IN ('NaN','Infinity','-Infinity')" for name in REQUIRED)
+    clauses.append('coalesce(tech_koersdatum,datum::date) IS DISTINCT FROM '+technical_day_sql('datum'))
     for h in HORIZONS:
         clauses.append(f"(selectiedatum <= %s::date - {math.ceil(h*7/5)} "
                        f"AND koers_selectiedatum>0 AND (koers_{h}d IS NULL OR rendement_{h}d_pct IS NULL "
@@ -231,7 +254,7 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
                     raise YahooRateLimited('Fundamentals providerstop')
             for row in selections:
                 values, status = {}, {'geprobeerd_op':datetime.now(timezone.utc).isoformat()}
-                if not row.get('technicals_aanwezig') or any(row.get('tech_'+k) is None for k in REQUIRED):
+                if technical_repair_needed(row):
                     tech = technical_values(indicators, row['datum'])
                     values.update(tech)
                     status['technicals'] = 'aangevuld' if tech else 'onvoldoende_historie_of_features'
@@ -298,6 +321,9 @@ def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=Non
                     (cutoff-timedelta(days=3),cutoff))
         rows=cur.fetchall()
     diagnosis=[]
+    rejected=[]
+    from collections import Counter
+    reason_counts={}
     coverage={}
     seen=set()
     for row in rows:
@@ -305,10 +331,16 @@ def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=Non
         if key in seen:
             raise ValueError('Dubbele ticker/peildatum in vrijgave')
         seen.add(key)
-        ready=row['selection_seeded'] and all(finite(row['tech_'+key]) is not None for key in REQUIRED)
-        ready=ready and str(technical_day(row['datum']).date())==row['bar_datum']
+        reasons=snapshot_rejection_reasons(row)
+        ready=not reasons
         quote=finite(row['koers_selectiedatum'])
-        ready=ready and quote is not None and quote>0
+        if reasons:
+            counter=reason_counts.setdefault(str(row['datum']),Counter())
+            counter.update(reasons)
+            rejected.append(dict(ticker=row['ticker'],selection_date=str(row['datum']),
+                                 technical_date=row['bar_datum'],reasons=reasons,
+                                 missing_features=[name for name in REQUIRED if finite(row.get('tech_'+name)) is None],
+                                 enrichment_status=row.get('verrijking_status') or {}))
         diagnosis.append(dict(status='geschreven' if ready else 'ontbreekt',
                               koersdatum=row['bar_datum']))
         counts=coverage.setdefault(row['datum'],dict(expected_tickers=0,valid_tickers=0,excluded_tickers=0,pending_tickers=0))
@@ -320,6 +352,12 @@ def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=Non
         counts['pending_tickers']+=int(not confirmed)
     if not coverage:
         raise ValueError('Geen recente selecties voor vrijgave van sel_par')
+    import json
+    from pathlib import Path
+    diagnostics=Path('results/sel_par_input_diagnostics.json')
+    diagnostics.parent.mkdir(parents=True,exist_ok=True)
+    diagnostics.write_text(json.dumps(dict(coverage=coverage,rejection_reasons=reason_counts,
+                                           rejected_snapshots=rejected),default=str,indent=2)+'\n')
     latest=max(coverage)
     good,total=coverage[latest]['valid_tickers'],coverage[latest]['expected_tickers']
     if good/total < .80:
