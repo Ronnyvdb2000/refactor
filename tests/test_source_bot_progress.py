@@ -107,7 +107,7 @@ def test_paused_batch_cannot_release_source(database, monkeypatch):
     collect(database, 'hoogl', 'cycle', module, delay=0)
     # Bind this manifest test to its isolated database, never to the production
     # configuration's legacy source URL after the R2 cutover.
-    with runtime_session(SimpleNamespace(connect=lambda **kw:psycopg2.connect(database.dsn, **kw))):
+    with runtime_session(SimpleNamespace(connect=lambda **kw:psycopg2.connect(os.environ['SOURCE_BOT_TEST_DB_URL'], **kw))):
         rows = durable_source_runs([dict(id=42, status='completed', conclusion='success')], __import__('datetime').date.today())
     assert rows[0]['status'] == 'in_progress'
     with database.cursor() as cur:
