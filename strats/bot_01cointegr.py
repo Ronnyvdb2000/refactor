@@ -51,9 +51,6 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 START_CAPITAL        = 50_000.0
 MAX_PAIRS            = 5
 MAX_TOTAL_PAIRS      = 20
-SLIPPAGE_PCT         = 0.001
-TRADE_COST_FIXED     = 15.0
-TRADE_COST_PCT       = 0.0035
 TAX_RATE             = 0.0  # Geen willekeurige belastinginhouding
 
 LOOKBACK             = 60
