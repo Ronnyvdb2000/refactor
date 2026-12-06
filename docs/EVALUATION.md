@@ -10,6 +10,21 @@ De [volledige inventaris](project_r2_complete_inventory_20261205.md) omvat alle 
 
 Het [GitHub-bedieningspunt](pipeline_control.md) neemt nu de crons van 29 bronworkflows over met sturing na elke bronafronding, een kwartiercontrole als vangnet en één actieve/wachtende beheerde bronrun. De oorspronkelijke datatijden staan in `config/pipeline_sources.json`. Ochtend- en avondslots blijven onderscheiden; Superbot ontvangt zijn EU/NA-regio. Featurebouw en model/paper-triggers blijven behouden. Oude wachtrij-items worden meegeteld en niet geannuleerd. De featurebouw wacht buiten het exclusieve R2-schrijfslot en controleert daarna de duurzame bronstatus opnieuw. Minder wachtrij en een volledige keten vóór de ochtend moeten nog in productie worden aangetoond.
 
+## R2-schrijfplek — controle 6 december 2026
+
+**Gedeeltelijk uitgevoerd; het acceptatiecriterium blijft open.** Gecontroleerd op productiecommit `b2de97a7d87e3302673ae4eeda05ba4647cb5f42`.
+
+| Onderdeel | Vastgestelde status |
+| --- | --- |
+| Wachten op bronbots buiten de schrijfplek | Aanwezig: `source-preflight` gaat vooraf aan `refresh-r2`; alleen die laatste job vraagt `project-r2-writer` aan. [Run 47607120805](https://github.com/Ronnyvdb2000/refactor/actions/runs/47607120805) wachtte bij deze controle in de preflight, zonder de schrijfplek aan te vragen. |
+| Verrijking zelf versnellen | Nog open: `maintenance/sel_par_direct.py` verwerkt tickers opeenvolgend, met `time.sleep(1)` per verwerkte ticker en een standaardbudget van 150 minuten. |
+| Herstelkosten beperken | Nog open: de productieconfiguratie houdt `compact_after_transactions=5000` aan. In [refresh-poging 2](https://github.com/Ronnyvdb2000/refactor/actions/runs/47546066943/attempts/2) kostte journaalherstel van 2405 transacties circa 19 minuten. |
+| Kortere bezetting in productie bewezen | Nee: de genoemde refresh verwerkte daarna 984 tickers in circa 68 minuten en blokkeerde de vrijgave op 706/1181 bruikbare technische snapshots. Dit was geen geslaagde keten. |
+
+Beperkt parallel ophalen van providerdata, actuele technische verrijking scheiden van historische labels en een nieuw geverifieerd checkpoint zijn nog voorstellen, geen uitgevoerde optimalisaties. De technische datumreparatie uit [PR 51](https://github.com/Ronnyvdb2000/refactor/pull/51) is wel samengevoegd, maar bewijst geen kortere bezettingsduur.
+
+Voor afronding zijn afzonderlijke metingen nodig van wachten, herstel, verrijking en publiceren, gevolgd door een geslaagde dagelijkse keten binnen een vastgelegde tijdsgrens. Minder wachten buiten de schrijfplek is op zichzelf onvoldoende bewijs dat de bezettingsduur is verkort.
+
 ## Oordeel
 
 **R2 is de actieve productiebackend; de volledige dagelijkse keten is nog niet afgevinkt.** Er is uitvoeringsbewijs voor meerdere productietaken, inclusief een echte paper-cyclus en de vijf resterende modelcontroles. Meta-herstel, actuele brondekking en een aanvaardbare totale doorlooptijd blijven open.
