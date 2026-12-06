@@ -80,7 +80,7 @@ def prepare_inputs(conn, cutoff, root, *, workers=2):
                 for ticker, entry in pool.map(fetch, items[offset:offset+workers]):
                     report['tickers'][ticker] = entry
                 print(f'Prepared sel_par {len(report["tickers"])}/{len(items)} tickers outside R2 writer', flush=True)
-                time.sleep(1)
+                time.sleep(0.3)
     report['status'] = 'completed'
     (root/'manifest.json').write_text(json.dumps(report, indent=2)+'\n')
     return report
