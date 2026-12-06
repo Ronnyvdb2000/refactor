@@ -41,9 +41,6 @@ except Exception as _e:
 START_CAPITAL        = 50_000.0
 MAX_POSITIONS        = 10
 RISICO_PCT_PER_TRADE = 0.05
-SLIPPAGE_PCT         = 0.001
-TRADE_COST_FIXED     = 15.0
-TRADE_COST_PCT       = 0.0035
 TAX_RATE             = 0.10
 MAX_HOLD_DAYS        = 60
 
