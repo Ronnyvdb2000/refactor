@@ -254,3 +254,39 @@ def test_rejected_release_writes_snapshot_diagnosis_before_raising(monkeypatch,t
     assert report['rejection_reasons']=={'2026-12-04':{'wrong_technical_date':1}}
     assert report['rejected_snapshots'][0]['ticker']=='TEST'
     assert not (tmp_path/'manifest.json').exists()
+
+
+def test_identical_status_only_retry_skips_write_within_day_but_renews_next_day():
+    from unittest.mock import MagicMock
+    from maintenance.sel_par_direct import update_row
+    conn=MagicMock()
+    previous={'geprobeerd_op':'2026-12-06T01:00:00+00:00','data_review':'Geen koershistorie'}
+    selected=row(verrijking_status=previous)
+    assert update_row(conn,selected,{},status=dict(previous,geprobeerd_op='2026-12-06T02:00:00+00:00')) is False
+    conn.cursor.assert_not_called()
+    assert update_row(conn,selected,{},status=dict(previous,geprobeerd_op='2026-12-07T01:00:00+00:00')) is True
+    conn.cursor.assert_called_once()
+
+
+def test_changed_review_or_new_data_is_never_skipped():
+    from unittest.mock import MagicMock
+    from maintenance.sel_par_direct import update_row
+    status={'geprobeerd_op':'2026-12-06T01:00:00+00:00','data_review':'old'}
+    conn=MagicMock();selected=row(verrijking_status=status)
+    assert update_row(conn,selected,{},status=dict(status,data_review='new')) is True
+    assert update_row(conn,selected,{'tech_rsi14':42.},status=status) is True
+    assert conn.cursor.call_count == 2
+
+
+def test_enrichment_plan_fetches_only_needed_columns_without_large_strategy_json():
+    from unittest.mock import MagicMock
+    from maintenance.sel_par_direct import enrichment_plan,HORIZONS
+    conn=MagicMock()
+    conn.cursor.return_value.__enter__.return_value.fetchall.return_value=[]
+    assert enrichment_plan(conn,date(2026,12,5)) == ([],{})
+    query,args=conn.cursor.return_value.__enter__.return_value.execute.call_args.args
+    projection=query.split(' FROM ')[0]
+    assert '*' not in projection and 'strategie_details' not in projection
+    assert 'verrijking_status' in projection and 'tech_koersdatum' in projection
+    assert all(f'koers_{h}d' in projection and f'rendement_{h}d_pct' in projection for h in HORIZONS)
+    assert args == [date(2026,12,5)]*6

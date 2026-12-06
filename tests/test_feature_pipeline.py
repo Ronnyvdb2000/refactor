@@ -192,3 +192,32 @@ def test_wrong_manifest_stops_xgboost_before_even_reading_selection_data(tmp_pat
     with patch.object(scorer.pd, 'read_sql_query') as read, pytest.raises(ValueError):
         scorer.haal_nieuwe_selecties_op(MagicMock())
     read.assert_not_called()
+
+
+@pytest.mark.parametrize('bad', [None, 'latest', 'pending', 'parts', 'counts'])
+def test_v2_historical_shortfall_cannot_dilute_latest_day_or_bypass_other_guards(tmp_path,monkeypatch,bad):
+    from common.run_manifest import PARTS
+    latest = '2026-12-04'; older = '2026-12-03'
+    monkeypatch.setenv('FEATURE_SELECTION_CUTOFF',latest)
+    monkeypatch.setenv('FEATURE_BUILD_MANIFEST',str(tmp_path/'manifest.json'))
+    monkeypatch.setenv('GITHUB_RUN_ID','123')
+    monkeypatch.setenv('GITHUB_SHA',SHA)
+    # Latest day has 80% coverage; older day has zero. Overall coverage is 40%.
+    counts={latest:dict(expected_tickers=10,valid_tickers=8,excluded_tickers=2,pending_tickers=0),
+            older:dict(expected_tickers=10,valid_tickers=0,excluded_tickers=10,pending_tickers=0)}
+    readiness=dict(latest_selection_date=latest,minimum_coverage=.8,
+                   coverage_by_selection_date=counts,required_parts=dict.fromkeys(PARTS,True))
+    diagnosis=[dict(status='geschreven' if i < 8 else 'ontbreekt',koersdatum=latest) for i in range(10)]
+    diagnosis += [dict(status='ontbreekt',koersdatum=older) for _ in range(10)]
+    if bad == 'latest': counts[latest].update(valid_tickers=7,excluded_tickers=3)
+    if bad == 'pending': counts[older].update(excluded_tickers=9,pending_tickers=1)
+    if bad == 'parts': readiness['required_parts']['feature_enrichment']=False
+    if bad == 'counts': counts[latest]['expected_tickers']=11
+    if bad:
+        with pytest.raises(ValueError):
+            pipeline.write_feature_manifest(diagnosis,.8,readiness=readiness)
+        assert not (tmp_path/'manifest.json').exists()
+    else:
+        manifest=pipeline.write_feature_manifest(diagnosis,.8,readiness=readiness)
+        assert manifest['rows_written']==8 and manifest['rows_by_date']=={latest:8}
+        assert manifest['readiness']['coverage_by_selection_date'][older]['valid_tickers']==0

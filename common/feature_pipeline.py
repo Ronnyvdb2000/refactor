@@ -104,7 +104,11 @@ def write_feature_manifest(diagnosis, minimum_ratio, *, readiness=None):
         return
     target = Path(path)
     written = [r for r in diagnosis if r['status'] == 'geschreven']
-    if not diagnosis or not written or len(written) / len(diagnosis) < minimum_ratio:
+    # v2 validates the latest-day coverage, provenance and every day's pending
+    # rows in validate_release below. Historical gaps do not dilute today's
+    # ratio. The legacy contract retains its aggregate minimum.
+    if (not diagnosis or not written
+            or (readiness is None and len(written) / len(diagnosis) < minimum_ratio)):
         raise ValueError('Geen succesvol, voldoende gedekt featuremanifest')
     cutoff = os.environ.get('FEATURE_SELECTION_CUTOFF', date.today().isoformat())
     date.fromisoformat(cutoff)
