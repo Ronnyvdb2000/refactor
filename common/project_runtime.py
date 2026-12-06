@@ -3,6 +3,8 @@ from contextlib import contextmanager
 from common.project_maintenance import coordinated_runtime
 import secrets
 import tempfile
+import json
+import time
 from pathlib import Path
 
 import psycopg2
@@ -66,6 +68,8 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
     """
     validate_local(local_dsn)
     lease = Lease(journal.objects).acquire()
+    acquired_at = time.monotonic()
+    ready_at = None
     runtime = admin = None
     failed = True
     try:
@@ -103,6 +107,7 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
             configure(admin,password)
             admin.commit()
             runtime = Runtime(make_dsn(local_dsn,user=ROLE,password=password),journal,lease)
+            ready_at = time.monotonic()
             with runtime_session(runtime):
                 yield runtime
             runtime.close()
@@ -125,3 +130,17 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
         except LeaseLost:
             if not failed:
                 raise
+        finally:
+            # Timing is diagnostic only and must never mask durability failures.
+            try:
+                ended = time.monotonic()
+                timing = dict(status='failed' if failed else 'completed',
+                              lease_seconds=round(ended-acquired_at,3),
+                              restore_seconds=round((ready_at or ended)-acquired_at,3),
+                              application_seconds=round(ended-ready_at,3) if ready_at else 0)
+                path = Path('results/project_r2_writer_timing.json')
+                path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_text(json.dumps(timing,indent=2)+'\n')
+                print('Project R2 writer timing: '+json.dumps(timing),flush=True)
+            except Exception:
+                pass

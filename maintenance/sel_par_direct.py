@@ -184,13 +184,10 @@ def update_row(conn, row, values, dates=None, status=None):
                     .format(sql.SQL(',').join(assignments)), args)
 
 
-def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
-    import yfinance as yf
+def enrichment_plan(conn, cutoff):
+    """Select pending rows identically for preparation and current-head publication."""
     from psycopg2.extras import RealDictCursor
-    from common.yahoo import stop_on_throttle, YahooRateLimited
     from common.model_inputs import technical_day_sql
-    from scripts.bouw_generieke_technicals import bereken_indicatoren
-    from scripts.bouw_generieke_fundamentals import haal_fundamentals_op
     clauses = ["NOT coalesce(technicals_aanwezig,false)",
                "NOT coalesce(fundamentals_aanwezig,false)"]
     clauses.extend('tech_'+name+' IS NULL' for name in REQUIRED)
@@ -208,19 +205,39 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
     grouped = {}
     for row in rows:
         grouped.setdefault(row['ticker'], []).append(dict(row))
+    return rows, grouped
+
+
+def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
+    import yfinance as yf
+    from psycopg2.extras import RealDictCursor
+    from common.yahoo import stop_on_throttle, YahooRateLimited
+    from common.model_inputs import technical_day_sql
+    from scripts.bouw_generieke_technicals import bereken_indicatoren
+    from scripts.bouw_generieke_fundamentals import haal_fundamentals_op
+    rows, grouped = enrichment_plan(conn, cutoff)
     report = dict(tickers_pending=len(grouped), tickers_processed=0, technical_rows=0,
                   fundamental_rows=0, label_rows=0, errors=[], review=[], deferred=0)
     if not grouped:
         report['complete_execution'] = True
         return report
+    import os
+    from maintenance.sel_par_prepared import PreparedInputs
+    cache = PreparedInputs(os.environ['SEL_PAR_PREPARED_INPUTS'], cutoff) if os.getenv('SEL_PAR_PREPARED_INPUTS') else None
+    if cache:
+        cache.require_tickers(grouped)
+    report['provider_io_under_writer'] = not bool(cache)
     deadline = time.monotonic()+budget_minutes*60
     index = None
     earliest = min((r['datum'] for r in rows), default=cutoff.isoformat())
     start = (date.fromisoformat(earliest)-timedelta(days=550)).isoformat()
     end = (cutoff+timedelta(days=1)).isoformat()
     # Include the same benchmark used by the existing indicator calculator.
-    with stop_on_throttle():
-        benchmark = yf.Ticker('^GSPC').history(start=start,end=end,auto_adjust=True,timeout=20)
+    if cache:
+        benchmark = None
+    else:
+        with stop_on_throttle():
+            benchmark = yf.Ticker('^GSPC').history(start=start,end=end,auto_adjust=True,timeout=20)
     if benchmark is not None and not benchmark.empty:
         index = closed_history(benchmark, cutoff).Close
     for ticker, selections in grouped.items():
@@ -235,8 +252,12 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
         try:
             if '/' in ticker:
                 raise DataUnavailable('Pairsymbool: geen afzonderlijk aandeel')
-            with stop_on_throttle():
-                hist = yf.Ticker(ticker).history(start=start,end=end,auto_adjust=False,timeout=20)
+            prepared = cache.load(ticker, selections) if cache else None
+            if cache:
+                hist = prepared['history']
+            else:
+                with stop_on_throttle():
+                    hist = yf.Ticker(ticker).history(start=start,end=end,auto_adjust=False,timeout=20)
             if hist is None or hist.empty:
                 raise DataUnavailable('Geen koershistorie')
             hist = closed_history(hist, cutoff)
@@ -245,11 +266,14 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
                 factor = hist['Adj Close']/hist['Close']
                 for column in ('Open','High','Low','Close'):
                     adjusted[column] = hist[column]*factor
-            indicators = bereken_indicatoren(adjusted, index)
+            indicators = prepared['indicators'] if cache else bereken_indicatoren(adjusted, index)
             fund, fund_status = None, 'niet_nodig'
             if any(not r.get('fundamentals_aanwezig') for r in selections):
-                with stop_on_throttle():
-                    fund, fund_status = haal_fundamentals_op(ticker)
+                if cache:
+                    fund, fund_status = prepared['fundamentals'], prepared['fund_status']
+                else:
+                    with stop_on_throttle():
+                        fund, fund_status = haal_fundamentals_op(ticker)
                 if fund_status == 'rate_limit':
                     raise YahooRateLimited('Fundamentals providerstop')
             for row in selections:
@@ -261,7 +285,7 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
                     changed['technical_rows'] += bool(tech)
                 if not row.get('fundamentals_aanwezig'):
                     if fund:
-                        observed = datetime.now(timezone.utc)
+                        observed = datetime.fromisoformat(prepared['observed_at']) if cache else datetime.now(timezone.utc)
                         values.update(fundamental_values(fund,row['datum'],observed))
                         changed['fundamental_rows'] += 1
                     status['fundamentals'] = fund_status
@@ -294,7 +318,8 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
         except Exception as exc:
             conn.rollback()
             report['errors'].append({'ticker':ticker,'reason':str(exc)[:180]})
-        time.sleep(1)
+        if not cache:
+            time.sleep(1)
     report['deferred'] = max(0,len(grouped)-report['tickers_processed'])
     report['complete_execution'] = not report['errors'] and not report['deferred']
     return report
