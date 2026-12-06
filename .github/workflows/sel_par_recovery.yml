@@ -30,7 +30,7 @@ jobs:
       with:
         python-version: '3.11'
     - name: Dependencies
-      run: python -m pip install -r requirements-analysis.txt PyYAML==6.0.3
+      run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-analysis.txt PyYAML
     - name: Controleer numerieke omgeving
       run: python -m maintenance.check_numerical_environment
     - name: Herstel opgeslagen selecties zonder live-vrijgave
@@ -82,7 +82,7 @@ jobs:
     - uses: actions/setup-python@v6
       with:
         python-version: '3.11'
-    - run: python -m pip install -r requirements-analysis.txt PyYAML==6.0.3
+    - run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-analysis.txt PyYAML
     - name: Execute research task with R2 project inputs
       uses: ./.github/actions/project-r2-module
       with:

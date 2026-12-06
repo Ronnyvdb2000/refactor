@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install yfinance pandas numpy requests python-dotenv psycopg2-binary scikit-learn
+      - run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary scikit-learn
       - name: Controleer Yahoo-repair dependency
         run: python -c "from sklearn.cluster import DBSCAN"
       - name: Run bot_01volhunter
@@ -78,7 +78,7 @@ jobs:
     - uses: actions/setup-python@v5
       with:
         python-version: '3.11'
-    - run: python -m pip install yfinance pandas numpy requests python-dotenv psycopg2-binary scikit-learn
+    - run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary scikit-learn
     - name: Controleer Yahoo-repair dependency
       run: python -c "from sklearn.cluster import DBSCAN"
     - name: Run bot_01volhunter

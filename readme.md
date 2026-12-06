@@ -173,7 +173,7 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 ```
 
-Kies daarna de dependencies van de specifieke workflow. [requirements.txt](requirements.txt) en [requirements-analysis.txt](requirements-analysis.txt) zijn geen volledige dependencylijst voor alle scripts. De V2-workflow installeert bijvoorbeeld ook LightGBM, SciPy, scikit-learn en joblib met vastgelegde versies.
+Kies daarna het dependencyprofiel van de specifieke workflow. `python -m pip install -r requirements.txt` installeert de standaard botomgeving. Gedeelde versies voor bots, analyse en CI staan in [requirements-runtime-constraints.txt](requirements-runtime-constraints.txt); de numerieke versies staan in [requirements-numerical.txt](requirements-numerical.txt). De profielbestanden includeren deze constraints. Ook losse workflow-installaties gebruiken ze. Modelprofielen behouden hun eigen estimatorversies; TradingAgents draait afzonderlijk met pandas 3. Zie [dependencybeheer](docs/dependencies.md) voor de profielen en de updateprocedure.
 
 Veelgebruikte omgevingsvariabelen:
 

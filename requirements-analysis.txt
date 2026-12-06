@@ -1,5 +1,6 @@
+-c requirements-runtime-constraints.txt
 -r requirements-numerical.txt
 -r requirements-model-io.txt
-statsmodels>=0.14
+statsmodels
 # common.io is imported by the meta-model entrypoints.
-yfinance>=0.2.40
+yfinance

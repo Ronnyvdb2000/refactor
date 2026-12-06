@@ -44,7 +44,7 @@ jobs:
         run: python -m pip install -r requirements-paper.txt
       - name: Validate migration delivery claim and retry guards
         if: steps.request.outputs.enabled == 'true'
-        run: python -m pip install pytest && python -m pytest tests/test_project_delivery_probe.py tests/test_project_paper_probe.py -q
+        run: python -m pip install -c requirements-runtime-constraints.txt pytest && python -m pytest tests/test_project_delivery_probe.py tests/test_project_paper_probe.py -q
       - name: Load or verify an immutable source snapshot in R2
         if: steps.request.outputs.enabled == 'true'
         env:

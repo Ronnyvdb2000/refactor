@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install yfinance pandas requests psycopg2-binary
+      - run: pip install -c requirements-runtime-constraints.txt yfinance pandas requests psycopg2-binary
       - name: Run bouw_generieke_fundamentals
         env:
           PYTHONUNBUFFERED: "1"

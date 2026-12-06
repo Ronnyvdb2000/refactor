@@ -38,7 +38,7 @@ jobs:
 
       - name: Bibliotheken installeren
         run: |
-          pip install yfinance pandas requests python-dotenv numpy psycopg2-binary
+          pip install -c requirements-runtime-constraints.txt yfinance pandas requests python-dotenv numpy psycopg2-binary
 
       - name: Voer Triplex Bot uit
         env:
@@ -90,7 +90,7 @@ jobs:
       with:
         python-version: '3.11'
     - name: Bibliotheken installeren
-      run: 'pip install yfinance pandas requests python-dotenv numpy psycopg2-binary
+      run: 'pip install -c requirements-runtime-constraints.txt yfinance pandas requests python-dotenv numpy psycopg2-binary
 
         '
     - name: Voer Triplex Bot uit

@@ -32,5 +32,5 @@ jobs:
       with:
         python-version: '3.11'
     - run: echo "PROJECT_PG_CONTAINER=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
-    - run: python -m pip install -r requirements-paper.txt pytest PyYAML
+    - run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-paper.txt pytest PyYAML
     - run: python -m pytest tests/test_mra_resume.py tests/test_mra_prepared.py tests/test_mra_prepared_native.py tests/test_filter_ab.py -q

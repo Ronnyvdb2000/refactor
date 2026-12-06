@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install -r requirements-model-io.txt -r requirements-object-storage.txt pytest==8.4.2 PyYAML==6.0.3
+      - run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-model-io.txt -r requirements-object-storage.txt pytest PyYAML
       - run: python -m pytest tests/test_sel_par_batches.py tests/test_project_snapshot.py tests/test_project_recovery_cache.py tests/test_project_source_freeze.py tests/test_project_schema.py tests/test_project_refresh_probe.py tests/test_project_selection_storage.py tests/test_project_daily_routes.py tests/test_project_configuration.py tests/test_project_checkpoint.py tests/test_project_journal.py tests/test_project_changes.py tests/test_project_sql_guard.py tests/test_project_lease.py tests/test_project_db.py tests/test_project_runtime.py tests/test_project_runner.py tests/test_project_row_objects.py tests/test_project_retention.py tests/test_project_provenance.py tests/test_project_references.py tests/test_project_cleanup.py tests/test_project_process.py tests/test_project_paper_probe.py tests/test_project_workflow_audit.py tests/test_project_compaction.py tests/test_project_storage_usage.py tests/test_project_locale.py tests/test_project_paper.py -q
       - name: Inventory remaining project database routes
         run: python -m maintenance.audit_project_r2_workflows

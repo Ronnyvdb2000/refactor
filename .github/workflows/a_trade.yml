@@ -35,7 +35,7 @@ jobs:
           python-version: '3.11'
 
       - name: Installeer dependencies
-        run: pip install psycopg2-binary requests pandas numpy yfinance
+        run: pip install -c requirements-runtime-constraints.txt psycopg2-binary requests pandas numpy yfinance
 
       - name: Controleer module-import
         run: python -c "import importlib; importlib.import_module('combiners.a_trade')"
@@ -80,7 +80,7 @@ jobs:
       with:
         python-version: '3.11'
     - name: Installeer dependencies
-      run: pip install psycopg2-binary requests pandas numpy yfinance
+      run: pip install -c requirements-runtime-constraints.txt psycopg2-binary requests pandas numpy yfinance
     - name: Controleer module-import
       run: python -c "import importlib; importlib.import_module('combiners.a_trade')"
     - name: Draai combiners.a_trade

@@ -33,7 +33,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install pandas numpy scipy requests yfinance psycopg2-binary
+        run: pip install -c requirements-runtime-constraints.txt pandas numpy scipy requests yfinance psycopg2-binary
 
       - name: Run Forward-correlatie-analyse (horizon 3 weken)
         env:
@@ -87,7 +87,7 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install dependencies
-      run: pip install pandas numpy scipy requests yfinance psycopg2-binary
+      run: pip install -c requirements-runtime-constraints.txt pandas numpy scipy requests yfinance psycopg2-binary
     - name: Run Forward-correlatie-analyse (horizon 3 weken)
       env:
         TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
