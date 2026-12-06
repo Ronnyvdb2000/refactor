@@ -7,6 +7,10 @@ on:
     paths: ['maintenance/mra_prepared.py', 'research/filter_ab.py', 'scripts/bot_041mV2.py', 'tests/test_mra_prepared*.py', '.github/workflows/run__filtertickersmungerV2.yml', '.github/workflows/mra_prepared_tests.yml']
 permissions:
   contents: read
+concurrency:
+  group: mra-prepared-tests-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
 jobs:
   test:
     runs-on: ubuntu-latest
