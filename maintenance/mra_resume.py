@@ -9,7 +9,7 @@ import time
 
 import pandas as pd
 
-from common.yahoo import YahooRateLimited,stop_on_throttle
+from common.yahoo import YahooRateLimited,YahooInputCacheInvalid,stop_on_throttle
 from research import filter_ab as ab
 
 
@@ -52,11 +52,14 @@ class Resume:
 
     @staticmethod
     def read(path):
-        envelope=json.loads(path.read_text());value=envelope['value']
-        raw=json.dumps(value,sort_keys=True,allow_nan=False).encode()
-        if hashlib.sha256(raw).hexdigest()!=envelope['sha256']:
-            raise ValueError('MRA resume checksum differs')
-        return value
+        try:
+            envelope=json.loads(path.read_text());value=envelope['value']
+            raw=json.dumps(value,sort_keys=True,allow_nan=False).encode()
+            if hashlib.sha256(raw).hexdigest()!=envelope['sha256']:
+                raise ValueError()
+            return value
+        except (ValueError,TypeError,KeyError):
+            raise YahooInputCacheInvalid('MRA resume checksum differs') from None
 
     def cached(self,kind,key,fetch):
         raw=json.dumps([kind,key],sort_keys=True).encode()

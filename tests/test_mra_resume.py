@@ -131,3 +131,14 @@ def test_progress_survives_failed_actions_attempt_and_no_failed_scan_can_publish
     legacy=next(s for s in jobs['filter_tickers']['steps'] if s.get('name')=='Opslaan resultaten')
     assert legacy['if']=='success()'
     assert jobs['deliver-r2']['needs']==['prepare-r2','filter_tickers-r2']
+
+
+def test_corrupt_saved_history_cannot_be_mistaken_for_missing_ticker_data(tmp_path,monkeypatch):
+    from common.yahoo import YahooInputCacheInvalid
+    c=cache(tmp_path,monkeypatch)
+    def corrupt(*a,**kw):raise YahooInputCacheInvalid('MRA resume checksum differs')
+    monkeypatch.setattr(c,'cached',corrupt)
+    with native.provider_session(c),pytest.raises(YahooInputCacheInvalid):native.batch_download(['A'])
+    from maintenance.mra_prepared import Spool
+    recorder=Spool(c).open('048',['A'],{})
+    with pytest.raises(YahooInputCacheInvalid):recorder.observe_safe('A',{},None)

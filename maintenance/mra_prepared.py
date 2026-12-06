@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import time
 
+from common.yahoo import YahooInputCacheInvalid
 from research import filter_ab as ab
 from scripts import bot_041mV2 as native
 
@@ -55,6 +56,8 @@ class SpoolRecorder:
                 observation=self.progress.cached('observation',[self.value['venue'],ticker],
                     lambda:ab.paired_observation(ticker,info,hist,**kwargs))
             self.value['observations'].append(observation)
+        except YahooInputCacheInvalid:
+            raise
         except Exception:
             self.value['errors']+=1
             print('[A/B] Prepared observation unavailable; coverage remains partial',flush=True)

@@ -9,6 +9,10 @@ class YahooRateLimited(RuntimeError):
     """Do not turn provider throttling into individual fallback requests."""
 
 
+class YahooInputCacheInvalid(ValueError):
+    """Corrupt saved inputs cannot be treated as a missing market observation."""
+
+
 def download_workers():
     value = os.getenv('YAHOO_DOWNLOAD_WORKERS', '1')
     try:

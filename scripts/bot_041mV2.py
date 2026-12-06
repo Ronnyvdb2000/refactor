@@ -48,7 +48,7 @@ from common import download_workers
 from datetime import date
 
 from contextlib import contextmanager
-from common.yahoo import YahooRateLimited,is_rate_limit
+from common.yahoo import YahooRateLimited,YahooInputCacheInvalid,is_rate_limit
 
 _provider=None
 
@@ -256,7 +256,7 @@ def corrigeer_suffix(ticker: str, suffixen) -> tuple:
             fi = provider().Ticker(basis).fast_info
             if getattr(fi, "last_price", None):
                 return basis, ticker != basis, ""
-        except YahooRateLimited:
+        except (YahooRateLimited,YahooInputCacheInvalid):
             raise
         except Exception:
             pass
@@ -267,7 +267,7 @@ def corrigeer_suffix(ticker: str, suffixen) -> tuple:
             fi = provider().Ticker(kandidaat).fast_info
             if getattr(fi, "last_price", None):
                 return kandidaat, True, ""
-        except YahooRateLimited:
+        except (YahooRateLimited,YahooInputCacheInvalid):
             raise
         except Exception:
             pass
@@ -385,7 +385,7 @@ def batch_download(tickers: list) -> dict:
                 except Exception:
                     resultaat[t] = None
             print(" ✅")
-        except YahooRateLimited:
+        except (YahooRateLimited,YahooInputCacheInvalid):
             raise
         except Exception as e:
             print(f" ❌ {e}")
