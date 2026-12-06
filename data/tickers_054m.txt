@@ -1,5 +1,5 @@
 # MASTERLIJST 054 — Helsinki
-# Laatste update: 06/12/2026
+# Laatste update: 29/11/2026
 # Nitro Criteria: ROE>3% | Debt<150 (niet voor financials/nutsbedrijven/vastgoed) | Marge>2% | Vol 20%-80% | Omzet>€500,000
 # Trend (EMA200) is enkel informatief en geen filter.
 # Kolommen: ticker | opname | ROE | Debt | Marge | Vol | Omzet | Trend | status [| weken_buiten] [| verwijderd]
@@ -10,10 +10,10 @@ FORTUM.HE        | opname:2026-08-22 | ROE:10.0% | Debt:52.6 | Marge:14.2% | Vol
 FRAMERY.HE       | opname:2026-11-22 | ROE:83.9% | Debt:146.9 | Marge:15.4% | Vol:39.7% | Omzet:696,807 | Trend:boven | zwakker | weken_buiten:1
 GRK.HE           | opname:2026-11-22 | ROE:25.3% | Debt:16.6 | Marge:6.6% | Vol:38.9% | Omzet:741,910 | Trend:onder | zwakker | weken_buiten:1
 HARVIA.HE        | opname:2026-07-19 | ROE:22.3% | Debt:72.4 | Marge:13.4% | Vol:36.9% | Omzet:1,258,289 | Trend:onder | zwakker | weken_buiten:1
-HIAB.HE          | opname:2026-11-22 | ROE:12.5% | Debt:98.1 | Marge:7.4% | Vol:39.3% | Omzet:4,551,175 | Trend:onder | zwakker | weken_buiten:2
+HIAB.HE          | opname:2026-11-22 | ROE:12.5% | Debt:98.1 | Marge:7.4% | Vol:39.4% | Omzet:4,518,877 | Trend:onder | zwakker | weken_buiten:1
 HUH1V.HE         | opname:2026-08-22 | ROE:11.1% | Debt:76.8 | Marge:5.3% | Vol:22.2% | Omzet:7,089,449 | Trend:onder | zwakker | weken_buiten:1
 KALMAR.HE        | opname:2026-11-22 | ROE:23.5% | Debt:38.7 | Marge:9.2% | Vol:32.7% | Omzet:2,290,897 | Trend:onder | zwakker | weken_buiten:1
-KCR.HE           | opname:2026-07-19 | ROE:19.4% | Debt:18.5 | Marge:9.5% | Vol:38.9% | Omzet:10,226,063 | Trend:boven | zwakker | weken_buiten:2
+KCR.HE           | opname:2026-07-19 | ROE:19.4% | Debt:18.5 | Marge:9.5% | Vol:38.9% | Omzet:10,186,033 | Trend:onder | zwakker | weken_buiten:1
 KEMIRA.HE        | opname:2026-08-22 | ROE:7.7% | Debt:53.5 | Marge:4.3% | Vol:23.6% | Omzet:3,822,219 | Trend:onder | zwakker | weken_buiten:1
 KNEBV.HE         | opname:2026-08-22 | ROE:37.5% | Debt:24.2 | Marge:8.6% | Vol:21.7% | Omzet:35,040,297 | Trend:boven | zwakker | weken_buiten:1
 MANTA.HE         | opname:2026-08-22 | ROE:9.2% | Debt:36.0 | Marge:25.7% | Vol:22.8% | Omzet:7,030,115 | Trend:onder | zwakker | weken_buiten:1

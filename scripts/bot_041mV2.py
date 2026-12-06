@@ -47,6 +47,28 @@ import yfinance as yf
 from common import download_workers
 from datetime import date
 
+from contextlib import contextmanager
+from common.yahoo import YahooRateLimited,YahooInputCacheInvalid,is_rate_limit
+
+_provider=None
+
+
+def provider():
+    return _provider if _provider is not None else yf
+
+
+@contextmanager
+def provider_session(value):
+    global _provider
+    if _provider is not None:
+        raise RuntimeError('Nested MRA provider session')
+    _provider=value
+    try:
+        yield
+    finally:
+        _provider=None
+
+
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 logging.getLogger("peewee").setLevel(logging.CRITICAL)
@@ -231,18 +253,22 @@ def corrigeer_suffix(ticker: str, suffixen) -> tuple:
     basis = strip_suffix(ticker)
     if suffixen == [""]:
         try:
-            fi = yf.Ticker(basis).fast_info
+            fi = provider().Ticker(basis).fast_info
             if getattr(fi, "last_price", None):
                 return basis, ticker != basis, ""
+        except (YahooRateLimited,YahooInputCacheInvalid):
+            raise
         except Exception:
             pass
         return ticker, False, "niet gevonden Nasdaq/NYSE"
     for suffix in (suffixen or []):
         kandidaat = basis + suffix
         try:
-            fi = yf.Ticker(kandidaat).fast_info
+            fi = provider().Ticker(kandidaat).fast_info
             if getattr(fi, "last_price", None):
                 return kandidaat, True, ""
+        except (YahooRateLimited,YahooInputCacheInvalid):
+            raise
         except Exception:
             pass
         time.sleep(0.2)
@@ -345,7 +371,7 @@ def batch_download(tickers: list) -> dict:
     for i, batch in enumerate(batches):
         print(f"     Batch {i+1}/{len(batches)}...", end="", flush=True)
         try:
-            raw = yf.download(batch, period="1y", progress=False,
+            raw = provider().download(batch, period="1y", progress=False,
                               auto_adjust=True, multi_level_index=True, threads=download_workers())
             for t in batch:
                 try:
@@ -359,6 +385,8 @@ def batch_download(tickers: list) -> dict:
                 except Exception:
                     resultaat[t] = None
             print(" ✅")
+        except (YahooRateLimited,YahooInputCacheInvalid):
+            raise
         except Exception as e:
             print(f" ❌ {e}")
             for t in batch:
@@ -374,7 +402,7 @@ def batch_download(tickers: list) -> dict:
 def check_fundamenteel(ticker: str, crit: dict, *, info=None, capture=None) -> tuple:
     try:
         if info is None:
-            t_obj = yf.Ticker(ticker)
+            t_obj = provider().Ticker(ticker)
             info = t_obj.info
         if capture is not None:
             capture['info'] = info
@@ -546,8 +574,8 @@ def sla_export_op(g: str, master: dict, geblokkeerd=None) -> list:
 
 
 # ── Master entry bijwerken ────────────────────────────────────────────────────
-def update_master(master: dict, ticker: str, door_filter: bool, metrics: dict) -> str:
-    vandaag = date.today().isoformat()
+def update_master(master: dict, ticker: str, door_filter: bool, metrics: dict, *, as_of=None) -> str:
+    vandaag = as_of or date.today().isoformat()
     if ticker not in master:
         if door_filter:
             master[ticker] = {
@@ -579,7 +607,7 @@ def update_master(master: dict, ticker: str, door_filter: bool, metrics: dict) -
 
 
 # ── Scan één lijst ────────────────────────────────────────────────────────────
-def scan_lijst(getal: str) -> dict:
+def scan_lijst(getal: str, *, recorder_factory=None, fundamental_workers=1) -> dict:
     config = BEURS_CONFIG.get(getal, {"naam": f"Lijst {getal}", "suffixen": None})
     naam = config["naam"]
     suffixen = config["suffixen"]
@@ -633,7 +661,8 @@ def scan_lijst(getal: str) -> dict:
     if os.getenv('FILTER_AB_CAPTURE') == '1' and getal in ('048','056','057'):
         try:
             from research.filter_ab import Recorder
-            ab = Recorder.open(getal, te_scannen, master, mode='weekly')
+            factory = recorder_factory or Recorder.open
+            ab = factory(getal, te_scannen, master, mode='weekly')
         except Exception:
             print('[A/B] Registratie niet beschikbaar; actieve filter gaat verder.')
     ohlcv = batch_download(te_scannen)
@@ -658,12 +687,10 @@ def scan_lijst(getal: str) -> dict:
     # ── 4. Evaluatie per ticker ───────────────────────────────────────────────
     tellers = {"nieuw": [], "actief": [], "zwakker": [], "verwijderd": [], "geen_data": []}
 
-    for ticker in actief:
+    for ticker, fund_ok, fund_metrics, fund_reden, captured in fundamental_scan(actief, crit, workers=fundamental_workers):
         print(f"  {ticker:<16} ", end="", flush=True)
 
-        fund_capture = {} if ab else None
-        fund_ok, fund_metrics, fund_reden = check_fundamenteel(ticker, crit, capture=fund_capture)
-        time.sleep(SLEEP_INFO)
+        fund_capture = captured if ab else None
 
         if "geen_fundamentele_data" in fund_reden:
             if ab:
@@ -703,8 +730,39 @@ def scan_lijst(getal: str) -> dict:
     }
 
 
+def fundamental_scan(tickers, criteria, *, workers=1):
+    """Bound provider concurrency; preserve ticker order and stop on throttling."""
+    if workers not in (1, 2):
+        raise ValueError('Fundamental workers must be 1 or 2')
+    def fetch(ticker):
+        capture = {}
+        ok, metrics, reason = check_fundamenteel(ticker, criteria, capture=capture)
+        if is_rate_limit(reason):
+            raise YahooRateLimited('MRA fundamentals providerstop')
+        if reason.startswith('api_fout'):
+            raise RuntimeError('MRA fundamentals temporarily unavailable; no filter release')
+        return ticker, ok, metrics, reason, capture
+    if workers == 1:
+        for ticker in tickers:
+            yield fetch(ticker)
+            time.sleep(SLEEP_INFO)
+        return
+    from concurrent.futures import ThreadPoolExecutor
+    from common.yahoo import stop_on_throttle
+    # One main-thread throttle guard also catches yfinance's logged-only 429s.
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for offset in range(0, len(tickers), workers):
+            with stop_on_throttle():
+                futures = [pool.submit(fetch,t) for t in tickers[offset:offset+workers]]
+                results = [f.result() for f in futures]
+                if any(is_rate_limit(r[3]) for r in results):
+                    raise YahooRateLimited('MRA fundamentals providerstop')
+            yield from results
+            time.sleep(SLEEP_INFO)
+
+
 # ── Hoofd scan ────────────────────────────────────────────────────────────────
-def scan_alle() -> None:
+def scan_alle(*, recorder_factory=None, fundamental_workers=1, notify=True):
     start, vandaag, verwerkt, resultaten = time.time(), date.today().strftime("%d/%m/%Y"), [], {}
 
     print(f"\n{'='*65}\n 🤖 MRA NITRO FILTER BOT v3.1\n{'='*65}")
@@ -713,7 +771,7 @@ def scan_alle() -> None:
         getal = f"0{nr}"
         if os.path.exists(pad_bron(getal)):
             verwerkt.append(getal)
-            resultaten[getal] = scan_lijst(getal)
+            resultaten[getal] = scan_lijst(getal, recorder_factory=recorder_factory, fundamental_workers=fundamental_workers)
             time.sleep(2)
 
     elapsed = time.time() - start
@@ -748,7 +806,9 @@ def scan_alle() -> None:
         regels.append("")
 
     tg = "\n".join(regels)
-    send_telegram(tg)
+    if notify:
+        send_telegram(tg)
+    return tg
 
 
 # ── Start ─────────────────────────────────────────────────────────────────────

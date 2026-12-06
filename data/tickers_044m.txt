@@ -1,11 +1,24 @@
 # MASTERLIJST 044 — Spanje/Portugal
-# Laatste update: 06/12/2026
+# Laatste update: 29/11/2026
 # Nitro Criteria: ROE>3% | Debt<150 (niet voor financials/nutsbedrijven/vastgoed) | Marge>2% | Vol 20%-80% | Omzet>€500,000
 # Trend (EMA200) is enkel informatief en geen filter.
 # Kolommen: ticker | opname | ROE | Debt | Marge | Vol | Omzet | Trend | status [| weken_buiten] [| verwijderd]
 # --------------------------------------------------------------------------------
+A3M.MC           | opname:2026-05-08 | ROE:6.9% | Debt:25.1 | Marge:6.1% | Vol:21.0% | Omzet:2,020,371 | Trend:boven | actief
 AENA.MC          | opname:2026-05-04 | ROE:25.8% | Debt:82.2 | Marge:34.3% | Vol:21.8% | Omzet:44,071,307 | Trend:boven | actief
 ALM.MC           | opname:2026-11-08 | ROE:4.0% | Debt:18.5 | Marge:5.1% | Vol:25.0% | Omzet:1,732,409 | Trend:onder | actief
+AMS.MC           | opname:2026-05-04 | ROE:26.4% | Debt:70.2 | Marge:19.9% | Vol:29.3% | Omzet:49,713,953 | Trend:boven | actief
+ANE.MC           | opname:2026-05-04 | ROE:3.3% | Debt:82.6 | Marge:5.5% | Vol:35.0% | Omzet:5,346,909 | Trend:onder | actief
+ART.MC           | opname:2026-05-08 | ROE:45.2% | Debt:106.9 | Marge:10.0% | Vol:48.7% | Omzet:1,079,424 | Trend:onder | actief
+BBVA.MC          | opname:2026-11-08 | ROE:19.8% | Debt:n.v.t. | Marge:32.6% | Vol:29.8% | Omzet:198,171,518 | Trend:boven | actief
+BCP.LS           | opname:2026-11-08 | ROE:14.1% | Debt:n.v.t. | Marge:29.9% | Vol:27.3% | Omzet:47,298,201 | Trend:boven | actief
+BKT.MC           | opname:2026-11-08 | ROE:17.6% | Debt:n.v.t. | Marge:41.1% | Vol:24.8% | Omzet:23,842,305 | Trend:onder | actief
+CABK.MC          | opname:2026-11-08 | ROE:16.5% | Debt:n.v.t. | Marge:40.6% | Vol:27.6% | Omzet:80,398,684 | Trend:onder | actief
+CAF.MC           | opname:2026-11-08 | ROE:18.0% | Debt:89.1 | Marge:3.6% | Vol:29.8% | Omzet:1,760,019 | Trend:boven | actief
+CIE.MC           | opname:2026-05-08 | ROE:18.7% | Debt:43.8 | Marge:8.3% | Vol:27.1% | Omzet:2,047,594 | Trend:boven | actief
+COR.LS           | opname:2026-05-08 | ROE:6.4% | Debt:7.0 | Marge:5.4% | Vol:20.2% | Omzet:988,310 | Trend:boven | actief
+CTT.LS           | opname:2026-11-08 | ROE:12.0% | Debt:137.4 | Marge:2.7% | Vol:28.8% | Omzet:2,596,644 | Trend:onder | actief
+EDP.LS           | opname:2026-05-10 | ROE:10.4% | Debt:141.1 | Marge:8.5% | Vol:20.9% | Omzet:40,642,614 | Trend:boven | actief
 EDPR.LS          | opname:2026-08-09 | ROE:5.7% | Debt:80.3 | Marge:24.8% | Vol:29.5% | Omzet:12,921,394 | Trend:boven | actief
 ELE.MC           | opname:2026-05-08 | ROE:27.2% | Debt:134.6 | Marge:10.9% | Vol:20.7% | Omzet:28,514,078 | Trend:boven | actief
 ENG.MC           | opname:2026-05-08 | ROE:11.9% | Debt:131.8 | Marge:30.1% | Vol:22.8% | Omzet:16,592,245 | Trend:boven | actief
@@ -13,49 +26,36 @@ ENO.MC           | opname:2026-05-08 | ROE:13.4% | Debt:38.9 | Marge:2.9% | Vol:
 FAE.MC           | opname:2026-05-04 | ROE:11.2% | Debt:57.9 | Marge:11.8% | Vol:20.5% | Omzet:637,404 | Trend:? | actief
 FDR.MC           | opname:2026-05-04 | ROE:10.5% | Debt:79.4 | Marge:7.2% | Vol:24.5% | Omzet:7,184,978 | Trend:onder | actief
 GALP.LS          | opname:2026-05-08 | ROE:24.6% | Debt:84.1 | Marge:4.3% | Vol:33.8% | Omzet:37,509,595 | Trend:onder | actief
+GRF.MC           | opname:2026-11-08 | ROE:7.3% | Debt:112.1 | Marge:6.4% | Vol:28.4% | Omzet:18,526,791 | Trend:boven | actief
+GSJ.MC           | opname:2026-11-08 | ROE:17.5% | Debt:47.5 | Marge:2.8% | Vol:26.6% | Omzet:520,313 | Trend:onder | actief
 HOME.MC          | opname:2026-05-08 | ROE:12.8% | Debt:142.8 | Marge:10.7% | Vol:23.8% | Omzet:4,586,313 | Trend:boven | actief
 IDR.MC           | opname:2026-05-04 | ROE:26.3% | Debt:60.4 | Marge:7.7% | Vol:49.0% | Omzet:58,745,834 | Trend:boven | actief
 ITX.MC           | opname:2026-05-04 | ROE:36.8% | Debt:34.7 | Marge:15.5% | Vol:25.1% | Omzet:108,152,309 | Trend:boven | actief
 LDA.MC           | opname:2026-05-04 | ROE:25.6% | Debt:98.4 | Marge:8.6% | Vol:22.7% | Omzet:703,026 | Trend:boven | actief
+MAP.MC           | opname:2026-11-08 | ROE:18.4% | Debt:27.6 | Marge:3.9% | Vol:22.0% | Omzet:10,067,323 | Trend:onder | actief
+MRL.MC           | opname:2026-05-04 | ROE:10.0% | Debt:57.2 | Marge:145.3% | Vol:25.3% | Omzet:17,143,856 | Trend:onder | actief
+MVC.MC           | opname:2026-11-08 | ROE:6.4% | Debt:30.0 | Marge:10.1% | Vol:26.9% | Omzet:1,660,280 | Trend:boven | actief
+NOS.LS           | opname:2026-11-22 | ROE:26.6% | Debt:140.8 | Marge:15.5% | Vol:22.4% | Omzet:2,984,050 | Trend:boven | actief
 OLE.MC           | opname:2026-11-08 | ROE:8.7% | Debt:30.2 | Marge:2.3% | Vol:54.7% | Omzet:618,767 | Trend:onder | actief
+PHM.MC           | opname:2026-05-04 | ROE:31.5% | Debt:29.6 | Marge:28.8% | Vol:40.9% | Omzet:4,221,331 | Trend:onder | actief
+PUIG.MC          | opname:2026-06-14 | ROE:15.6% | Debt:44.5 | Marge:11.4% | Vol:30.9% | Omzet:11,723,691 | Trend:boven | actief
 REP.MC           | opname:2026-05-08 | ROE:21.1% | Debt:42.5 | Marge:9.4% | Vol:35.1% | Omzet:93,905,026 | Trend:boven | actief
 ROVI.MC          | opname:2026-05-04 | ROE:28.7% | Debt:12.6 | Marge:24.8% | Vol:28.1% | Omzet:8,024,259 | Trend:boven | actief
 SAB.MC           | opname:2026-11-08 | ROE:8.9% | Debt:n.v.t. | Marge:41.6% | Vol:26.8% | Omzet:53,912,420 | Trend:boven | actief
 SAN.MC           | opname:2026-11-08 | ROE:13.1% | Debt:n.v.t. | Marge:32.6% | Vol:32.4% | Omzet:275,270,795 | Trend:onder | actief
+SEM.LS           | opname:2026-11-08 | ROE:3.6% | Debt:45.2 | Marge:31.5% | Vol:30.6% | Omzet:557,675 | Trend:onder | actief
 SLR.MC           | opname:2026-11-08 | ROE:18.9% | Debt:140.6 | Marge:47.3% | Vol:43.6% | Omzet:19,498,379 | Trend:onder | actief
 SON.LS           | opname:2026-11-28 | ROE:9.0% | Debt:83.5 | Marge:2.0% | Vol:21.5% | Omzet:3,520,943 | Trend:boven | actief
 UNI.MC           | opname:2026-11-08 | ROE:10.1% | Debt:n.v.t. | Marge:32.8% | Vol:25.2% | Omzet:13,451,080 | Trend:boven | actief
 VID.MC           | opname:2026-05-04 | ROE:12.9% | Debt:27.3 | Marge:14.4% | Vol:21.6% | Omzet:3,041,644 | Trend:boven | actief
-A3M.MC           | opname:2026-05-08 | ROE:6.9% | Debt:25.1 | Marge:6.1% | Vol:20.8% | Omzet:2,115,360 | Trend:boven | zwakker | weken_buiten:1
-AMS.MC           | opname:2026-05-04 | ROE:26.4% | Debt:70.2 | Marge:19.9% | Vol:29.2% | Omzet:50,197,432 | Trend:boven | zwakker | weken_buiten:1
-ANE.MC           | opname:2026-05-04 | ROE:3.3% | Debt:82.6 | Marge:5.5% | Vol:34.9% | Omzet:5,336,908 | Trend:onder | zwakker | weken_buiten:1
-ART.MC           | opname:2026-05-08 | ROE:45.2% | Debt:106.9 | Marge:10.0% | Vol:48.8% | Omzet:811,873 | Trend:onder | zwakker | weken_buiten:1
-BBVA.MC          | opname:2026-11-08 | ROE:19.8% | Debt:n.v.t. | Marge:32.6% | Vol:29.8% | Omzet:198,441,247 | Trend:onder | zwakker | weken_buiten:1
-BCP.LS           | opname:2026-11-08 | ROE:14.1% | Debt:n.v.t. | Marge:29.9% | Vol:27.3% | Omzet:47,282,308 | Trend:boven | zwakker | weken_buiten:1
-BKT.MC           | opname:2026-11-08 | ROE:17.6% | Debt:n.v.t. | Marge:41.1% | Vol:24.8% | Omzet:23,355,507 | Trend:onder | zwakker | weken_buiten:1
-CABK.MC          | opname:2026-11-08 | ROE:16.5% | Debt:n.v.t. | Marge:40.6% | Vol:27.5% | Omzet:80,995,829 | Trend:onder | zwakker | weken_buiten:1
-CAF.MC           | opname:2026-11-08 | ROE:18.0% | Debt:89.1 | Marge:3.6% | Vol:32.1% | Omzet:1,849,484 | Trend:boven | zwakker | weken_buiten:1
-CIE.MC           | opname:2026-05-08 | ROE:18.7% | Debt:43.8 | Marge:8.3% | Vol:26.3% | Omzet:2,082,148 | Trend:boven | zwakker | weken_buiten:1
-COR.LS           | opname:2026-05-08 | ROE:6.4% | Debt:7.0 | Marge:5.4% | Vol:20.1% | Omzet:994,885 | Trend:boven | zwakker | weken_buiten:1
-CTT.LS           | opname:2026-11-08 | ROE:12.0% | Debt:137.4 | Marge:2.7% | Vol:28.8% | Omzet:2,625,285 | Trend:onder | zwakker | weken_buiten:1
-EDP.LS           | opname:2026-05-10 | ROE:10.4% | Debt:141.1 | Marge:8.5% | Vol:20.9% | Omzet:41,142,229 | Trend:boven | zwakker | weken_buiten:1
-GRF.MC           | opname:2026-11-08 | ROE:7.3% | Debt:112.1 | Marge:6.4% | Vol:29.9% | Omzet:19,021,074 | Trend:onder | zwakker | weken_buiten:1
-GSJ.MC           | opname:2026-11-08 | ROE:17.5% | Debt:47.5 | Marge:2.8% | Vol:26.7% | Omzet:521,640 | Trend:onder | zwakker | weken_buiten:1
-MAP.MC           | opname:2026-11-08 | ROE:18.4% | Debt:27.6 | Marge:3.9% | Vol:22.0% | Omzet:10,022,266 | Trend:onder | zwakker | weken_buiten:1
-MRL.MC           | opname:2026-05-04 | ROE:10.0% | Debt:57.2 | Marge:145.3% | Vol:25.3% | Omzet:17,503,208 | Trend:onder | zwakker | weken_buiten:1
-MVC.MC           | opname:2026-11-08 | ROE:6.4% | Debt:30.0 | Marge:10.1% | Vol:26.9% | Omzet:1,647,345 | Trend:boven | zwakker | weken_buiten:1
-NOS.LS           | opname:2026-11-22 | ROE:26.6% | Debt:140.8 | Marge:15.5% | Vol:22.5% | Omzet:3,004,782 | Trend:boven | zwakker | weken_buiten:1
-PHM.MC           | opname:2026-05-04 | ROE:31.5% | Debt:29.6 | Marge:28.8% | Vol:40.7% | Omzet:4,213,873 | Trend:onder | zwakker | weken_buiten:1
-PUIG.MC          | opname:2026-06-14 | ROE:15.6% | Debt:44.5 | Marge:11.4% | Vol:31.3% | Omzet:11,885,063 | Trend:boven | zwakker | weken_buiten:1
-SEM.LS           | opname:2026-11-08 | ROE:3.6% | Debt:45.2 | Marge:31.5% | Vol:30.5% | Omzet:559,653 | Trend:onder | zwakker | weken_buiten:1
 AIR.MC           | opname:2026-05-08 | ROE:23.2% | Debt:55.0 | Marge:7.7% | Vol:29.5% | Omzet:1,097,420 | Trend:? | verwijderd | verwijderd:2026-07-19
-ALNT.MC          | opname:2026-05-08 | ROE:8.8% | Debt:11.1 | Marge:10.0% | Vol:20.4% | Omzet:279,091 | Trend:onder | verwijderd | verwijderd:2026-09-06
-ARM.MC           | opname:2026-05-04 | ROE:6.7% | Debt:74.3 | Marge:71.2% | Vol:73.3% | Omzet:9,312 | Trend:boven | verwijderd | verwijderd:2026-05-10
+ALNT.MC          | opname:2026-05-08 | ROE:8.8% | Debt:11.1 | Marge:10.0% | Vol:20.4% | Omzet:278,824 | Trend:onder | verwijderd | verwijderd:2026-09-06
+ARM.MC           | opname:2026-05-04 | ROE:6.7% | Debt:74.3 | Marge:71.2% | Vol:73.3% | Omzet:9,284 | Trend:boven | verwijderd | verwijderd:2026-05-10
 AZK.MC           | opname:2026-05-04 | ROE:12.9% | Debt:31.8 | Marge:7.1% | Vol:25.2% | Omzet:397,838 | Trend:boven | verwijderd | verwijderd:2026-09-06
-CBAV.MC          | opname:2026-05-04 | ROE:44.5% | Debt:59.4 | Marge:14.5% | Vol:26.9% | Omzet:157,141 | Trend:boven | verwijderd | verwijderd:2026-11-28
-ISUR.MC          | opname:2026-05-04 | ROE:15.4% | Debt:85.0 | Marge:28.4% | Vol:25.6% | Omzet:52,311 | Trend:boven | verwijderd | verwijderd:2026-05-10
-MCM.MC           | opname:2026-05-04 | ROE:9.7% | Debt:12.2 | Marge:13.1% | Vol:17.1% | Omzet:132,145 | Trend:onder | verwijderd | verwijderd:2026-05-10
+CBAV.MC          | opname:2026-05-04 | ROE:44.5% | Debt:59.4 | Marge:14.5% | Vol:27.0% | Omzet:158,712 | Trend:boven | verwijderd | verwijderd:2026-11-28
+ISUR.MC          | opname:2026-05-04 | ROE:15.4% | Debt:85.0 | Marge:28.4% | Vol:25.4% | Omzet:53,066 | Trend:boven | verwijderd | verwijderd:2026-05-10
+MCM.MC           | opname:2026-05-04 | ROE:9.7% | Debt:12.2 | Marge:13.1% | Vol:17.3% | Omzet:130,235 | Trend:onder | verwijderd | verwijderd:2026-05-10
 MFEA.MC          | opname:2026-05-04 | ROE:7.2% | Debt:77.4 | Marge:4.6% | Vol:34.0% | Omzet:79,078 | Trend:? | verwijderd | verwijderd:2026-05-10
 MRL.LS           | opname:2026-05-04 | ROE:9.9% | Debt:55.8 | Marge:141.7% | Vol:40.7% | Omzet:6,833 | Trend:? | verwijderd | verwijderd:2026-05-10
-MTS.MC           | opname:2026-05-08 | ROE:1.8% | Debt:24.2 | Marge:1.6% | Vol:43.7% | Omzet:10,752,001 | Trend:boven | verwijderd | verwijderd:2026-11-01
+MTS.MC           | opname:2026-05-08 | ROE:1.8% | Debt:24.2 | Marge:1.6% | Vol:43.7% | Omzet:10,738,161 | Trend:onder | verwijderd | verwijderd:2026-11-01
 VIS.MC           | opname:2026-05-04 | ROE:17.1% | Debt:40.1 | Marge:12.7% | Vol:15.4% | Omzet:4,592,662 | Trend:onder | verwijderd | verwijderd:2026-09-06

@@ -1,5 +1,5 @@
 # MASTERLIJST 045 — Londen
-# Laatste update: 06/12/2026
+# Laatste update: 29/11/2026
 # Nitro Criteria: ROE>3% | Debt<150 (niet voor financials/nutsbedrijven/vastgoed) | Marge>2% | Vol 20%-80% | Omzet>€500,000
 # Trend (EMA200) is enkel informatief en geen filter.
 # Kolommen: ticker | opname | ROE | Debt | Marge | Vol | Omzet | Trend | status [| weken_buiten] [| verwijderd]
@@ -33,12 +33,32 @@ AVG.L            | opname:2026-11-08 | ROE:5.4% | Debt:18.5 | Marge:4.1% | Vol:2
 AVON.L           | opname:2026-05-17 | ROE:18.0% | Debt:37.8 | Marge:9.0% | Vol:32.1% | Omzet:165,755,902 | Trend:boven | actief
 AXS.L            | opname:2026-08-16 | ROE:5.6% | Debt:54.9 | Marge:3.7% | Vol:34.6% | Omzet:7,755,358 | Trend:onder | actief
 AZN.L            | opname:2026-05-04 | ROE:22.6% | Debt:66.2 | Marge:17.7% | Vol:27.6% | Omzet:35,687,512,441 | Trend:boven | actief
+B90.L            | opname:2026-11-08 | ROE:5.9% | Debt:0.0 | Marge:5.1% | Vol:69.8% | Omzet:781,177 | Trend:onder | actief
+BA.L             | opname:2026-05-04 | ROE:18.6% | Debt:73.0 | Marge:7.2% | Vol:31.2% | Omzet:12,675,462,563 | Trend:onder | actief
+BAG.L            | opname:2026-08-11 | ROE:13.1% | Debt:20.1 | Marge:10.0% | Vol:21.3% | Omzet:131,121,223 | Trend:onder | actief
+BARC.L           | opname:2026-11-08 | ROE:10.5% | Debt:n.v.t. | Marge:28.2% | Vol:31.1% | Omzet:21,188,328,316 | Trend:onder | actief
+BATS.L           | opname:2026-05-04 | ROE:13.4% | Debt:72.2 | Marge:25.0% | Vol:25.9% | Omzet:16,871,179,054 | Trend:boven | actief
+BBY.L            | opname:2026-11-08 | ROE:23.5% | Debt:94.8 | Marge:2.6% | Vol:26.0% | Omzet:1,167,858,958 | Trend:boven | actief
+BCG.L            | opname:2026-05-04 | ROE:15.8% | Debt:24.8 | Marge:57.6% | Vol:50.6% | Omzet:4,416,537 | Trend:boven | actief
+BKG.L            | opname:2026-05-04 | ROE:8.8% | Debt:18.2 | Marge:13.4% | Vol:29.8% | Omzet:1,211,621,649 | Trend:onder | actief
+BLND.L           | opname:2026-05-08 | ROE:8.5% | Debt:52.2 | Marge:76.3% | Vol:24.4% | Omzet:1,833,143,725 | Trend:boven | actief
+BMY.L            | opname:2026-08-11 | ROE:9.6% | Debt:10.4 | Marge:6.4% | Vol:30.6% | Omzet:193,404,109 | Trend:boven | actief
 BNZL.L           | opname:2026-10-31 | ROE:18.2% | Debt:97.8 | Marge:4.1% | Vol:20.9% | Omzet:2,883,142,371 | Trend:boven | actief
+BOKU.L           | opname:2026-08-11 | ROE:9.8% | Debt:3.4 | Marge:10.6% | Vol:47.7% | Omzet:164,516,295 | Trend:onder | actief
+BOOM.L           | opname:2026-11-08 | ROE:24.4% | Debt:4.8 | Marge:3.1% | Vol:51.0% | Omzet:33,447,263 | Trend:onder | actief
 BOWL.L           | opname:2026-11-08 | ROE:21.7% | Debt:149.9 | Marge:12.7% | Vol:29.6% | Omzet:196,642,011 | Trend:boven | actief
 BOY.L            | opname:2026-05-08 | ROE:9.3% | Debt:34.9 | Marge:7.9% | Vol:42.2% | Omzet:549,795,318 | Trend:boven | actief
+BP.L             | opname:2026-08-23 | ROE:13.4% | Debt:87.5 | Marge:3.8% | Vol:31.9% | Omzet:24,293,787,240 | Trend:boven | actief
+BPT.L            | opname:2026-07-06 | ROE:3.4% | Debt:53.4 | Marge:3.7% | Vol:42.1% | Omzet:630,557,649 | Trend:boven | actief
 BREE.L           | opname:2026-05-08 | ROE:6.9% | Debt:62.4 | Marge:4.7% | Vol:31.2% | Omzet:377,490,826 | Trend:onder | actief
+BRWM.L           | opname:2026-05-08 | ROE:53.5% | Debt:6.0 | Marge:98.8% | Vol:33.6% | Omzet:429,112,790 | Trend:? | actief
+BTRW.L           | opname:2026-08-09 | ROE:3.1% | Debt:3.2 | Marge:4.0% | Vol:37.0% | Omzet:2,138,518,260 | Trend:onder | actief
+BWY.L            | opname:2026-08-16 | ROE:5.5% | Debt:4.3 | Marge:6.1% | Vol:39.4% | Omzet:1,279,679,073 | Trend:boven | actief
+BYIT.L           | opname:2026-08-11 | ROE:70.9% | Debt:2.9 | Marge:21.7% | Vol:36.4% | Omzet:290,619,623 | Trend:boven | actief
+CABP.L           | opname:2026-05-08 | ROE:12.9% | Debt:10.5 | Marge:24.6% | Vol:40.5% | Omzet:23,687,686 | Trend:boven | actief
 CAPD.L           | opname:2026-05-04 | ROE:21.9% | Debt:31.3 | Marge:19.1% | Vol:39.8% | Omzet:40,556,984 | Trend:onder | actief
 CARD.L           | opname:2026-05-08 | ROE:10.2% | Debt:64.6 | Marge:5.8% | Vol:40.1% | Omzet:109,563,822 | Trend:boven | actief
+CCEP.L           | opname:2026-11-08 | ROE:23.5% | Debt:139.1 | Marge:9.3% | Vol:22.8% | Omzet:1,355,298,177 | Trend:boven | actief
 CCH.L            | opname:2026-05-04 | ROE:26.0% | Debt:147.1 | Marge:8.1% | Vol:31.4% | Omzet:2,884,668,587 | Trend:onder | actief
 CER.L            | opname:2026-08-11 | ROE:22.6% | Debt:5.3 | Marge:31.3% | Vol:43.0% | Omzet:145,022,567 | Trend:onder | actief
 CHG.L            | opname:2026-05-04 | ROE:13.1% | Debt:51.3 | Marge:6.6% | Vol:32.9% | Omzet:575,963,547 | Trend:boven | actief
@@ -58,27 +78,68 @@ CTEC.L           | opname:2026-05-04 | ROE:7.7% | Debt:121.8 | Marge:5.0% | Vol:
 CVSG.L           | opname:2026-11-08 | ROE:6.0% | Debt:108.4 | Marge:2.4% | Vol:25.0% | Omzet:496,732,361 | Trend:boven | actief
 DATA.L           | opname:2026-08-11 | ROE:14.8% | Debt:66.8 | Marge:10.8% | Vol:48.9% | Omzet:154,927,397 | Trend:onder | actief
 DFS.L            | opname:2026-10-18 | ROE:12.9% | Debt:136.0 | Marge:3.3% | Vol:37.4% | Omzet:41,028,389 | Trend:onder | actief
+DOCS.L           | opname:2026-08-16 | ROE:8.5% | Debt:121.9 | Marge:3.8% | Vol:35.9% | Omzet:97,814,951 | Trend:onder | actief
 DPLM.L           | opname:2026-05-04 | ROE:23.7% | Debt:45.2 | Marge:14.0% | Vol:30.8% | Omzet:3,411,731,059 | Trend:onder | actief
 DSCV.L           | opname:2026-08-11 | ROE:9.1% | Debt:73.0 | Marge:6.5% | Vol:34.4% | Omzet:214,330,375 | Trend:boven | actief
 ECOR.L           | opname:2026-05-08 | ROE:11.0% | Debt:17.9 | Marge:69.4% | Vol:38.6% | Omzet:87,621,833 | Trend:onder | actief
+EDV.L            | opname:2026-05-04 | ROE:30.9% | Debt:18.3 | Marge:17.9% | Vol:50.7% | Omzet:3,450,282,288 | Trend:onder | actief
 ELM.L            | opname:2026-08-11 | ROE:10.7% | Debt:39.9 | Marge:11.9% | Vol:23.9% | Omzet:209,508,549 | Trend:boven | actief
+EMG.L            | opname:2026-05-04 | ROE:21.3% | Debt:19.1 | Marge:19.2% | Vol:31.8% | Omzet:979,356,179 | Trend:boven | actief
+ENSI.L           | opname:2026-10-18 | ROE:4.7% | Debt:21.8 | Marge:4.5% | Vol:71.4% | Omzet:47,320,927 | Trend:boven | actief
 EXPN.L           | opname:2026-05-08 | ROE:29.1% | Debt:117.8 | Marge:17.7% | Vol:32.7% | Omzet:8,873,629,021 | Trend:boven | actief
+FAN.L            | opname:2026-05-08 | ROE:21.6% | Debt:82.8 | Marge:12.9% | Vol:27.2% | Omzet:345,828,643 | Trend:boven | actief
+FCH.L            | opname:2026-05-08 | ROE:28.5% | Debt:105.3 | Marge:25.1% | Vol:48.3% | Omzet:184,617,804 | Trend:boven | actief
 FEML.L           | opname:2026-10-31 | ROE:52.8% | Debt:0.1 | Marge:955.8% | Vol:28.3% | Omzet:182,056,158 | Trend:onder | actief
 FGEN.L           | opname:2026-11-08 | ROE:5.6% | Debt:0.0 | Marge:83.0% | Vol:22.6% | Omzet:132,745,376 | Trend:boven | actief
 FGP.L            | opname:2026-11-22 | ROE:24.7% | Debt:84.6 | Marge:3.6% | Vol:24.0% | Omzet:246,366,810 | Trend:boven | actief
 FORT.L           | opname:2026-05-08 | ROE:8.5% | Debt:43.8 | Marge:5.4% | Vol:33.9% | Omzet:97,951,642 | Trend:onder | actief
 FOXT.L           | opname:2026-05-08 | ROE:5.8% | Debt:46.8 | Marge:4.9% | Vol:31.7% | Omzet:25,806,017 | Trend:onder | actief
 FRAN.L           | opname:2026-11-08 | ROE:4.9% | Debt:35.7 | Marge:7.4% | Vol:26.4% | Omzet:34,242,916 | Trend:boven | actief
+FRAS.L           | opname:2026-05-04 | ROE:15.5% | Debt:103.1 | Marge:7.0% | Vol:27.7% | Omzet:176,414,146 | Trend:boven | actief
 FRES.L           | opname:2026-05-04 | ROE:53.0% | Debt:15.4 | Marge:38.0% | Vol:55.1% | Omzet:3,485,849,026 | Trend:onder | actief
 FSG.L            | opname:2026-08-11 | ROE:55.4% | Debt:30.3 | Marge:27.9% | Vol:29.7% | Omzet:144,839,231 | Trend:boven | actief
 FSTA.L           | opname:2026-06-21 | ROE:6.5% | Debt:52.6 | Marge:6.6% | Vol:29.6% | Omzet:27,286,725 | Trend:boven | actief
+FUTR.L           | opname:2026-11-08 | ROE:3.5% | Debt:38.9 | Marge:5.1% | Vol:49.0% | Omzet:266,966,520 | Trend:onder | actief
+GAMA.L           | opname:2026-08-11 | ROE:19.3% | Debt:11.5 | Marge:10.5% | Vol:34.3% | Omzet:776,876,739 | Trend:boven | actief
+GAW.L            | opname:2026-05-04 | ROE:66.9% | Debt:16.7 | Marge:31.2% | Vol:24.4% | Omzet:1,694,608,996 | Trend:onder | actief
+GDWN.L           | opname:2026-11-08 | ROE:5.7% | Debt:105.1 | Marge:80.5% | Vol:75.8% | Omzet:248,464,349 | Trend:onder | actief
+GEN.L            | opname:2026-11-08 | ROE:5.2% | Debt:36.6 | Marge:5.6% | Vol:40.0% | Omzet:398,778,848 | Trend:onder | actief
+GFM.L            | opname:2026-08-11 | ROE:12.0% | Debt:13.2 | Marge:22.7% | Vol:37.6% | Omzet:19,774,793 | Trend:boven | actief
+GFRD.L           | opname:2026-11-08 | ROE:32.0% | Debt:35.4 | Marge:2.1% | Vol:28.3% | Omzet:172,460,572 | Trend:boven | actief
+GFTU.L           | opname:2026-05-08 | ROE:8.0% | Debt:43.5 | Marge:5.0% | Vol:23.4% | Omzet:347,652,732 | Trend:boven | actief
+GGP.L            | opname:2026-08-30 | ROE:48.4% | Debt:99.6 | Marge:38.2% | Vol:60.0% | Omzet:1,481,869,798 | Trend:onder | actief
+GNS.L            | opname:2026-05-08 | ROE:45.9% | Debt:14.0 | Marge:43.4% | Vol:35.1% | Omzet:477,776,681 | Trend:onder | actief
+GPE.L            | opname:2026-05-08 | ROE:8.7% | Debt:45.6 | Marge:116.4% | Vol:25.6% | Omzet:338,868,444 | Trend:boven | actief
+GRG.L            | opname:2026-05-08 | ROE:22.0% | Debt:74.2 | Marge:5.9% | Vol:35.7% | Omzet:824,405,119 | Trend:boven | actief
+GROW.L           | opname:2026-05-08 | ROE:8.9% | Debt:9.4 | Marge:81.1% | Vol:38.9% | Omzet:336,811,961 | Trend:? | actief
+GSK.L            | opname:2026-05-08 | ROE:28.3% | Debt:129.6 | Marge:13.0% | Vol:25.2% | Omzet:15,061,625,128 | Trend:boven | actief
+HBR.L            | opname:2026-08-09 | ROE:6.5% | Debt:115.5 | Marge:2.9% | Vol:41.7% | Omzet:1,640,679,543 | Trend:onder | actief
+HFD.L            | opname:2026-11-28 | ROE:8.9% | Debt:48.8 | Marge:2.5% | Vol:38.3% | Omzet:171,210,201 | Trend:boven | actief
+HFEL.L           | opname:2026-07-12 | ROE:21.0% | Debt:5.4 | Marge:85.5% | Vol:21.1% | Omzet:312,834,599 | Trend:onder | actief
+HIK.L            | opname:2026-05-04 | ROE:15.4% | Debt:77.1 | Marge:11.3% | Vol:31.6% | Omzet:1,335,934,499 | Trend:boven | actief
+HILS.L           | opname:2026-05-04 | ROE:15.0% | Debt:41.0 | Marge:8.0% | Vol:28.2% | Omzet:540,732,728 | Trend:boven | actief
+HLCL.L           | opname:2026-11-08 | ROE:2.2% | Debt:30.2 | Marge:24.7% | Vol:27.5% | Omzet:29,960,873 | Trend:onder | actief
+HLMA.L           | opname:2026-05-04 | ROE:19.0% | Debt:52.0 | Marge:14.6% | Vol:33.5% | Omzet:4,274,484,013 | Trend:onder | actief
+HLN.L            | opname:2026-05-04 | ROE:10.1% | Debt:50.2 | Marge:14.6% | Vol:27.5% | Omzet:8,538,657,475 | Trend:boven | actief
+HMSO.L           | opname:2026-05-04 | ROE:10.6% | Debt:86.4 | Marge:67.5% | Vol:26.0% | Omzet:374,690,724 | Trend:onder | actief
+HOC.L            | opname:2026-05-04 | ROE:42.2% | Debt:24.1 | Marge:20.0% | Vol:61.2% | Omzet:1,100,118,426 | Trend:onder | actief
+HSBA.L           | opname:2026-11-08 | ROE:14.2% | Debt:n.v.t. | Marge:41.2% | Vol:28.3% | Omzet:30,944,669,144 | Trend:onder | actief
+HSW.L            | opname:2026-05-08 | ROE:9.0% | Debt:15.4 | Marge:6.4% | Vol:38.2% | Omzet:19,850,591 | Trend:onder | actief
+HSX.L            | opname:2026-05-04 | ROE:16.5% | Debt:21.4 | Marge:15.6% | Vol:24.3% | Omzet:2,308,361,896 | Trend:boven | actief
+HTG.L            | opname:2026-08-16 | ROE:5.2% | Debt:16.3 | Marge:4.5% | Vol:36.1% | Omzet:199,399,020 | Trend:onder | actief
+HWDN.L           | opname:2026-05-04 | ROE:23.9% | Debt:62.4 | Marge:10.9% | Vol:26.6% | Omzet:1,397,668,944 | Trend:boven | actief
+ICG.L            | opname:2026-05-04 | ROE:15.5% | Debt:43.2 | Marge:43.8% | Vol:29.8% | Omzet:2,234,950,915 | Trend:onder | actief
+IHP.L            | opname:2026-05-04 | ROE:28.9% | Debt:5.7 | Marge:38.1% | Vol:25.7% | Omzet:242,426,770 | Trend:boven | actief
 III.L            | opname:2026-05-04 | ROE:12.0% | Debt:4.8 | Marge:94.2% | Vol:43.9% | Omzet:6,799,984,963 | Trend:boven | actief
 IMI.L            | opname:2026-05-04 | ROE:35.8% | Debt:80.3 | Marge:14.1% | Vol:24.7% | Omzet:2,829,081,555 | Trend:onder | actief
+INF.L            | opname:2026-11-08 | ROE:4.5% | Debt:54.2 | Marge:5.4% | Vol:24.9% | Omzet:3,614,549,768 | Trend:onder | actief
 INVP.L           | opname:2026-11-08 | ROE:12.1% | Debt:n.v.t. | Marge:33.4% | Vol:24.9% | Omzet:1,472,514,383 | Trend:onder | actief
 IPO.L            | opname:2026-08-16 | ROE:14.9% | Debt:11.9 | Marge:362.5% | Vol:33.2% | Omzet:166,999,560 | Trend:boven | actief
+ITH.L            | opname:2026-05-24 | ROE:12.6% | Debt:83.2 | Marge:8.9% | Vol:45.6% | Omzet:478,677,679 | Trend:onder | actief
 ITV.L            | opname:2026-05-08 | ROE:13.5% | Debt:52.2 | Marge:6.6% | Vol:23.5% | Omzet:761,303,186 | Trend:onder | actief
 JD.L             | opname:2026-05-08 | ROE:17.4% | Debt:104.3 | Marge:4.5% | Vol:38.2% | Omzet:1,352,385,800 | Trend:boven | actief
 JET2.L           | opname:2026-08-11 | ROE:13.6% | Debt:69.8 | Marge:3.9% | Vol:32.3% | Omzet:918,700,471 | Trend:onder | actief
+JFJ.L            | opname:2026-05-04 | ROE:21.9% | Debt:5.2 | Marge:96.5% | Vol:22.5% | Omzet:242,971,063 | Trend:onder | actief
 JHD.L            | opname:2026-08-11 | ROE:19.4% | Debt:5.0 | Marge:13.6% | Vol:24.6% | Omzet:76,085,646 | Trend:onder | actief
 JSG.L            | opname:2026-08-11 | ROE:13.2% | Debt:72.4 | Marge:7.0% | Vol:28.7% | Omzet:210,488,030 | Trend:boven | actief
 JUP.L            | opname:2026-05-04 | ROE:12.0% | Debt:4.8 | Marge:21.2% | Vol:31.2% | Omzet:237,512,552 | Trend:boven | actief
@@ -87,200 +148,139 @@ KLR.L            | opname:2026-05-08 | ROE:25.3% | Debt:47.8 | Marge:4.8% | Vol:
 KNOS.L           | opname:2026-05-04 | ROE:48.9% | Debt:6.4 | Marge:9.7% | Vol:44.9% | Omzet:387,931,895 | Trend:onder | actief
 LAND.L           | opname:2026-11-08 | ROE:7.5% | Debt:70.1 | Marge:54.2% | Vol:23.7% | Omzet:2,154,372,141 | Trend:boven | actief
 LGEN.L           | opname:2026-11-08 | ROE:27.0% | Debt:993.4 | Marge:18.0% | Vol:22.0% | Omzet:6,105,726,883 | Trend:boven | actief
+LLOY.L           | opname:2026-11-08 | ROE:13.7% | Debt:n.v.t. | Marge:30.6% | Vol:28.1% | Omzet:17,690,228,978 | Trend:onder | actief
+LRE.L            | opname:2026-05-04 | ROE:21.7% | Debt:32.0 | Marge:21.4% | Vol:24.2% | Omzet:439,185,729 | Trend:boven | actief
+LSEG.L           | opname:2026-05-24 | ROE:7.7% | Debt:64.3 | Marge:14.6% | Vol:33.3% | Omzet:13,793,371,531 | Trend:boven | actief
+LSL.L            | opname:2026-05-04 | ROE:21.1% | Debt:47.8 | Marge:9.4% | Vol:27.9% | Omzet:37,261,981 | Trend:boven | actief
+LUCE.L           | opname:2026-05-04 | ROE:20.8% | Debt:78.2 | Marge:7.1% | Vol:41.3% | Omzet:93,936,652 | Trend:onder | actief
+MAB.L            | opname:2026-08-23 | ROE:5.8% | Debt:43.1 | Marge:6.3% | Vol:28.1% | Omzet:153,212,210 | Trend:boven | actief
+MACF.L           | opname:2026-08-02 | ROE:5.1% | Debt:73.4 | Marge:2.0% | Vol:32.3% | Omzet:19,419,756 | Trend:boven | actief
+MAFL.L           | opname:2026-08-11 | ROE:24.2% | Debt:6.1 | Marge:81.5% | Vol:50.1% | Omzet:4,806,592 | Trend:onder | actief
+MARS.L           | opname:2026-11-29 | ROE:8.4% | Debt:140.5 | Marge:7.9% | Vol:38.3% | Omzet:96,379,545 | Trend:onder | actief
 MCB.L            | opname:2026-05-08 | ROE:33.3% | Debt:145.8 | Marge:3.2% | Vol:38.2% | Omzet:49,877,455 | Trend:? | actief
+MER.L            | opname:2026-11-08 | ROE:26.1% | Debt:142.6 | Marge:4.7% | Vol:23.0% | Omzet:79,232,434 | Trend:boven | actief
+MGNS.L           | opname:2026-05-08 | ROE:26.1% | Debt:18.3 | Marge:3.6% | Vol:28.5% | Omzet:538,902,485 | Trend:onder | actief
+MKS.L            | opname:2026-11-08 | ROE:16.1% | Debt:102.9 | Marge:2.8% | Vol:30.1% | Omzet:3,152,383,486 | Trend:boven | actief
+MNTN.L           | opname:2026-11-08 | ROE:43.2% | Debt:0.0 | Marge:97.9% | Vol:32.0% | Omzet:2,099,663 | Trend:boven | actief
+MONY.L           | opname:2026-05-04 | ROE:37.1% | Debt:32.0 | Marge:18.3% | Vol:29.8% | Omzet:271,520,939 | Trend:boven | actief
+MPE.L            | opname:2026-11-08 | ROE:21.0% | Debt:0.0 | Marge:31.8% | Vol:42.8% | Omzet:157,265,266 | Trend:boven | actief
+MRO.L            | opname:2026-05-04 | ROE:5.6% | Debt:71.8 | Marge:4.3% | Vol:36.8% | Omzet:2,337,641,030 | Trend:onder | actief
+MSI.L            | opname:2026-08-16 | ROE:17.0% | Debt:133.2 | Marge:9.6% | Vol:45.2% | Omzet:34,012,465 | Trend:boven | actief
+MSLH.L           | opname:2026-08-23 | ROE:3.1% | Debt:27.1 | Marge:3.3% | Vol:40.0% | Omzet:208,060,446 | Trend:boven | actief
+MTL.L            | opname:2026-11-08 | ROE:13.3% | Debt:0.0 | Marge:18.2% | Vol:48.5% | Omzet:82,961,835 | Trend:onder | actief
+MTRO.L           | opname:2026-11-08 | ROE:3.6% | Debt:n.v.t. | Marge:9.3% | Vol:37.9% | Omzet:147,529,320 | Trend:boven | actief
+N91.L            | opname:2026-05-04 | ROE:29.0% | Debt:14.7 | Marge:22.0% | Vol:30.4% | Omzet:193,318,196 | Trend:onder | actief
+NG.L             | opname:2026-05-08 | ROE:10.3% | Debt:132.1 | Marge:21.1% | Vol:21.7% | Omzet:13,887,959,834 | Trend:boven | actief
+NRR.L            | opname:2026-11-08 | ROE:9.7% | Debt:108.9 | Marge:35.1% | Vol:21.8% | Omzet:85,198,170 | Trend:boven | actief
+NXR.L            | opname:2026-11-28 | ROE:5.4% | Debt:68.0 | Marge:2.1% | Vol:36.8% | Omzet:41,740,516 | Trend:onder | actief
+NXT.L            | opname:2026-05-08 | ROE:54.5% | Debt:120.2 | Marge:12.9% | Vol:23.1% | Omzet:5,792,615,309 | Trend:boven | actief
+OCI.L            | opname:2026-11-08 | ROE:4.1% | Debt:19.4 | Marge:72.4% | Vol:23.7% | Omzet:138,463,261 | Trend:boven | actief
+OSB.L            | opname:2026-11-08 | ROE:12.9% | Debt:n.v.t. | Marge:43.5% | Vol:25.6% | Omzet:544,391,246 | Trend:onder | actief
 OTB.L            | opname:2026-08-09 | ROE:12.8% | Debt:23.9 | Marge:3.0% | Vol:45.4% | Omzet:121,016,386 | Trend:onder | actief
 OXIG.L           | opname:2026-05-08 | ROE:14.9% | Debt:11.5 | Marge:12.5% | Vol:39.2% | Omzet:589,816,665 | Trend:onder | actief
 PAF.L            | opname:2026-05-04 | ROE:45.1% | Debt:5.8 | Marge:30.9% | Vol:59.8% | Omzet:964,284,045 | Trend:onder | actief
+PAG.L            | opname:2026-05-08 | ROE:12.0% | Debt:166.7 | Marge:35.1% | Vol:23.9% | Omzet:341,448,746 | Trend:onder | actief
 PBEE.L           | opname:2026-08-22 | ROE:26.5% | Debt:7.5 | Marge:20.8% | Vol:37.0% | Omzet:22,519,614 | Trend:onder | actief
+PCA.L            | opname:2026-11-08 | ROE:4.3% | Debt:0.0 | Marge:28.8% | Vol:36.6% | Omzet:14,696,970 | Trend:onder | actief
 PEB.L            | opname:2026-09-20 | ROE:196.9% | Debt:72.9 | Marge:31.7% | Vol:54.2% | Omzet:5,932,472 | Trend:boven | actief
+PEBB.L           | opname:2026-11-08 | ROE:5.3% | Debt:12.5 | Marge:3.4% | Vol:28.4% | Omzet:26,781,159 | Trend:boven | actief
+PEEL.L           | opname:2026-08-11 | ROE:11.7% | Debt:41.5 | Marge:9.5% | Vol:21.7% | Omzet:14,627,845 | Trend:onder | actief
+PETS.L           | opname:2026-05-08 | ROE:7.7% | Debt:38.7 | Marge:5.0% | Vol:28.5% | Omzet:219,584,572 | Trend:boven | actief
 PFD.L            | opname:2026-05-08 | ROE:9.4% | Debt:24.5 | Marge:11.0% | Vol:20.4% | Omzet:285,945,579 | Trend:onder | actief
+PGH.L            | opname:2026-08-11 | ROE:23.0% | Debt:119.3 | Marge:16.1% | Vol:30.1% | Omzet:21,433,512 | Trend:boven | actief
 PINE.L           | opname:2026-05-04 | ROE:41.4% | Debt:73.5 | Marge:124.2% | Vol:64.9% | Omzet:200,448,249 | Trend:? | actief
 PLUS.L           | opname:2026-05-04 | ROE:47.4% | Debt:4.0 | Marge:34.1% | Vol:31.5% | Omzet:652,979,514 | Trend:onder | actief
+PNN.L            | opname:2026-11-08 | ROE:6.5% | Debt:347.1 | Marge:7.1% | Vol:35.7% | Omzet:845,406,658 | Trend:onder | actief
 POLN.L           | opname:2026-08-11 | ROE:8.3% | Debt:32.8 | Marge:38.8% | Vol:25.8% | Omzet:84,271,504 | Trend:boven | actief
 POLR.L           | opname:2026-08-11 | ROE:60.4% | Debt:107.4 | Marge:25.0% | Vol:38.1% | Omzet:284,819,509 | Trend:onder | actief
 PRU.L            | opname:2026-05-04 | ROE:18.7% | Debt:28.7 | Marge:25.5% | Vol:27.3% | Omzet:8,239,582,146 | Trend:onder | actief
 PRV.L            | opname:2026-05-04 | ROE:11.3% | Debt:14.5 | Marge:9.2% | Vol:31.1% | Omzet:44,260,460 | Trend:? | actief
 PSN.L            | opname:2026-05-08 | ROE:8.6% | Debt:7.6 | Marge:7.7% | Vol:33.5% | Omzet:2,235,567,379 | Trend:? | actief
+PZC.L            | opname:2026-08-09 | ROE:12.5% | Debt:37.1 | Marge:3.7% | Vol:34.4% | Omzet:78,702,543 | Trend:boven | actief
 RAT.L            | opname:2026-05-08 | ROE:9.0% | Debt:10.1 | Marge:11.3% | Vol:28.4% | Omzet:231,909,537 | Trend:boven | actief
 RBN.L            | opname:2026-08-11 | ROE:7.0% | Debt:32.7 | Marge:3.1% | Vol:21.2% | Omzet:1,138,493 | Trend:onder | actief
 RCN.L            | opname:2026-11-08 | ROE:5.4% | Debt:67.0 | Marge:9.2% | Vol:32.1% | Omzet:33,599,561 | Trend:onder | actief
+RFX.L            | opname:2026-08-11 | ROE:31.6% | Debt:26.9 | Marge:13.2% | Vol:47.1% | Omzet:72,374,249 | Trend:boven | actief
+RIO.L            | opname:2026-05-04 | ROE:19.3% | Debt:31.9 | Marge:19.6% | Vol:29.4% | Omzet:19,970,538,925 | Trend:onder | actief
+RMV.L            | opname:2026-05-04 | ROE:282.4% | Debt:7.3 | Marge:49.7% | Vol:33.0% | Omzet:2,124,350,272 | Trend:boven | actief
+RNK.L            | opname:2026-05-08 | ROE:7.9% | Debt:60.8 | Marge:3.6% | Vol:40.2% | Omzet:67,672,675 | Trend:onder | actief
 RNWH.L           | opname:2026-11-08 | ROE:12.1% | Debt:13.2 | Marge:2.5% | Vol:23.8% | Omzet:160,171,320 | Trend:boven | actief
 ROR.L            | opname:2026-05-04 | ROE:21.8% | Debt:8.0 | Marge:15.7% | Vol:70.0% | Omzet:1,520,105,050 | Trend:boven | actief
+RS1.L            | opname:2026-05-08 | ROE:11.9% | Debt:39.5 | Marge:5.5% | Vol:30.1% | Omzet:948,424,471 | Trend:boven | actief
+RSW.L            | opname:2026-10-04 | ROE:12.5% | Debt:137.2 | Marge:14.6% | Vol:36.9% | Omzet:513,058,888 | Trend:onder | actief
+RTW.L            | opname:2026-11-08 | ROE:57.0% | Debt:0.0 | Marge:3360.5% | Vol:26.8% | Omzet:1,118,699 | Trend:boven | actief
+SAGA.L           | opname:2026-11-08 | ROE:30.3% | Debt:0.0 | Marge:5.1% | Vol:53.5% | Omzet:347,539,077 | Trend:boven | actief
 SCT.L            | opname:2026-05-04 | ROE:42.8% | Debt:10.4 | Marge:7.6% | Vol:35.3% | Omzet:870,883,511 | Trend:onder | actief
 SDR.L            | opname:2026-05-04 | ROE:15.8% | Debt:12.6 | Marge:19.1% | Vol:33.0% | Omzet:1,878,288,515 | Trend:? | actief
 SHAW.L           | opname:2026-11-08 | ROE:11.7% | Debt:n.v.t. | Marge:34.8% | Vol:42.4% | Omzet:202,981,710 | Trend:onder | actief
+SHC.L            | opname:2026-05-08 | ROE:9.7% | Debt:20.3 | Marge:156.7% | Vol:22.7% | Omzet:561,404,727 | Trend:boven | actief
 SHEL.L           | opname:2026-05-08 | ROE:17.4% | Debt:38.1 | Marge:10.2% | Vol:23.7% | Omzet:34,324,335,134 | Trend:boven | actief
+SN.L             | opname:2026-05-04 | ROE:11.9% | Debt:73.1 | Marge:10.1% | Vol:25.5% | Omzet:3,340,208,430 | Trend:boven | actief
+SRC.L            | opname:2026-08-11 | ROE:11.2% | Debt:73.7 | Marge:8.4% | Vol:39.4% | Omzet:587,354,146 | Trend:onder | actief
+SRE.L            | opname:2026-05-04 | ROE:9.8% | Debt:68.2 | Marge:46.6% | Vol:21.5% | Omzet:363,023,025 | Trend:onder | actief
+SREI.L           | opname:2026-05-08 | ROE:23.6% | Debt:51.0 | Marge:336.3% | Vol:22.1% | Omzet:91,418,780 | Trend:onder | actief
+SRP.L            | opname:2026-11-08 | ROE:17.6% | Debt:104.2 | Marge:3.1% | Vol:23.9% | Omzet:694,288,216 | Trend:boven | actief
+SRT.L            | opname:2026-11-22 | ROE:26.8% | Debt:31.5 | Marge:9.6% | Vol:35.9% | Omzet:21,452,133 | Trend:onder | actief
 SSE.L            | opname:2026-05-08 | ROE:11.0% | Debt:67.5 | Marge:12.1% | Vol:25.6% | Omzet:7,679,441,302 | Trend:boven | actief
 STAN.L           | opname:2026-11-08 | ROE:10.9% | Debt:n.v.t. | Marge:27.2% | Vol:32.2% | Omzet:12,016,715,806 | Trend:onder | actief
+STB.L            | opname:2026-11-08 | ROE:12.2% | Debt:n.v.t. | Marge:17.7% | Vol:32.7% | Omzet:88,044,354 | Trend:onder | actief
+STCM.L           | opname:2026-08-16 | ROE:20.1% | Debt:3.0 | Marge:10.5% | Vol:49.9% | Omzet:3,352,114 | Trend:boven | actief
 SUP.L            | opname:2026-08-11 | ROE:22.2% | Debt:16.7 | Marge:6.7% | Vol:27.5% | Omzet:24,728,851 | Trend:onder | actief
 SUS.L            | opname:2026-05-08 | ROE:9.7% | Debt:113.8 | Marge:28.5% | Vol:29.6% | Omzet:15,371,606 | Trend:onder | actief
 SVS.L            | opname:2026-11-08 | ROE:9.3% | Debt:107.9 | Marge:2.5% | Vol:28.6% | Omzet:514,617,811 | Trend:boven | actief
 SVT.L            | opname:2026-11-08 | ROE:20.0% | Debt:591.8 | Marge:12.7% | Vol:22.7% | Omzet:1,993,509,533 | Trend:boven | actief
 TAM.L            | opname:2026-08-11 | ROE:38.2% | Debt:97.8 | Marge:36.5% | Vol:29.8% | Omzet:84,387,113 | Trend:onder | actief
 TATE.L           | opname:2026-05-24 | ROE:4.4% | Debt:84.5 | Marge:3.4% | Vol:51.3% | Omzet:1,106,027,235 | Trend:boven | actief
+TBCG.L           | opname:2026-11-08 | ROE:23.2% | Debt:n.v.t. | Marge:47.2% | Vol:34.7% | Omzet:457,565,619 | Trend:boven | actief
 TBTG.L           | opname:2026-08-11 | ROE:36.8% | Debt:4.1 | Marge:11.9% | Vol:42.5% | Omzet:140,797,589 | Trend:boven | actief
 TCAP.L           | opname:2026-11-08 | ROE:9.8% | Debt:245.9 | Marge:8.1% | Vol:24.4% | Omzet:667,512,245 | Trend:boven | actief
+TEP.L            | opname:2026-06-28 | ROE:28.7% | Debt:116.3 | Marge:3.4% | Vol:41.7% | Omzet:350,938,758 | Trend:onder | actief
 TET.L            | opname:2026-05-08 | ROE:3.1% | Debt:4.6 | Marge:3.4% | Vol:63.5% | Omzet:96,025,861 | Trend:? | actief
+THX.L            | opname:2026-08-11 | ROE:51.5% | Debt:1.8 | Marge:61.3% | Vol:56.0% | Omzet:40,243,150 | Trend:onder | actief
 TSCO.L           | opname:2026-11-08 | ROE:17.0% | Debt:127.4 | Marge:2.5% | Vol:22.9% | Omzet:7,451,611,037 | Trend:boven | actief
 TW.L             | opname:2026-11-08 | ROE:6.0% | Debt:3.1 | Marge:6.4% | Vol:34.0% | Omzet:1,842,210,995 | Trend:onder | actief
 ULTP.L           | opname:2026-08-16 | ROE:7.6% | Debt:38.0 | Marge:2.5% | Vol:44.9% | Omzet:7,139,614 | Trend:onder | actief
+VLX.L            | opname:2026-08-11 | ROE:24.0% | Debt:53.5 | Marge:7.9% | Vol:45.2% | Omzet:531,700,210 | Trend:onder | actief
+VNH.L            | opname:2026-11-08 | ROE:6.8% | Debt:0.0 | Marge:66.2% | Vol:21.8% | Omzet:15,235,394 | Trend:onder | actief
+VSVS.L           | opname:2026-10-04 | ROE:4.2% | Debt:51.7 | Marge:2.1% | Vol:40.1% | Omzet:248,770,974 | Trend:boven | actief
 WEIR.L           | opname:2026-05-04 | ROE:13.9% | Debt:91.1 | Marge:10.0% | Vol:30.6% | Omzet:2,841,872,981 | Trend:? | actief
-B90.L            | opname:2026-11-08 | ROE:5.9% | Debt:0.0 | Marge:5.1% | Vol:69.6% | Omzet:774,517 | Trend:onder | zwakker | weken_buiten:1
-BA.L             | opname:2026-05-04 | ROE:18.6% | Debt:73.0 | Marge:7.2% | Vol:31.2% | Omzet:12,484,250,375 | Trend:boven | zwakker | weken_buiten:1
-BAG.L            | opname:2026-08-11 | ROE:13.1% | Debt:20.1 | Marge:10.0% | Vol:21.3% | Omzet:131,226,493 | Trend:onder | zwakker | weken_buiten:1
-BARC.L           | opname:2026-11-08 | ROE:10.5% | Debt:n.v.t. | Marge:28.2% | Vol:31.1% | Omzet:21,293,020,876 | Trend:onder | zwakker | weken_buiten:1
-BATS.L           | opname:2026-05-04 | ROE:13.4% | Debt:72.2 | Marge:25.0% | Vol:25.9% | Omzet:16,862,522,787 | Trend:boven | zwakker | weken_buiten:1
-BBY.L            | opname:2026-11-08 | ROE:23.5% | Debt:94.8 | Marge:2.6% | Vol:26.2% | Omzet:1,191,988,201 | Trend:boven | zwakker | weken_buiten:1
-BCG.L            | opname:2026-05-04 | ROE:15.8% | Debt:24.8 | Marge:57.6% | Vol:49.0% | Omzet:4,388,262 | Trend:boven | zwakker | weken_buiten:1
-BKG.L            | opname:2026-05-04 | ROE:8.8% | Debt:18.2 | Marge:13.4% | Vol:31.8% | Omzet:1,247,580,808 | Trend:onder | zwakker | weken_buiten:1
-BLND.L           | opname:2026-05-08 | ROE:8.5% | Debt:52.2 | Marge:76.3% | Vol:24.3% | Omzet:1,785,644,125 | Trend:boven | zwakker | weken_buiten:1
-BMY.L            | opname:2026-08-11 | ROE:9.6% | Debt:10.4 | Marge:6.4% | Vol:30.7% | Omzet:193,381,710 | Trend:boven | zwakker | weken_buiten:1
-BOKU.L           | opname:2026-08-11 | ROE:9.8% | Debt:3.4 | Marge:10.6% | Vol:47.8% | Omzet:164,851,341 | Trend:onder | zwakker | weken_buiten:1
-BOOM.L           | opname:2026-11-08 | ROE:24.4% | Debt:4.8 | Marge:3.1% | Vol:50.6% | Omzet:32,887,922 | Trend:onder | zwakker | weken_buiten:1
-BP.L             | opname:2026-08-23 | ROE:13.4% | Debt:87.5 | Marge:3.8% | Vol:32.0% | Omzet:24,654,687,354 | Trend:boven | zwakker | weken_buiten:1
-BPT.L            | opname:2026-07-06 | ROE:3.4% | Debt:53.4 | Marge:3.7% | Vol:42.1% | Omzet:641,763,245 | Trend:boven | zwakker | weken_buiten:1
-BRWM.L           | opname:2026-05-08 | ROE:53.5% | Debt:6.0 | Marge:98.8% | Vol:40.4% | Omzet:458,178,569 | Trend:onder | zwakker | weken_buiten:1
-BTRW.L           | opname:2026-08-09 | ROE:3.1% | Debt:3.2 | Marge:4.0% | Vol:37.4% | Omzet:2,153,464,191 | Trend:onder | zwakker | weken_buiten:1
-BWY.L            | opname:2026-08-16 | ROE:5.5% | Debt:4.3 | Marge:6.1% | Vol:39.7% | Omzet:1,282,886,690 | Trend:onder | zwakker | weken_buiten:1
-BYIT.L           | opname:2026-08-11 | ROE:70.9% | Debt:2.9 | Marge:21.7% | Vol:36.4% | Omzet:291,899,335 | Trend:boven | zwakker | weken_buiten:1
-CABP.L           | opname:2026-05-08 | ROE:12.9% | Debt:10.5 | Marge:24.6% | Vol:40.2% | Omzet:26,408,085 | Trend:boven | zwakker | weken_buiten:1
-CCEP.L           | opname:2026-11-08 | ROE:23.5% | Debt:139.1 | Marge:9.3% | Vol:22.9% | Omzet:1,365,972,546 | Trend:boven | zwakker | weken_buiten:1
-DOCS.L           | opname:2026-08-16 | ROE:8.5% | Debt:121.9 | Marge:3.8% | Vol:36.1% | Omzet:98,303,718 | Trend:onder | zwakker | weken_buiten:1
-EDV.L            | opname:2026-05-04 | ROE:30.9% | Debt:18.3 | Marge:17.9% | Vol:50.5% | Omzet:3,422,623,783 | Trend:onder | zwakker | weken_buiten:1
-EMG.L            | opname:2026-05-04 | ROE:21.3% | Debt:19.1 | Marge:19.2% | Vol:32.6% | Omzet:1,004,943,800 | Trend:boven | zwakker | weken_buiten:1
-ENSI.L           | opname:2026-10-18 | ROE:4.7% | Debt:21.8 | Marge:4.5% | Vol:71.7% | Omzet:47,674,609 | Trend:boven | zwakker | weken_buiten:1
-FAN.L            | opname:2026-05-08 | ROE:21.6% | Debt:82.8 | Marge:12.9% | Vol:27.9% | Omzet:344,707,920 | Trend:onder | zwakker | weken_buiten:1
-FCH.L            | opname:2026-05-08 | ROE:28.5% | Debt:105.3 | Marge:25.1% | Vol:48.4% | Omzet:186,049,703 | Trend:boven | zwakker | weken_buiten:1
-FRAS.L           | opname:2026-05-04 | ROE:15.5% | Debt:103.1 | Marge:7.0% | Vol:27.4% | Omzet:181,382,854 | Trend:boven | zwakker | weken_buiten:1
-FUTR.L           | opname:2026-11-08 | ROE:3.5% | Debt:38.9 | Marge:5.1% | Vol:50.5% | Omzet:265,120,683 | Trend:onder | zwakker | weken_buiten:1
-GAMA.L           | opname:2026-08-11 | ROE:19.3% | Debt:11.5 | Marge:10.5% | Vol:34.2% | Omzet:784,604,545 | Trend:boven | zwakker | weken_buiten:1
-GAW.L            | opname:2026-05-04 | ROE:66.9% | Debt:16.7 | Marge:31.2% | Vol:24.4% | Omzet:1,700,720,614 | Trend:onder | zwakker | weken_buiten:1
-GDWN.L           | opname:2026-11-08 | ROE:5.7% | Debt:105.1 | Marge:80.5% | Vol:75.7% | Omzet:247,420,024 | Trend:onder | zwakker | weken_buiten:1
-GEN.L            | opname:2026-11-08 | ROE:5.2% | Debt:36.6 | Marge:5.6% | Vol:40.4% | Omzet:372,219,689 | Trend:onder | zwakker | weken_buiten:1
-GFM.L            | opname:2026-08-11 | ROE:12.0% | Debt:13.2 | Marge:22.7% | Vol:37.0% | Omzet:18,940,392 | Trend:boven | zwakker | weken_buiten:1
-GFRD.L           | opname:2026-11-08 | ROE:32.0% | Debt:35.4 | Marge:2.1% | Vol:28.5% | Omzet:173,316,595 | Trend:boven | zwakker | weken_buiten:1
-GFTU.L           | opname:2026-05-08 | ROE:8.0% | Debt:43.5 | Marge:5.0% | Vol:23.7% | Omzet:349,225,094 | Trend:boven | zwakker | weken_buiten:1
-GGP.L            | opname:2026-08-30 | ROE:48.4% | Debt:99.6 | Marge:38.2% | Vol:59.9% | Omzet:1,490,207,922 | Trend:onder | zwakker | weken_buiten:1
-GNS.L            | opname:2026-05-08 | ROE:45.9% | Debt:14.0 | Marge:43.4% | Vol:35.0% | Omzet:482,372,459 | Trend:onder | zwakker | weken_buiten:1
-GPE.L            | opname:2026-05-08 | ROE:8.7% | Debt:45.6 | Marge:116.4% | Vol:25.6% | Omzet:342,656,507 | Trend:boven | zwakker | weken_buiten:1
-GRG.L            | opname:2026-05-08 | ROE:22.0% | Debt:74.2 | Marge:5.9% | Vol:35.5% | Omzet:823,429,773 | Trend:boven | zwakker | weken_buiten:1
-GROW.L           | opname:2026-05-08 | ROE:8.9% | Debt:9.4 | Marge:81.1% | Vol:36.5% | Omzet:443,358,575 | Trend:boven | zwakker | weken_buiten:1
-GSK.L            | opname:2026-05-08 | ROE:28.3% | Debt:129.6 | Marge:13.0% | Vol:25.3% | Omzet:15,295,337,254 | Trend:boven | zwakker | weken_buiten:1
-HBR.L            | opname:2026-08-09 | ROE:6.5% | Debt:115.5 | Marge:2.9% | Vol:41.8% | Omzet:1,654,007,199 | Trend:onder | zwakker | weken_buiten:1
-HFD.L            | opname:2026-11-28 | ROE:8.9% | Debt:48.8 | Marge:2.5% | Vol:38.5% | Omzet:171,591,972 | Trend:boven | zwakker | weken_buiten:1
-HFEL.L           | opname:2026-07-12 | ROE:21.0% | Debt:5.4 | Marge:85.5% | Vol:21.3% | Omzet:314,912,184 | Trend:onder | zwakker | weken_buiten:1
-HIK.L            | opname:2026-05-04 | ROE:15.4% | Debt:77.1 | Marge:11.3% | Vol:31.7% | Omzet:1,343,832,673 | Trend:boven | zwakker | weken_buiten:1
-HILS.L           | opname:2026-05-04 | ROE:15.0% | Debt:41.0 | Marge:8.0% | Vol:28.4% | Omzet:552,669,588 | Trend:boven | zwakker | weken_buiten:1
-HLCL.L           | opname:2026-11-08 | ROE:2.2% | Debt:30.2 | Marge:24.7% | Vol:27.5% | Omzet:30,056,035 | Trend:onder | zwakker | weken_buiten:1
-HLMA.L           | opname:2026-05-04 | ROE:19.0% | Debt:52.0 | Marge:14.6% | Vol:34.0% | Omzet:4,319,566,383 | Trend:onder | zwakker | weken_buiten:1
-HLN.L            | opname:2026-05-04 | ROE:10.1% | Debt:50.2 | Marge:14.6% | Vol:27.5% | Omzet:8,673,588,093 | Trend:boven | zwakker | weken_buiten:1
-HMSO.L           | opname:2026-05-04 | ROE:10.6% | Debt:86.4 | Marge:67.5% | Vol:25.9% | Omzet:381,779,144 | Trend:onder | zwakker | weken_buiten:1
-HOC.L            | opname:2026-05-04 | ROE:42.2% | Debt:24.1 | Marge:20.0% | Vol:60.9% | Omzet:1,098,396,792 | Trend:onder | zwakker | weken_buiten:1
-HSBA.L           | opname:2026-11-08 | ROE:14.2% | Debt:n.v.t. | Marge:41.2% | Vol:28.3% | Omzet:31,205,638,510 | Trend:onder | zwakker | weken_buiten:1
-HSW.L            | opname:2026-05-08 | ROE:9.0% | Debt:15.4 | Marge:6.4% | Vol:38.2% | Omzet:19,649,116 | Trend:onder | zwakker | weken_buiten:1
-HSX.L            | opname:2026-05-04 | ROE:16.5% | Debt:21.4 | Marge:15.6% | Vol:24.4% | Omzet:2,308,352,553 | Trend:boven | zwakker | weken_buiten:1
-HTG.L            | opname:2026-08-16 | ROE:5.2% | Debt:16.3 | Marge:4.5% | Vol:35.7% | Omzet:198,439,441 | Trend:onder | zwakker | weken_buiten:1
-HWDN.L           | opname:2026-05-04 | ROE:23.9% | Debt:62.4 | Marge:10.9% | Vol:26.9% | Omzet:1,399,538,715 | Trend:onder | zwakker | weken_buiten:1
-ICG.L            | opname:2026-05-04 | ROE:15.5% | Debt:43.2 | Marge:43.8% | Vol:29.7% | Omzet:2,244,701,954 | Trend:onder | zwakker | weken_buiten:1
-IHP.L            | opname:2026-05-04 | ROE:28.9% | Debt:5.7 | Marge:38.1% | Vol:25.9% | Omzet:237,523,783 | Trend:boven | zwakker | weken_buiten:1
-INF.L            | opname:2026-11-08 | ROE:4.5% | Debt:54.2 | Marge:5.4% | Vol:25.0% | Omzet:3,648,228,798 | Trend:boven | zwakker | weken_buiten:1
-ITH.L            | opname:2026-05-24 | ROE:12.6% | Debt:83.2 | Marge:8.9% | Vol:45.1% | Omzet:474,418,054 | Trend:onder | zwakker | weken_buiten:1
-JFJ.L            | opname:2026-05-04 | ROE:21.9% | Debt:5.2 | Marge:96.5% | Vol:22.7% | Omzet:243,406,939 | Trend:onder | zwakker | weken_buiten:1
-LLOY.L           | opname:2026-11-08 | ROE:13.7% | Debt:n.v.t. | Marge:30.6% | Vol:28.0% | Omzet:17,632,314,682 | Trend:onder | zwakker | weken_buiten:1
-LRE.L            | opname:2026-05-04 | ROE:21.7% | Debt:32.0 | Marge:21.4% | Vol:24.1% | Omzet:435,584,051 | Trend:boven | zwakker | weken_buiten:1
-LSEG.L           | opname:2026-05-24 | ROE:7.7% | Debt:64.3 | Marge:14.6% | Vol:33.4% | Omzet:14,057,983,381 | Trend:boven | zwakker | weken_buiten:1
-LSL.L            | opname:2026-05-04 | ROE:21.1% | Debt:47.8 | Marge:9.4% | Vol:28.0% | Omzet:37,745,568 | Trend:boven | zwakker | weken_buiten:1
-LUCE.L           | opname:2026-05-04 | ROE:20.8% | Debt:78.2 | Marge:7.1% | Vol:41.2% | Omzet:94,362,024 | Trend:onder | zwakker | weken_buiten:1
-MAB.L            | opname:2026-08-23 | ROE:5.8% | Debt:43.1 | Marge:6.3% | Vol:24.8% | Omzet:154,306,527 | Trend:boven | zwakker | weken_buiten:1
-MACF.L           | opname:2026-08-02 | ROE:5.1% | Debt:73.4 | Marge:2.0% | Vol:32.8% | Omzet:18,880,384 | Trend:boven | zwakker | weken_buiten:1
-MAFL.L           | opname:2026-08-11 | ROE:24.2% | Debt:6.1 | Marge:81.5% | Vol:49.3% | Omzet:4,757,619 | Trend:onder | zwakker | weken_buiten:1
-MARS.L           | opname:2026-11-29 | ROE:8.4% | Debt:140.5 | Marge:7.9% | Vol:38.1% | Omzet:94,652,781 | Trend:onder | zwakker | weken_buiten:1
-MER.L            | opname:2026-11-08 | ROE:26.1% | Debt:142.6 | Marge:4.7% | Vol:23.0% | Omzet:79,863,139 | Trend:boven | zwakker | weken_buiten:1
-MGNS.L           | opname:2026-05-08 | ROE:26.1% | Debt:18.3 | Marge:3.6% | Vol:28.5% | Omzet:542,810,987 | Trend:onder | zwakker | weken_buiten:1
-MKS.L            | opname:2026-11-08 | ROE:16.1% | Debt:102.9 | Marge:2.8% | Vol:30.1% | Omzet:3,158,054,686 | Trend:boven | zwakker | weken_buiten:1
-MNTN.L           | opname:2026-11-08 | ROE:43.2% | Debt:0.0 | Marge:97.9% | Vol:32.1% | Omzet:2,174,119 | Trend:boven | zwakker | weken_buiten:1
-MONY.L           | opname:2026-05-04 | ROE:37.1% | Debt:32.0 | Marge:18.3% | Vol:31.7% | Omzet:273,079,063 | Trend:boven | zwakker | weken_buiten:1
-MPE.L            | opname:2026-11-08 | ROE:21.0% | Debt:0.0 | Marge:31.8% | Vol:42.9% | Omzet:159,823,696 | Trend:boven | zwakker | weken_buiten:1
-MRO.L            | opname:2026-05-04 | ROE:5.6% | Debt:71.8 | Marge:4.3% | Vol:36.6% | Omzet:2,373,201,933 | Trend:boven | zwakker | weken_buiten:1
-MSI.L            | opname:2026-08-16 | ROE:17.0% | Debt:133.2 | Marge:9.6% | Vol:45.1% | Omzet:34,984,841 | Trend:boven | zwakker | weken_buiten:1
-MSLH.L           | opname:2026-08-23 | ROE:3.1% | Debt:27.1 | Marge:3.3% | Vol:40.4% | Omzet:207,066,402 | Trend:onder | zwakker | weken_buiten:1
-MTL.L            | opname:2026-11-08 | ROE:13.3% | Debt:0.0 | Marge:18.2% | Vol:46.1% | Omzet:81,612,650 | Trend:onder | zwakker | weken_buiten:1
-MTRO.L           | opname:2026-11-08 | ROE:3.6% | Debt:n.v.t. | Marge:9.3% | Vol:38.5% | Omzet:147,321,570 | Trend:boven | zwakker | weken_buiten:1
-N91.L            | opname:2026-05-04 | ROE:29.0% | Debt:14.7 | Marge:22.0% | Vol:30.8% | Omzet:197,129,738 | Trend:onder | zwakker | weken_buiten:1
-NG.L             | opname:2026-05-08 | ROE:10.3% | Debt:132.1 | Marge:21.1% | Vol:21.8% | Omzet:13,907,460,541 | Trend:boven | zwakker | weken_buiten:1
-NRR.L            | opname:2026-11-08 | ROE:9.7% | Debt:108.9 | Marge:35.1% | Vol:22.3% | Omzet:85,464,768 | Trend:boven | zwakker | weken_buiten:1
-NXR.L            | opname:2026-11-28 | ROE:5.4% | Debt:68.0 | Marge:2.1% | Vol:37.4% | Omzet:38,990,105 | Trend:onder | zwakker | weken_buiten:1
-NXT.L            | opname:2026-05-08 | ROE:54.5% | Debt:120.2 | Marge:12.9% | Vol:23.1% | Omzet:5,809,328,523 | Trend:boven | zwakker | weken_buiten:1
-OCI.L            | opname:2026-11-08 | ROE:4.1% | Debt:19.4 | Marge:72.4% | Vol:23.7% | Omzet:137,117,040 | Trend:boven | zwakker | weken_buiten:1
-OSB.L            | opname:2026-11-08 | ROE:12.9% | Debt:n.v.t. | Marge:43.5% | Vol:25.4% | Omzet:543,602,970 | Trend:onder | zwakker | weken_buiten:1
-PAG.L            | opname:2026-05-08 | ROE:12.0% | Debt:166.7 | Marge:35.1% | Vol:22.9% | Omzet:336,089,757 | Trend:onder | zwakker | weken_buiten:1
-PCA.L            | opname:2026-11-08 | ROE:4.3% | Debt:0.0 | Marge:28.8% | Vol:36.0% | Omzet:14,414,280 | Trend:onder | zwakker | weken_buiten:1
-PEBB.L           | opname:2026-11-08 | ROE:5.3% | Debt:12.5 | Marge:3.4% | Vol:28.4% | Omzet:26,630,228 | Trend:boven | zwakker | weken_buiten:1
-PEEL.L           | opname:2026-08-11 | ROE:11.7% | Debt:41.5 | Marge:9.5% | Vol:21.7% | Omzet:14,540,298 | Trend:onder | zwakker | weken_buiten:1
-PETS.L           | opname:2026-05-08 | ROE:7.7% | Debt:38.7 | Marge:5.0% | Vol:28.4% | Omzet:223,066,241 | Trend:boven | zwakker | weken_buiten:1
-PGH.L            | opname:2026-08-11 | ROE:23.0% | Debt:119.3 | Marge:16.1% | Vol:29.6% | Omzet:21,365,266 | Trend:boven | zwakker | weken_buiten:1
-PNN.L            | opname:2026-11-08 | ROE:6.5% | Debt:347.1 | Marge:7.1% | Vol:36.2% | Omzet:840,365,677 | Trend:onder | zwakker | weken_buiten:1
-PZC.L            | opname:2026-08-09 | ROE:12.5% | Debt:37.1 | Marge:3.7% | Vol:34.1% | Omzet:78,552,027 | Trend:boven | zwakker | weken_buiten:1
-RFX.L            | opname:2026-08-11 | ROE:31.6% | Debt:26.9 | Marge:13.2% | Vol:47.0% | Omzet:73,761,509 | Trend:boven | zwakker | weken_buiten:1
-RIO.L            | opname:2026-05-04 | ROE:19.3% | Debt:31.9 | Marge:19.6% | Vol:29.5% | Omzet:20,093,683,945 | Trend:onder | zwakker | weken_buiten:1
-RMV.L            | opname:2026-05-04 | ROE:282.4% | Debt:7.3 | Marge:49.7% | Vol:33.3% | Omzet:2,121,828,790 | Trend:boven | zwakker | weken_buiten:1
-RNK.L            | opname:2026-05-08 | ROE:7.9% | Debt:60.8 | Marge:3.6% | Vol:40.1% | Omzet:69,142,545 | Trend:onder | zwakker | weken_buiten:1
-RS1.L            | opname:2026-05-08 | ROE:11.9% | Debt:39.5 | Marge:5.5% | Vol:29.9% | Omzet:943,959,740 | Trend:boven | zwakker | weken_buiten:1
-RSW.L            | opname:2026-10-04 | ROE:12.5% | Debt:137.2 | Marge:14.6% | Vol:37.0% | Omzet:517,073,582 | Trend:onder | zwakker | weken_buiten:1
-RTW.L            | opname:2026-11-08 | ROE:57.0% | Debt:0.0 | Marge:3360.5% | Vol:27.0% | Omzet:1,087,737 | Trend:boven | zwakker | weken_buiten:1
-SAGA.L           | opname:2026-11-08 | ROE:30.3% | Debt:0.0 | Marge:5.1% | Vol:53.6% | Omzet:353,271,449 | Trend:boven | zwakker | weken_buiten:1
-SHC.L            | opname:2026-05-08 | ROE:9.7% | Debt:20.3 | Marge:156.7% | Vol:22.7% | Omzet:571,157,628 | Trend:boven | zwakker | weken_buiten:1
-SN.L             | opname:2026-05-04 | ROE:11.9% | Debt:73.1 | Marge:10.1% | Vol:25.6% | Omzet:3,406,037,975 | Trend:boven | zwakker | weken_buiten:1
-SRC.L            | opname:2026-08-11 | ROE:11.2% | Debt:73.7 | Marge:8.4% | Vol:39.5% | Omzet:589,775,020 | Trend:onder | zwakker | weken_buiten:1
-SRE.L            | opname:2026-05-04 | ROE:9.8% | Debt:68.2 | Marge:46.6% | Vol:21.5% | Omzet:367,089,943 | Trend:boven | zwakker | weken_buiten:1
-SREI.L           | opname:2026-05-08 | ROE:23.6% | Debt:51.0 | Marge:336.3% | Vol:22.3% | Omzet:92,389,174 | Trend:onder | zwakker | weken_buiten:1
-SRP.L            | opname:2026-11-08 | ROE:17.6% | Debt:104.2 | Marge:3.1% | Vol:24.0% | Omzet:691,132,739 | Trend:boven | zwakker | weken_buiten:1
-SRT.L            | opname:2026-11-22 | ROE:26.8% | Debt:31.5 | Marge:9.6% | Vol:36.4% | Omzet:21,535,023 | Trend:onder | zwakker | weken_buiten:1
-STB.L            | opname:2026-11-08 | ROE:12.2% | Debt:n.v.t. | Marge:17.7% | Vol:32.7% | Omzet:89,549,638 | Trend:onder | zwakker | weken_buiten:1
-STCM.L           | opname:2026-08-16 | ROE:20.1% | Debt:3.0 | Marge:10.5% | Vol:49.9% | Omzet:3,359,602 | Trend:boven | zwakker | weken_buiten:1
+WOSG.L           | opname:2026-05-08 | ROE:16.9% | Debt:87.2 | Marge:5.4% | Vol:38.0% | Omzet:417,505,354 | Trend:boven | actief
+XPS.L            | opname:2026-08-11 | ROE:14.9% | Debt:68.9 | Marge:8.9% | Vol:24.3% | Omzet:276,900,228 | Trend:boven | actief
+YCA.L            | opname:2026-11-08 | ROE:23.8% | Debt:0.0 | Marge:96.6% | Vol:30.8% | Omzet:837,697,014 | Trend:onder | actief
+YNGA.L           | opname:2026-11-08 | ROE:4.0% | Debt:42.3 | Marge:6.0% | Vol:28.7% | Omzet:127,962,974 | Trend:boven | actief
+YNGN.L           | opname:2026-10-18 | ROE:4.0% | Debt:42.3 | Marge:6.0% | Vol:30.2% | Omzet:29,433,814 | Trend:boven | actief
+YU.L             | opname:2026-08-11 | ROE:38.4% | Debt:13.5 | Marge:4.6% | Vol:25.0% | Omzet:49,980,309 | Trend:boven | actief
+ZIG.L            | opname:2026-05-08 | ROE:7.1% | Debt:93.8 | Marge:4.1% | Vol:26.4% | Omzet:271,417,237 | Trend:boven | actief
+ZPHR.L           | opname:2026-10-31 | ROE:7.5% | Debt:38.2 | Marge:24.3% | Vol:53.1% | Omzet:9,867,008 | Trend:onder | actief
+ZTF.L            | opname:2026-08-11 | ROE:19.0% | Debt:44.9 | Marge:13.9% | Vol:33.0% | Omzet:51,584,406 | Trend:onder | actief
+EZJ.L            | opname:2026-05-08 | ROE:0.5% | Debt:71.8 | Marge:0.2% | Vol:38.0% | Omzet:3,053,856,393 | Trend:boven | zwakker | weken_buiten:2
+LIO.L            | opname:2026-05-08 | ROE:0.5% | Debt:2.1 | Marge:0.4% | Vol:43.0% | Omzet:75,331,441 | Trend:onder | zwakker | weken_buiten:2
+PMG.L            | opname:2026-08-11 | ROE:-5.7% | Debt:2.2 | Marge:-44.1% | Vol:47.1% | Omzet:4,004,780 | Trend:onder | zwakker | weken_buiten:2
 SYNC.L           | opname:2026-11-22 | ROE:4.6% | Debt:0.0 | Marge:65.9% | Vol:19.5% | Omzet:80,743,970 | Trend:boven | zwakker | weken_buiten:2
-TBCG.L           | opname:2026-11-08 | ROE:23.2% | Debt:n.v.t. | Marge:47.2% | Vol:34.5% | Omzet:456,929,795 | Trend:boven | zwakker | weken_buiten:1
-TEP.L            | opname:2026-06-28 | ROE:28.7% | Debt:116.3 | Marge:3.4% | Vol:41.4% | Omzet:344,431,531 | Trend:onder | zwakker | weken_buiten:1
-THX.L            | opname:2026-08-11 | ROE:51.5% | Debt:1.8 | Marge:61.3% | Vol:56.0% | Omzet:39,370,837 | Trend:onder | zwakker | weken_buiten:1
-VLX.L            | opname:2026-08-11 | ROE:24.0% | Debt:53.5 | Marge:7.9% | Vol:45.3% | Omzet:537,847,069 | Trend:onder | zwakker | weken_buiten:1
-VNH.L            | opname:2026-11-08 | ROE:6.8% | Debt:0.0 | Marge:66.2% | Vol:21.8% | Omzet:15,218,363 | Trend:onder | zwakker | weken_buiten:1
-VSVS.L           | opname:2026-10-04 | ROE:4.2% | Debt:51.7 | Marge:2.1% | Vol:40.3% | Omzet:272,020,058 | Trend:boven | zwakker | weken_buiten:1
-WOSG.L           | opname:2026-05-08 | ROE:16.9% | Debt:87.2 | Marge:5.4% | Vol:38.0% | Omzet:419,392,417 | Trend:boven | zwakker | weken_buiten:1
-XPS.L            | opname:2026-08-11 | ROE:14.9% | Debt:68.9 | Marge:8.9% | Vol:23.8% | Omzet:268,651,297 | Trend:boven | zwakker | weken_buiten:1
-YCA.L            | opname:2026-11-08 | ROE:23.8% | Debt:0.0 | Marge:96.6% | Vol:30.7% | Omzet:866,824,214 | Trend:onder | zwakker | weken_buiten:1
-YNGA.L           | opname:2026-11-08 | ROE:4.0% | Debt:42.3 | Marge:6.0% | Vol:28.7% | Omzet:128,191,514 | Trend:boven | zwakker | weken_buiten:1
-YNGN.L           | opname:2026-10-18 | ROE:4.0% | Debt:42.3 | Marge:6.0% | Vol:30.3% | Omzet:29,316,737 | Trend:boven | zwakker | weken_buiten:1
-YU.L             | opname:2026-08-11 | ROE:38.4% | Debt:13.5 | Marge:4.6% | Vol:24.9% | Omzet:49,937,317 | Trend:onder | zwakker | weken_buiten:1
-ZIG.L            | opname:2026-05-08 | ROE:7.1% | Debt:93.8 | Marge:4.1% | Vol:21.9% | Omzet:269,490,622 | Trend:boven | zwakker | weken_buiten:1
-ZPHR.L           | opname:2026-10-31 | ROE:7.5% | Debt:38.2 | Marge:24.3% | Vol:52.9% | Omzet:9,770,352 | Trend:onder | zwakker | weken_buiten:1
-ZTF.L            | opname:2026-08-11 | ROE:19.0% | Debt:44.9 | Marge:13.9% | Vol:32.7% | Omzet:51,491,000 | Trend:boven | zwakker | weken_buiten:1
-AMS.L            | opname:2026-08-16 | ROE:1.5% | Debt:33.4 | Marge:1.6% | Vol:37.7% | Omzet:478,784,379 | Trend:boven | verwijderd | verwijderd:2026-10-18
+AMS.L            | opname:2026-08-16 | ROE:1.5% | Debt:33.4 | Marge:1.6% | Vol:37.9% | Omzet:469,405,747 | Trend:boven | verwijderd | verwijderd:2026-10-18
 ARC.L            | opname:2026-08-11 | ROE:9.4% | Debt:3.4 | Marge:30.4% | Vol:18.5% | Omzet:1,258,211 | Trend:onder | verwijderd | verwijderd:2026-11-01
 ATYM.L           | opname:2026-05-04 | ROE:22.2% | Debt:183.3 | Marge:28.2% | Vol:53.3% | Omzet:626,788,463 | Trend:onder | verwijderd | verwijderd:2026-11-29
 AUTO.L           | opname:2026-05-04 | ROE:72.6% | Debt:166.5 | Marge:46.2% | Vol:30.1% | Omzet:2,457,525,309 | Trend:boven | verwijderd | verwijderd:2026-11-29
 BEZ.L            | opname:2026-05-04 | ROE:14.2% | Debt:12.8 | Marge:11.8% | Vol:1.8% | Omzet:5,249,963,626 | Trend:? | verwijderd | verwijderd:2026-11-01
-BYG.L            | opname:2026-11-08 | ROE:-6.6% | Debt:21.6 | Marge:-76.7% | Vol:24.8% | Omzet:575,992,081 | Trend:boven | verwijderd | verwijderd:2026-11-29
+BYG.L            | opname:2026-11-08 | ROE:-6.6% | Debt:21.6 | Marge:-76.7% | Vol:25.6% | Omzet:589,287,075 | Trend:boven | verwijderd | verwijderd:2026-11-29
 CWK.L            | opname:2026-05-08 | ROE:14.6% | Debt:26.1 | Marge:5.1% | Vol:19.3% | Omzet:723,349,226 | Trend:onder | verwijderd | verwijderd:2026-05-17
-EZJ.L            | opname:2026-05-08 | ROE:0.5% | Debt:71.8 | Marge:0.2% | Vol:37.8% | Omzet:3,032,111,701 | Trend:boven | verwijderd | verwijderd:2026-12-06
 FDM.L            | opname:2026-08-02 | ROE:4.5% | Debt:37.5 | Marge:1.6% | Vol:41.1% | Omzet:40,909,311 | Trend:boven | verwijderd | verwijderd:2026-08-16
 FOUR.L           | opname:2026-05-04 | ROE:70.1% | Debt:179.8 | Marge:7.5% | Vol:30.6% | Omzet:255,752,221 | Trend:onder | verwijderd | verwijderd:2026-08-16
 FTC.L            | opname:2026-08-16 | ROE:12.0% | Debt:13.8 | Marge:8.2% | Vol:92.2% | Omzet:626,357,517 | Trend:onder | verwijderd | verwijderd:2026-09-13
-GMS.L            | opname:2026-05-08 | ROE:0.2% | Debt:55.8 | Marge:0.1% | Vol:43.1% | Omzet:56,541,962 | Trend:onder | verwijderd | verwijderd:2026-09-13
-GRI.L            | opname:2026-05-04 | ROE:-1.8% | Debt:80.6 | Marge:-14.0% | Vol:23.3% | Omzet:509,685,929 | Trend:boven | verwijderd | verwijderd:2026-11-29
+GMS.L            | opname:2026-05-08 | ROE:0.2% | Debt:55.8 | Marge:0.1% | Vol:42.9% | Omzet:56,180,771 | Trend:onder | verwijderd | verwijderd:2026-09-13
+GRI.L            | opname:2026-05-04 | ROE:-1.8% | Debt:80.6 | Marge:-14.0% | Vol:23.2% | Omzet:508,217,054 | Trend:boven | verwijderd | verwijderd:2026-11-29
 IPF.L            | opname:2026-05-08 | ROE:9.1% | Debt:130.3 | Marge:6.0% | Vol:18.7% | Omzet:404,876,093 | Trend:? | verwijderd | verwijderd:2026-07-19
 ITRK.L           | opname:2026-05-08 | ROE:29.9% | Debt:172.7 | Marge:9.1% | Vol:30.7% | Omzet:5,418,616,150 | Trend:boven | verwijderd | verwijderd:2026-08-11
-LIO.L            | opname:2026-05-08 | ROE:0.5% | Debt:2.1 | Marge:0.4% | Vol:43.2% | Omzet:73,628,399 | Trend:onder | verwijderd | verwijderd:2026-12-06
 PCTN.L           | opname:2026-05-08 | ROE:4.9% | Debt:38.9 | Marge:50.6% | Vol:19.7% | Omzet:102,167,991 | Trend:? | verwijderd | verwijderd:2026-06-28
-PMG.L            | opname:2026-08-11 | ROE:-5.7% | Debt:2.2 | Marge:-44.1% | Vol:47.8% | Omzet:4,125,534 | Trend:boven | verwijderd | verwijderd:2026-12-06
-POW.L            | opname:2026-08-11 | ROE:-9.1% | Debt:3.0 | Marge:0.0% | Vol:41.9% | Omzet:5,482,957 | Trend:onder | verwijderd | verwijderd:2026-09-06
+POW.L            | opname:2026-08-11 | ROE:-9.1% | Debt:3.0 | Marge:0.0% | Vol:39.0% | Omzet:5,453,686 | Trend:onder | verwijderd | verwijderd:2026-09-06
 PSH.L            | opname:2026-05-04 | ROE:18.0% | Debt:24.4 | Marge:72.7% | Vol:24.7% | Omzet:678,468,315 | Trend:? | verwijderd | verwijderd:2026-07-19
 PSON.L           | opname:2026-05-08 | ROE:9.2% | Debt:52.4 | Marge:8.8% | Vol:25.0% | Omzet:2,193,315,541 | Trend:? | verwijderd | verwijderd:2026-07-19
 QQ.L             | opname:2026-05-24 | ROE:-9.1% | Debt:113.9 | Marge:-2.2% | Vol:32.0% | Omzet:799,733,261 | Trend:boven | verwijderd | verwijderd:2026-11-29
 REC.L            | opname:2026-05-04 | ROE:24.7% | Debt:23.8 | Marge:19.1% | Vol:31.8% | Omzet:11,329,852 | Trend:? | verwijderd | verwijderd:2026-07-19
-RHIM.L           | opname:2026-08-02 | ROE:9.9% | Debt:156.4 | Marge:3.4% | Vol:45.4% | Omzet:65,127,082 | Trend:onder | verwijderd | verwijderd:2026-08-16
+RHIM.L           | opname:2026-08-02 | ROE:9.9% | Debt:156.4 | Marge:3.4% | Vol:44.1% | Omzet:62,014,936 | Trend:onder | verwijderd | verwijderd:2026-08-16
 RKT.L            | opname:2026-05-08 | ROE:48.0% | Debt:179.7 | Marge:21.1% | Vol:24.6% | Omzet:9,572,650,007 | Trend:boven | verwijderd | verwijderd:2026-07-19
-SGRO.L           | opname:2026-06-29 | ROE:2.5% | Debt:43.7 | Marge:40.0% | Vol:29.6% | Omzet:3,344,262,529 | Trend:boven | verwijderd | verwijderd:2026-08-11
+SGRO.L           | opname:2026-06-29 | ROE:2.5% | Debt:43.7 | Marge:40.0% | Vol:29.6% | Omzet:3,328,807,071 | Trend:boven | verwijderd | verwijderd:2026-08-11
 SMIN.L           | opname:2026-05-04 | ROE:12.5% | Debt:73.1 | Marge:8.7% | Vol:23.6% | Omzet:2,782,414,331 | Trend:? | verwijderd | verwijderd:2026-07-19
 SPX.L            | opname:2026-05-04 | ROE:13.5% | Debt:83.8 | Marge:9.6% | Vol:29.3% | Omzet:1,394,168,198 | Trend:? | verwijderd | verwijderd:2026-07-19
 TRN.L            | opname:2026-05-04 | ROE:34.9% | Debt:192.6 | Marge:15.9% | Vol:38.5% | Omzet:446,023,629 | Trend:onder | verwijderd | verwijderd:2026-11-01
-YOU.L            | opname:2026-08-16 | ROE:3.0% | Debt:108.1 | Marge:1.4% | Vol:42.5% | Omzet:158,691,089 | Trend:boven | verwijderd | verwijderd:2026-11-01
+YOU.L            | opname:2026-08-16 | ROE:3.0% | Debt:108.1 | Marge:1.4% | Vol:42.5% | Omzet:160,449,661 | Trend:boven | verwijderd | verwijderd:2026-11-01
