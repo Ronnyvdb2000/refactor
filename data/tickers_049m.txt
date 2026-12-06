@@ -1,153 +1,197 @@
 # MASTERLIJST 049 — Stockholm
-# Laatste update: 29/11/2026
+# Laatste update: 06/12/2026
 # Nitro Criteria: ROE>3% | Debt<150 (niet voor financials/nutsbedrijven/vastgoed) | Marge>2% | Vol 20%-80% | Omzet>€500,000
 # Trend (EMA200) is enkel informatief en geen filter.
 # Kolommen: ticker | opname | ROE | Debt | Marge | Vol | Omzet | Trend | status [| weken_buiten] [| verwijderd]
 # --------------------------------------------------------------------------------
+8TRA.ST          | opname:2026-07-19 | ROE:16.2% | Debt:142.9 | Marge:6.9% | Vol:31.3% | Omzet:45,952,853 | Trend:boven | actief
+AAK.ST           | opname:2026-08-22 | ROE:17.5% | Debt:24.6 | Marge:7.7% | Vol:27.1% | Omzet:129,141,435 | Trend:onder | actief
+ABB.ST           | opname:2026-08-22 | ROE:31.3% | Debt:50.8 | Marge:13.6% | Vol:29.6% | Omzet:483,368,532 | Trend:onder | actief
+ADDT-B.ST        | opname:2026-08-22 | ROE:29.1% | Debt:85.6 | Marge:9.8% | Vol:27.5% | Omzet:130,926,263 | Trend:boven | actief
+AFRY.ST          | opname:2026-12-06 | ROE:6.7% | Debt:53.6 | Marge:3.4% | Vol:29.9% | Omzet:35,194,403 | Trend:boven | actief
+ALFA.ST          | opname:2026-08-22 | ROE:17.7% | Debt:42.0 | Marge:11.3% | Vol:22.6% | Omzet:307,370,352 | Trend:boven | actief
+ALIF-B.ST        | opname:2026-07-19 | ROE:11.5% | Debt:86.3 | Marge:6.0% | Vol:34.7% | Omzet:24,668,345 | Trend:boven | actief
+ALIG.ST          | opname:2026-08-22 | ROE:7.6% | Debt:57.1 | Marge:8.2% | Vol:26.9% | Omzet:14,886,631 | Trend:boven | actief
+ALIV-SDB.ST      | opname:2026-07-19 | ROE:24.8% | Debt:84.5 | Marge:5.6% | Vol:28.7% | Omzet:77,970,871 | Trend:boven | actief
+ALLEI.ST         | opname:2026-07-19 | ROE:6.1% | Debt:5.8 | Marge:5.7% | Vol:35.9% | Omzet:36,081,557 | Trend:onder | actief
+ALLIGO-B.ST      | opname:2026-07-19 | ROE:9.3% | Debt:83.5 | Marge:3.6% | Vol:33.7% | Omzet:2,677,314 | Trend:onder | actief
+ANOD-B.ST        | opname:2026-08-22 | ROE:13.3% | Debt:112.2 | Marge:6.3% | Vol:49.1% | Omzet:22,695,310 | Trend:onder | actief
+AQ.ST            | opname:2026-09-20 | ROE:15.2% | Debt:8.2 | Marge:7.7% | Vol:35.3% | Omzet:24,564,466 | Trend:boven | actief
+ARION-SDB.ST     | opname:2026-12-06 | ROE:14.1% | Debt:n.v.t. | Marge:40.3% | Vol:20.7% | Omzet:554,365 | Trend:boven | actief
+ARJO-B.ST        | opname:2026-12-06 | ROE:4.6% | Debt:67.1 | Marge:3.2% | Vol:28.8% | Omzet:12,368,994 | Trend:boven | actief
+ARPL.ST          | opname:2026-08-22 | ROE:10.2% | Debt:13.6 | Marge:5.3% | Vol:26.8% | Omzet:732,289 | Trend:onder | actief
+ASSA-B.ST        | opname:2026-08-22 | ROE:15.3% | Debt:55.4 | Marge:11.0% | Vol:21.5% | Omzet:612,065,296 | Trend:boven | actief
+ATCO-A.ST        | opname:2026-08-22 | ROE:24.5% | Debt:31.5 | Marge:15.7% | Vol:31.2% | Omzet:882,828,983 | Trend:boven | actief
+ATCO-B.ST        | opname:2026-08-22 | ROE:24.5% | Debt:31.5 | Marge:15.7% | Vol:28.9% | Omzet:271,077,063 | Trend:boven | actief
+ATRLJ-B.ST       | opname:2026-12-06 | ROE:2.1% | Debt:105.8 | Marge:13.3% | Vol:27.1% | Omzet:14,341,635 | Trend:onder | actief
+AZA.ST           | opname:2026-07-19 | ROE:36.9% | Debt:3.9 | Marge:53.6% | Vol:25.9% | Omzet:112,552,288 | Trend:boven | actief
+AZN.ST           | opname:2026-08-22 | ROE:22.6% | Debt:66.2 | Marge:17.7% | Vol:26.6% | Omzet:672,355,382 | Trend:boven | actief
+BALD-B.ST        | opname:2026-12-06 | ROE:6.2% | Debt:146.2 | Marge:44.4% | Vol:27.4% | Omzet:122,688,633 | Trend:boven | actief
+BEIA-B.ST        | opname:2026-08-22 | ROE:17.5% | Debt:60.4 | Marge:10.2% | Vol:26.3% | Omzet:14,073,887 | Trend:boven | actief
+BEIJ-B.ST        | opname:2026-08-22 | ROE:10.6% | Debt:54.1 | Marge:6.4% | Vol:28.1% | Omzet:131,518,006 | Trend:boven | actief
+BERG-B.ST        | opname:2026-08-22 | ROE:13.6% | Debt:110.3 | Marge:5.2% | Vol:27.8% | Omzet:6,344,229 | Trend:onder | actief
+BETCO.ST         | opname:2026-11-22 | ROE:4.7% | Debt:46.7 | Marge:8.4% | Vol:49.2% | Omzet:12,204,176 | Trend:onder | actief
+BETS-B.ST        | opname:2026-08-22 | ROE:13.7% | Debt:23.5 | Marge:9.2% | Vol:37.5% | Omzet:54,026,283 | Trend:onder | actief
+BIOA-B.ST        | opname:2026-08-30 | ROE:15.1% | Debt:4.1 | Marge:26.0% | Vol:41.9% | Omzet:57,813,167 | Trend:boven | actief
+BIOG-B.ST        | opname:2026-12-06 | ROE:32.1% | Debt:0.0 | Marge:23.7% | Vol:28.5% | Omzet:22,357,835 | Trend:boven | actief
+BMAX.ST          | opname:2026-07-19 | ROE:10.0% | Debt:63.2 | Marge:4.2% | Vol:27.8% | Omzet:9,198,996 | Trend:boven | actief
+BOL.ST           | opname:2026-07-19 | ROE:18.0% | Debt:27.5 | Marge:12.7% | Vol:46.8% | Omzet:699,380,513 | Trend:onder | actief
+BONEX.ST         | opname:2026-08-22 | ROE:29.7% | Debt:107.1 | Marge:19.4% | Vol:54.1% | Omzet:69,429,243 | Trend:boven | actief
+BOOZT.ST         | opname:2026-07-19 | ROE:12.4% | Debt:38.4 | Marge:3.8% | Vol:35.3% | Omzet:21,391,619 | Trend:boven | actief
+BORG.ST          | opname:2026-08-09 | ROE:27.0% | Debt:41.4 | Marge:9.9% | Vol:29.2% | Omzet:1,346,472 | Trend:onder | actief
+BRAV.ST          | opname:2026-07-19 | ROE:16.5% | Debt:36.9 | Marge:5.1% | Vol:32.0% | Omzet:64,441,602 | Trend:boven | actief
+BRIN-B.ST        | opname:2026-12-06 | ROE:3.1% | Debt:149.2 | Marge:20.5% | Vol:24.1% | Omzet:680,228 | Trend:onder | actief
+BTS-B.ST         | opname:2026-07-19 | ROE:7.9% | Debt:38.0 | Marge:4.4% | Vol:49.7% | Omzet:4,636,356 | Trend:boven | actief
+BUFAB.ST         | opname:2026-07-19 | ROE:18.3% | Debt:84.4 | Marge:9.0% | Vol:29.3% | Omzet:22,716,186 | Trend:boven | actief
+BURE.ST          | opname:2026-08-22 | ROE:27.7% | Debt:0.7 | Marge:98.4% | Vol:33.0% | Omzet:32,657,436 | Trend:boven | actief
+CAMX.ST          | opname:2026-07-19 | ROE:16.6% | Debt:2.2 | Marge:31.2% | Vol:45.9% | Omzet:71,433,236 | Trend:boven | actief
+CAST.ST          | opname:2026-12-06 | ROE:3.6% | Debt:77.0 | Marge:28.0% | Vol:23.4% | Omzet:185,315,555 | Trend:boven | actief
+CATE.ST          | opname:2026-08-22 | ROE:8.9% | Debt:94.2 | Marge:76.2% | Vol:25.4% | Omzet:29,658,079 | Trend:boven | actief
+CEVI.ST          | opname:2026-07-19 | ROE:15.5% | Debt:5.3 | Marge:18.1% | Vol:40.9% | Omzet:6,066,251 | Trend:boven | actief
+CLA-B.ST         | opname:2026-08-22 | ROE:15.4% | Debt:28.8 | Marge:10.5% | Vol:29.7% | Omzet:18,420,916 | Trend:boven | actief
+CLAS-B.ST        | opname:2026-07-19 | ROE:49.1% | Debt:64.2 | Marge:10.0% | Vol:37.6% | Omzet:39,223,314 | Trend:boven | actief
+CRAD-B.ST        | opname:2026-07-19 | ROE:13.0% | Debt:2.1 | Marge:11.4% | Vol:46.5% | Omzet:916,847 | Trend:onder | actief
+CRED-A.ST        | opname:2026-08-22 | ROE:16.6% | Debt:5.5 | Marge:95.7% | Vol:24.8% | Omzet:10,570,338 | Trend:boven | actief
+CTEK.ST          | opname:2026-07-26 | ROE:5.6% | Debt:45.2 | Marge:5.1% | Vol:35.0% | Omzet:1,111,150 | Trend:boven | actief
+CTT.ST           | opname:2026-08-22 | ROE:15.1% | Debt:17.8 | Marge:14.3% | Vol:46.9% | Omzet:2,492,763 | Trend:boven | actief
+DEDI.ST          | opname:2026-07-19 | ROE:14.9% | Debt:37.1 | Marge:3.0% | Vol:36.0% | Omzet:715,235 | Trend:boven | actief
+EAST.ST          | opname:2026-12-06 | ROE:6.5% | Debt:162.4 | Marge:50.0% | Vol:20.6% | Omzet:5,243,543 | Trend:boven | actief
+EMIL-B.ST        | opname:2026-11-22 | ROE:10.8% | Debt:140.0 | Marge:53.9% | Vol:25.6% | Omzet:4,690,057 | Trend:onder | actief
+ENEA.ST          | opname:2026-12-06 | ROE:4.7% | Debt:17.7 | Marge:9.1% | Vol:47.4% | Omzet:2,500,281 | Trend:onder | actief
+ENGCON-B.ST      | opname:2026-08-22 | ROE:37.7% | Debt:22.1 | Marge:12.9% | Vol:42.8% | Omzet:13,794,171 | Trend:onder | actief
+EPEN.ST          | opname:2026-07-19 | ROE:10.9% | Debt:38.3 | Marge:7.4% | Vol:38.4% | Omzet:2,077,170 | Trend:boven | actief
+EPI-A.ST         | opname:2026-07-26 | ROE:21.0% | Debt:39.6 | Marge:14.6% | Vol:33.1% | Omzet:405,877,213 | Trend:onder | actief
+EPI-B.ST         | opname:2026-07-26 | ROE:21.0% | Debt:39.6 | Marge:14.6% | Vol:31.2% | Omzet:82,607,637 | Trend:onder | actief
+EPRO-B.ST        | opname:2026-08-22 | ROE:15.0% | Debt:40.9 | Marge:7.4% | Vol:30.5% | Omzet:20,391,947 | Trend:boven | actief
+EQT.ST           | opname:2026-07-19 | ROE:13.9% | Debt:34.0 | Marge:35.2% | Vol:34.8% | Omzet:550,793,211 | Trend:boven | actief
+ERIC-A.ST        | opname:2026-08-22 | ROE:18.1% | Debt:40.7 | Marge:8.4% | Vol:32.4% | Omzet:3,130,585 | Trend:boven | actief
+ERIC-B.ST        | opname:2026-08-22 | ROE:18.1% | Debt:40.7 | Marge:8.4% | Vol:31.7% | Omzet:838,583,319 | Trend:boven | actief
+EVO.ST           | opname:2026-08-22 | ROE:28.4% | Debt:3.0 | Marge:50.9% | Vol:26.8% | Omzet:439,299,546 | Trend:boven | actief
+FABG.ST          | opname:2026-12-06 | ROE:2.7% | Debt:95.4 | Marge:23.7% | Vol:20.8% | Omzet:39,888,056 | Trend:onder | actief
+FMM-B.ST         | opname:2026-07-19 | ROE:15.4% | Debt:36.9 | Marge:7.4% | Vol:47.5% | Omzet:2,255,026 | Trend:boven | actief
+FNM.ST           | opname:2026-12-06 | ROE:12.2% | Debt:131.0 | Marge:3.3% | Vol:54.3% | Omzet:1,242,856 | Trend:boven | actief
+G5EN.ST          | opname:2026-08-09 | ROE:7.0% | Debt:25.7 | Marge:4.1% | Vol:46.9% | Omzet:1,426,023 | Trend:boven | actief
+GETI-B.ST        | opname:2026-08-22 | ROE:9.1% | Debt:34.3 | Marge:8.2% | Vol:23.5% | Omzet:127,569,927 | Trend:boven | actief
+GRNG.ST          | opname:2026-12-06 | ROE:12.4% | Debt:51.3 | Marge:3.9% | Vol:29.2% | Omzet:29,205,735 | Trend:boven | actief
+HANZA.ST         | opname:2026-08-30 | ROE:12.5% | Debt:62.0 | Marge:4.0% | Vol:49.2% | Omzet:21,184,173 | Trend:boven | actief
+HEBA-B.ST        | opname:2026-12-06 | ROE:6.7% | Debt:111.3 | Marge:68.0% | Vol:21.3% | Omzet:4,265,452 | Trend:boven | actief
+HEM.ST           | opname:2026-08-22 | ROE:36.4% | Debt:109.8 | Marge:27.7% | Vol:63.4% | Omzet:53,649,701 | Trend:onder | actief
+HEXA-B.ST        | opname:2026-08-09 | ROE:32.8% | Debt:39.6 | Marge:18.5% | Vol:38.9% | Omzet:418,837,322 | Trend:boven | actief
+HMS.ST           | opname:2026-07-19 | ROE:15.0% | Debt:50.4 | Marge:14.1% | Vol:34.7% | Omzet:24,607,627 | Trend:boven | actief
+HOFI.ST          | opname:2026-07-19 | ROE:21.0% | Debt:131.2 | Marge:30.0% | Vol:44.4% | Omzet:24,190,077 | Trend:boven | actief
+HOLM-A.ST        | opname:2026-12-06 | ROE:3.8% | Debt:11.5 | Marge:9.6% | Vol:23.0% | Omzet:764,076 | Trend:onder | actief
+HOLM-B.ST        | opname:2026-12-06 | ROE:3.8% | Debt:11.5 | Marge:9.6% | Vol:20.6% | Omzet:78,155,066 | Trend:onder | actief
+HPOL-B.ST        | opname:2026-08-16 | ROE:12.3% | Debt:36.4 | Marge:9.2% | Vol:28.2% | Omzet:39,375,905 | Trend:boven | actief
+HTRO.ST          | opname:2026-12-06 | ROE:8.1% | Debt:50.2 | Marge:4.2% | Vol:64.2% | Omzet:51,361,590 | Trend:boven | actief
+HUSQ-A.ST        | opname:2026-12-06 | ROE:4.1% | Debt:53.7 | Marge:2.3% | Vol:34.4% | Omzet:829,090 | Trend:onder | actief
+HUSQ-B.ST        | opname:2026-12-06 | ROE:4.1% | Debt:53.7 | Marge:2.3% | Vol:35.7% | Omzet:45,508,359 | Trend:onder | actief
+INDT.ST          | opname:2026-07-19 | ROE:15.7% | Debt:54.9 | Marge:8.2% | Vol:35.8% | Omzet:100,523,071 | Trend:boven | actief
+INDU-A.ST        | opname:2026-08-22 | ROE:27.2% | Debt:2.8 | Marge:99.2% | Vol:21.5% | Omzet:69,067,153 | Trend:boven | actief
+INDU-C.ST        | opname:2026-08-22 | ROE:27.2% | Debt:2.8 | Marge:99.2% | Vol:21.0% | Omzet:214,011,206 | Trend:boven | actief
+INWI.ST          | opname:2026-07-19 | ROE:11.2% | Debt:62.4 | Marge:5.8% | Vol:31.1% | Omzet:24,580,389 | Trend:boven | actief
+IPCO.ST          | opname:2026-08-16 | ROE:8.3% | Debt:52.0 | Marge:10.5% | Vol:41.8% | Omzet:51,156,707 | Trend:boven | actief
+IVSO.ST          | opname:2026-08-22 | ROE:25.1% | Debt:6.0 | Marge:13.9% | Vol:51.4% | Omzet:24,489,153 | Trend:onder | actief
+KABE-B.ST        | opname:2026-08-22 | ROE:9.2% | Debt:2.5 | Marge:4.9% | Vol:37.3% | Omzet:766,401 | Trend:boven | actief
+KAR.ST           | opname:2026-08-22 | ROE:39.2% | Debt:81.4 | Marge:39.3% | Vol:43.0% | Omzet:18,254,348 | Trend:boven | actief
+LAGR-B.ST        | opname:2026-08-09 | ROE:31.5% | Debt:121.1 | Marge:11.5% | Vol:32.3% | Omzet:51,258,930 | Trend:boven | actief
+LATO-B.ST        | opname:2026-08-22 | ROE:16.8% | Debt:36.9 | Marge:26.0% | Vol:24.8% | Omzet:89,114,882 | Trend:boven | actief
+LIAB.ST          | opname:2026-08-22 | ROE:6.3% | Debt:61.7 | Marge:3.7% | Vol:30.4% | Omzet:16,052,122 | Trend:onder | actief
+LIFCO-B.ST       | opname:2026-08-22 | ROE:19.5% | Debt:49.6 | Marge:13.2% | Vol:27.1% | Omzet:142,654,831 | Trend:onder | actief
+LIME.ST          | opname:2026-08-16 | ROE:33.3% | Debt:43.4 | Marge:15.3% | Vol:44.8% | Omzet:12,048,773 | Trend:boven | actief
+LOGI-B.ST        | opname:2026-08-22 | ROE:10.6% | Debt:121.0 | Marge:71.8% | Vol:26.5% | Omzet:17,666,075 | Trend:boven | actief
+LUC.ST           | opname:2026-11-22 | ROE:3.8% | Debt:92.5 | Marge:8.8% | Vol:60.0% | Omzet:729,705 | Trend:onder | actief
+LUG.ST           | opname:2026-08-22 | ROE:107.7% | Debt:0.0 | Marge:46.3% | Vol:50.2% | Omzet:122,904,498 | Trend:boven | actief
+LUMI.ST          | opname:2026-07-19 | ROE:25.1% | Debt:3.5 | Marge:33.0% | Vol:54.3% | Omzet:166,150,576 | Trend:onder | actief
+MCAP.ST          | opname:2026-07-26 | ROE:17.6% | Debt:25.6 | Marge:11.5% | Vol:35.7% | Omzet:9,123,221 | Trend:boven | actief
+MILDEF.ST        | opname:2026-07-19 | ROE:20.5% | Debt:39.2 | Marge:11.2% | Vol:65.7% | Omzet:59,170,873 | Trend:boven | actief
+MIPS.ST          | opname:2026-07-19 | ROE:28.1% | Debt:38.5 | Marge:23.0% | Vol:54.7% | Omzet:34,892,397 | Trend:boven | actief
+MMGR-B.ST        | opname:2026-07-19 | ROE:24.0% | Debt:73.8 | Marge:6.3% | Vol:34.9% | Omzet:5,970,966 | Trend:boven | actief
+MSAB-B.ST        | opname:2026-07-19 | ROE:55.1% | Debt:34.6 | Marge:16.9% | Vol:48.3% | Omzet:2,337,859 | Trend:boven | actief
+MSON-B.ST        | opname:2026-07-19 | ROE:5.4% | Debt:19.9 | Marge:4.6% | Vol:41.7% | Omzet:2,114,733 | Trend:onder | actief
+MYCR.ST          | opname:2026-07-19 | ROE:25.7% | Debt:4.9 | Marge:21.4% | Vol:41.1% | Omzet:74,943,352 | Trend:boven | actief
+NCAB.ST          | opname:2026-07-19 | ROE:21.7% | Debt:76.5 | Marge:7.4% | Vol:51.2% | Omzet:25,437,440 | Trend:onder | actief
+NDA-SE.ST        | opname:2026-12-06 | ROE:14.9% | Debt:n.v.t. | Marge:40.3% | Vol:20.3% | Omzet:413,499,756 | Trend:onder | actief
+NELLY.ST         | opname:2026-11-22 | ROE:31.4% | Debt:64.3 | Marge:9.8% | Vol:75.4% | Omzet:14,531,455 | Trend:onder | actief
+NEWA-B.ST        | opname:2026-08-22 | ROE:12.4% | Debt:59.6 | Marge:8.1% | Vol:23.8% | Omzet:25,793,672 | Trend:boven | actief
+NIBE-B.ST        | opname:2026-08-02 | ROE:9.1% | Debt:66.8 | Marge:6.8% | Vol:35.9% | Omzet:296,476,711 | Trend:boven | actief
 NIL-B.ST         | opname:2026-07-19 | ROE:13.3% | Debt:19.8 | Marge:5.1% | Vol:72.2% | Omzet:1,724,004 | Trend:? | actief
-ARPL.ST          | opname:2026-08-22 | ROE:10.7% | Debt:19.1 | Marge:5.4% | Vol:26.5% | Omzet:731,784 | Trend:onder | zwakker | weken_buiten:1
-BETCO.ST         | opname:2026-11-22 | ROE:4.7% | Debt:46.7 | Marge:8.4% | Vol:49.1% | Omzet:11,972,450 | Trend:onder | zwakker | weken_buiten:1
-EMIL-B.ST        | opname:2026-11-22 | ROE:10.8% | Debt:140.0 | Marge:53.9% | Vol:25.9% | Omzet:4,638,558 | Trend:onder | zwakker | weken_buiten:1
-EPEN.ST          | opname:2026-07-19 | ROE:10.9% | Debt:38.3 | Marge:7.4% | Vol:37.9% | Omzet:2,041,980 | Trend:boven | zwakker | weken_buiten:1
-EPRO-B.ST        | opname:2026-08-22 | ROE:15.0% | Debt:40.9 | Marge:7.4% | Vol:30.7% | Omzet:20,430,693 | Trend:boven | zwakker | weken_buiten:1
-ERIC-A.ST        | opname:2026-08-22 | ROE:18.1% | Debt:40.7 | Marge:8.4% | Vol:32.3% | Omzet:3,120,605 | Trend:boven | zwakker | weken_buiten:1
-HMS.ST           | opname:2026-07-19 | ROE:15.0% | Debt:50.4 | Marge:14.1% | Vol:34.9% | Omzet:24,434,990 | Trend:onder | zwakker | weken_buiten:1
-LAGR-B.ST        | opname:2026-08-09 | ROE:31.5% | Debt:121.1 | Marge:11.5% | Vol:32.3% | Omzet:50,551,596 | Trend:boven | zwakker | weken_buiten:1
-LIAB.ST          | opname:2026-08-22 | ROE:6.3% | Debt:61.7 | Marge:3.7% | Vol:30.7% | Omzet:15,800,523 | Trend:onder | zwakker | weken_buiten:1
-LUC.ST           | opname:2026-11-22 | ROE:3.8% | Debt:92.5 | Marge:8.8% | Vol:60.0% | Omzet:724,774 | Trend:onder | zwakker | weken_buiten:1
-LUG.ST           | opname:2026-08-22 | ROE:107.7% | Debt:0.0 | Marge:46.3% | Vol:50.2% | Omzet:124,793,302 | Trend:boven | zwakker | weken_buiten:1
-LUMI.ST          | opname:2026-07-19 | ROE:25.1% | Debt:3.5 | Marge:33.0% | Vol:54.3% | Omzet:162,233,464 | Trend:onder | zwakker | weken_buiten:1
-MCAP.ST          | opname:2026-07-26 | ROE:17.6% | Debt:25.6 | Marge:11.5% | Vol:35.8% | Omzet:9,119,313 | Trend:boven | zwakker | weken_buiten:1
-MILDEF.ST        | opname:2026-07-19 | ROE:20.5% | Debt:39.2 | Marge:11.2% | Vol:65.7% | Omzet:57,702,195 | Trend:boven | zwakker | weken_buiten:1
-MIPS.ST          | opname:2026-07-19 | ROE:28.1% | Debt:38.5 | Marge:23.0% | Vol:54.6% | Omzet:34,411,838 | Trend:boven | zwakker | weken_buiten:1
-MMGR-B.ST        | opname:2026-07-19 | ROE:24.0% | Debt:73.8 | Marge:6.3% | Vol:35.1% | Omzet:5,842,819 | Trend:onder | zwakker | weken_buiten:1
-MSON-B.ST        | opname:2026-07-19 | ROE:5.4% | Debt:19.9 | Marge:4.6% | Vol:41.8% | Omzet:2,111,471 | Trend:onder | zwakker | weken_buiten:1
-MYCR.ST          | opname:2026-07-19 | ROE:25.7% | Debt:4.9 | Marge:21.4% | Vol:41.1% | Omzet:73,931,098 | Trend:boven | zwakker | weken_buiten:1
-NELLY.ST         | opname:2026-11-22 | ROE:31.4% | Debt:64.3 | Marge:9.8% | Vol:75.4% | Omzet:14,732,808 | Trend:onder | zwakker | weken_buiten:1
-NEWA-B.ST        | opname:2026-08-22 | ROE:12.4% | Debt:59.6 | Marge:8.1% | Vol:23.8% | Omzet:25,832,031 | Trend:boven | zwakker | weken_buiten:1
-NIBE-B.ST        | opname:2026-08-02 | ROE:9.1% | Debt:66.8 | Marge:6.8% | Vol:35.8% | Omzet:294,768,104 | Trend:boven | zwakker | weken_buiten:1
-SAND.ST          | opname:2026-08-22 | ROE:19.0% | Debt:39.8 | Marge:13.9% | Vol:33.9% | Omzet:754,021,372 | Trend:onder | zwakker | weken_buiten:1
-SECU-B.ST        | opname:2026-11-22 | ROE:17.2% | Debt:91.4 | Marge:4.7% | Vol:23.5% | Omzet:171,519,673 | Trend:boven | zwakker | weken_buiten:1
-SFAB.ST          | opname:2026-11-22 | ROE:28.7% | Debt:0.0 | Marge:13.2% | Vol:27.8% | Omzet:2,423,219 | Trend:boven | zwakker | weken_buiten:1
-SVOL-B.ST        | opname:2026-11-22 | ROE:6.8% | Debt:0.0 | Marge:90.5% | Vol:23.6% | Omzet:10,202,325 | Trend:boven | zwakker | weken_buiten:1
-TRUE-B.ST        | opname:2026-08-09 | ROE:12.5% | Debt:18.5 | Marge:7.3% | Vol:70.1% | Omzet:38,126,402 | Trend:boven | zwakker | weken_buiten:1
-XVIVO.ST         | opname:2026-07-19 | ROE:5.9% | Debt:5.3 | Marge:13.4% | Vol:46.5% | Omzet:24,021,780 | Trend:onder | zwakker | weken_buiten:1
-8TRA.ST          | opname:2026-07-19 | ROE:9.7% | Debt:149.4 | Marge:4.0% | Vol:30.6% | Omzet:44,232,085 | Trend:? | verwijderd | verwijderd:2026-11-01
-AAK.ST           | opname:2026-08-22 | ROE:18.7% | Debt:28.5 | Marge:7.9% | Vol:27.0% | Omzet:127,501,571 | Trend:? | verwijderd | verwijderd:2026-09-06
-ABB.ST           | opname:2026-08-22 | ROE:32.6% | Debt:55.8 | Marge:14.1% | Vol:28.4% | Omzet:423,729,729 | Trend:? | verwijderd | verwijderd:2026-09-06
-ADDT-B.ST        | opname:2026-08-22 | ROE:26.9% | Debt:74.5 | Marge:9.6% | Vol:27.5% | Omzet:124,471,065 | Trend:? | verwijderd | verwijderd:2026-09-06
-ALFA.ST          | opname:2026-08-22 | ROE:19.1% | Debt:45.8 | Marge:11.6% | Vol:22.3% | Omzet:300,518,201 | Trend:? | verwijderd | verwijderd:2026-09-06
-ALIF-B.ST        | opname:2026-07-19 | ROE:10.9% | Debt:88.1 | Marge:5.7% | Vol:35.1% | Omzet:23,355,186 | Trend:? | verwijderd | verwijderd:2026-11-01
-ALIG.ST          | opname:2026-08-22 | ROE:7.5% | Debt:44.8 | Marge:8.1% | Vol:26.3% | Omzet:15,353,245 | Trend:? | verwijderd | verwijderd:2026-09-06
-ALIV-SDB.ST      | opname:2026-07-19 | ROE:25.9% | Debt:87.5 | Marge:5.8% | Vol:28.0% | Omzet:76,192,017 | Trend:? | verwijderd | verwijderd:2026-09-06
-ALLEI.ST         | opname:2026-07-19 | ROE:5.5% | Debt:6.3 | Marge:5.0% | Vol:35.5% | Omzet:34,488,050 | Trend:? | verwijderd | verwijderd:2026-11-01
-ALLIGO-B.ST      | opname:2026-07-19 | ROE:9.3% | Debt:87.1 | Marge:3.5% | Vol:34.2% | Omzet:2,575,016 | Trend:? | verwijderd | verwijderd:2026-11-01
-ANOD-B.ST        | opname:2026-08-22 | ROE:12.3% | Debt:110.8 | Marge:5.5% | Vol:48.5% | Omzet:21,590,853 | Trend:? | verwijderd | verwijderd:2026-09-06
-AQ.ST            | opname:2026-09-20 | ROE:14.8% | Debt:8.6 | Marge:7.5% | Vol:34.4% | Omzet:23,757,254 | Trend:? | verwijderd | verwijderd:2026-11-01
-ASSA-B.ST        | opname:2026-08-22 | ROE:15.6% | Debt:64.1 | Marge:10.8% | Vol:21.2% | Omzet:594,340,814 | Trend:? | verwijderd | verwijderd:2026-09-06
-ATCO-A.ST        | opname:2026-08-22 | ROE:25.7% | Debt:33.7 | Marge:15.7% | Vol:30.2% | Omzet:846,690,924 | Trend:? | verwijderd | verwijderd:2026-09-06
-ATCO-B.ST        | opname:2026-08-22 | ROE:25.7% | Debt:33.7 | Marge:15.7% | Vol:28.1% | Omzet:250,624,253 | Trend:? | verwijderd | verwijderd:2026-09-06
-AZA.ST           | opname:2026-07-19 | ROE:39.1% | Debt:4.3 | Marge:53.0% | Vol:25.6% | Omzet:108,952,247 | Trend:? | verwijderd | verwijderd:2026-09-06
-AZN.ST           | opname:2026-08-22 | ROE:22.0% | Debt:64.2 | Marge:17.0% | Vol:26.5% | Omzet:634,428,674 | Trend:? | verwijderd | verwijderd:2026-09-06
-BEIA-B.ST        | opname:2026-08-22 | ROE:16.8% | Debt:70.9 | Marge:9.5% | Vol:25.5% | Omzet:13,687,141 | Trend:? | verwijderd | verwijderd:2026-09-06
-BEIJ-B.ST        | opname:2026-08-22 | ROE:10.5% | Debt:59.6 | Marge:6.3% | Vol:28.3% | Omzet:123,923,447 | Trend:? | verwijderd | verwijderd:2026-09-06
-BERG-B.ST        | opname:2026-08-22 | ROE:11.7% | Debt:110.0 | Marge:4.6% | Vol:28.1% | Omzet:6,157,808 | Trend:? | verwijderd | verwijderd:2026-09-06
-BETS-B.ST        | opname:2026-08-22 | ROE:16.9% | Debt:23.7 | Marge:11.2% | Vol:36.9% | Omzet:55,822,419 | Trend:? | verwijderd | verwijderd:2026-09-06
-BIOA-B.ST        | opname:2026-08-30 | ROE:5.2% | Debt:4.5 | Marge:10.5% | Vol:42.8% | Omzet:56,659,475 | Trend:? | verwijderd | verwijderd:2026-11-01
-BMAX.ST          | opname:2026-07-19 | ROE:9.5% | Debt:76.1 | Marge:3.8% | Vol:28.3% | Omzet:9,217,138 | Trend:? | verwijderd | verwijderd:2026-11-01
-BOL.ST           | opname:2026-07-19 | ROE:16.8% | Debt:28.2 | Marge:12.2% | Vol:45.9% | Omzet:653,909,064 | Trend:? | verwijderd | verwijderd:2026-11-01
-BONEX.ST         | opname:2026-08-22 | ROE:24.5% | Debt:106.7 | Marge:16.6% | Vol:54.7% | Omzet:67,257,894 | Trend:? | verwijderd | verwijderd:2026-10-11
-BOOZT.ST         | opname:2026-07-19 | ROE:11.1% | Debt:28.5 | Marge:3.5% | Vol:35.4% | Omzet:21,169,498 | Trend:? | verwijderd | verwijderd:2026-11-01
-BORG.ST          | opname:2026-08-09 | ROE:28.6% | Debt:30.2 | Marge:9.4% | Vol:30.4% | Omzet:1,289,697 | Trend:? | verwijderd | verwijderd:2026-09-06
-BRAV.ST          | opname:2026-07-19 | ROE:16.0% | Debt:43.7 | Marge:4.8% | Vol:30.4% | Omzet:58,007,874 | Trend:? | verwijderd | verwijderd:2026-11-01
-BTS-B.ST         | opname:2026-07-19 | ROE:6.3% | Debt:40.2 | Marge:3.5% | Vol:51.5% | Omzet:4,625,737 | Trend:? | verwijderd | verwijderd:2026-11-01
-BUFAB.ST         | opname:2026-07-19 | ROE:17.3% | Debt:88.9 | Marge:8.4% | Vol:28.7% | Omzet:21,092,196 | Trend:? | verwijderd | verwijderd:2026-11-01
-BURE.ST          | opname:2026-08-22 | ROE:21.8% | Debt:0.8 | Marge:98.3% | Vol:32.3% | Omzet:31,314,397 | Trend:? | verwijderd | verwijderd:2026-11-01
-CAMX.ST          | opname:2026-07-19 | ROE:15.9% | Debt:2.3 | Marge:29.9% | Vol:48.1% | Omzet:68,694,275 | Trend:? | verwijderd | verwijderd:2026-11-01
-CATE.ST          | opname:2026-08-22 | ROE:8.5% | Debt:93.1 | Marge:75.0% | Vol:24.4% | Omzet:29,125,040 | Trend:? | verwijderd | verwijderd:2026-09-06
-CEVI.ST          | opname:2026-07-19 | ROE:15.1% | Debt:5.9 | Marge:17.5% | Vol:42.4% | Omzet:5,740,596 | Trend:? | verwijderd | verwijderd:2026-11-01
-CLA-B.ST         | opname:2026-08-22 | ROE:15.1% | Debt:30.1 | Marge:9.9% | Vol:30.4% | Omzet:18,580,278 | Trend:? | verwijderd | verwijderd:2026-09-06
-CLAS-B.ST        | opname:2026-07-19 | ROE:41.3% | Debt:53.4 | Marge:9.7% | Vol:36.5% | Omzet:34,597,878 | Trend:? | verwijderd | verwijderd:2026-11-01
-CNCJO-B.ST       | opname:2026-08-22 | ROE:19.3% | Debt:7.9 | Marge:33.7% | Vol:31.9% | Omzet:170,686 | Trend:? | verwijderd | verwijderd:2026-09-06
-CRAD-B.ST        | opname:2026-07-19 | ROE:14.1% | Debt:2.5 | Marge:11.2% | Vol:46.9% | Omzet:996,727 | Trend:? | verwijderd | verwijderd:2026-11-01
-CRED-A.ST        | opname:2026-08-22 | ROE:19.9% | Debt:5.4 | Marge:94.2% | Vol:24.6% | Omzet:10,511,098 | Trend:? | verwijderd | verwijderd:2026-09-06
-CTEK.ST          | opname:2026-07-26 | ROE:5.6% | Debt:45.2 | Marge:5.1% | Vol:30.4% | Omzet:957,516 | Trend:? | verwijderd | verwijderd:2026-08-30
-CTT.ST           | opname:2026-08-22 | ROE:14.9% | Debt:18.8 | Marge:13.4% | Vol:45.6% | Omzet:2,088,443 | Trend:? | verwijderd | verwijderd:2026-09-06
-DEDI.ST          | opname:2026-07-19 | ROE:13.1% | Debt:10.4 | Marge:2.6% | Vol:32.6% | Omzet:600,949 | Trend:? | verwijderd | verwijderd:2026-11-01
-ENGCON-B.ST      | opname:2026-08-22 | ROE:38.8% | Debt:29.8 | Marge:12.2% | Vol:42.7% | Omzet:12,768,623 | Trend:? | verwijderd | verwijderd:2026-11-01
-ENRO.ST          | opname:2026-07-19 | ROE:10.2% | Debt:12.6 | Marge:3.1% | Vol:55.9% | Omzet:573,593 | Trend:? | verwijderd | verwijderd:2026-11-01
-EPI-A.ST         | opname:2026-07-26 | ROE:21.2% | Debt:42.1 | Marge:14.2% | Vol:31.7% | Omzet:390,679,635 | Trend:? | verwijderd | verwijderd:2026-11-01
-EPI-B.ST         | opname:2026-07-26 | ROE:21.2% | Debt:42.1 | Marge:14.2% | Vol:30.3% | Omzet:80,154,839 | Trend:? | verwijderd | verwijderd:2026-11-01
-EQT.ST           | opname:2026-07-19 | ROE:13.9% | Debt:34.0 | Marge:35.2% | Vol:34.0% | Omzet:543,777,780 | Trend:? | verwijderd | verwijderd:2026-10-11
-ERIC-B.ST        | opname:2026-08-22 | ROE:26.1% | Debt:37.7 | Marge:10.8% | Vol:31.1% | Omzet:815,701,077 | Trend:? | verwijderd | verwijderd:2026-11-01
-ESSITY-A.ST      | opname:2026-08-22 | ROE:14.0% | Debt:45.7 | Marge:8.8% | Vol:19.0% | Omzet:3,159,832 | Trend:? | verwijderd | verwijderd:2026-09-06
-ESSITY-B.ST      | opname:2026-08-22 | ROE:14.0% | Debt:45.7 | Marge:8.8% | Vol:19.3% | Omzet:363,088,960 | Trend:? | verwijderd | verwijderd:2026-09-06
-EVO.ST           | opname:2026-08-22 | ROE:26.7% | Debt:2.1 | Marge:51.8% | Vol:27.0% | Omzet:435,774,729 | Trend:? | verwijderd | verwijderd:2026-09-06
-FMM-B.ST         | opname:2026-07-19 | ROE:16.3% | Debt:7.6 | Marge:8.4% | Vol:45.3% | Omzet:1,896,824 | Trend:? | verwijderd | verwijderd:2026-11-01
-G5EN.ST          | opname:2026-08-09 | ROE:5.4% | Debt:14.9 | Marge:2.9% | Vol:46.5% | Omzet:1,487,704 | Trend:? | verwijderd | verwijderd:2026-08-23
-GETI-B.ST        | opname:2026-08-22 | ROE:8.9% | Debt:35.8 | Marge:7.8% | Vol:23.4% | Omzet:123,765,065 | Trend:? | verwijderd | verwijderd:2026-09-06
-HANZA.ST         | opname:2026-08-30 | ROE:11.5% | Debt:66.0 | Marge:4.0% | Vol:48.2% | Omzet:20,573,653 | Trend:? | verwijderd | verwijderd:2026-11-01
-HEM.ST           | opname:2026-08-22 | ROE:39.6% | Debt:102.2 | Marge:29.6% | Vol:58.6% | Omzet:56,316,103 | Trend:? | verwijderd | verwijderd:2026-09-06
-HEXA-B.ST        | opname:2026-08-09 | ROE:27.3% | Debt:46.9 | Marge:10.0% | Vol:38.6% | Omzet:407,766,560 | Trend:? | verwijderd | verwijderd:2026-11-01
-HOFI.ST          | opname:2026-07-19 | ROE:20.8% | Debt:134.2 | Marge:30.2% | Vol:44.3% | Omzet:22,717,722 | Trend:? | verwijderd | verwijderd:2026-11-01
-HPOL-B.ST        | opname:2026-08-16 | ROE:13.0% | Debt:37.3 | Marge:9.6% | Vol:28.5% | Omzet:40,059,456 | Trend:? | verwijderd | verwijderd:2026-09-06
-INDT.ST          | opname:2026-07-19 | ROE:15.7% | Debt:60.8 | Marge:8.1% | Vol:35.9% | Omzet:95,846,522 | Trend:? | verwijderd | verwijderd:2026-11-01
-INDU-A.ST        | opname:2026-08-22 | ROE:32.3% | Debt:2.8 | Marge:99.3% | Vol:21.1% | Omzet:66,968,094 | Trend:? | verwijderd | verwijderd:2026-09-06
-INDU-C.ST        | opname:2026-08-22 | ROE:32.3% | Debt:2.8 | Marge:99.3% | Vol:20.4% | Omzet:213,948,443 | Trend:? | verwijderd | verwijderd:2026-09-06
-INSTAL.ST        | opname:2026-07-19 | ROE:12.3% | Debt:95.8 | Marge:2.9% | Vol:44.9% | Omzet:16,980,966 | Trend:? | verwijderd | verwijderd:2026-11-01
-INWI.ST          | opname:2026-07-19 | ROE:10.6% | Debt:63.2 | Marge:5.6% | Vol:31.0% | Omzet:24,702,249 | Trend:? | verwijderd | verwijderd:2026-11-01
-IPCO.ST          | opname:2026-08-16 | ROE:2.3% | Debt:56.9 | Marge:3.1% | Vol:41.8% | Omzet:48,278,464 | Trend:? | verwijderd | verwijderd:2026-11-01
-IVSO.ST          | opname:2026-08-22 | ROE:22.5% | Debt:6.3 | Marge:13.0% | Vol:51.7% | Omzet:24,576,429 | Trend:? | verwijderd | verwijderd:2026-09-06
-JOMA.ST          | opname:2026-08-22 | ROE:8.3% | Debt:119.5 | Marge:78.2% | Vol:20.0% | Omzet:2,390,110 | Trend:? | verwijderd | verwijderd:2026-09-06
-KABE-B.ST        | opname:2026-08-22 | ROE:7.3% | Debt:7.0 | Marge:4.1% | Vol:31.7% | Omzet:681,523 | Trend:? | verwijderd | verwijderd:2026-11-01
-KAR.ST           | opname:2026-08-22 | ROE:39.5% | Debt:82.9 | Marge:38.3% | Vol:43.0% | Omzet:18,322,943 | Trend:? | verwijderd | verwijderd:2026-09-20
-LATO-B.ST        | opname:2026-08-22 | ROE:15.6% | Debt:42.2 | Marge:23.7% | Vol:25.1% | Omzet:86,765,292 | Trend:? | verwijderd | verwijderd:2026-09-06
-LIFCO-B.ST       | opname:2026-08-22 | ROE:20.2% | Debt:57.9 | Marge:13.2% | Vol:27.1% | Omzet:137,327,510 | Trend:? | verwijderd | verwijderd:2026-09-06
-LIME.ST          | opname:2026-08-16 | ROE:35.2% | Debt:45.9 | Marge:15.3% | Vol:44.2% | Omzet:11,654,544 | Trend:? | verwijderd | verwijderd:2026-11-01
-LOGI-B.ST        | opname:2026-08-22 | ROE:10.3% | Debt:113.0 | Marge:69.2% | Vol:25.7% | Omzet:16,834,692 | Trend:? | verwijderd | verwijderd:2026-09-06
-LUND-B.ST        | opname:2026-08-22 | ROE:11.5% | Debt:13.3 | Marge:42.1% | Vol:18.5% | Omzet:64,696,899 | Trend:? | verwijderd | verwijderd:2026-09-06
-MSAB-B.ST        | opname:2026-07-19 | ROE:59.6% | Debt:51.4 | Marge:13.7% | Vol:50.3% | Omzet:2,006,841 | Trend:? | verwijderd | verwijderd:2026-11-01
-MTRS.ST          | opname:2026-07-26 | ROE:9.8% | Debt:150.2 | Marge:3.4% | Vol:46.5% | Omzet:100,561,972 | Trend:onder | verwijderd | verwijderd:2026-09-13
-NCAB.ST          | opname:2026-07-19 | ROE:18.9% | Debt:87.7 | Marge:6.7% | Vol:47.8% | Omzet:21,808,884 | Trend:? | verwijderd | verwijderd:2026-11-01
-NIVI-B.ST        | opname:2026-08-22 | ROE:7.1% | Debt:129.3 | Marge:47.5% | Vol:20.8% | Omzet:2,389,313 | Trend:? | verwijderd | verwijderd:2026-09-06
-NMAN.ST          | opname:2026-08-22 | ROE:9.7% | Debt:103.1 | Marge:4.4% | Vol:27.4% | Omzet:4,141,189 | Trend:? | verwijderd | verwijderd:2026-09-06
-NOLA-B.ST        | opname:2026-08-22 | ROE:13.1% | Debt:31.0 | Marge:7.6% | Vol:27.5% | Omzet:12,733,565 | Trend:? | verwijderd | verwijderd:2026-09-06
-NOTE.ST          | opname:2026-08-22 | ROE:14.8% | Debt:97.6 | Marge:6.3% | Vol:31.9% | Omzet:12,554,896 | Trend:? | verwijderd | verwijderd:2026-11-01
-NTEK-B.ST        | opname:2026-08-22 | ROE:17.5% | Debt:42.2 | Marge:7.2% | Vol:37.7% | Omzet:455,649 | Trend:? | verwijderd | verwijderd:2026-09-06
-OEM-B.ST         | opname:2026-07-19 | ROE:25.0% | Debt:5.1 | Marge:11.8% | Vol:31.9% | Omzet:15,264,286 | Trend:? | verwijderd | verwijderd:2026-11-01
-ORES.ST          | opname:2026-08-22 | ROE:13.0% | Debt:16.8 | Marge:96.7% | Vol:20.2% | Omzet:6,475,195 | Trend:? | verwijderd | verwijderd:2026-09-06
-OVZON.ST         | opname:2026-08-22 | ROE:13.0% | Debt:14.4 | Marge:23.2% | Vol:55.7% | Omzet:26,197,099 | Trend:? | verwijderd | verwijderd:2026-09-06
-PACT.ST          | opname:2026-07-19 | ROE:17.3% | Debt:54.8 | Marge:4.0% | Vol:30.1% | Omzet:7,007,962 | Trend:? | verwijderd | verwijderd:2026-11-01
-PREV-B.ST        | opname:2026-08-22 | ROE:9.9% | Debt:39.1 | Marge:4.0% | Vol:37.7% | Omzet:2,140,310 | Trend:? | verwijderd | verwijderd:2026-09-06
-PRIC-B.ST        | opname:2026-07-19 | ROE:6.4% | Debt:30.8 | Marge:3.2% | Vol:53.3% | Omzet:1,171,388 | Trend:? | verwijderd | verwijderd:2026-11-01
-PROF-B.ST        | opname:2026-08-22 | ROE:19.4% | Debt:14.7 | Marge:5.0% | Vol:31.7% | Omzet:268,842 | Trend:? | verwijderd | verwijderd:2026-09-06
-RAY-B.ST         | opname:2026-08-22 | ROE:26.0% | Debt:45.6 | Marge:16.8% | Vol:49.1% | Omzet:33,368,855 | Trend:? | verwijderd | verwijderd:2026-09-06
-RVRC.ST          | opname:2026-07-19 | ROE:26.8% | Debt:125.9 | Marge:16.6% | Vol:39.1% | Omzet:19,538,593 | Trend:? | verwijderd | verwijderd:2026-09-06
-SAAB-B.ST        | opname:2026-07-19 | ROE:15.9% | Debt:28.6 | Marge:8.0% | Vol:39.4% | Omzet:1,025,114,691 | Trend:? | verwijderd | verwijderd:2026-11-01
-SAFETY-B.ST      | opname:2026-07-19 | ROE:26.1% | Debt:55.8 | Marge:8.8% | Vol:34.2% | Omzet:434,962 | Trend:? | verwijderd | verwijderd:2026-09-06
-SAGA-A.ST        | opname:2026-08-22 | ROE:12.5% | Debt:93.3 | Marge:98.3% | Vol:33.6% | Omzet:326,558 | Trend:? | verwijderd | verwijderd:2026-09-06
-SAGA-B.ST        | opname:2026-08-22 | ROE:12.5% | Debt:93.3 | Marge:98.3% | Vol:26.5% | Omzet:88,409,664 | Trend:? | verwijderd | verwijderd:2026-09-06
-SCST.ST          | opname:2026-09-20 | ROE:15.9% | Debt:93.1 | Marge:3.0% | Vol:32.3% | Omzet:8,037,912 | Trend:? | verwijderd | verwijderd:2026-11-01
-SECT-B.ST        | opname:2026-07-19 | ROE:28.3% | Debt:5.5 | Marge:16.5% | Vol:33.3% | Omzet:44,815,382 | Trend:? | verwijderd | verwijderd:2026-11-01
-SKF-A.ST         | opname:2026-08-22 | ROE:8.3% | Debt:34.4 | Marge:5.0% | Vol:29.4% | Omzet:1,833,278 | Trend:? | verwijderd | verwijderd:2026-09-06
-SKF-B.ST         | opname:2026-08-22 | ROE:8.3% | Debt:34.4 | Marge:5.0% | Vol:29.5% | Omzet:297,611,731 | Trend:? | verwijderd | verwijderd:2026-09-06
-SKIS-B.ST        | opname:2026-08-22 | ROE:13.3% | Debt:65.9 | Marge:11.9% | Vol:20.8% | Omzet:9,090,160 | Trend:? | verwijderd | verwijderd:2026-09-06
-SLEEP.ST         | opname:2026-09-20 | ROE:45.5% | Debt:9.6 | Marge:11.0% | Vol:67.6% | Omzet:844,041 | Trend:? | verwijderd | verwijderd:2026-11-01
-SLP-B.ST         | opname:2026-08-22 | ROE:9.3% | Debt:110.7 | Marge:66.1% | Vol:23.8% | Omzet:13,303,004 | Trend:? | verwijderd | verwijderd:2026-09-06
-SOF-B.ST         | opname:2026-08-22 | ROE:29.0% | Debt:26.5 | Marge:7.6% | Vol:19.5% | Omzet:637,486 | Trend:? | verwijderd | verwijderd:2026-09-06
-SSAB-A.ST        | opname:2026-07-19 | ROE:8.1% | Debt:15.3 | Marge:5.7% | Vol:35.5% | Omzet:72,310,710 | Trend:? | verwijderd | verwijderd:2026-11-01
-SSAB-B.ST        | opname:2026-07-19 | ROE:8.1% | Debt:15.3 | Marge:5.7% | Vol:35.3% | Omzet:254,206,498 | Trend:? | verwijderd | verwijderd:2026-11-01
-STE-R.ST         | opname:2026-07-19 | ROE:5.4% | Debt:36.4 | Marge:6.2% | Vol:27.9% | Omzet:33,195,005 | Trend:? | verwijderd | verwijderd:2026-08-22
-STOR-B.ST        | opname:2026-07-26 | ROE:6.1% | Debt:53.3 | Marge:3.4% | Vol:35.9% | Omzet:32,657,588 | Trend:? | verwijderd | verwijderd:2026-11-01
-SVED-B.ST        | opname:2026-08-22 | ROE:13.5% | Debt:77.4 | Marge:9.5% | Vol:31.9% | Omzet:3,962,430 | Trend:? | verwijderd | verwijderd:2026-09-06
-SWEC-A.ST        | opname:2026-08-22 | ROE:18.8% | Debt:56.5 | Marge:7.0% | Vol:31.6% | Omzet:222,807 | Trend:? | verwijderd | verwijderd:2026-09-06
-SWEC-B.ST        | opname:2026-08-22 | ROE:18.8% | Debt:56.5 | Marge:7.0% | Vol:24.6% | Omzet:46,265,325 | Trend:? | verwijderd | verwijderd:2026-09-06
-SYSR.ST          | opname:2026-07-19 | ROE:12.9% | Debt:23.8 | Marge:6.3% | Vol:29.8% | Omzet:10,613,473 | Trend:? | verwijderd | verwijderd:2026-09-13
-THULE.ST         | opname:2026-08-22 | ROE:15.8% | Debt:59.0 | Marge:11.2% | Vol:33.7% | Omzet:58,989,404 | Trend:? | verwijderd | verwijderd:2026-09-06
-TIETOS.ST        | opname:2026-08-02 | ROE:21.1% | Debt:64.4 | Marge:6.7% | Vol:33.8% | Omzet:1,965,592 | Trend:? | verwijderd | verwijderd:2026-11-01
-TREL-B.ST        | opname:2026-07-19 | ROE:10.2% | Debt:32.2 | Marge:10.9% | Vol:24.6% | Omzet:132,847,410 | Trend:? | verwijderd | verwijderd:2026-09-06
-VBG-B.ST         | opname:2026-08-22 | ROE:10.2% | Debt:47.4 | Marge:7.4% | Vol:30.5% | Omzet:7,782,815 | Trend:? | verwijderd | verwijderd:2026-09-06
-VEFAB.ST         | opname:2026-08-22 | ROE:-1.1% | Debt:6.0 | Marge:-72.3% | Vol:34.8% | Omzet:2,575,348 | Trend:onder | verwijderd | verwijderd:2026-09-06
-VIT-B.ST         | opname:2026-08-22 | ROE:9.4% | Debt:74.7 | Marge:12.1% | Vol:40.1% | Omzet:28,885,129 | Trend:? | verwijderd | verwijderd:2026-10-11
-WALL-B.ST        | opname:2026-08-22 | ROE:8.4% | Debt:107.5 | Marge:80.8% | Vol:21.9% | Omzet:26,752,076 | Trend:? | verwijderd | verwijderd:2026-09-06
-XANO-B.ST        | opname:2026-08-22 | ROE:9.0% | Debt:101.8 | Marge:5.0% | Vol:48.2% | Omzet:1,403,853 | Trend:? | verwijderd | verwijderd:2026-09-06
+NMAN.ST          | opname:2026-08-22 | ROE:8.6% | Debt:98.0 | Marge:4.0% | Vol:27.8% | Omzet:4,155,031 | Trend:boven | actief
+NOLA-B.ST        | opname:2026-08-22 | ROE:11.8% | Debt:39.8 | Marge:7.0% | Vol:27.9% | Omzet:13,204,403 | Trend:boven | actief
+NORION.ST        | opname:2026-12-06 | ROE:12.6% | Debt:n.v.t. | Marge:41.4% | Vol:36.7% | Omzet:26,209,461 | Trend:boven | actief
+NOTE.ST          | opname:2026-08-22 | ROE:14.3% | Debt:92.3 | Marge:6.0% | Vol:33.7% | Omzet:14,232,985 | Trend:onder | actief
+NP3.ST           | opname:2026-12-06 | ROE:15.6% | Debt:136.6 | Marge:69.4% | Vol:25.1% | Omzet:11,512,482 | Trend:boven | actief
+OEM-B.ST         | opname:2026-07-19 | ROE:24.7% | Debt:5.6 | Marge:11.9% | Vol:31.6% | Omzet:15,716,563 | Trend:onder | actief
+ORES.ST          | opname:2026-08-22 | ROE:23.3% | Debt:15.4 | Marge:97.7% | Vol:21.3% | Omzet:6,855,872 | Trend:boven | actief
+OVZON.ST         | opname:2026-08-22 | ROE:13.8% | Debt:13.5 | Marge:24.9% | Vol:54.8% | Omzet:26,111,013 | Trend:boven | actief
+PACT.ST          | opname:2026-07-19 | ROE:20.8% | Debt:55.1 | Marge:4.8% | Vol:31.0% | Omzet:7,499,763 | Trend:boven | actief
+PEAB-B.ST        | opname:2026-12-06 | ROE:13.5% | Debt:83.9 | Marge:3.7% | Vol:24.1% | Omzet:27,313,836 | Trend:boven | actief
+PIERCE.ST        | opname:2026-12-06 | ROE:6.7% | Debt:13.4 | Marge:2.5% | Vol:39.3% | Omzet:3,044,607 | Trend:onder | actief
+PLAZ-B.ST        | opname:2026-12-06 | ROE:6.2% | Debt:117.1 | Marge:46.1% | Vol:22.4% | Omzet:10,405,059 | Trend:onder | actief
+PNDX-B.ST        | opname:2026-12-06 | ROE:10.3% | Debt:152.4 | Marge:42.7% | Vol:23.2% | Omzet:23,994,238 | Trend:boven | actief
+PREV-B.ST        | opname:2026-08-22 | ROE:9.5% | Debt:32.7 | Marge:4.1% | Vol:37.3% | Omzet:2,048,794 | Trend:onder | actief
+PRIC-B.ST        | opname:2026-07-19 | ROE:7.2% | Debt:29.3 | Marge:3.9% | Vol:56.7% | Omzet:1,497,863 | Trend:boven | actief
+RAY-B.ST         | opname:2026-08-22 | ROE:23.7% | Debt:50.4 | Marge:15.4% | Vol:46.1% | Omzet:33,366,289 | Trend:onder | actief
+REJL-B.ST        | opname:2026-12-06 | ROE:8.7% | Debt:55.1 | Marge:3.5% | Vol:27.3% | Omzet:7,592,774 | Trend:onder | actief
+RVRC.ST          | opname:2026-07-19 | ROE:21.5% | Debt:23.6 | Marge:13.1% | Vol:39.5% | Omzet:20,301,638 | Trend:onder | actief
+SAAB-B.ST        | opname:2026-07-19 | ROE:16.3% | Debt:34.5 | Marge:8.1% | Vol:39.2% | Omzet:997,131,814 | Trend:boven | actief
+SAGA-B.ST        | opname:2026-08-22 | ROE:15.2% | Debt:93.3 | Marge:121.8% | Vol:27.5% | Omzet:91,911,256 | Trend:boven | actief
+SAND.ST          | opname:2026-08-22 | ROE:19.0% | Debt:39.8 | Marge:13.9% | Vol:33.9% | Omzet:764,173,663 | Trend:onder | actief
+SAVE.ST          | opname:2026-12-06 | ROE:41.2% | Debt:932.5 | Marge:50.3% | Vol:25.2% | Omzet:92,923,712 | Trend:boven | actief
+SCST.ST          | opname:2026-09-20 | ROE:14.7% | Debt:76.8 | Marge:3.0% | Vol:34.9% | Omzet:9,725,552 | Trend:boven | actief
+SDIP-B.ST        | opname:2026-12-06 | ROE:11.0% | Debt:99.4 | Marge:8.6% | Vol:31.9% | Omzet:17,829,707 | Trend:boven | actief
+SEB-A.ST         | opname:2026-12-06 | ROE:13.5% | Debt:n.v.t. | Marge:41.6% | Vol:21.3% | Omzet:516,179,601 | Trend:boven | actief
+SEB-C.ST         | opname:2026-12-06 | ROE:13.5% | Debt:n.v.t. | Marge:41.6% | Vol:21.2% | Omzet:7,359,835 | Trend:boven | actief
+SECT-B.ST        | opname:2026-07-19 | ROE:35.0% | Debt:5.9 | Marge:16.7% | Vol:36.1% | Omzet:49,189,123 | Trend:boven | actief
+SECU-B.ST        | opname:2026-11-22 | ROE:17.2% | Debt:91.4 | Marge:4.7% | Vol:23.4% | Omzet:175,984,036 | Trend:boven | actief
+SFAB.ST          | opname:2026-11-22 | ROE:28.7% | Debt:0.0 | Marge:13.2% | Vol:27.9% | Omzet:2,449,015 | Trend:boven | actief
+SHB-B.ST         | opname:2026-12-06 | ROE:12.1% | Debt:n.v.t. | Marge:42.5% | Vol:20.3% | Omzet:20,646,038 | Trend:boven | actief
+SINT.ST          | opname:2026-12-06 | ROE:35.8% | Debt:6.5 | Marge:24.0% | Vol:33.4% | Omzet:634,250 | Trend:boven | actief
+SKA-B.ST         | opname:2026-12-06 | ROE:11.0% | Debt:24.3 | Marge:3.8% | Vol:22.8% | Omzet:207,191,206 | Trend:boven | actief
+SKF-A.ST         | opname:2026-08-22 | ROE:9.8% | Debt:32.4 | Marge:5.2% | Vol:29.6% | Omzet:2,040,726 | Trend:boven | actief
+SKF-B.ST         | opname:2026-08-22 | ROE:9.8% | Debt:32.4 | Marge:5.2% | Vol:29.6% | Omzet:296,093,517 | Trend:boven | actief
+SKIS-B.ST        | opname:2026-08-22 | ROE:14.8% | Debt:78.2 | Marge:12.6% | Vol:20.0% | Omzet:9,951,471 | Trend:boven | actief
+SLEEP.ST         | opname:2026-09-20 | ROE:19.6% | Debt:8.1 | Marge:5.7% | Vol:66.7% | Omzet:792,699 | Trend:boven | actief
+SLP-B.ST         | opname:2026-08-22 | ROE:11.2% | Debt:112.8 | Marge:78.6% | Vol:24.3% | Omzet:13,992,881 | Trend:boven | actief
+SOBI.ST          | opname:2026-12-06 | ROE:16.3% | Debt:35.6 | Marge:20.7% | Vol:28.0% | Omzet:191,040,423 | Trend:boven | actief
+SSAB-A.ST        | opname:2026-07-19 | ROE:8.0% | Debt:14.9 | Marge:5.6% | Vol:36.1% | Omzet:69,524,464 | Trend:boven | actief
+SSAB-B.ST        | opname:2026-07-19 | ROE:8.0% | Debt:14.9 | Marge:5.6% | Vol:36.0% | Omzet:256,104,969 | Trend:boven | actief
+STE-R.ST         | opname:2026-07-19 | ROE:3.7% | Debt:29.9 | Marge:4.3% | Vol:27.2% | Omzet:31,850,273 | Trend:onder | actief
+STEF-B.ST        | opname:2026-12-06 | ROE:9.6% | Debt:155.8 | Marge:51.3% | Vol:24.0% | Omzet:3,461,251 | Trend:onder | actief
+STOR-B.ST        | opname:2026-07-26 | ROE:5.9% | Debt:53.3 | Marge:3.3% | Vol:33.2% | Omzet:30,240,768 | Trend:boven | actief
+SVED-B.ST        | opname:2026-08-22 | ROE:12.5% | Debt:69.3 | Marge:8.8% | Vol:31.6% | Omzet:4,047,919 | Trend:onder | actief
+SVIK.ST          | opname:2026-12-06 | ROE:6.6% | Debt:48.4 | Marge:3.0% | Vol:53.6% | Omzet:8,351,340 | Trend:onder | actief
+SVOL-B.ST        | opname:2026-11-22 | ROE:6.8% | Debt:0.0 | Marge:90.5% | Vol:23.2% | Omzet:10,369,189 | Trend:boven | actief
+SWEC-B.ST        | opname:2026-08-22 | ROE:18.7% | Debt:54.8 | Marge:7.2% | Vol:24.5% | Omzet:47,262,647 | Trend:boven | actief
+SYNSAM.ST        | opname:2026-12-06 | ROE:20.8% | Debt:136.0 | Marge:7.1% | Vol:27.6% | Omzet:13,381,135 | Trend:boven | actief
+SYSR.ST          | opname:2026-07-19 | ROE:12.9% | Debt:23.8 | Marge:6.3% | Vol:27.6% | Omzet:11,219,162 | Trend:boven | actief
+TEL2-B.ST        | opname:2026-12-06 | ROE:45.1% | Debt:127.9 | Marge:33.8% | Vol:20.9% | Omzet:346,131,947 | Trend:boven | actief
+THULE.ST         | opname:2026-08-22 | ROE:15.9% | Debt:53.3 | Marge:11.9% | Vol:34.1% | Omzet:60,969,905 | Trend:boven | actief
+TIETOS.ST        | opname:2026-08-02 | ROE:21.4% | Debt:68.0 | Marge:13.2% | Vol:35.0% | Omzet:1,793,769 | Trend:boven | actief
+TREL-B.ST        | opname:2026-07-19 | ROE:10.5% | Debt:29.1 | Marge:11.3% | Vol:25.0% | Omzet:138,603,942 | Trend:boven | actief
+TRIAN-B.ST       | opname:2026-12-06 | ROE:6.3% | Debt:139.2 | Marge:41.3% | Vol:23.1% | Omzet:892,098 | Trend:boven | actief
+TRUE-B.ST        | opname:2026-08-09 | ROE:12.5% | Debt:18.5 | Marge:7.3% | Vol:70.2% | Omzet:37,899,247 | Trend:boven | actief
+VBG-B.ST         | opname:2026-08-22 | ROE:10.1% | Debt:46.2 | Marge:7.4% | Vol:30.3% | Omzet:7,265,860 | Trend:onder | actief
+VIT-B.ST         | opname:2026-08-22 | ROE:9.2% | Debt:69.8 | Marge:11.9% | Vol:40.3% | Omzet:31,306,530 | Trend:boven | actief
+VOLO.ST          | opname:2026-12-06 | ROE:14.8% | Debt:138.3 | Marge:48.3% | Vol:73.0% | Omzet:4,227,166 | Trend:onder | actief
+VOLV-A.ST        | opname:2026-12-06 | ROE:21.5% | Debt:140.9 | Marge:8.1% | Vol:24.6% | Omzet:35,827,283 | Trend:boven | actief
+VOLV-B.ST        | opname:2026-12-06 | ROE:21.5% | Debt:140.9 | Marge:8.1% | Vol:24.3% | Omzet:1,039,068,550 | Trend:boven | actief
+WALL-B.ST        | opname:2026-08-22 | ROE:9.1% | Debt:104.7 | Marge:86.5% | Vol:22.5% | Omzet:27,361,689 | Trend:boven | actief
+WIHL.ST          | opname:2026-12-06 | ROE:9.9% | Debt:142.0 | Marge:51.0% | Vol:23.4% | Omzet:36,970,010 | Trend:boven | actief
+XANO-B.ST        | opname:2026-08-22 | ROE:5.5% | Debt:52.1 | Marge:3.2% | Vol:49.0% | Omzet:1,305,485 | Trend:onder | actief
+XVIVO.ST         | opname:2026-07-19 | ROE:5.9% | Debt:5.3 | Marge:13.4% | Vol:46.2% | Omzet:23,410,591 | Trend:onder | actief
+CNCJO-B.ST       | opname:2026-08-22 | ROE:28.0% | Debt:6.7 | Marge:48.6% | Vol:33.2% | Omzet:170,892 | Trend:boven | verwijderd | verwijderd:2026-09-06
+ENRO.ST          | opname:2026-07-19 | ROE:4.2% | Debt:11.5 | Marge:-1.6% | Vol:55.8% | Omzet:660,268 | Trend:boven | verwijderd | verwijderd:2026-11-01
+ESSITY-A.ST      | opname:2026-08-22 | ROE:12.3% | Debt:40.2 | Marge:8.0% | Vol:19.1% | Omzet:6,717,396 | Trend:boven | verwijderd | verwijderd:2026-09-06
+ESSITY-B.ST      | opname:2026-08-22 | ROE:12.3% | Debt:40.2 | Marge:8.0% | Vol:19.5% | Omzet:374,448,281 | Trend:boven | verwijderd | verwijderd:2026-09-06
+INSTAL.ST        | opname:2026-07-19 | ROE:15.7% | Debt:150.7 | Marge:3.6% | Vol:45.1% | Omzet:17,169,896 | Trend:boven | verwijderd | verwijderd:2026-11-01
+JOMA.ST          | opname:2026-08-22 | ROE:9.8% | Debt:115.9 | Marge:92.8% | Vol:19.7% | Omzet:2,160,974 | Trend:onder | verwijderd | verwijderd:2026-09-06
+LUND-B.ST        | opname:2026-08-22 | ROE:9.4% | Debt:12.8 | Marge:37.8% | Vol:18.7% | Omzet:65,204,069 | Trend:boven | verwijderd | verwijderd:2026-09-06
+MTRS.ST          | opname:2026-07-26 | ROE:9.8% | Debt:150.2 | Marge:3.4% | Vol:45.8% | Omzet:102,803,100 | Trend:onder | verwijderd | verwijderd:2026-09-13
+NIVI-B.ST        | opname:2026-08-22 | ROE:7.4% | Debt:132.3 | Marge:48.6% | Vol:19.5% | Omzet:2,656,186 | Trend:boven | verwijderd | verwijderd:2026-09-06
+NTEK-B.ST        | opname:2026-08-22 | ROE:16.7% | Debt:5.9 | Marge:6.5% | Vol:37.0% | Omzet:429,703 | Trend:boven | verwijderd | verwijderd:2026-09-06
+PROF-B.ST        | opname:2026-08-22 | ROE:18.4% | Debt:14.5 | Marge:5.0% | Vol:30.9% | Omzet:270,081 | Trend:onder | verwijderd | verwijderd:2026-09-06
+SAFETY-B.ST      | opname:2026-07-19 | ROE:11.4% | Debt:45.3 | Marge:3.9% | Vol:34.2% | Omzet:441,278 | Trend:boven | verwijderd | verwijderd:2026-09-06
+SAGA-A.ST        | opname:2026-08-22 | ROE:15.2% | Debt:93.3 | Marge:121.8% | Vol:33.4% | Omzet:338,041 | Trend:boven | verwijderd | verwijderd:2026-09-06
+SOF-B.ST         | opname:2026-08-22 | ROE:26.7% | Debt:23.7 | Marge:7.6% | Vol:19.8% | Omzet:647,880 | Trend:onder | verwijderd | verwijderd:2026-09-06
+SWEC-A.ST        | opname:2026-08-22 | ROE:18.7% | Debt:54.8 | Marge:7.2% | Vol:32.7% | Omzet:223,389 | Trend:boven | verwijderd | verwijderd:2026-09-06
+VEFAB.ST         | opname:2026-08-22 | ROE:-1.1% | Debt:6.0 | Marge:-72.3% | Vol:34.3% | Omzet:2,309,285 | Trend:onder | verwijderd | verwijderd:2026-09-06

@@ -1,39 +1,38 @@
 # MASTERLIJST 047 — Toronto
-# Laatste update: 29/11/2026
+# Laatste update: 06/12/2026
 # Nitro Criteria: ROE>4% | Debt<140 (niet voor financials/nutsbedrijven/vastgoed) | Marge>3% | Vol 20%-95% | Omzet>€2,500,000
 # Trend (EMA200) is enkel informatief en geen filter.
 # Kolommen: ticker | opname | ROE | Debt | Marge | Vol | Omzet | Trend | status [| weken_buiten] [| verwijderd]
 # --------------------------------------------------------------------------------
-AEM.TO           | opname:2026-05-08 | ROE:23.0% | Debt:112.0 | Marge:40.4% | Vol:47.8% | Omzet:262,313,173 | Trend:? | actief
 AG.TO            | opname:2026-05-08 | ROE:13.4% | Debt:9.8 | Marge:21.2% | Vol:75.4% | Omzet:51,074,986 | Trend:? | actief
 AMD.TO           | opname:2026-08-16 | ROE:10.2% | Debt:6.4 | Marge:15.6% | Vol:71.7% | Omzet:28,015,274 | Trend:? | actief
 ARIS.TO          | opname:2026-08-16 | ROE:19.1% | Debt:28.7 | Marge:22.4% | Vol:63.4% | Omzet:20,927,180 | Trend:? | actief
 ARX.TO           | opname:2026-05-04 | ROE:16.5% | Debt:39.2 | Marge:19.7% | Vol:37.7% | Omzet:115,518,983 | Trend:? | actief
-ATH.TO           | opname:2026-08-16 | ROE:12.0% | Debt:10.5 | Marge:17.7% | Vol:39.7% | Omzet:21,423,069 | Trend:? | actief
 AYA.TO           | opname:2026-08-16 | ROE:25.7% | Debt:17.2 | Marge:32.8% | Vol:83.7% | Omzet:35,441,959 | Trend:? | actief
 BB.TO            | opname:2026-08-16 | ROE:8.1% | Debt:29.5 | Marge:10.3% | Vol:60.7% | Omzet:31,807,156 | Trend:? | actief
-BDGI.TO          | opname:2026-08-16 | ROE:21.0% | Debt:105.1 | Marge:6.7% | Vol:40.4% | Omzet:10,975,992 | Trend:? | actief
 BTO.TO           | opname:2026-05-04 | ROE:22.6% | Debt:11.4 | Marge:21.3% | Vol:60.8% | Omzet:39,225,228 | Trend:? | actief
-CDE.TO           | opname:2026-08-16 | ROE:12.8% | Debt:6.9 | Marge:26.8% | Vol:71.4% | Omzet:12,415,181 | Trend:? | actief
 CEU.TO           | opname:2026-08-16 | ROE:23.6% | Debt:55.4 | Marge:7.4% | Vol:37.4% | Omzet:11,596,675 | Trend:? | actief
 CG.TO            | opname:2026-08-16 | ROE:32.9% | Debt:2.1 | Marge:36.9% | Vol:52.8% | Omzet:21,195,652 | Trend:? | actief
 CGY.TO           | opname:2026-08-30 | ROE:12.0% | Debt:54.3 | Marge:4.4% | Vol:43.4% | Omzet:2,701,752 | Trend:? | actief
-CLS.TO           | opname:2026-05-08 | ROE:52.7% | Debt:39.6 | Marge:7.2% | Vol:77.4% | Omzet:244,695,296 | Trend:? | actief
 CS.TO            | opname:2026-05-04 | ROE:14.2% | Debt:38.7 | Marge:17.8% | Vol:62.6% | Omzet:57,143,217 | Trend:? | actief
 CVE.TO           | opname:2026-05-04 | ROE:20.9% | Debt:34.0 | Marge:12.4% | Vol:35.7% | Omzet:259,530,987 | Trend:? | actief
-DPM.TO           | opname:2026-05-04 | ROE:31.3% | Debt:29.3 | Marge:50.3% | Vol:53.3% | Omzet:45,108,565 | Trend:? | actief
 DSV.TO           | opname:2026-08-16 | ROE:39.2% | Debt:126.1 | Marge:21.7% | Vol:79.7% | Omzet:29,823,428 | Trend:? | actief
-EDR.TO           | opname:2026-08-16 | ROE:10.6% | Debt:34.8 | Marge:8.9% | Vol:79.3% | Omzet:19,038,145 | Trend:? | actief
-EDV.TO           | opname:2026-05-04 | ROE:31.3% | Debt:29.4 | Marge:17.7% | Vol:52.3% | Omzet:43,108,198 | Trend:? | actief
-ELD.TO           | opname:2026-05-04 | ROE:11.3% | Debt:25.7 | Marge:29.8% | Vol:58.9% | Omzet:34,557,351 | Trend:? | actief
 NGD.TO           | opname:2026-05-04 | ROE:57.9% | Debt:20.7 | Marge:58.1% | Vol:59.0% | Omzet:28,479,917 | Trend:? | actief
 AAPL.TO          | opname:2026-08-22 | ROE:148.8% | Debt:78.4 | Marge:27.6% | Vol:25.7% | Omzet:6,468,650 | Trend:? | zwakker | weken_buiten:1
 ABX.TO           | opname:2026-05-04 | ROE:27.0% | Debt:12.7 | Marge:31.6% | Vol:48.1% | Omzet:314,640,651 | Trend:? | zwakker | weken_buiten:1
+AEM.TO           | opname:2026-05-08 | ROE:23.0% | Debt:112.0 | Marge:40.4% | Vol:50.1% | Omzet:259,157,161 | Trend:boven | zwakker | weken_buiten:1
 AGI.TO           | opname:2026-05-04 | ROE:27.4% | Debt:4.5 | Marge:52.6% | Vol:56.8% | Omzet:59,350,051 | Trend:? | zwakker | weken_buiten:2
-ALK.TO           | opname:2026-08-22 | ROE:31.3% | Debt:135.0 | Marge:24.4% | Vol:58.2% | Omzet:1,028,966 | Trend:? | zwakker | weken_buiten:2
 APM.TO           | opname:2026-08-16 | ROE:49.9% | Debt:9.9 | Marge:26.5% | Vol:77.7% | Omzet:3,615,822 | Trend:? | zwakker | weken_buiten:1
 ASM.TO           | opname:2026-08-16 | ROE:21.0% | Debt:3.0 | Marge:38.2% | Vol:85.2% | Omzet:8,224,595 | Trend:? | zwakker | weken_buiten:1
+ATH.TO           | opname:2026-08-16 | ROE:12.0% | Debt:10.5 | Marge:17.7% | Vol:40.9% | Omzet:32,972,920 | Trend:boven | zwakker | weken_buiten:1
+BDGI.TO          | opname:2026-08-16 | ROE:21.0% | Debt:105.1 | Marge:6.7% | Vol:44.3% | Omzet:11,344,536 | Trend:boven | zwakker | weken_buiten:1
+CDE.TO           | opname:2026-08-16 | ROE:12.8% | Debt:6.9 | Marge:26.8% | Vol:70.1% | Omzet:12,498,397 | Trend:onder | zwakker | weken_buiten:1
+CLS.TO           | opname:2026-05-08 | ROE:52.7% | Debt:39.6 | Marge:7.2% | Vol:81.4% | Omzet:222,294,628 | Trend:onder | zwakker | weken_buiten:1
+DPM.TO           | opname:2026-05-04 | ROE:31.3% | Debt:29.3 | Marge:50.3% | Vol:56.8% | Omzet:49,313,341 | Trend:onder | zwakker | weken_buiten:1
 DSG.TO           | opname:2026-05-04 | ROE:11.9% | Debt:45.8 | Marge:24.3% | Vol:42.2% | Omzet:36,335,815 | Trend:? | zwakker | weken_buiten:2
+EDR.TO           | opname:2026-08-16 | ROE:10.6% | Debt:34.8 | Marge:8.9% | Vol:75.5% | Omzet:17,626,281 | Trend:onder | zwakker | weken_buiten:1
+EDV.TO           | opname:2026-05-04 | ROE:31.3% | Debt:29.4 | Marge:17.7% | Vol:54.1% | Omzet:39,997,625 | Trend:onder | zwakker | weken_buiten:1
+ELD.TO           | opname:2026-05-04 | ROE:11.3% | Debt:25.7 | Marge:29.8% | Vol:61.8% | Omzet:38,990,655 | Trend:onder | zwakker | weken_buiten:1
 EQX.TO           | opname:2026-05-17 | ROE:8.5% | Debt:13.2 | Marge:28.1% | Vol:62.3% | Omzet:61,758,211 | Trend:? | zwakker | weken_buiten:1
 ERO.TO           | opname:2026-08-16 | ROE:30.8% | Debt:47.1 | Marge:29.8% | Vol:61.2% | Omzet:18,938,318 | Trend:? | zwakker | weken_buiten:1
 FTT.TO           | opname:2026-05-08 | ROE:19.3% | Debt:89.5 | Marge:4.9% | Vol:42.6% | Omzet:41,840,799 | Trend:onder | zwakker | weken_buiten:2
@@ -42,8 +41,6 @@ GGD.TO           | opname:2026-08-16 | ROE:11.0% | Debt:18.5 | Marge:43.4% | Vol
 IMG.TO           | opname:2026-05-04 | ROE:32.3% | Debt:12.2 | Marge:31.4% | Vol:63.6% | Omzet:47,045,521 | Trend:boven | zwakker | weken_buiten:2
 K.TO             | opname:2026-05-04 | ROE:37.0% | Debt:7.8 | Marge:37.5% | Vol:54.1% | Omzet:148,311,354 | Trend:onder | zwakker | weken_buiten:2
 LUN.TO           | opname:2026-05-04 | ROE:24.3% | Debt:4.7 | Marge:32.5% | Vol:60.3% | Omzet:91,673,227 | Trend:onder | zwakker | weken_buiten:2
-SGY.TO           | opname:2026-08-16 | ROE:6.0% | Debt:31.1 | Marge:8.4% | Vol:38.9% | Omzet:7,552,514 | Trend:boven | zwakker | weken_buiten:2
-SII.TO           | opname:2026-11-08 | ROE:29.1% | Debt:0.0 | Marge:27.9% | Vol:51.4% | Omzet:12,660,604 | Trend:onder | zwakker | weken_buiten:2
 SSRM.TO          | opname:2026-08-09 | ROE:14.4% | Debt:7.2 | Marge:12.6% | Vol:68.9% | Omzet:18,389,311 | Trend:onder | zwakker | weken_buiten:2
 SVM.TO           | opname:2026-08-16 | ROE:9.6% | Debt:10.2 | Marge:9.9% | Vol:71.4% | Omzet:15,281,633 | Trend:onder | zwakker | weken_buiten:2
 TA.TO            | opname:2026-11-08 | ROE:6.1% | Debt:217.9 | Marge:4.7% | Vol:37.3% | Omzet:29,893,848 | Trend:boven | zwakker | weken_buiten:2
@@ -56,60 +53,63 @@ TOT.TO           | opname:2026-08-11 | ROE:14.7% | Debt:8.0 | Marge:7.4% | Vol:4
 TRI.TO           | opname:2026-05-04 | ROE:14.1% | Debt:36.4 | Marge:19.7% | Vol:52.6% | Omzet:99,870,837 | Trend:boven | zwakker | weken_buiten:2
 TSU.TO           | opname:2026-11-08 | ROE:15.2% | Debt:23.4 | Marge:4.4% | Vol:41.3% | Omzet:4,499,751 | Trend:onder | zwakker | weken_buiten:2
 TVE.TO           | opname:2026-11-08 | ROE:20.1% | Debt:18.1 | Marge:24.2% | Vol:39.5% | Omzet:25,729,289 | Trend:onder | zwakker | weken_buiten:2
-VLE.TO           | opname:2026-08-11 | ROE:10.9% | Debt:11.2 | Marge:9.2% | Vol:46.9% | Omzet:5,766,061 | Trend:boven | zwakker | weken_buiten:2
 VNP.TO           | opname:2026-08-11 | ROE:26.0% | Debt:42.9 | Marge:12.0% | Vol:66.8% | Omzet:18,542,747 | Trend:boven | zwakker | weken_buiten:2
 WDO.TO           | opname:2026-08-11 | ROE:44.3% | Debt:82.4 | Marge:38.0% | Vol:58.9% | Omzet:19,372,586 | Trend:onder | zwakker | weken_buiten:2
 WPM.TO           | opname:2026-05-04 | ROE:23.1% | Debt:16.0 | Marge:60.4% | Vol:53.2% | Omzet:144,357,229 | Trend:boven | zwakker | weken_buiten:2
+ALK.TO           | opname:2026-08-22 | ROE:31.3% | Debt:135.0 | Marge:24.4% | Vol:57.7% | Omzet:1,085,128 | Trend:boven | verwijderd | verwijderd:2026-12-06
 AMZN.TO          | opname:2026-08-16 | ROE:30.6% | Debt:45.6 | Marge:17.4% | Vol:33.5% | Omzet:14,041,625 | Trend:? | verwijderd | verwijderd:2026-09-13
 ATRL.TO          | opname:2026-05-04 | ROE:8.4% | Debt:24.1 | Marge:3.7% | Vol:35.8% | Omzet:54,722,887 | Trend:? | verwijderd | verwijderd:2026-07-19
 ATZ.TO           | opname:2026-05-04 | ROE:35.9% | Debt:76.4 | Marge:11.4% | Vol:40.3% | Omzet:78,655,579 | Trend:? | verwijderd | verwijderd:2026-09-13
 BAM.TO           | opname:2026-05-04 | ROE:26.8% | Debt:34.5 | Marge:48.9% | Vol:30.5% | Omzet:119,018,063 | Trend:? | verwijderd | verwijderd:2026-09-06
 CCO.TO           | opname:2026-05-08 | ROE:5.1% | Debt:17.1 | Marge:10.2% | Vol:54.6% | Omzet:150,262,532 | Trend:? | verwijderd | verwijderd:2026-07-19
 CGG.TO           | opname:2026-08-22 | ROE:33.7% | Debt:17.9 | Marge:47.1% | Vol:64.2% | Omzet:2,440,486 | Trend:? | verwijderd | verwijderd:2026-09-06
-CMG.TO           | opname:2026-08-22 | ROE:18.8% | Debt:55.0 | Marge:12.4% | Vol:38.8% | Omzet:928,851 | Trend:? | verwijderd | verwijderd:2026-09-06
-CNQ.TO           | opname:2026-05-04 | ROE:26.7% | Debt:43.1 | Marge:26.3% | Vol:30.5% | Omzet:878,572,911 | Trend:? | verwijderd | verwijderd:2026-09-06
+CMG.TO           | opname:2026-08-22 | ROE:18.8% | Debt:55.0 | Marge:12.4% | Vol:40.3% | Omzet:717,840 | Trend:boven | verwijderd | verwijderd:2026-09-06
+CNQ.TO           | opname:2026-05-04 | ROE:26.7% | Debt:43.1 | Marge:26.3% | Vol:32.2% | Omzet:922,519,129 | Trend:boven | verwijderd | verwijderd:2026-09-06
 CP.TO            | opname:2026-05-08 | ROE:8.2% | Debt:52.8 | Marge:25.0% | Vol:21.9% | Omzet:164,713,732 | Trend:? | verwijderd | verwijderd:2026-07-13
-CSU.TO           | opname:2026-08-09 | ROE:23.3% | Debt:119.5 | Marge:7.6% | Vol:46.1% | Omzet:221,597,546 | Trend:? | verwijderd | verwijderd:2026-09-20
+CSU.TO           | opname:2026-08-09 | ROE:23.3% | Debt:119.5 | Marge:7.6% | Vol:44.0% | Omzet:210,226,075 | Trend:boven | verwijderd | verwijderd:2026-09-20
 DBO.TO           | opname:2026-08-22 | ROE:65.5% | Debt:10.1 | Marge:31.8% | Vol:64.0% | Omzet:570,713 | Trend:? | verwijderd | verwijderd:2026-09-06
 DFY.TO           | opname:2026-05-04 | ROE:11.3% | Debt:38.3 | Marge:7.8% | Vol:23.0% | Omzet:12,258,066 | Trend:? | verwijderd | verwijderd:2026-09-06
-DRX.TO           | opname:2026-08-22 | ROE:17.2% | Debt:19.2 | Marge:9.2% | Vol:59.7% | Omzet:701,581 | Trend:? | verwijderd | verwijderd:2026-09-06
-FFH.TO           | opname:2026-05-04 | ROE:16.5% | Debt:46.1 | Marge:11.6% | Vol:25.5% | Omzet:168,212,119 | Trend:boven | verwijderd | verwijderd:2026-09-06
+DRX.TO           | opname:2026-08-22 | ROE:17.2% | Debt:19.2 | Marge:9.2% | Vol:64.4% | Omzet:843,955 | Trend:boven | verwijderd | verwijderd:2026-09-06
+FFH.TO           | opname:2026-05-04 | ROE:16.5% | Debt:46.1 | Marge:11.6% | Vol:25.6% | Omzet:170,079,116 | Trend:boven | verwijderd | verwijderd:2026-09-06
 FTG.TO           | opname:2026-08-22 | ROE:15.6% | Debt:35.6 | Marge:7.5% | Vol:65.2% | Omzet:2,239,048 | Trend:boven | verwijderd | verwijderd:2026-09-06
 FTN.TO           | opname:2026-08-22 | ROE:55.7% | Debt:81.3 | Marge:86.8% | Vol:27.1% | Omzet:2,075,400 | Trend:boven | verwijderd | verwijderd:2026-09-06
-GAU.TO           | opname:2026-08-22 | ROE:28.9% | Debt:22.5 | Marge:13.7% | Vol:69.8% | Omzet:1,715,040 | Trend:onder | verwijderd | verwijderd:2026-09-06
+GAU.TO           | opname:2026-08-22 | ROE:28.9% | Debt:22.5 | Marge:13.7% | Vol:69.9% | Omzet:1,709,981 | Trend:boven | verwijderd | verwijderd:2026-09-06
 GMIN.TO          | opname:2026-05-04 | ROE:23.8% | Debt:174.9 | Marge:56.5% | Vol:73.8% | Omzet:37,587,185 | Trend:boven | verwijderd | verwijderd:2026-08-23
-GOOG.TO          | opname:2026-08-22 | ROE:48.7% | Debt:18.9 | Marge:54.8% | Vol:32.6% | Omzet:23,092,528 | Trend:onder | verwijderd | verwijderd:2026-09-06
-HBM.TO           | opname:2026-05-04 | ROE:16.7% | Debt:19.9 | Marge:27.5% | Vol:63.8% | Omzet:70,550,952 | Trend:onder | verwijderd | verwijderd:2026-11-29
+GOOG.TO          | opname:2026-08-22 | ROE:48.7% | Debt:18.9 | Marge:54.8% | Vol:33.4% | Omzet:23,718,044 | Trend:onder | verwijderd | verwijderd:2026-09-06
+HBM.TO           | opname:2026-05-04 | ROE:16.7% | Debt:19.9 | Marge:27.5% | Vol:63.5% | Omzet:71,428,737 | Trend:onder | verwijderd | verwijderd:2026-11-29
 HWX.TO           | opname:2026-08-22 | ROE:24.0% | Debt:21.8 | Marge:31.4% | Vol:36.1% | Omzet:10,487,069 | Trend:onder | verwijderd | verwijderd:2026-09-06
 IAG.TO           | opname:2026-05-04 | ROE:13.9% | Debt:56.2 | Marge:11.2% | Vol:24.6% | Omzet:57,693,828 | Trend:boven | verwijderd | verwijderd:2026-07-19
 IFC.TO           | opname:2026-05-04 | ROE:16.1% | Debt:23.0 | Marge:12.4% | Vol:22.1% | Omzet:120,475,709 | Trend:boven | verwijderd | verwijderd:2026-05-10
 IGM.TO           | opname:2026-05-04 | ROE:13.3% | Debt:31.7 | Marge:25.2% | Vol:28.0% | Omzet:32,575,523 | Trend:boven | verwijderd | verwijderd:2026-07-19
 KNT.TO           | opname:2026-08-16 | ROE:46.1% | Debt:4.5 | Marge:45.5% | Vol:53.3% | Omzet:19,692,507 | Trend:onder | verwijderd | verwijderd:2026-11-28
 KXS.TO           | opname:2026-08-16 | ROE:20.7% | Debt:11.1 | Marge:14.4% | Vol:39.2% | Omzet:19,728,646 | Trend:boven | verwijderd | verwijderd:2026-11-28
-LUG.TO           | opname:2026-08-09 | ROE:101.2% | Debt:4.8 | Marge:46.3% | Vol:55.3% | Omzet:58,580,738 | Trend:boven | verwijderd | verwijderd:2026-11-28
+LUG.TO           | opname:2026-08-09 | ROE:101.2% | Debt:4.8 | Marge:46.3% | Vol:55.3% | Omzet:58,998,652 | Trend:boven | verwijderd | verwijderd:2026-11-28
 MFC.TO           | opname:2026-05-04 | ROE:13.3% | Debt:42.5 | Marge:20.3% | Vol:20.0% | Omzet:304,577,996 | Trend:boven | verwijderd | verwijderd:2026-05-10
-NTR.TO           | opname:2026-05-08 | ROE:9.4% | Debt:49.1 | Marge:8.7% | Vol:32.0% | Omzet:165,368,368 | Trend:boven | verwijderd | verwijderd:2026-07-19
+NTR.TO           | opname:2026-05-08 | ROE:9.4% | Debt:49.1 | Marge:8.7% | Vol:31.9% | Omzet:165,625,592 | Trend:boven | verwijderd | verwijderd:2026-07-19
 NVDA.TO          | opname:2026-08-16 | ROE:117.2% | Debt:17.0 | Marge:63.7% | Vol:51.5% | Omzet:55,388,962 | Trend:onder | verwijderd | verwijderd:2026-11-28
-OGC.TO           | opname:2026-05-04 | ROE:37.3% | Debt:189.9 | Marge:35.1% | Vol:54.6% | Omzet:34,387,152 | Trend:onder | verwijderd | verwijderd:2026-07-19
+OGC.TO           | opname:2026-05-04 | ROE:37.3% | Debt:189.9 | Marge:35.1% | Vol:54.4% | Omzet:35,294,125 | Trend:onder | verwijderd | verwijderd:2026-07-19
 OLA.TO           | opname:2026-05-08 | ROE:42.0% | Debt:42.5 | Marge:19.5% | Vol:73.5% | Omzet:22,058,848 | Trend:? | verwijderd | verwijderd:2026-05-17
-OR.TO            | opname:2026-05-04 | ROE:20.4% | Debt:14.8 | Marge:78.0% | Vol:47.2% | Omzet:20,437,077 | Trend:boven | verwijderd | verwijderd:2026-11-28
-ORE.TO           | opname:2026-08-16 | ROE:30.5% | Debt:16.9 | Marge:17.9% | Vol:66.9% | Omzet:4,644,010 | Trend:onder | verwijderd | verwijderd:2026-11-28
-OVV.TO           | opname:2026-05-04 | ROE:8.4% | Debt:43.7 | Marge:9.7% | Vol:36.4% | Omzet:17,946,933 | Trend:boven | verwijderd | verwijderd:2026-11-28
-PAAS.TO          | opname:2026-05-04 | ROE:22.4% | Debt:11.4 | Marge:32.0% | Vol:57.9% | Omzet:71,165,072 | Trend:onder | verwijderd | verwijderd:2026-11-28
+OR.TO            | opname:2026-05-04 | ROE:20.4% | Debt:14.8 | Marge:78.0% | Vol:47.3% | Omzet:20,480,309 | Trend:boven | verwijderd | verwijderd:2026-11-28
+ORE.TO           | opname:2026-08-16 | ROE:30.5% | Debt:16.9 | Marge:17.9% | Vol:66.8% | Omzet:4,731,630 | Trend:boven | verwijderd | verwijderd:2026-11-28
+OVV.TO           | opname:2026-05-04 | ROE:8.4% | Debt:43.7 | Marge:9.7% | Vol:36.2% | Omzet:18,017,645 | Trend:boven | verwijderd | verwijderd:2026-11-28
+PAAS.TO          | opname:2026-05-04 | ROE:22.4% | Debt:11.4 | Marge:32.0% | Vol:57.4% | Omzet:71,427,309 | Trend:onder | verwijderd | verwijderd:2026-11-28
 PEY.TO           | opname:2026-08-22 | ROE:17.1% | Debt:35.0 | Marge:40.2% | Vol:26.2% | Omzet:21,121,939 | Trend:boven | verwijderd | verwijderd:2026-09-06
 PSK.TO           | opname:2026-08-22 | ROE:9.3% | Debt:6.9 | Marge:48.0% | Vol:23.4% | Omzet:15,009,070 | Trend:boven | verwijderd | verwijderd:2026-09-06
 RBA.TO           | opname:2026-08-22 | ROE:8.1% | Debt:77.6 | Marge:10.0% | Vol:33.8% | Omzet:41,348,981 | Trend:boven | verwijderd | verwijderd:2026-09-06
 RIO.TO           | opname:2026-08-16 | ROE:23.1% | Debt:24.5 | Marge:34.0% | Vol:66.8% | Omzet:4,376,196 | Trend:onder | verwijderd | verwijderd:2026-11-01
-SBC.TO           | opname:2026-08-11 | ROE:74.8% | Debt:60.1 | Marge:93.2% | Vol:30.2% | Omzet:664,715 | Trend:onder | verwijderd | verwijderd:2026-09-06
-SCR.TO           | opname:2026-05-08 | ROE:8.0% | Debt:43.8 | Marge:20.5% | Vol:43.4% | Omzet:17,942,024 | Trend:onder | verwijderd | verwijderd:2026-11-01
-SDE.TO           | opname:2026-08-11 | ROE:10.6% | Debt:30.4 | Marge:13.8% | Vol:45.2% | Omzet:8,452,169 | Trend:boven | verwijderd | verwijderd:2026-11-01
-SJ.TO            | opname:2026-08-11 | ROE:10.4% | Debt:70.3 | Marge:6.3% | Vol:27.2% | Omzet:12,785,532 | Trend:onder | verwijderd | verwijderd:2026-09-06
-SLF.TO           | opname:2026-05-04 | ROE:11.6% | Debt:56.1 | Marge:8.6% | Vol:21.0% | Omzet:182,129,939 | Trend:onder | verwijderd | verwijderd:2026-05-10
-SOIL.TO          | opname:2026-08-16 | ROE:-0.7% | Debt:125.3 | Marge:-0.8% | Vol:61.9% | Omzet:4,009,692 | Trend:boven | verwijderd | verwijderd:2026-11-01
+SBC.TO           | opname:2026-08-11 | ROE:74.8% | Debt:60.1 | Marge:93.2% | Vol:30.5% | Omzet:654,146 | Trend:onder | verwijderd | verwijderd:2026-09-06
+SCR.TO           | opname:2026-05-08 | ROE:8.0% | Debt:43.8 | Marge:20.5% | Vol:43.3% | Omzet:18,309,095 | Trend:onder | verwijderd | verwijderd:2026-11-01
+SDE.TO           | opname:2026-08-11 | ROE:10.6% | Debt:30.4 | Marge:13.8% | Vol:45.5% | Omzet:8,585,016 | Trend:boven | verwijderd | verwijderd:2026-11-01
+SGY.TO           | opname:2026-08-16 | ROE:6.0% | Debt:31.1 | Marge:8.4% | Vol:38.8% | Omzet:7,556,944 | Trend:boven | verwijderd | verwijderd:2026-12-06
+SII.TO           | opname:2026-11-08 | ROE:29.1% | Debt:0.0 | Marge:27.9% | Vol:51.4% | Omzet:12,743,026 | Trend:onder | verwijderd | verwijderd:2026-12-06
+SJ.TO            | opname:2026-08-11 | ROE:10.4% | Debt:70.3 | Marge:6.3% | Vol:27.2% | Omzet:12,858,589 | Trend:onder | verwijderd | verwijderd:2026-09-06
+SLF.TO           | opname:2026-05-04 | ROE:11.6% | Debt:56.1 | Marge:8.6% | Vol:20.9% | Omzet:182,353,189 | Trend:onder | verwijderd | verwijderd:2026-05-10
+SOIL.TO          | opname:2026-08-16 | ROE:-0.7% | Debt:125.3 | Marge:-0.8% | Vol:62.2% | Omzet:4,198,045 | Trend:boven | verwijderd | verwijderd:2026-11-01
 STN.TO           | opname:2026-05-04 | ROE:15.7% | Debt:81.0 | Marge:7.4% | Vol:32.8% | Omzet:50,800,427 | Trend:boven | verwijderd | verwijderd:2026-07-19
 SU.TO            | opname:2026-05-04 | ROE:23.5% | Debt:29.1 | Marge:17.7% | Vol:29.7% | Omzet:520,753,656 | Trend:boven | verwijderd | verwijderd:2026-09-06
+VLE.TO           | opname:2026-08-11 | ROE:10.9% | Debt:11.2 | Marge:9.2% | Vol:47.1% | Omzet:5,946,353 | Trend:boven | verwijderd | verwijderd:2026-12-06
 VMET.TO          | opname:2026-08-11 | ROE:12.2% | Debt:95.0 | Marge:49.9% | Vol:63.0% | Omzet:1,705,559 | Trend:onder | verwijderd | verwijderd:2026-09-06
-WCN.TO           | opname:2026-05-08 | ROE:14.2% | Debt:124.0 | Marge:11.4% | Vol:26.7% | Omzet:87,125,190 | Trend:boven | verwijderd | verwijderd:2026-07-19
+WCN.TO           | opname:2026-05-08 | ROE:14.2% | Debt:124.0 | Marge:11.4% | Vol:26.8% | Omzet:88,056,399 | Trend:boven | verwijderd | verwijderd:2026-07-19
 WCP.TO           | opname:2026-05-04 | ROE:13.7% | Debt:24.0 | Marge:19.7% | Vol:31.6% | Omzet:91,247,593 | Trend:boven | verwijderd | verwijderd:2026-07-19
 WTE.TO           | opname:2026-08-11 | ROE:13.3% | Debt:58.8 | Marge:29.7% | Vol:27.6% | Omzet:3,636,330 | Trend:boven | verwijderd | verwijderd:2026-09-06
 X.TO             | opname:2026-05-07 | ROE:12.4% | Debt:55.4 | Marge:30.6% | Vol:24.0% | Omzet:40,071,732 | Trend:boven | verwijderd | verwijderd:2026-09-06
