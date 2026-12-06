@@ -319,7 +319,7 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
             conn.rollback()
             report['errors'].append({'ticker':ticker,'reason':str(exc)[:180]})
         if not cache:
-            time.sleep(1)
+            time.sleep(0.3)
     report['deferred'] = max(0,len(grouped)-report['tickers_processed'])
     report['complete_execution'] = not report['errors'] and not report['deferred']
     return report
