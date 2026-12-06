@@ -192,3 +192,25 @@ def test_provider_error_preserves_other_prepared_tickers_without_false_success(t
     with pytest.raises(RuntimeError, match='temporary provider error'):
         cache.load('A', [{'datum':'2026-12-04'}])
     assert not cache.load('B', [{'datum':'2026-12-04'}])['history'].empty
+
+
+def test_prepared_writer_flushes_short_batch_after_ticker_failure_and_limit(tmp_path,monkeypatch):
+    prepare,direct=providers(monkeypatch,['A','B','C','D'])
+    prepare.prepare_inputs(None,DAY,tmp_path)
+    monkeypatch.setenv('SEL_PAR_PREPARED_INPUTS',str(tmp_path))
+    def update(conn,row,*args,**kwargs):
+        if row['ticker']=='B':
+            raise ValueError('ordinary ticker failure')
+    monkeypatch.setattr(direct,'update_row',update)
+    conn=MagicMock()
+    result=direct.enrich(conn,DAY,max_tickers=3)
+    assert result['tickers_processed']==3 and result['deferred']==1
+    assert result['errors']==[{'ticker':'B','reason':'ordinary ticker failure'}]
+    assert not result['complete_execution']
+    assert result['technical_rows']==2 and result['fundamental_rows']==2
+    assert result['timings']['batches']==1
+    conn.commit.assert_called_once()
+    conn.rollback.assert_not_called()
+    statements=[c.args[0] for c in conn.cursor.return_value.__enter__.return_value.execute.call_args_list]
+    assert statements.count('ROLLBACK TO SAVEPOINT sel_par_ticker')==1
+    assert statements.count('RELEASE SAVEPOINT sel_par_ticker')==3

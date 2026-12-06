@@ -157,3 +157,41 @@ def test_native_failed_head_publication_keeps_recovery_roots_and_blocks_retentio
         assert registry['complete'] is False
         assert len(registry['retained_checkpoints']) == 2
         assert registry['pinned_heads'] == [expected[0]]
+
+
+def test_native_batched_savepoint_failure_and_restart_preserve_only_confirmed_rows(native,monkeypatch):
+    from maintenance.sel_par_batches import EnrichmentBatch
+    source_dsn,local_dsn=native
+    objects=R2Store(FilesS3(),'private-test','project/v1/manifests')
+    report=checkpoint.export_and_verify(source_dsn,local_dsn,objects=objects)
+    journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
+    journal.initialize(report['manifest'][MARKER]['sha256'],report['manifest'])
+    monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,report['manifest'],objects):
+        conn=connect()
+        batch=EnrichmentBatch(conn,enabled=True,seconds=1000)
+        for ident in (2,3,4):
+            batch.begin()
+            with conn.cursor() as cur:
+                cur.execute('INSERT INTO parent(id,precise) VALUES(%s,%s)',(ident,ident))
+            if ident == 3:
+                with pytest.raises(psycopg2.errors.UniqueViolation):
+                    with conn.cursor() as cur:
+                        cur.execute('INSERT INTO parent(id) VALUES(1)')
+                batch.abort()
+            else:
+                batch.finish(1)
+        batch.flush()
+        assert batch.commits == 1 and journal.read()[0]['sequence'] == 1
+        # A crash can discard only the current unacknowledged batch.
+        batch.begin()
+        with conn.cursor() as cur:
+            cur.execute('INSERT INTO parent(id) VALUES(5)')
+        conn.close()
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,report['manifest'],objects):
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute('SELECT id FROM parent ORDER BY id')
+                assert cur.fetchall() == [(1,),(2,),(4,)]

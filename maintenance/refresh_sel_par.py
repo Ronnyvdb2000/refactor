@@ -255,6 +255,7 @@ def _run():
     for missing in report['missing']:
         print('::warning::Bronrun ontbreekt: '+missing+'; alleen beschikbare selecties worden verwerkt',flush=True)
     from psycopg2.extras import Json
+    seed_started = time.monotonic()
     with closing(connect(connect_timeout=30)) as conn, conn:
         conn.set_session(isolation_level='REPEATABLE READ')
         with conn.cursor() as cursor:
@@ -275,6 +276,8 @@ def _run():
             # This is ordinary row enrichment; no production function/schema change.
             snapshot_sql = ROOT / 'maintenance/sql/20261122_sel_par_selection_snapshots.sql'
             cursor.execute(snapshot_sql.read_text())
+    result['seed_seconds'] = round(time.monotonic()-seed_started,3)
+    print('sel_par seed completed: '+str(result['seed_seconds'])+' seconds',flush=True)
     if args.seed_only:
         write_report(dict(result,status='historical_seeded_not_released',selecties_tot=cutoff,
                           input_released=False,data_ready=False,bronruns=report))
