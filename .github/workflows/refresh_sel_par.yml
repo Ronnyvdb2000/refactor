@@ -114,8 +114,58 @@ jobs:
           path: results/project_r2_source_preflight.json
           if-no-files-found: warn
           retention-days: 30
-  refresh-r2:
+  prepare-r2:
     needs: [backend, source-preflight]
+    if: needs.backend.outputs.backend == 'r2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 210
+    outputs:
+      artifact_name: ${{ steps.identity.outputs.artifact_name }}
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      REFRESH_STARTED_AT: ${{ needs.source-preflight.outputs.started_at }}
+      FORCE_REFRESH: ${{ inputs.force || false }}
+      SEL_PAR_PREPARE_WORKERS: '2'
+    steps:
+      - id: identity
+        run: echo "artifact_name=sel-par-prepared-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/project-postgres
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-paper.txt PyYAML==6.0.3
+      - name: Prepare provider data without the R2 writer
+        env:
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.prepare_sel_par
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.identity.outputs.artifact_name }}
+          path: prepared-inputs/
+          if-no-files-found: error
+          retention-days: 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: project-r2-prepare-${{ github.run_id }}-${{ github.run_attempt }}
+          path: results/
+          if-no-files-found: warn
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: |
+          if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
+            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
+          fi
+  refresh-r2:
+    needs: [backend, source-preflight, prepare-r2]
     if: needs.backend.outputs.backend == 'r2'
     runs-on: ubuntu-24.04
     timeout-minutes: 330
@@ -127,6 +177,7 @@ jobs:
       PROJECT_DB_BACKEND: r2
       PYTHONUNBUFFERED: '1'
       FEATURE_BUILD_MANIFEST: results/feature_build.json
+      SEL_PAR_PREPARED_INPUTS: prepared-inputs
       GH_TOKEN: ${{ github.token }}
       # Waiting happened before the writer queue; recheck all durable source guards now.
       SOURCE_WAIT: '0'
@@ -142,6 +193,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r requirements-paper.txt PyYAML==6.0.3
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.prepare-r2.outputs.artifact_name }}
+          path: prepared-inputs
       - name: Run refresh inside the durable R2 context
         env:
           R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}

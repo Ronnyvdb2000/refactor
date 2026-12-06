@@ -129,7 +129,7 @@ def test_workflow_waits_before_writer_and_rechecks_durable_sources():
     d=yaml.load(text,Loader=yaml.BaseLoader)
     p=d['jobs']['source-preflight'];worker=d['jobs']['refresh-r2']
     assert 'concurrency' not in p and 'R2_' not in json.dumps(p) and 'SUPABASE_DB_URL' not in json.dumps(p)
-    assert worker['needs']==['backend','source-preflight']
+    assert worker['needs']==['backend','source-preflight','prepare-r2']
     assert worker['env']['SOURCE_WAIT']=='0'
     assert worker['env']['REFRESH_STARTED_AT']=='${{ needs.source-preflight.outputs.started_at }}'
     assert not any('export REFRESH_STARTED_AT=' in s.get('run','') for s in worker['steps'])

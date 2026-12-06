@@ -1,0 +1,194 @@
+from datetime import date, datetime, timedelta, timezone
+import json
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pandas as pd
+import pytest
+import yaml
+
+from maintenance.sel_par_prepared import PreparedInputs, frame_data, read_frame, save_ticker
+
+
+DAY = date(2026, 12, 5)
+
+
+def artifact(root, **changes):
+    frame = pd.DataFrame({'Close':[1.2345678901234567, 2.]},
+                         index=pd.date_range('2026-12-03', periods=2))
+    value = dict(ticker='TEST', earliest_selection='2026-12-01',
+                 fund_requested=True, history=frame_data(frame), indicators=frame_data(frame),
+                 fundamentals={'market_cap':100}, fund_status='ok',
+                 observed_at='2026-12-06T00:00:00+00:00')
+    value.update(changes)
+    entry = save_ticker(root, 'TEST', value)
+    manifest = dict(version=1, status='completed', cutoff=str(DAY), tickers={'TEST':entry},
+                    created_at=datetime.now(timezone.utc).isoformat())
+    (root/'manifest.json').write_text(json.dumps(manifest))
+    return manifest
+
+
+def test_provider_frames_preserve_float_precision_and_dates():
+    original = pd.DataFrame({'Close':[1.2345678901234567, float('nan')]},
+                            index=pd.date_range('2026-12-03', periods=2))
+    value = json.loads(json.dumps(frame_data(original), allow_nan=False))
+    pd.testing.assert_frame_equal(read_frame(value), original, check_freq=False)
+
+
+def test_current_head_can_use_prepared_data_but_not_unprepared_work(tmp_path):
+    artifact(tmp_path)
+    cache = PreparedInputs(tmp_path, DAY)
+    cache.require_tickers({'TEST':[]})
+    with pytest.raises(ValueError, match='unprepared tickers'):
+        cache.require_tickers({'NEW':[]})
+    value = cache.load('TEST', [{'datum':'2026-12-04'}])
+    assert value['observed_at'] == '2026-12-06T00:00:00+00:00'
+    assert value['history'].Close.iloc[0] == 1.2345678901234567
+    with pytest.raises(ValueError, match='earlier history'):
+        cache.load('TEST', [{'datum':'2026-11-30'}])
+
+
+def test_no_fundamental_fallback_when_current_head_needs_more(tmp_path):
+    artifact(tmp_path, fund_requested=False)
+    with pytest.raises(ValueError, match='unprepared fundamentals'):
+        PreparedInputs(tmp_path, DAY).load('TEST', [{'datum':'2026-12-04'}])
+
+
+@pytest.mark.parametrize('change', ['cutoff', 'status', 'age', 'hash', 'path'])
+def test_stale_incomplete_or_corrupt_artifact_fails_closed(tmp_path, change):
+    manifest = artifact(tmp_path)
+    if change == 'cutoff': manifest['cutoff'] = '2026-12-04'
+    if change == 'status': manifest['status'] = 'running'
+    if change == 'age': manifest['created_at'] = (datetime.now(timezone.utc)-timedelta(days=2)).isoformat()
+    if change == 'hash': manifest['tickers']['TEST']['sha256'] = '0'*64
+    if change == 'path': manifest['tickers']['TEST']['file'] = '../other.json'
+    (tmp_path/'manifest.json').write_text(json.dumps(manifest))
+    with pytest.raises(ValueError):
+        PreparedInputs(tmp_path, DAY).load('TEST', [{'datum':'2026-12-04'}])
+
+
+def test_snapshot_journal_stays_frozen_and_has_no_publication_api():
+    from common.project_snapshot import FrozenJournal
+    source = MagicMock()
+    boundary = ({'sequence':1}, 'old-etag')
+    frozen = FrozenJournal(source, boundary)
+    boundary[0]['sequence'] = 2
+    frozen.read()[0]['sequence'] = 3
+    assert frozen.read() == ({'sequence':1}, 'old-etag')
+    assert not hasattr(frozen, 'fence') and not hasattr(frozen, 'append')
+    source.read.assert_not_called()
+
+
+def test_preparation_has_no_writer_lane_and_publish_downloads_same_attempt():
+    workflow = yaml.load(Path('.github/workflows/refresh_sel_par.yml').read_text(), Loader=yaml.BaseLoader)
+    prepare = workflow['jobs']['prepare-r2']
+    writer = workflow['jobs']['refresh-r2']
+    assert 'concurrency' not in prepare
+    assert 'project_r2_run' not in json.dumps(prepare)
+    assert writer['env']['SEL_PAR_PREPARED_INPUTS'] == 'prepared-inputs'
+    assert 'prepare-r2' in writer['needs']
+    upload = next(s for s in prepare['steps'] if s.get('with',{}).get('path') == 'prepared-inputs/')
+    download = next(s for s in writer['steps'] if s.get('uses') == 'actions/download-artifact@v4')
+    assert upload['with']['name'] == '${{ steps.identity.outputs.artifact_name }}'
+    assert download['with']['name'] == '${{ needs.prepare-r2.outputs.artifact_name }}'
+    identity = next(s for s in prepare['steps'] if s.get('id') == 'identity')['run']
+    assert 'github.run_id' in identity and 'github.run_attempt' in identity
+    assert prepare['outputs']['artifact_name'] == upload['with']['name']
+
+
+def providers(monkeypatch, tickers):
+    import yfinance
+    from maintenance import sel_par_direct as direct
+    from maintenance import prepare_sel_par as prepare
+    from scripts import bouw_generieke_technicals as tech
+    from scripts import bouw_generieke_fundamentals as fund
+    days = pd.bdate_range('2025-01-01', '2026-12-04')
+    history = pd.DataFrame({'Close':100., 'Open':99., 'High':101., 'Low':98.,
+                            'Volume':1000., 'Stock Splits':0.}, index=days)
+    rows = [dict(ticker=t, datum='2026-12-04', koers_selectiedatum=100.) for t in tickers]
+    monkeypatch.setattr(direct, 'enrichment_plan', lambda *args:(rows, {r['ticker']:[r] for r in rows}))
+    monkeypatch.setattr(tech, 'bereken_indicatoren', lambda h,i:pd.DataFrame(
+        {key.upper():1. for key in direct.TECH}, index=h.index))
+    monkeypatch.setattr(fund, 'haal_fundamentals_op', lambda t:({'market_cap':1000}, 'ok'))
+    monkeypatch.setattr(prepare.time, 'sleep', lambda _:None)
+    monkeypatch.setattr(yfinance, 'Ticker', lambda t:MagicMock(history=lambda **kw:history.copy()))
+    return prepare, direct
+
+
+def test_prepare_then_publish_never_calls_provider_or_sleeps_under_writer(tmp_path, monkeypatch):
+    prepare, direct = providers(monkeypatch, ['TEST'])
+    prepare.prepare_inputs(None, DAY, tmp_path)
+    import yfinance
+    from scripts import bouw_generieke_technicals as tech
+    from scripts import bouw_generieke_fundamentals as fund
+    def forbidden(*args, **kwargs):
+        raise AssertionError('Provider/calculation/pause under writer')
+    monkeypatch.setattr(yfinance, 'Ticker', forbidden)
+    monkeypatch.setattr(tech, 'bereken_indicatoren', forbidden)
+    monkeypatch.setattr(fund, 'haal_fundamentals_op', forbidden)
+    monkeypatch.setattr(direct.time, 'sleep', forbidden)
+    monkeypatch.setenv('SEL_PAR_PREPARED_INPUTS', str(tmp_path))
+    writes = []
+    monkeypatch.setattr(direct, 'update_row', lambda conn,row,values,dates,status:writes.append(values))
+    conn = MagicMock()
+    report = direct.enrich(conn, DAY)
+    assert report['complete_execution'] and not report['provider_io_under_writer']
+    assert report['technical_rows'] == 1 and report['fundamental_rows'] == 1
+    assert writes[0]['tech_koersdatum'] == date(2026,12,4)
+    observed = PreparedInputs(tmp_path, DAY).load('TEST', [{'datum':'2026-12-04'}])['observed_at']
+    assert writes[0]['fund_bijgewerkt_op'].isoformat() == observed
+    conn.rollback.assert_not_called()
+
+
+def test_throttle_prevents_more_batches_and_success_manifest(tmp_path, monkeypatch):
+    prepare, direct = providers(monkeypatch, ['A','B','C','D'])
+    import yfinance
+    from common.yahoo import YahooRateLimited
+    calls = []
+    original = yfinance.Ticker
+    def ticker(t):
+        if t == '^GSPC': return original(t)
+        calls.append(t)
+        raise YahooRateLimited('stop')
+    monkeypatch.setattr(yfinance, 'Ticker', ticker)
+    with pytest.raises(YahooRateLimited):
+        prepare.prepare_inputs(None, DAY, tmp_path, workers=2)
+    assert len(calls) <= 2 and not ({'C','D'} & set(calls))
+    assert not (tmp_path/'manifest.json').exists()
+
+
+def test_preparation_fetches_two_tickers_concurrently(tmp_path, monkeypatch):
+    import threading
+    prepare, direct = providers(monkeypatch, ['A','B'])
+    import yfinance
+    original = yfinance.Ticker
+    barrier = threading.Barrier(2)
+    def ticker(name):
+        result = original(name)
+        if name != '^GSPC':
+            history = result.history
+            def concurrent_history(**kwargs):
+                barrier.wait(timeout=3)
+                return history(**kwargs)
+            result.history = concurrent_history
+        return result
+    monkeypatch.setattr(yfinance, 'Ticker', ticker)
+    prepare.prepare_inputs(None, DAY, tmp_path, workers=2)
+    cache = PreparedInputs(tmp_path, DAY)
+    for name in ('A','B'):
+        assert not cache.load(name, [{'datum':'2026-12-04'}])['history'].empty
+
+
+def test_provider_error_preserves_other_prepared_tickers_without_false_success(tmp_path, monkeypatch):
+    prepare, direct = providers(monkeypatch, ['A','B'])
+    import yfinance
+    original = yfinance.Ticker
+    def ticker(name):
+        if name == 'A': raise OSError('temporary provider error')
+        return original(name)
+    monkeypatch.setattr(yfinance, 'Ticker', ticker)
+    prepare.prepare_inputs(None, DAY, tmp_path)
+    cache = PreparedInputs(tmp_path, DAY)
+    with pytest.raises(RuntimeError, match='temporary provider error'):
+        cache.load('A', [{'datum':'2026-12-04'}])
+    assert not cache.load('B', [{'datum':'2026-12-04'}])['history'].empty

@@ -78,7 +78,7 @@ def test_production_routes_are_exclusive_and_r2_never_receives_supabase_secret(f
     assert jobs[job]['if']=="needs.backend.outputs.backend == 'supabase'"
     r2=jobs[job+'-r2']
     assert r2['if']=="needs.backend.outputs.backend == 'r2'"
-    assert r2['needs']==(['backend','source-preflight'] if filename=='refresh_sel_par.yml' else 'backend')
+    assert r2['needs']==(['backend','source-preflight','prepare-r2'] if filename=='refresh_sel_par.yml' else 'backend')
     assert r2['concurrency']['group']=='project-r2-writer'
     assert r2['env']['PROJECT_DB_BACKEND']=='r2'
     assert 'SUPABASE_DB_URL' not in json.dumps(r2)
@@ -189,7 +189,7 @@ def test_every_automatic_database_workflow_has_a_guarded_r2_counterpart():
             if 'secrets.SUPABASE_DB_URL' not in json.dumps(job):continue
             r2=jobs[name+'-r2']
             assert job['needs']=='backend',str(path)
-            assert r2['needs']==(['backend','source-preflight'] if path.name=='refresh_sel_par.yml' else 'backend'),str(path)
+            assert r2['needs']==(['backend','source-preflight','prepare-r2'] if path.name=='refresh_sel_par.yml' else 'backend'),str(path)
             assert "needs.backend.outputs.backend == 'supabase'" in job['if']
             assert r2['if']==job['if'].replace("'supabase'","'r2'")
             assert r2['concurrency']['group']=='project-r2-writer'
