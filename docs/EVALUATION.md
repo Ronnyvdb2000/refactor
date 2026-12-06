@@ -41,6 +41,16 @@ Een derde job past de voorbereide tickerbestanden toe, publiceert ze via de best
 
 Automatische tests controleren equivalente filterbestanden, maximaal twee providerworkers en stop op throttling, afwijzing van gewijzigde/stale artifacts en een echte PostgreSQL/R2-herstart met exact behouden observaties. Kortere totale doorlooptijd en kortere schrijfplekbezetting zijn nog niet in productie bevestigd. De wijziging werkt pas voor nieuw gestarte runs op de samengevoegde code; een al lopende run blijft zijn oorspronkelijke code uitvoeren.
 
+### MRA: begrensd wachten en hervatten bij Yahoo-beperking
+
+De voorbereiding bewaart geslaagde koersbatches, fundamentals, suffixcontroles en berekende A/B-waarnemingen direct als checksummed JSON. Bij een 429 volgen maximaal drie herpogingen, na 60, 180 en 600 seconden. Herpogingen gebruiken één fundamentals-worker. Een stop tijdens suffixcontrole, koersdownload of fundamentals mag geen afwijzing of delisting veroorzaken. Andere API-fouten blokkeren de voorbereiding eveneens, zonder ze als aandelenbeoordeling te gebruiken.
+
+Iedere herpoging herstelt eerst de oorspronkelijke bron- en masterbestanden. Daardoor wordt de drie-wekenregel niet opnieuw toegepast op de reeds gewijzigde tijdelijke master. De berekening wordt uit die uitgangsstand hernomen met de eerder geslaagde inputs, zonder die tickers opnieuw bij Yahoo op te vragen; oorspronkelijke A/B-observatietijden blijven behouden. De voortgang wordt ook na een mislukte poging als artifact bewaard en bij een herstart van dezelfde Actions-run teruggeladen. Deze voortgang is alleen geldig voor dezelfde run, code, protocol en UTC-brondag, maximaal 24 uur. Bij onjuiste herkomst, corruptie of ouderdom stopt de verwerking. Na uitgeputte herpogingen wordt geen succesvol voorbereidingsartifact of gewijzigd tickerbestand vrijgegeven.
+
+Dit beperkt herhaald werk en foutieve uitsluitingen; Yahoo kan aanvragen nog steeds tijdelijk weigeren. Bestaande, al gepubliceerde resultaten van oude code worden door deze wijziging niet automatisch gecorrigeerd.
+
+De oude Nitro-run `47636429029` is op 6 december om 16:08 UTC geannuleerd. De oude `if: always()`-stap publiceerde daarna toch de gedeeltelijke filterupdate `d1fd214`. De live-log bevatte Yahoo-beperkingen die als afwijzing of verwijdering werden verwerkt. De gegenereerde tickerbestanden worden daarom hersteld naar de voorafgaande stand `a771b8d`; de geannuleerde update blijft in de Git-geschiedenis bewaard. Ook de legacy publicatiestap vereist voortaan een geslaagde scan. Dit herstel wijzigt geen opgeslagen R2-onderzoekswaarnemingen en claimt geen succesvolle nieuwe filterrun.
+
 ## Oordeel
 
 **R2 is de actieve productiebackend; de volledige dagelijkse keten is nog niet afgevinkt.** Er is uitvoeringsbewijs voor meerdere productietaken, inclusief een echte paper-cyclus en de vijf resterende modelcontroles. Meta-herstel, actuele brondekking en een aanvaardbare totale doorlooptijd blijven open.

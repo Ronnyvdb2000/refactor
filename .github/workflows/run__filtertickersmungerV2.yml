@@ -43,7 +43,7 @@ jobs:
         run: python -m scripts.bot_041mV2
 
       - name: Opslaan resultaten
-        if: always()
+        if: success()
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
@@ -96,8 +96,23 @@ jobs:
     - run: python -m pip install -r requirements-paper.txt
     - id: identity
       run: echo "artifact_name=mra-prepared-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+    - name: Restore progress from earlier attempts of this run
+      if: github.run_attempt != 1
+      uses: actions/download-artifact@v4
+      with:
+        pattern: mra-progress-${{ github.run_id }}-*
+        path: mra-resume
+        merge-multiple: true
     - name: Download and calculate MRA outside the R2 writer
       run: python -m maintenance.mra_prepared prepare
+    - name: Preserve completed provider inputs even after a stop
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: mra-progress-${{ github.run_id }}-${{ github.run_attempt }}
+        path: mra-resume/
+        if-no-files-found: warn
+        retention-days: 2
     - uses: actions/upload-artifact@v4
       with:
         name: ${{ steps.identity.outputs.artifact_name }}

@@ -1,10 +1,10 @@
 name: MRA prepared R2 publication tests
 on:
   pull_request:
-    paths: ['maintenance/mra_prepared.py', 'research/filter_ab.py', 'scripts/bot_041mV2.py', 'tests/test_mra_prepared*.py', '.github/workflows/run__filtertickersmungerV2.yml', '.github/workflows/mra_prepared_tests.yml']
+    paths: ['maintenance/mra_prepared.py', 'maintenance/mra_resume.py', 'research/filter_ab.py', 'scripts/bot_041mV2.py', 'tests/test_mra_prepared*.py', 'tests/test_mra_resume.py', '.github/workflows/run__filtertickersmungerV2.yml', '.github/workflows/mra_prepared_tests.yml']
   push:
     branches: [main]
-    paths: ['maintenance/mra_prepared.py', 'research/filter_ab.py', 'scripts/bot_041mV2.py', 'tests/test_mra_prepared*.py', '.github/workflows/run__filtertickersmungerV2.yml', '.github/workflows/mra_prepared_tests.yml']
+    paths: ['maintenance/mra_prepared.py', 'maintenance/mra_resume.py', 'research/filter_ab.py', 'scripts/bot_041mV2.py', 'tests/test_mra_prepared*.py', 'tests/test_mra_resume.py', '.github/workflows/run__filtertickersmungerV2.yml', '.github/workflows/mra_prepared_tests.yml']
 permissions:
   contents: read
 concurrency:
@@ -33,4 +33,4 @@ jobs:
         python-version: '3.11'
     - run: echo "PROJECT_PG_CONTAINER=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
     - run: python -m pip install -r requirements-paper.txt pytest PyYAML
-    - run: python -m pytest tests/test_mra_prepared.py tests/test_mra_prepared_native.py tests/test_filter_ab.py -q
+    - run: python -m pytest tests/test_mra_resume.py tests/test_mra_prepared.py tests/test_mra_prepared_native.py tests/test_filter_ab.py -q

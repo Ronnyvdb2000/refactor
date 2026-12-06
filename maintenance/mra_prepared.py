@@ -27,19 +27,21 @@ def write_json(path, value):
 
 class Spool:
     """Data-only recorder: no database, lease, publication or notifications."""
-    def __init__(self):
+    def __init__(self,progress=None):
         self.cycles={}
+        self.progress=progress
 
     def open(self,venue,expected,seed_a,*,mode='weekly'):
         if venue not in ab.VENUES or venue in self.cycles or mode!='weekly':
             raise ValueError('Invalid MRA preparation cycle')
-        record=SpoolRecorder(venue,expected,seed_a)
+        record=SpoolRecorder(venue,expected,seed_a,progress=self.progress)
         self.cycles[venue]=record
         return record
 
 
 class SpoolRecorder:
-    def __init__(self,venue,expected,seed_a):
+    def __init__(self,venue,expected,seed_a,progress=None):
+        self.progress=progress
         self.value=dict(venue=venue,expected=sorted(set(expected)),seed_a=ab.clean(seed_a),
                         observations=[],errors=0,finished=False)
 
@@ -47,7 +49,12 @@ class SpoolRecorder:
         try:
             if ticker not in self.value['expected']:
                 raise ValueError('Unexpected ticker')
-            self.value['observations'].append(ab.paired_observation(ticker,info,hist,**kwargs))
+            if self.progress is None:
+                observation=ab.paired_observation(ticker,info,hist,**kwargs)
+            else:
+                observation=self.progress.cached('observation',[self.value['venue'],ticker],
+                    lambda:ab.paired_observation(ticker,info,hist,**kwargs))
+            self.value['observations'].append(observation)
         except Exception:
             self.value['errors']+=1
             print('[A/B] Prepared observation unavailable; coverage remains partial',flush=True)
@@ -57,7 +64,7 @@ class SpoolRecorder:
         return 'prepared',{}
 
 
-def prepare(root):
+def prepare(root,*,progress=None,workers=2):
     root=Path(root)
     if root.exists():
         raise ValueError('MRA output directory already exists')
@@ -65,8 +72,8 @@ def prepare(root):
     # Freeze all source/master/cache files used by this exact checked-out commit.
     before={name:digest(Path('data',name).read_bytes()) if Path('data',name).exists() else None
             for name in sorted(FILES)}
-    spool=Spool()
-    message=native.scan_alle(recorder_factory=spool.open,fundamental_workers=2,notify=False)
+    spool=Spool(progress)
+    message=native.scan_alle(recorder_factory=spool.open,fundamental_workers=workers,notify=False)
     if any(not c.value['finished'] for c in spool.cycles.values()):
         raise ValueError('MRA preparation did not finish its observation cycles')
     expected={v for v in ab.VENUES if before[f'tickers_{v}a.txt'] is not None}
@@ -185,7 +192,12 @@ def main():
     parser.add_argument('action',choices=['prepare','publish','deliver','notify'])
     parser.add_argument('--root',default='mra-prepared')
     args=parser.parse_args()
-    globals()[args.action](args.root)
+    if args.action=='prepare':
+        from maintenance.mra_resume import retry_prepare
+        retry_prepare(args.root,prepare=prepare,files=FILES,protocol=ab.protocol(),
+                      backend=native.yf,provider_session=native.provider_session)
+    else:
+        globals()[args.action](args.root)
 
 
 if __name__=='__main__':

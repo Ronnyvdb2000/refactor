@@ -47,6 +47,28 @@ import yfinance as yf
 from common import download_workers
 from datetime import date
 
+from contextlib import contextmanager
+from common.yahoo import YahooRateLimited,is_rate_limit
+
+_provider=None
+
+
+def provider():
+    return _provider if _provider is not None else yf
+
+
+@contextmanager
+def provider_session(value):
+    global _provider
+    if _provider is not None:
+        raise RuntimeError('Nested MRA provider session')
+    _provider=value
+    try:
+        yield
+    finally:
+        _provider=None
+
+
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 logging.getLogger("peewee").setLevel(logging.CRITICAL)
@@ -231,18 +253,22 @@ def corrigeer_suffix(ticker: str, suffixen) -> tuple:
     basis = strip_suffix(ticker)
     if suffixen == [""]:
         try:
-            fi = yf.Ticker(basis).fast_info
+            fi = provider().Ticker(basis).fast_info
             if getattr(fi, "last_price", None):
                 return basis, ticker != basis, ""
+        except YahooRateLimited:
+            raise
         except Exception:
             pass
         return ticker, False, "niet gevonden Nasdaq/NYSE"
     for suffix in (suffixen or []):
         kandidaat = basis + suffix
         try:
-            fi = yf.Ticker(kandidaat).fast_info
+            fi = provider().Ticker(kandidaat).fast_info
             if getattr(fi, "last_price", None):
                 return kandidaat, True, ""
+        except YahooRateLimited:
+            raise
         except Exception:
             pass
         time.sleep(0.2)
@@ -345,7 +371,7 @@ def batch_download(tickers: list) -> dict:
     for i, batch in enumerate(batches):
         print(f"     Batch {i+1}/{len(batches)}...", end="", flush=True)
         try:
-            raw = yf.download(batch, period="1y", progress=False,
+            raw = provider().download(batch, period="1y", progress=False,
                               auto_adjust=True, multi_level_index=True, threads=download_workers())
             for t in batch:
                 try:
@@ -359,6 +385,8 @@ def batch_download(tickers: list) -> dict:
                 except Exception:
                     resultaat[t] = None
             print(" ✅")
+        except YahooRateLimited:
+            raise
         except Exception as e:
             print(f" ❌ {e}")
             for t in batch:
@@ -374,7 +402,7 @@ def batch_download(tickers: list) -> dict:
 def check_fundamenteel(ticker: str, crit: dict, *, info=None, capture=None) -> tuple:
     try:
         if info is None:
-            t_obj = yf.Ticker(ticker)
+            t_obj = provider().Ticker(ticker)
             info = t_obj.info
         if capture is not None:
             capture['info'] = info
@@ -709,6 +737,10 @@ def fundamental_scan(tickers, criteria, *, workers=1):
     def fetch(ticker):
         capture = {}
         ok, metrics, reason = check_fundamenteel(ticker, criteria, capture=capture)
+        if is_rate_limit(reason):
+            raise YahooRateLimited('MRA fundamentals providerstop')
+        if reason.startswith('api_fout'):
+            raise RuntimeError('MRA fundamentals temporarily unavailable; no filter release')
         return ticker, ok, metrics, reason, capture
     if workers == 1:
         for ticker in tickers:
@@ -716,7 +748,7 @@ def fundamental_scan(tickers, criteria, *, workers=1):
             time.sleep(SLEEP_INFO)
         return
     from concurrent.futures import ThreadPoolExecutor
-    from common.yahoo import stop_on_throttle, is_rate_limit, YahooRateLimited
+    from common.yahoo import stop_on_throttle
     # One main-thread throttle guard also catches yfinance's logged-only 429s.
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for offset in range(0, len(tickers), workers):
