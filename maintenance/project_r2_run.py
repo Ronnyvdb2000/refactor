@@ -64,6 +64,40 @@ def execute(module, arguments, local_dsn):
             os.environ['SUPABASE_DB_URL'] = previous_url
 
 
+def checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints, *, threshold, force=False):
+    if not force and not (threshold and journal.read()[0]['sequence'] >= threshold):
+        return
+    from common.project_compaction import compact
+    # Roll back uncommitted caller work. compact separately rejects a poisoned
+    # database, unpublished rows or lost writer ownership before publication.
+    runtime.close()
+    reference = checkpoint_reference({'checkpoint_reference':reference}, journal.read()[0])
+    started = time.monotonic()
+    result = compact(local_dsn, journal, runtime.lease, reference, checkpoints)
+    result['seconds'] = round(time.monotonic()-started,3)
+    path = Path('results/project_r2_compaction.json')
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(json.dumps(result,indent=2)+'\n')
+    print('Project R2 checkpoint: '+json.dumps(result),flush=True)
+
+
+def execute_with_checkpoint(runtime, module, arguments, local_dsn, journal, reference,
+                            checkpoints, *, threshold, force=False):
+    try:
+        execute(module, arguments, runtime.dsn)
+    except (Exception, SystemExit) as error:
+        # Fatal durability/lease/recovery failures derive from BaseException and
+        # must never enter checkpointing. Do not extend an explicit cancellation.
+        if isinstance(error,SystemExit) and error.code in (130,137,143):
+            raise
+        checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints,
+                          threshold=threshold,force=force)
+        raise  # A valid checkpoint does not make the failed application succeed.
+    else:
+        checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints,
+                          threshold=threshold,force=force)
+
+
 @contextmanager
 def available_runtime(*args, timeout=960, clock=time.monotonic, pause=time.sleep):
     """Wait for a cancelled runner's lease to expire without stealing it.
@@ -111,12 +145,9 @@ def main():
     reference = checkpoint_reference(config,journal.read()[0])
     reference[MARKER].setdefault('bucket',base.bucket)
     with available_runtime(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,reference,checkpoints) as runtime:
-        execute(args.module,arguments,runtime.dsn)
-        if args.compact_now or (threshold and journal.read()[0]['sequence'] >= threshold):
-            from common.project_compaction import compact
-            runtime.close()
-            result = compact(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,runtime.lease,reference,checkpoints)
-            Path('results/project_r2_compaction.json').write_text(json.dumps(result,indent=2)+'\n')
+        execute_with_checkpoint(runtime,args.module,arguments,
+            os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,reference,checkpoints,
+            threshold=threshold,force=args.compact_now)
         storage_report(base,max_bytes,'results/project_r2_storage_after.json')
 
 

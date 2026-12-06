@@ -76,7 +76,12 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
         with Heartbeat(lease):
             state, etag = journal.read()
             if checkpoint_reference[MARKER]['sha256'] != state['checkpoint']:
-                raise ValueError('Configured checkpoint does not match the project head')
+                # Another writer can compact while this runner waits for its
+                # lease. Resolve the verified head again after acquisition.
+                candidate = state.get('checkpoint_reference')
+                if candidate is None or candidate[MARKER]['sha256'] != state['checkpoint']:
+                    raise ValueError('Configured checkpoint does not match the project head')
+                checkpoint_reference = candidate
             manifest = checkpoint_objects.read(checkpoint_reference)
             if manifest.get('version') != 1 or manifest.get('phase') != 'shadow_verified':
                 raise ValueError('An explicitly verified project checkpoint is required')

@@ -46,3 +46,56 @@ def test_runner_error_restores_environment_and_propagates_failure(monkeypatch):
         execute('maintenance.worker',[],'local-only')
     assert error.value.code == 2
     assert 'SUPABASE_DB_URL' not in os.environ
+
+
+@pytest.mark.parametrize('error', [ValueError('coverage'), SystemExit('incomplete')])
+def test_logical_failure_checkpoints_committed_progress_but_remains_failure(monkeypatch,error):
+    from maintenance import project_r2_run as runner
+    from types import SimpleNamespace
+    calls=[]
+    def fail(*args): raise error
+    monkeypatch.setattr(runner,'execute',fail)
+    monkeypatch.setattr(runner,'checkpoint_if_due',lambda *a,**kw:calls.append(kw))
+    with pytest.raises(type(error)) as raised:
+        runner.execute_with_checkpoint(SimpleNamespace(dsn='local'),'maintenance.worker',[],
+                                       'local',None,None,None,threshold=1000)
+    assert raised.value is error
+    assert calls == [dict(threshold=1000,force=False)]
+
+
+def test_no_checkpoint_after_storage_failure_or_cancellation(monkeypatch):
+    from maintenance import project_r2_run as runner
+    from common.project_commit import DurabilityFailure
+    from common.project_lease import LeaseLost
+    from common.project_recovery import RecoveryFailure
+    from types import SimpleNamespace
+    monkeypatch.setattr(runner,'checkpoint_if_due',lambda *a,**kw:pytest.fail('must not compact'))
+    for error in (DurabilityFailure(),LeaseLost(),RecoveryFailure(),KeyboardInterrupt(),
+                  SystemExit(130),SystemExit(137),SystemExit(143)):
+        def fail(*args): raise error
+        monkeypatch.setattr(runner,'execute',fail)
+        with pytest.raises(type(error)):
+            runner.execute_with_checkpoint(SimpleNamespace(dsn='local'),'maintenance.worker',[],
+                                           'local',None,None,None,threshold=1000,force=True)
+
+
+def test_short_journal_does_not_close_or_checkpoint_runtime():
+    from unittest.mock import MagicMock
+    from maintenance.project_r2_run import checkpoint_if_due
+    journal=MagicMock();journal.read.return_value=({'sequence':999},'etag')
+    runtime=MagicMock()
+    checkpoint_if_due(runtime,'unused',journal,None,None,threshold=1000)
+    runtime.close.assert_not_called()
+
+
+def test_production_compaction_budget_and_manual_workflow():
+    import json,yaml
+    from pathlib import Path
+    assert json.loads(Path('config/project_runtime.json').read_text())['compact_after_transactions']==1000
+    workflow=yaml.load(Path('.github/workflows/project_r2_checkpoint.yml').read_text(),Loader=yaml.BaseLoader)
+    assert set(workflow['on'])=={'workflow_dispatch'}
+    job=workflow['jobs']['checkpoint-r2']
+    assert job['if']=="github.ref == 'refs/heads/main'"
+    assert job['concurrency']['group']=='project-r2-writer'
+    assert 'SUPABASE_DB_URL' not in json.dumps(job)
+    assert any('--compact-now' in step.get('run','') for step in job['steps'])

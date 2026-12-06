@@ -40,7 +40,8 @@ def test_native_compaction_verifies_new_root_and_fresh_restart(native,monkeypatc
     assert len(registry['pinned_heads']) == 1
     clear_runner(local_dsn)
     reference = checkpoint_reference(dict(checkpoint_reference=report['manifest']),journal.read()[0])
-    with prepared(local_dsn,journal,reference,objects):
+    # Simulate the checkpoint changing while a runner was waiting for its lease.
+    with prepared(local_dsn,journal,report['manifest'],objects):
         with connect() as conn:
             with conn.cursor() as cur:
                 cur.execute('SELECT precise FROM parent WHERE id=1')
@@ -56,6 +57,35 @@ def test_native_compaction_verifies_new_root_and_fresh_restart(native,monkeypatc
                 assert cur.fetchall() == [(1,7),(3,8)]
     with checkpoint.snapshot_connection(source_dsn) as source:
         assert checkpoint.fingerprint(source,'parent') == report['tables']['parent']
+
+
+def test_native_logical_failure_preserves_failure_and_compacts_committed_rows(native,monkeypatch):
+    from maintenance import project_r2_run as runner
+    source_dsn,local_dsn=native
+    objects=R2Store(FilesS3(),'private-test','project/v1/manifests')
+    report=checkpoint.export_and_verify(source_dsn,local_dsn,objects=objects)
+    journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
+    journal.initialize(report['manifest'][MARKER]['sha256'],report['manifest'])
+    monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    clear_runner(local_dsn)
+    def fail_after_commit(*args):
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute('UPDATE parent SET precise=7 WHERE id=1')
+        raise ValueError('input coverage refused')
+    monkeypatch.setattr(runner,'execute',fail_after_commit)
+    with pytest.raises(ValueError,match='input coverage refused'):
+        with prepared(local_dsn,journal,report['manifest'],objects) as runtime:
+            runner.execute_with_checkpoint(runtime,'maintenance.worker',[],local_dsn,journal,
+                report['manifest'],objects,threshold=1)
+    assert journal.read()[0]['sequence']==0
+    assert journal.read()[0]['checkpoint']!=report['manifest'][MARKER]['sha256']
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,report['manifest'],objects):
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute('SELECT precise FROM parent WHERE id=1')
+                assert cur.fetchone()[0]==7
 
 
 def test_native_failed_compaction_keeps_previous_confirmed_head(native,monkeypatch):
