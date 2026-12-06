@@ -87,10 +87,13 @@ def test_preparation_has_no_writer_lane_and_publish_downloads_same_attempt():
     assert 'project_r2_run' not in json.dumps(prepare)
     assert writer['env']['SEL_PAR_PREPARED_INPUTS'] == 'prepared-inputs'
     assert 'prepare-r2' in writer['needs']
-    upload = next(s for s in prepare['steps'] if s.get('with',{}).get('name','').startswith('sel-par-prepared-'))
+    upload = next(s for s in prepare['steps'] if s.get('with',{}).get('path') == 'prepared-inputs/')
     download = next(s for s in writer['steps'] if s.get('uses') == 'actions/download-artifact@v4')
-    assert upload['with']['name'] == download['with']['name']
-    assert 'github.run_id' in download['with']['name'] and 'github.run_attempt' in download['with']['name']
+    assert upload['with']['name'] == '${{ steps.identity.outputs.artifact_name }}'
+    assert download['with']['name'] == '${{ needs.prepare-r2.outputs.artifact_name }}'
+    identity = next(s for s in prepare['steps'] if s.get('id') == 'identity')['run']
+    assert 'github.run_id' in identity and 'github.run_attempt' in identity
+    assert prepare['outputs']['artifact_name'] == upload['with']['name']
 
 
 def providers(monkeypatch, tickers):

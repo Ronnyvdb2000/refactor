@@ -119,6 +119,8 @@ jobs:
     if: needs.backend.outputs.backend == 'r2'
     runs-on: ubuntu-24.04
     timeout-minutes: 210
+    outputs:
+      artifact_name: ${{ steps.identity.outputs.artifact_name }}
     env:
       PROJECT_DB_BACKEND: r2
       PYTHONUNBUFFERED: '1'
@@ -126,6 +128,8 @@ jobs:
       FORCE_REFRESH: ${{ inputs.force || false }}
       SEL_PAR_PREPARE_WORKERS: '2'
     steps:
+      - id: identity
+        run: echo "artifact_name=sel-par-prepared-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -144,7 +148,7 @@ jobs:
         run: python -m maintenance.prepare_sel_par
       - uses: actions/upload-artifact@v4
         with:
-          name: sel-par-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.identity.outputs.artifact_name }}
           path: prepared-inputs/
           if-no-files-found: error
           retention-days: 2
@@ -191,7 +195,7 @@ jobs:
       - run: python -m pip install -r requirements-paper.txt PyYAML==6.0.3
       - uses: actions/download-artifact@v4
         with:
-          name: sel-par-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.prepare-r2.outputs.artifact_name }}
           path: prepared-inputs
       - name: Run refresh inside the durable R2 context
         env:

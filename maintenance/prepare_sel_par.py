@@ -25,8 +25,9 @@ def prepare_inputs(conn, cutoff, root, *, workers=2):
     report = dict(version=1, status='running', cutoff=str(cutoff), tickers={},
                   created_at=datetime.now(timezone.utc).isoformat(), workers=workers,
                   r2_writer_requested=False)
-    if len(grouped) > 2000:
-        raise ValueError('More than 2000 pending tickers; split the preparation plan first')
+    report['tickers_pending'] = len(grouped)
+    # Match the existing per-run writer budget and retain partial progress.
+    grouped = dict(list(grouped.items())[:2000])
     if grouped:
         start = (date.fromisoformat(min(str(r['datum']) for r in rows))-timedelta(days=550)).isoformat()
         end = (cutoff+timedelta(days=1)).isoformat()

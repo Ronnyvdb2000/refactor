@@ -13,8 +13,17 @@ from test_project_checkpoint import native
 from test_project_runtime import FilesS3, clear_runner
 
 
-def test_native_snapshot_replays_frozen_head_without_fencing_or_lease(native, monkeypatch):
-    source_dsn, local_dsn = native
+@pytest.fixture
+def snapshot_database(native):
+    try:
+        yield native
+    finally:
+        # Other native fixtures share this service and expect an empty database.
+        clear_runner(native[1])
+
+
+def test_native_snapshot_replays_frozen_head_without_fencing_or_lease(snapshot_database, monkeypatch):
+    source_dsn, local_dsn = snapshot_database
     client = FilesS3()
     objects = R2Store(client, 'private-test', 'project/v1/manifests')
     report = checkpoint.export_and_verify(source_dsn, local_dsn, objects=objects)

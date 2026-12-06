@@ -225,7 +225,7 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
     from maintenance.sel_par_prepared import PreparedInputs
     cache = PreparedInputs(os.environ['SEL_PAR_PREPARED_INPUTS'], cutoff) if os.getenv('SEL_PAR_PREPARED_INPUTS') else None
     if cache:
-        cache.require_tickers(grouped)
+        cache.require_tickers(dict(list(grouped.items())[:max_tickers]))
     report['provider_io_under_writer'] = not bool(cache)
     deadline = time.monotonic()+budget_minutes*60
     index = None
