@@ -10,7 +10,7 @@
       "raw_bytes": 310093
     }
   },
-  "compact_after_transactions": 5000,
+  "compact_after_transactions": 1000,
   "max_project_bytes": 4294967296,
   "production_activation": "approved",
   "cutover_run_id": "47170397564"
