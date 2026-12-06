@@ -31,6 +31,16 @@ Bij een v2-manifest bepaalt de nieuwste selectiedag de minimale dekking van 80%.
 
 Voor afronding zijn afzonderlijke metingen nodig van wachten, herstel, verrijking en publiceren, gevolgd door een geslaagde dagelijkse keten binnen een vastgelegde tijdsgrens. Minder wachten buiten de schrijfplek is op zichzelf onvoldoende bewijs dat de bezettingsduur is verkort.
 
+## MRA-tickerfilter: voorbereiding buiten de R2-schrijfplek
+
+De wekelijkse MRA-filter gebruikt een afzonderlijke `prepare-r2`-job voor koersdownloads, fundamentals, filterberekeningen en A/B-waarnemingen. Deze job heeft geen databaseverbinding, R2-sleutels of Telegram-sleutels en gebruikt de Yahoo-full-wachtrij. Fundamentals worden in vaste volgorde met maximaal twee gelijktijdige opvragingen voorbereid; bij een 429 stopt de voorbereiding vóór de volgende batch. Filtercriteria en de drie-wekenregel blijven behouden.
+
+Alleen `filter_tickers-r2` vraagt de exclusieve schrijfplek aan. Die job valideert herkomst, run/poging, protocol, bronbestanden, controlesommen en ouderdom van het voorbereidingsartifact en publiceert de oorspronkelijke waarnemingen in batches van 100. Providers en indicatorberekeningen worden niet opnieuw aangeroepen. Bestaande immutable observaties moeten bij een herpoging exact dezelfde hash hebben. A/B-fouten blijven als gedeeltelijke dekking zichtbaar en veranderen de actieve filter niet; fatale R2-publicatiefouten stoppen de workflow. De observatiedatums blijven die van de voorbereiding, ook wanneer publicatie later plaatsvindt.
+
+Een derde job past de voorbereide tickerbestanden toe, publiceert ze via de bestaande conflictbewuste Git-helper en verstuurt daarna het oorspronkelijke filterrapport. Deze job bezet de R2-schrijfplek niet. Bij een mislukte voorbereiding of fatale publicatiefout worden geen voorbereide tickerbestanden vrijgegeven. De succesvolle voorbereidingspoging levert de artifactnaam en poging door, zodat een failed-jobs-herstart hetzelfde artifact valideert.
+
+Automatische tests controleren equivalente filterbestanden, maximaal twee providerworkers en stop op throttling, afwijzing van gewijzigde/stale artifacts en een echte PostgreSQL/R2-herstart met exact behouden observaties. Kortere totale doorlooptijd en kortere schrijfplekbezetting zijn nog niet in productie bevestigd. De wijziging werkt pas voor nieuw gestarte runs op de samengevoegde code; een al lopende run blijft zijn oorspronkelijke code uitvoeren.
+
 ## Oordeel
 
 **R2 is de actieve productiebackend; de volledige dagelijkse keten is nog niet afgevinkt.** Er is uitvoeringsbewijs voor meerdere productietaken, inclusief een echte paper-cyclus en de vijf resterende modelcontroles. Meta-herstel, actuele brondekking en een aanvaardbare totale doorlooptijd blijven open.

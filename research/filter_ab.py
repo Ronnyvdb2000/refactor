@@ -26,6 +26,10 @@ INFO_FIELDS=('returnOnEquity','revenueGrowth','profitMargins','debtToEquity','to
              'currentRatio','earningsGrowth','enterpriseToEbitda','numberOfAnalystOpinions','quoteType')
 
 
+class PreparedObservationConflict(ValueError):
+    """A retry must never replace immutable inputs with a new observation."""
+
+
 def clean(value):
     if isinstance(value,dict):
         return {str(k):clean(v) for k,v in value.items()}
@@ -90,8 +94,9 @@ def compare_states(seed_a,seed_b,observations,*,blocked=(),actual_a=None,sample=
     blocked=set(blocked)|{r['ticker'] for r in observations if r['blocked']}
     for obs in sorted(observations,key=lambda r:r['ticker']):
         if obs['applied']:
-            native.update_master(a,obs['ticker'],obs['native_pass_A'],{})
-            native.update_master(b,obs['ticker'],obs['native_pass_B'],{})
+            as_of=(obs.get('observed_at') or '')[:10] or None
+            native.update_master(a,obs['ticker'],obs['native_pass_A'],{},as_of=as_of)
+            native.update_master(b,obs['ticker'],obs['native_pass_B'],{},as_of=as_of)
     def members(state):
         return {t for t,e in state.items() if e.get('status') in ('actief','zwakker') and t not in blocked}
     ma=members(a);mb=members(b)
@@ -167,6 +172,30 @@ class Recorder:
         except Exception:
             self.conn.rollback();self.errors+=1
             print('[A/B] Observatie niet opgeslagen; dekking wordt als onvolledig gemeld.',flush=True)
+
+    def record_prepared(self,observations,*,batch_size=100):
+        """Publish already computed observations; never call a data provider."""
+        if not 1<=batch_size<=200:
+            raise ValueError('Invalid observation batch size')
+        tickers=[r['ticker'] for r in observations]
+        if len(tickers)!=len(set(tickers)) or not set(tickers)<=set(self.expected):
+            raise ValueError('Prepared observations differ from frozen universe')
+        hashes={r['ticker']:fingerprint(r) for r in observations}
+        started=time.monotonic()
+        for offset in range(0,len(observations),batch_size):
+            chunk=observations[offset:offset+batch_size]
+            with self.conn.cursor() as cur:
+                cur.executemany('INSERT INTO public.research_filter_ab_observations(cycle_key,ticker,observation,observation_hash) '
+                                'VALUES(%s,%s,%s,%s) ON CONFLICT(cycle_key,ticker) DO NOTHING',
+                                [(self.key,r['ticker'],Json(r),hashes[r['ticker']]) for r in chunk])
+            self.conn.commit()
+            print(f'[A/B] Prepared observations saved: {min(offset+batch_size,len(observations))}/{len(observations)}',flush=True)
+        with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute('SELECT ticker,observation_hash FROM public.research_filter_ab_observations WHERE cycle_key=%s',(self.key,))
+            saved={r['ticker']:r['observation_hash'] for r in cur.fetchall()}
+        if any(saved.get(t)!=expected for t,expected in hashes.items()):
+            raise PreparedObservationConflict('Stored observation differs from prepared artifact')
+        print(f'[A/B] Batch publication seconds: {time.monotonic()-started:.3f}',flush=True)
 
     def finish_safe(self,actual_a=None,blocked=()):
         try:

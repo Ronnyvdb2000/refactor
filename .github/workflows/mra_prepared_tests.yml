@@ -1,0 +1,32 @@
+name: MRA prepared R2 publication tests
+on:
+  pull_request:
+    paths: ['maintenance/mra_prepared.py', 'research/filter_ab.py', 'scripts/bot_041mV2.py', 'tests/test_mra_prepared*.py', '.github/workflows/run__filtertickersmungerV2.yml', '.github/workflows/mra_prepared_tests.yml']
+  push:
+    branches: [main]
+    paths: ['maintenance/mra_prepared.py', 'research/filter_ab.py', 'scripts/bot_041mV2.py', 'tests/test_mra_prepared*.py', '.github/workflows/run__filtertickersmungerV2.yml', '.github/workflows/mra_prepared_tests.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: runner-only
+          POSTGRES_DB: project_r2_verify
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres -d project_r2_verify" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      LOCAL_PROJECT_VERIFY_DB_URL: postgresql://postgres:runner-only@127.0.0.1:5432/project_r2_verify
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: echo "PROJECT_PG_CONTAINER=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
+    - run: python -m pip install -r requirements-paper.txt pytest PyYAML
+    - run: python -m pytest tests/test_mra_prepared.py tests/test_mra_prepared_native.py tests/test_filter_ab.py -q

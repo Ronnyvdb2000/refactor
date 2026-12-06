@@ -68,46 +68,124 @@ jobs:
         persist-credentials: false
     - id: select
       uses: ./.github/actions/project-backend
+  prepare-r2:
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    concurrency:
+      group: refactor-yahoo-full
+      cancel-in-progress: false
+      queue: max
+    outputs:
+      artifact_name: ${{ steps.identity.outputs.artifact_name }}
+      attempt: ${{ github.run_attempt }}
+    env:
+      FILTER_AB_CAPTURE: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -r requirements-paper.txt
+    - id: identity
+      run: echo "artifact_name=mra-prepared-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+    - name: Download and calculate MRA outside the R2 writer
+      run: python -m maintenance.mra_prepared prepare
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.identity.outputs.artifact_name }}
+        path: mra-prepared/
+        if-no-files-found: error
+        retention-days: 7
   filter_tickers-r2:
+    needs: [backend, prepare-r2]
+    if: needs.backend.outputs.backend == 'r2'
     concurrency:
       group: project-r2-writer
       cancel-in-progress: false
       queue: max
-    timeout-minutes: 300
+    timeout-minutes: 90
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
+      contents: read
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      MRA_PREPARE_ATTEMPT: ${{ needs.prepare-r2.outputs.attempt }}
     steps:
     - uses: actions/checkout@v4
       with:
-        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        ref: ${{ github.sha }}
+        persist-credentials: false
     - uses: actions/setup-python@v5
       with:
         python-version: '3.11'
-    - name: Installeer packages
-      run: 'python -m pip install --upgrade pip
-
-        pip install -r requirements-paper.txt
-
-        '
-    - name: Run filter bot
+    - run: python -m pip install -r requirements-paper.txt
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ needs.prepare-r2.outputs.artifact_name }}
+        path: mra-prepared
+    - name: Publish prepared observations in R2 batches
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.mra_prepared
+        argv-json: '["publish"]'
       env:
-        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        FILTER_AB_CAPTURE: '1'
         R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
         R2_BUCKET: ${{ secrets.R2_BUCKET }}
         R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      uses: ./.github/actions/project-r2-module
-      with:
-        module: scripts.bot_041mV2
-        argv-json: '[]'
-    - name: Opslaan resultaten
+    - uses: actions/upload-artifact@v4
       if: always()
-      run: "git config --local user.email \"github-actions[bot]@users.noreply.github.com\"\ngit config --local user.name \"github-actions[bot]\"\ngit add data/tickers_0*a.txt data/tickers_0*m.txt data/tickers_0*x.txt data/tickers_0*d.txt\nif git diff --staged --quiet; then\n  echo \"Geen wijzigingen gevonden.\"\nelse\n  git commit -m \"Filter update $(date +%Y-%m-%d)\"\n  python -m maintenance.push_generated_commit\nfi\n"
-    needs: backend
-    if: needs.backend.outputs.backend == 'r2'
+      with:
+        name: mra-publish-${{ github.run_id }}-${{ github.run_attempt }}
+        path: |
+          results/mra_publish.json
+          results/project_r2_writer_timing.json
+          results/project_r2_compaction.json
+        if-no-files-found: warn
+  deliver-r2:
+    needs: [prepare-r2, filter_tickers-r2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
     env:
-      PROJECT_DB_BACKEND: r2
-      PYTHONUNBUFFERED: '1'
+      MRA_PREPARE_ATTEMPT: ${{ needs.prepare-r2.outputs.attempt }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -r requirements-paper.txt
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ needs.prepare-r2.outputs.artifact_name }}
+        path: mra-prepared
+    - name: Apply validated prepared filter files
+      run: python -m maintenance.mra_prepared deliver
+    - name: Publish filter files without holding the R2 writer
+      run: |
+        git config --local user.email "github-actions[bot]@users.noreply.github.com"
+        git config --local user.name "github-actions[bot]"
+        git add data/tickers_0*a.txt data/tickers_0*m.txt data/tickers_0*x.txt data/tickers_0*d.txt
+        if git diff --staged --quiet; then
+          echo "Geen wijzigingen gevonden."
+        else
+          git commit -m "Filter update $(date +%Y-%m-%d)"
+          python -m maintenance.push_generated_commit
+        fi
+    - name: Send native filter report after file publication
+      run: python -m maintenance.mra_prepared notify
+      env:
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
