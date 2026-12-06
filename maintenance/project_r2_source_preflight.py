@@ -19,6 +19,10 @@ def wait(repository, token, cutoff, minutes, *, clock=time.monotonic, pause=time
     config=sources()
     while True:
         report=readiness(config,get_runs(repository,token,cutoff),cutoff)
+        print(json.dumps(dict(status='waiting_for_sources' if report['missing'] or report['active'] else 'ready',
+                              selection_cutoff=str(cutoff),
+                              remaining_seconds=max(0,round(deadline-clock())),
+                              r2_writer_requested=False, **report)),flush=True)
         if not report['missing'] and not report['active']:
             return report
         remaining=deadline-clock()
