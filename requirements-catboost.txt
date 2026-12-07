@@ -1,3 +1,4 @@
+-c requirements-runtime-constraints.txt
 -r requirements-numerical.txt
 -r requirements-model-io.txt
 catboost==1.2.8

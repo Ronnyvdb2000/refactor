@@ -1,0 +1,13 @@
+# Shared direct dependencies for Python 3.11 bot, analysis and CI runtimes.
+# Constraints restrict versions without installing unused packages.
+-c requirements-numerical.txt
+yfinance==1.8.0
+statsmodels==0.15.0
+requests==2.34.2
+psycopg2-binary==2.9.10
+python-dotenv==1.2.4
+vaderSentiment==3.3.2
+pytest==8.4.2
+PyYAML==6.0.3
+boto3==1.40.76
+exchange-calendars==4.13.3

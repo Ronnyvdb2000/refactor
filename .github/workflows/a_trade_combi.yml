@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install yfinance pandas numpy scipy requests python-dotenv psycopg2-binary
+      - run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy scipy requests python-dotenv psycopg2-binary
       - name: Controleer module-import
         run: python -c "import importlib; importlib.import_module('combiners.a_trade_combi')"
 
@@ -76,7 +76,7 @@ jobs:
     - uses: actions/setup-python@v5
       with:
         python-version: '3.11'
-    - run: pip install yfinance pandas numpy scipy requests python-dotenv psycopg2-binary
+    - run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy scipy requests python-dotenv psycopg2-binary
     - name: Controleer module-import
       run: python -c "import importlib; importlib.import_module('combiners.a_trade_combi')"
     - name: Run combiners.a_trade_combi

@@ -107,12 +107,12 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install \
-            numpy==1.26.4 \
-            pandas==2.2.3 \
-            scipy==1.14.1 \
-            psycopg2-binary==2.9.10 \
-            requests==2.32.3
+          pip install -c requirements-runtime-constraints.txt \
+            numpy \
+            pandas \
+            scipy \
+            psycopg2-binary \
+            requests
 
       - name: Resolve trusted feature build for every invocation
         env:

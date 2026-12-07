@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Installeer dependencies
-        run: pip install yfinance pandas numpy requests python-dotenv psycopg2-binary
+        run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary
       - name: Run MR ORB
         env:
           PYTHONUNBUFFERED: "1"
@@ -77,7 +77,7 @@ jobs:
       with:
         python-version: '3.11'
     - name: Installeer dependencies
-      run: pip install yfinance pandas numpy requests python-dotenv psycopg2-binary
+      run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary
     - name: Run MR ORB
       env:
         PYTHONUNBUFFERED: '1'

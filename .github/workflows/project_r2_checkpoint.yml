@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install -r requirements-object-storage.txt psycopg2-binary==2.9.10
+      - run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-object-storage.txt psycopg2-binary
       - name: Restore current head and publish a verified checkpoint
         env:
           R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}

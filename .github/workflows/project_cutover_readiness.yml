@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install -r requirements-model-io.txt -r requirements-object-storage.txt PyYAML==6.0.3
+      - run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-model-io.txt -r requirements-object-storage.txt PyYAML
       - name: Read live source progress and R2 state without modification
         env:
           GH_TOKEN: ${{ github.token }}

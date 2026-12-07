@@ -41,7 +41,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: pip install psycopg2-binary==2.9.13
+      - run: pip install -c requirements-runtime-constraints.txt psycopg2-binary
       - run: python -m maintenance.source_bot_dispatch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -68,7 +68,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install -r requirements-object-storage.txt psycopg2-binary==2.9.10
+      - run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-object-storage.txt psycopg2-binary
       - name: Run source-controller inside the durable R2 context
         env:
           R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}

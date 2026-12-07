@@ -38,7 +38,8 @@ Estimatorversies blijven expliciet per bestaand profiel: V3 gebruikt XGBoost
 ML-reconstructie LightGBM 4.7.0/XGBoost CPU 3.2.0. Dit consolideert de basis
 zonder bestaande modellen stilzwijgend op een andere estimatorversie te laden.
 TradingAgents behoudt een afzonderlijke omgeving wegens zijn pandas 3-contract;
-het algemene `requirements.txt` voor bots valt buiten de ML-runtime.
+het algemene `requirements.txt` gebruikt nu dezelfde numerieke basis en gedeelde
+constraints als de overige bot-, analyse- en CI-profielen.
 
 Gedeelde code en transitieve requirements worden meegenomen in de betrokken
 implementatie-/recept-hashes. Een gewijzigde definitie kan daardoor een nieuwe
