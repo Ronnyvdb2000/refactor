@@ -247,10 +247,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r requirements-paper.txt
-          - name: Controleer vertrouwde featurebouw vóór het trage R2-herstel
-          env:
-            GITHUB_TOKEN: ${{ github.token }}
-          run: python -m maintenance.feature_preflight
+      - name: Controleer vertrouwde featurebouw vóór het trage R2-herstel
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m maintenance.feature_preflight
       - name: Run parameter inside the durable R2 context
         env:
           R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
