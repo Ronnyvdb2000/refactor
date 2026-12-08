@@ -141,7 +141,16 @@ def _recover(conn, journal, checkpoint, *, cache, report):
             record = cache.read(node)
             if record is None:
                 record = journal.transaction(node,hydrate=False)
-            replay(conn,journal.rows.iter_changes(record['payload']))
+            # Diagnose alleen: tel wijzigingen per tabel/operatie en meet de tijd per transactie.
+            # Gedrag van het herstel blijft ongewijzigd.
+            transaction_started=time.monotonic()
+            tally={}
+            def counted(changes,tally=tally):
+                for change in changes:
+                    key=change['table']+':'+change['operation']
+                    tally[key]=tally.get(key,0)+1
+                    yield change
+            replay(conn,counted(journal.rows.iter_changes(record['payload'])))
             stage='sequences'
             restore(conn,record['payload']['sequences'])
             with conn.cursor() as cur:
@@ -153,6 +162,11 @@ def _recover(conn, journal, checkpoint, *, cache, report):
             # across a long journal. No application is bound until all records
             # have succeeded. On ANY failure the working DB must be discarded.
             conn.commit()
+            took=time.monotonic()-transaction_started
+            if took>=5:
+                top=sorted(tally.items(),key=lambda item:-item[1])[:5]
+                print(f'Slow journal replay: transaction {sequence} took {took:.1f}s, '
+                      f'{sum(tally.values())} changes, top {top}',flush=True)
             if sequence%25==0 or sequence==state['sequence']:
                 print(f'Recovered project journal transaction {sequence}/{state["sequence"]}',flush=True)
             stage='replay'
