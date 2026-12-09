@@ -161,7 +161,12 @@ def run(conn, *, as_of=None, cost_bps=SIGNAL_ROUND_TRIP_BPS, fetch=None, budget_
                 status=EXCLUDED.status,entry_date=EXCLUDED.entry_date,exit_date=EXCLUDED.exit_date,
                 entry_price=EXCLUDED.entry_price,exit_price=EXCLUDED.exit_price,gross_pct=EXCLUDED.gross_pct,
                 checked_at=clock_timestamp()
-                WHERE ml_outcomes.basis='selection_close' OR ml_outcomes.status<>'mature' ''',writes)
+                WHERE (ml_outcomes.basis='selection_close' OR ml_outcomes.status<>'mature')
+                  AND (ml_outcomes.status,ml_outcomes.entry_date,ml_outcomes.exit_date,
+                       ml_outcomes.entry_price,ml_outcomes.exit_price,ml_outcomes.gross_pct)
+                      IS DISTINCT FROM
+                      (EXCLUDED.status,EXCLUDED.entry_date,EXCLUDED.exit_date,
+                       EXCLUDED.entry_price,EXCLUDED.exit_price,EXCLUDED.gross_pct) ''',writes) 
         candidates={}; assessments=[]
         for (ident,datum,basis),group in grouped.items():
             meta=group[0]
