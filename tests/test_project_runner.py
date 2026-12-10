@@ -99,3 +99,59 @@ def test_production_compaction_budget_and_manual_workflow():
     assert job['concurrency']['group']=='project-r2-writer'
     assert 'SUPABASE_DB_URL' not in json.dumps(job)
     assert any('--compact-now' in step.get('run','') for step in job['steps'])
+
+
+@pytest.mark.parametrize('changes,seconds,expected', [
+    (99999,119.9,[]), (100000,1,['recovery_changes']),
+    (1,120,['recovery_seconds']), (149115,551.2,['recovery_changes','recovery_seconds']),
+])
+def test_few_large_transactions_trigger_checkpoint(changes,seconds,expected):
+    from maintenance.project_r2_run import checkpoint_reasons
+    head=dict(sequence=2,checkpoint='a'*64)
+    metrics=dict(status='completed',checkpoint='a'*64,changes=changes,seconds=seconds)
+    assert checkpoint_reasons(head,metrics,threshold=1000,recovery_limits=dict(
+        compact_after_recovery_changes=100000,compact_after_recovery_seconds=120))==expected
+
+
+@pytest.mark.parametrize('changes', [dict(status='failed'),dict(checkpoint='b'*64)])
+def test_unverified_or_different_recovery_cannot_trigger_checkpoint(changes):
+    from maintenance.project_r2_run import checkpoint_reasons
+    metrics=dict(status='completed',checkpoint='a'*64,changes=200000,seconds=999)
+    metrics.update(changes)
+    assert checkpoint_reasons(dict(sequence=2,checkpoint='a'*64),metrics,threshold=1000,
+        recovery_limits=dict(compact_after_recovery_changes=100000,compact_after_recovery_seconds=120))==[]
+
+
+def test_empty_journal_and_disabled_recovery_limits_do_not_compact():
+    from maintenance.project_r2_run import checkpoint_reasons
+    metrics=dict(status='completed',checkpoint='a'*64,changes=200000,seconds=999)
+    assert checkpoint_reasons(dict(sequence=0,checkpoint='a'*64),metrics,threshold=1000,
+        recovery_limits=dict(compact_after_recovery_seconds=120))==[]
+    assert checkpoint_reasons(dict(sequence=1,checkpoint='a'*64),metrics,threshold=1000)==[]
+
+
+@pytest.mark.parametrize('value', [True,-1,1.5,'120'])
+def test_recovery_checkpoint_limits_reject_bad_config(value):
+    from maintenance.project_r2_run import checkpoint_limits
+    with pytest.raises(ValueError):
+        checkpoint_limits(dict(compact_after_recovery_seconds=value))
+
+
+def test_recovery_trigger_reaches_verified_compaction(monkeypatch,tmp_path):
+    from maintenance import project_r2_run as runner
+    from unittest.mock import MagicMock
+    from common import project_compaction
+    monkeypatch.chdir(tmp_path)
+    runtime=MagicMock()
+    runtime.recovery_metrics=dict(status='completed',checkpoint='a'*64,changes=149115,seconds=551.2)
+    journal=MagicMock();journal.read.return_value=({'sequence':2,'checkpoint':'a'*64},'etag')
+    reference={MARKER:dict(sha256='a'*64)}
+    compact=MagicMock(return_value=dict(status='compacted_verified'))
+    monkeypatch.setattr(project_compaction,'compact',compact)
+    runner.checkpoint_if_due(runtime,'local',journal,reference,'store',threshold=1000,
+                            recovery_limits=dict(compact_after_recovery_seconds=120))
+    runtime.close.assert_called_once()
+    compact.assert_called_once_with('local',journal,runtime.lease,reference,'store')
+    import json
+    from pathlib import Path
+    assert json.loads(Path('results/project_r2_compaction.json').read_text())['reasons']==['recovery_seconds']

@@ -54,13 +54,15 @@ class TransactionCache:
         return json.loads(raw)
 
 
-def recover(conn, journal, checkpoint, *, cache_bytes=64 * 1024**2):
+def recover(conn, journal, checkpoint, *, cache_bytes=64 * 1024**2, metrics=None):
     # The cache never outlives this recovery. Every entry first passes the R2
     # object/hash and journal/payload checks, and is checked again on local read.
     with tempfile.TemporaryFile() as stream:
         cache = TransactionCache(stream, cache_bytes)
         started = time.monotonic()
-        report = dict(status='running', cache_limit_bytes=cache_bytes)
+        report = metrics if metrics is not None else {}
+        report.clear()
+        report.update(status='running', checkpoint=checkpoint, changes=0, cache_limit_bytes=cache_bytes)
         try:
             return _recover(conn, journal, checkpoint, cache=cache, report=report)
         except BaseException as error:
@@ -151,6 +153,7 @@ def _recover(conn, journal, checkpoint, *, cache, report):
                     tally[key]=tally.get(key,0)+1
                     yield change
             replay(conn,counted(journal.rows.iter_changes(record['payload'])))
+            report['changes'] += sum(tally.values())
             stage='sequences'
             restore(conn,record['payload']['sequences'])
             with conn.cursor() as cur:

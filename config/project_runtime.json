@@ -13,5 +13,7 @@
   "compact_after_transactions": 1000,
   "max_project_bytes": 4294967296,
   "production_activation": "approved",
-  "cutover_run_id": "47170397564"
+  "cutover_run_id": "47170397564",
+  "compact_after_recovery_changes": 100000,
+  "compact_after_recovery_seconds": 120
 }
