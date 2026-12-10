@@ -138,6 +138,33 @@ def wait_for_sources(repository, token, cutoff, wait_minutes):
         time.sleep(30)
 
 
+def missing_selection_seeds(conn, cutoff):
+    """Use the same canonical universe/window as the release diagnostics.
+
+    A registered/released day may acquire selections from late source bots.
+    Registration alone must never skip transferring those rows.
+    """
+    with conn.cursor() as cur:
+        cur.execute("SELECT EXISTS (SELECT 1 FROM public.selecties s "
+                    "WHERE position('/' in s.ticker)=0 AND s.datum::date BETWEEN %s AND %s "
+                    "AND NOT EXISTS (SELECT 1 FROM public.sel_par p "
+                    "WHERE p.ticker=s.ticker AND p.datum=s.datum))",
+                    (cutoff-timedelta(days=3), cutoff))
+        return cur.fetchone()[0]
+
+
+def seed_selections(conn, cutoff, force, sources):
+    """Repair late seeds in both the disposable plan and the current writer."""
+    from psycopg2.extras import Json
+    repair = missing_selection_seeds(conn, cutoff)
+    if repair:
+        print('Ontbrekende recente selecties opnieuw overzetten vóór verrijking: '+str(cutoff), flush=True)
+    with conn.cursor() as cur:
+        cur.execute('SELECT public.zaai_sel_par(%s,%s,%s)',
+                    (cutoff, force or repair, Json(sources)))
+        return cur.fetchone()[0]
+
+
 def completed_refresh(conn, cutoff):
     """A seeded day is not necessarily enriched AND released."""
     with conn.cursor() as cur:
@@ -149,9 +176,10 @@ def completed_refresh(conn, cutoff):
     if not context or context.get('selection_cutoff') != cutoff.isoformat():
         return None
     try:
-        return validate_stored(result,context)
+        validated = validate_stored(result,context)
     except (ValueError,RuntimeError):
         return None
+    return None if missing_selection_seeds(conn, cutoff) else validated
 
 
 def release_input(conn, cutoff):
@@ -267,9 +295,7 @@ def _run():
             cursor.execute('SELECT resultaat FROM public.sel_par_runs WHERE selecties_tot=%s FOR UPDATE', (cutoff,))
             previous = cursor.fetchone()
             scoring = previous[0].get('scoring', {}) if previous else {}
-            cursor.execute('SELECT public.zaai_sel_par(%s,%s,%s)',
-                           (cutoff, args.force, Json(report)))
-            result = cursor.fetchone()[0]
+            result = seed_selections(conn, cutoff, args.force, report)
             cursor.execute("UPDATE public.sel_par_runs SET resultaat=resultaat || %s WHERE selecties_tot=%s",
                            (Json({'input_released': False, 'data_ready': False, 'run_manifest': None, 'manifest_hash': None, 'scoring': scoring}), cutoff))
             # Preserve strategy-specific inputs inside sel_par for all readers.

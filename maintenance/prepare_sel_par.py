@@ -88,13 +88,12 @@ def prepare_inputs(conn, cutoff, root, *, workers=2):
 
 def main():
     import psycopg2
-    from psycopg2.extras import Json
     from common.backtest_storage import R2Store, store, MARKER
     from common.project_configuration import backend
     from common.project_journal import Journal
     from common.project_snapshot import restore_snapshot
     from maintenance.project_r2_run import checkpoint_reference
-    from maintenance.refresh_sel_par import selection_cutoff, ROOT
+    from maintenance.refresh_sel_par import selection_cutoff, seed_selections, ROOT
     config = json.loads(Path('config/project_runtime.json').read_text())
     if backend(config) != 'r2' or os.getenv('PROJECT_DB_BACKEND') != 'r2':
         raise RuntimeError('Preparation requires explicitly activated R2')
@@ -117,7 +116,7 @@ def main():
     with closing(psycopg2.connect(dsn)) as conn:
         with conn:
             with conn.cursor() as cur:
-                cur.execute('SELECT public.zaai_sel_par(%s,%s,%s)', (cutoff, os.getenv('FORCE_REFRESH') == 'true', Json({})))
+                seed_selections(conn, cutoff, os.getenv('FORCE_REFRESH') == 'true', {})
                 cur.execute((ROOT/'maintenance/sql/20261122_sel_par_selection_snapshots.sql').read_text())
         report = prepare_inputs(conn, cutoff, 'prepared-inputs',
                                 workers=int(os.getenv('SEL_PAR_PREPARE_WORKERS', '2')))
