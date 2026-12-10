@@ -521,7 +521,17 @@ def run_backtest():
     scan_dates = [d for d in all_dates if d.weekday() == 0]
     print(f"Scanmomenten: {len(scan_dates)} (wekelijks maandag)")
 
+    price_map: Dict[str, float] = {}
     for scan_date in scan_dates:
+        # Mark open positions at this scan before sizing any new entries.
+        day_df = df[df["Date"] == pd.Timestamp(scan_date)].copy()
+        price_map = {}
+        for _, row in day_df.iterrows():
+            t = row.get("Ticker")
+            c = safe_float(row.get("Close"))
+            if t and not math.isnan(c):
+                price_map[t] = c
+
         df_hist = df[df["Date"] <= pd.Timestamp(scan_date)].copy()
 
         for ticker, group in df_hist.groupby("Ticker", sort=False):
@@ -531,7 +541,7 @@ def run_backtest():
             if not sig:
                 continue
             entry      = sig.price * (1 + SLIPPAGE_PCT)
-            total_waarde = cash + sum(price_map.get(t, p.entry_price) * p.size for t, p in positions.items()) if 'price_map' in locals() else cash
+            total_waarde = cash + sum(price_map.get(t, p.entry_price) * p.size for t, p in positions.items())
             aandelen, _ = bereken_positie(total_waarde, entry, sig.stop)
             if aandelen <= 0:
                 continue
@@ -545,14 +555,6 @@ def run_backtest():
                 sl=sig.stop, tp=sig.pivot,
                 atr=sig.atr, days=0
             )
-
-        day_df = df[df["Date"] == pd.Timestamp(scan_date)].copy()
-        price_map: Dict[str, float] = {}
-        for _, row in day_df.iterrows():
-            t = row.get("Ticker")
-            c = safe_float(row.get("Close"))
-            if t and not math.isnan(c):
-                price_map[t] = c
 
         for ticker, pos in list(positions.items()):
             pos.days += 1

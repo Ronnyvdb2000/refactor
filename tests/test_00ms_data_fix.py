@@ -104,3 +104,37 @@ import pytest
 @pytest.fixture(autouse=True)
 def explicit_csv_export_tests(monkeypatch):
     monkeypatch.setenv('CSV_EXPORT_ENABLED', '1')
+
+
+@pytest.mark.parametrize('current_a,expected_equity', [(200.,1100.), (None,1000.)])
+def test_backtest_sizes_entries_with_current_scan_prices(monkeypatch,current_a,expected_equity):
+    from types import SimpleNamespace
+    first=pd.Timestamp('2026-01-05');second=pd.Timestamp('2026-01-12')
+    rows=[dict(Date=day,Ticker=t,Close=price) for day in (first,second)
+          for t,price in [('A',100.),('B',50.),('C',100.)]]
+    frame=pd.DataFrame(rows)
+    if current_a is None:
+        frame=frame.loc[~((frame.Ticker=='A') & (frame.Date==second))]
+    else:
+        frame.loc[(frame.Ticker=='A') & (frame.Date==second),'Close']=current_a
+    monkeypatch.setattr(bot,'bouw_bestandslijst',lambda:['test'])
+    monkeypatch.setattr(bot,'load_tickers_from_file',lambda _:['A','B','C'])
+    monkeypatch.setattr(bot,'download_history',lambda *a,**kw:frame.copy())
+    monkeypatch.setattr(bot,'compute_rs_ratings',lambda _: {})
+    monkeypatch.setattr(bot,'add_indicators',lambda df,rs:df)
+    monkeypatch.setattr(bot,'START_CAPITAL',1000.)
+    monkeypatch.setattr(bot,'SLIPPAGE_PCT',0.)
+    monkeypatch.setattr(bot,'trade_cost',lambda _:0.)
+    def signal(ticker,group):
+        if ticker=='C' and group.Date.max()==first:return None
+        return SimpleNamespace(price=float(group.Close.iloc[-1]),stop=1.,pivot=1e6,atr=2.)
+    monkeypatch.setattr(bot,'analyse_ticker',signal)
+    sized=[]
+    def size(equity,entry,stop):
+        sized.append(equity)
+        return 1,0.
+    monkeypatch.setattr(bot,'bereken_positie',size)
+    bot.run_backtest()
+    # First-day B must include A; next week's C must mark A at today's price.
+    # Without a current quote, retain the existing entry-price fallback.
+    assert sized==[1000.,1000.,expected_equity]
