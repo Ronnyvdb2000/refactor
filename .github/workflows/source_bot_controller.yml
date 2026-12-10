@@ -91,3 +91,11 @@ jobs:
           if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
             sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
           fi
+  advance-pipeline:
+    needs: [backend, resume-r2]
+    if: github.ref == 'refs/heads/main' && needs.backend.outputs.backend == 'r2'
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/pipeline_control.yml
+    secrets: inherit

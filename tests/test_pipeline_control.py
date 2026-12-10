@@ -356,3 +356,25 @@ def test_restart_slot_is_supported_in_all_managed_workflows():
         assert 'inputs.pipeline_slot' in data['run-name']
     data=yaml.load(Path('.github/workflows/pipeline_control.yml').read_text(),Loader=yaml.BaseLoader)
     assert 'restart_day' in data['on']['workflow_dispatch']['inputs']['action']['options']
+
+
+def test_source_resume_calls_central_planning_after_releasing_the_r2_job():
+    resume=yaml.load(Path('.github/workflows/source_bot_controller.yml').read_text(),Loader=yaml.BaseLoader)
+    job=resume['jobs']['advance-pipeline']
+    assert job['needs']==['backend','resume-r2']
+    assert "github.ref == 'refs/heads/main'" in job['if']
+    assert job['uses']=='./.github/workflows/pipeline_control.yml'
+    assert 'steps' not in job and 'runs-on' not in job
+    central=yaml.load(Path('.github/workflows/pipeline_control.yml').read_text(),Loader=yaml.BaseLoader)
+    assert 'workflow_call' in central['on']
+    assert central['concurrency']['group']=='pipeline-control-main'
+
+
+def test_daily_result_workflows_supply_telegram_to_prepared_r2_workers():
+    for filename, names in [('run_00supervar.yml',['bot-00super-eu-r2','bot-00super-na-r2']),
+                            ('run_01hoogl.yml',['bot-01hoogl-r2'])]:
+        workflow=yaml.load(Path('.github/workflows',filename).read_text(),Loader=yaml.BaseLoader)
+        for name in names:
+            worker=next(s for s in workflow['jobs'][name]['steps'] if s.get('uses')=='./.github/actions/project-r2-module')
+            assert worker['env']['TELEGRAM_TOKEN']=='${{ secrets.TELEGRAM_TOKEN }}'
+            assert worker['env']['TELEGRAM_CHAT_ID']=='${{ secrets.TELEGRAM_CHAT_ID }}'

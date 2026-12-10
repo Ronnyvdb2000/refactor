@@ -8,6 +8,7 @@ Bevat rate-limit-backoff en ondersteunt live/full modus.
 """
 
 import argparse
+import os
 import sys
 import math
 import time
@@ -359,7 +360,12 @@ def run_engine(modus: str):
     body = "\n\n".join([summary]+reports+["Databeperkingen:"]+issues+["Fouten:"]+errors)
     print(body, flush=True)
     subject = ("[ONVOLLEDIG] " if issues or errors else "") + cfg["label"] + " " + today_str()
-    send_telegram_report(subject + "\n\n" + body)
+    telegram_confirmed = send_telegram_report(subject + "\n\n" + body)
+    if os.getenv("TELEGRAM_TOKEN") and os.getenv("TELEGRAM_CHAT_ID"):
+        if not telegram_confirmed:
+            errors.append("Telegram-resultaatbericht niet bevestigd")
+        else:
+            print("Telegram: resultaatrapport bevestigd", flush=True)
     if not send_email(subject, body):
         errors.append("E-mail niet verzonden")
     if errors:

@@ -420,16 +420,24 @@ def run_live_engine(regio: str = "alle"):
     body += "\nModel: eigen RS-score (40% 63 sessies, 60% 252 sessies), rang binnen deze regio. "
     body += "VCP is een vierdelige heuristiek; volatiliteit op of boven beursmediaan. "
     body += "Alleen koersdagen vóór vandaag; geen garantie van een uitvoerbare entry."
+    telegram_failed = False
     if os.getenv("TELEGRAM_TOKEN") and os.getenv("TELEGRAM_CHAT_ID"):
-        for report in reports:
-            if not send_telegram(report, parse_mode="Markdown"):
-                print("[WARN] Telegram-verzending mislukt")
+        messages = reports or [f"Superbot {regio} {today_str()}: geen selecties.\n{coverage}"]
+        confirmed = 0
+        for report in messages:
+            if send_telegram(report, parse_mode="Markdown"):
+                confirmed += 1
+            else:
+                telegram_failed = True
+        print(f"Telegram: {confirmed}/{len(messages)} resultaatberichten bevestigd", flush=True)
     else:
         print("Telegram uitgeschakeld (geen configuratie)")
     print(f"Database: {saved}/{selected} selecties opgeslagen")
     if not send_email(f"{'[ONVOLLEDIG] ' if partial else ''}Superbot {regio} {today_str()} — {selected} picks", body):
         raise RuntimeError("E-mail niet verstuurd")
     print("E-mail verstuurd")
+    if telegram_failed:
+        raise RuntimeError("Telegram-resultaatbericht niet bevestigd; database en e-mail blijven behouden")
     if data.empty or errors or saved < selected:
         raise RuntimeError("Scan/opslag onvolledig; zie rapport")
     print("Klaar met gemelde databeperkingen." if partial else "Klaar.")
