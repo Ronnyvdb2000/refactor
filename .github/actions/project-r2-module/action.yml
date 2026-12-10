@@ -34,6 +34,9 @@ runs:
         path: |
           results/project_r2_storage_*.json
           results/project_r2_recovery.json
+          results/project_r2_compaction.json
+          results/project_r2_writer_timing.json
+          results/project_r2_health.json
           results/project_r2_commit_failure.json
           results/project_r2_daily_*.json
         if-no-files-found: warn

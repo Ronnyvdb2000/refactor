@@ -101,7 +101,8 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
             admin = psycopg2.connect(local_dsn,options=OPTIONS)
             install(admin)
             admin.commit()
-            recover(admin,journal,state['checkpoint'])
+            recovery_metrics = {}
+            recover(admin,journal,state['checkpoint'],metrics=recovery_metrics)
             # pg_dump does not preserve planner statistics. Refresh them after
             # journal replay, before any application joins the restored tables.
             with admin.cursor() as cur:
@@ -112,6 +113,7 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
             configure(admin,password)
             admin.commit()
             runtime = Runtime(make_dsn(local_dsn,user=ROLE,password=password),journal,lease)
+            runtime.recovery_metrics = recovery_metrics
             ready_at = time.monotonic()
             with runtime_session(runtime):
                 yield runtime

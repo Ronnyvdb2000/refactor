@@ -91,3 +91,21 @@ Een vertrouwde succesvolle GitHub-run met een inmiddels verouderd of
 ongeldig manifest start daardoor geen duur R2-herstel. De bindende
 databasecontrole na herstel blijft nodig. De negen rijen worden opnieuw overgezet en moeten daarna de bestaande
 verrijkings- en vrijgavecontroles doorlopen; ze worden niet automatisch goedgekeurd.
+
+## Checkpoints op herstelwerk
+
+De runner vernieuwt het geverifieerde checkpoint na het werk zodra één grens
+bereikt is: 1.000 journaltransacties, 100.000 herstelde rijwijzigingen of
+120 seconden journalherstel. De laatste twee metingen komen uit het huidige,
+succesvol geverifieerde herstel in het geheugen, met dezelfde checkpoint-hash.
+Ze omvatten het journal, niet de tijd voor het downloaden van de basisdump.
+Een leeg journal lokt geen nieuw checkpoint uit. De bestaande export,
+onafhankelijke herstelverificatie, lease- en publicatiecontroles blijven actief.
+Fatale opslag-, lease- en herstelfouten starten geen checkpoint.
+
+De handmatige checkpointworkflow voert eerst een alleen-lezen databasehercontrole
+uit van actuele canonieke selecties, ontbrekende seedrijen, snapshotkwaliteit en
+de opgeslagen vrijgave. Het artifact bevat `project_r2_health.json`,
+`project_r2_recovery.json` en de checkpointbeslissing in
+`project_r2_compaction.json`. Onbruikbare snapshots staan expliciet in het
+rapport en worden door deze controle niet goedgekeurd of aangepast.

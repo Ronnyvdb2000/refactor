@@ -46,6 +46,7 @@ def test_verified_history_is_downloaded_once_with_cache_and_replayed_in_order(mo
     report=json.loads((tmp_path/'results/project_r2_recovery.json').read_text())
     assert report['transaction_downloads_avoided']==400-expected_reads
     assert report['status']=='completed' and report['transactions']==200
+    assert report['changes']==200 and report['checkpoint']=='a'*64
 
 
 @pytest.mark.parametrize('limit',[0,64*1024**2])

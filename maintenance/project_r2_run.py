@@ -64,8 +64,37 @@ def execute(module, arguments, local_dsn):
             os.environ['SUPABASE_DB_URL'] = previous_url
 
 
-def checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints, *, threshold, force=False):
-    if not force and not (threshold and journal.read()[0]['sequence'] >= threshold):
+def checkpoint_limits(config):
+    limits = {}
+    for key in ('compact_after_recovery_changes', 'compact_after_recovery_seconds'):
+        value = config.get(key, 0)
+        if type(value) is not int or value < 0:
+            raise ValueError(key + ' must be a nonnegative integer (zero disables)')
+        limits[key] = value
+    return limits
+
+
+def checkpoint_reasons(head, metrics, *, threshold, recovery_limits=None, force=False):
+    reasons = ['manual'] if force else []
+    if threshold and head['sequence'] >= threshold:
+        reasons.append('transactions')
+    # Metrics belong to this verified bootstrap only, never a previous report on
+    # disk or another checkpoint. A zero-length journal cannot benefit.
+    if (head['sequence'] and isinstance(metrics, dict) and metrics.get('status') == 'completed'
+            and metrics.get('checkpoint') == head['checkpoint']):
+        for config_key, metric, reason in (
+                ('compact_after_recovery_changes', 'changes', 'recovery_changes'),
+                ('compact_after_recovery_seconds', 'seconds', 'recovery_seconds')):
+            limit = (recovery_limits or {}).get(config_key, 0)
+            if limit and metrics.get(metric, 0) >= limit:
+                reasons.append(reason)
+    return reasons
+
+
+def checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints, *, threshold, force=False, recovery_limits=None):
+    reasons = checkpoint_reasons(journal.read()[0], getattr(runtime, 'recovery_metrics', None),
+                                 threshold=threshold, recovery_limits=recovery_limits, force=force)
+    if not reasons:
         return
     from common.project_compaction import compact
     # Roll back uncommitted caller work. compact separately rejects a poisoned
@@ -75,6 +104,8 @@ def checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints, *, th
     started = time.monotonic()
     result = compact(local_dsn, journal, runtime.lease, reference, checkpoints)
     result['seconds'] = round(time.monotonic()-started,3)
+    result['reasons'] = reasons
+    result['recovery_metrics'] = getattr(runtime, 'recovery_metrics', None)
     path = Path('results/project_r2_compaction.json')
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(result,indent=2)+'\n')
@@ -82,7 +113,10 @@ def checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints, *, th
 
 
 def execute_with_checkpoint(runtime, module, arguments, local_dsn, journal, reference,
-                            checkpoints, *, threshold, force=False):
+                            checkpoints, *, threshold, force=False, recovery_limits=None):
+    policy = dict(threshold=threshold, force=force)
+    if recovery_limits is not None:
+        policy['recovery_limits'] = recovery_limits
     try:
         execute(module, arguments, runtime.dsn)
     except (Exception, SystemExit) as error:
@@ -91,11 +125,11 @@ def execute_with_checkpoint(runtime, module, arguments, local_dsn, journal, refe
         if isinstance(error,SystemExit) and error.code in (130,137,143):
             raise
         checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints,
-                          threshold=threshold,force=force)
+                          **policy)
         raise  # A valid checkpoint does not make the failed application succeed.
     else:
         checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints,
-                          threshold=threshold,force=force)
+                          **policy)
 
 
 @contextmanager
@@ -135,6 +169,7 @@ def main():
     threshold = config.get('compact_after_transactions',0)
     if type(threshold) is not int or (threshold != 0 and not 1000 <= threshold <= 100000):
         raise ValueError('Compaction threshold must be zero or 1000..100000 transactions')
+    recovery_limits = checkpoint_limits(config)
     arguments = json.loads(args.argv_json)
     namespace = config['namespace']
     base = store()
@@ -147,7 +182,7 @@ def main():
     with available_runtime(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,reference,checkpoints) as runtime:
         execute_with_checkpoint(runtime,args.module,arguments,
             os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,reference,checkpoints,
-            threshold=threshold,force=args.compact_now)
+            threshold=threshold,force=args.compact_now,recovery_limits=recovery_limits)
         storage_report(base,max_bytes,'results/project_r2_storage_after.json')
 
 
