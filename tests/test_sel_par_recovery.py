@@ -92,8 +92,33 @@ def test_unreleased_input_and_concurrent_consumer_cannot_run():
 ])
 def test_seed_or_enrichment_alone_is_not_success(result, ready):
     conn = MagicMock()
-    conn.cursor.return_value.__enter__.return_value.fetchone.return_value = (result,)
+    conn.cursor.return_value.__enter__.return_value.fetchone.side_effect = [(result,), (False,)]
     assert bool(refresh.completed_refresh(conn, DAY)) is ready
+
+
+def test_late_unseeded_selections_invalidate_a_previously_released_day():
+    conn = MagicMock()
+    cur = conn.cursor.return_value.__enter__.return_value
+    cur.fetchone.side_effect = [(released(),), (True,)]
+    assert refresh.completed_refresh(conn, DAY) is None
+    sql, params = cur.execute.call_args.args
+    assert 'public.selecties s' in sql and 'NOT EXISTS' in sql
+    assert params == (date(2026, 11, 22), DAY)
+
+
+@pytest.mark.parametrize('missing,force,expected', [
+    (False, False, False), (True, False, True), (False, True, True),
+])
+def test_seeding_repairs_late_rows_without_requiring_manual_force(missing, force, expected):
+    conn = MagicMock()
+    cur = conn.cursor.return_value.__enter__.return_value
+    cur.fetchone.side_effect = [(missing,), ({'status': 'seeded'},)]
+    sources = dict(missing=[], active=[], failed_sources=[])
+    assert refresh.seed_selections(conn, DAY, force, sources) == {'status': 'seeded'}
+    sql, params = cur.execute.call_args.args
+    assert 'zaai_sel_par' in sql
+    assert params[:2] == (DAY, expected)
+    assert params[2].adapted == sources
 
 
 def test_completed_day_only_revalidates_and_publishes_manifest(monkeypatch):
