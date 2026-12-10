@@ -149,7 +149,12 @@ def completed_refresh(conn, cutoff):
     if not context or context.get('selection_cutoff') != cutoff.isoformat():
         return None
     try:
-        return validate_stored(result,context)
+        validated = validate_stored(result,context)
+        from maintenance.sel_par_seed import missing_selections
+        with conn.cursor() as cur:
+            if missing_selections(cur, cutoff):
+                return None
+        return validated
     except (ValueError,RuntimeError):
         return None
 
@@ -267,9 +272,8 @@ def _run():
             cursor.execute('SELECT resultaat FROM public.sel_par_runs WHERE selecties_tot=%s FOR UPDATE', (cutoff,))
             previous = cursor.fetchone()
             scoring = previous[0].get('scoring', {}) if previous else {}
-            cursor.execute('SELECT public.zaai_sel_par(%s,%s,%s)',
-                           (cutoff, args.force, Json(report)))
-            result = cursor.fetchone()[0]
+            from maintenance.sel_par_seed import seed_selections
+            result = seed_selections(cursor, cutoff, args.force, report)
             cursor.execute("UPDATE public.sel_par_runs SET resultaat=resultaat || %s WHERE selecties_tot=%s",
                            (Json({'input_released': False, 'data_ready': False, 'run_manifest': None, 'manifest_hash': None, 'scoring': scoring}), cutoff))
             # Preserve strategy-specific inputs inside sel_par for all readers.

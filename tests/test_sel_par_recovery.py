@@ -93,6 +93,7 @@ def test_unreleased_input_and_concurrent_consumer_cannot_run():
 def test_seed_or_enrichment_alone_is_not_success(result, ready):
     conn = MagicMock()
     conn.cursor.return_value.__enter__.return_value.fetchone.return_value = (result,)
+    conn.cursor.return_value.__enter__.return_value.fetchall.return_value = []
     assert bool(refresh.completed_refresh(conn, DAY)) is ready
 
 
@@ -150,6 +151,7 @@ def test_partial_enrichment_can_resume_then_release(monkeypatch, tmp_path):
     conn = MagicMock()
     conn.__enter__.return_value = conn
     cur = conn.cursor.return_value.__enter__.return_value
+    cur.fetchall.return_value = []
     def execute(sql, params=None):
         if 'SELECT resultaat' in sql:
             cur.fetchone.return_value = ({'scoring': {}},)
