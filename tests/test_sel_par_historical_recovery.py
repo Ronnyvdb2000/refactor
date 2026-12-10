@@ -42,6 +42,7 @@ def test_seed_only_never_calls_provider_or_release(monkeypatch,tmp_path):
         monkeypatch.setenv(key,value)
     conn=MagicMock();conn.__enter__.return_value=conn
     cur=conn.cursor.return_value.__enter__.return_value
+    cur.fetchall.return_value=[]
     def execute(sql,params=None):
         if 'SELECT resultaat' in sql:cur.fetchone.return_value=({'scoring':{}},)
         elif 'zaai_sel_par' in sql:cur.fetchone.return_value=({'status':'seeded'},)

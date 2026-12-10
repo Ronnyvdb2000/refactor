@@ -32,6 +32,14 @@ def load_feature_context(*, now=None):
         return None
     try:
         context = json.loads(Path(path).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        raise ValueError('Feature-buildmanifest ongeldig, verouderd of niet van de verwachte bronrun') from None
+    return validate_feature_context(context, now=now)
+
+
+def validate_feature_context(context, *, now=None):
+    """Validate manifest content without files, providers or a database."""
+    try:
         if context['schema_version'] not in (1,2) or context['status'] != 'ready':
             raise ValueError()
         if context['schema_version'] == 2:

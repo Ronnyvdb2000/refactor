@@ -88,7 +88,6 @@ def prepare_inputs(conn, cutoff, root, *, workers=2):
 
 def main():
     import psycopg2
-    from psycopg2.extras import Json
     from common.backtest_storage import R2Store, store, MARKER
     from common.project_configuration import backend
     from common.project_journal import Journal
@@ -117,7 +116,8 @@ def main():
     with closing(psycopg2.connect(dsn)) as conn:
         with conn:
             with conn.cursor() as cur:
-                cur.execute('SELECT public.zaai_sel_par(%s,%s,%s)', (cutoff, os.getenv('FORCE_REFRESH') == 'true', Json({})))
+                from maintenance.sel_par_seed import seed_selections
+                seed_selections(cur, cutoff, os.getenv('FORCE_REFRESH') == 'true', {})
                 cur.execute((ROOT/'maintenance/sql/20261122_sel_par_selection_snapshots.sql').read_text())
         report = prepare_inputs(conn, cutoff, 'prepared-inputs',
                                 workers=int(os.getenv('SEL_PAR_PREPARE_WORKERS', '2')))

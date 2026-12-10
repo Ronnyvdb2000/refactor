@@ -54,3 +54,40 @@ dropping incomplete rows, exactly as in training. Source exclusions, the total
 cohort, eligible cohort and scored count are reported explicitly. For the
 reviewed 2 December input: 317 total, 117 without an applicable source score,
 200 eligible, 198 complete (99%). The model and its coefficients are unchanged.
+
+
+## Onderzoek 10 december 2026: negen openstaande tickers
+
+Run 48430952104, job 148767192042, blokkeerde terecht op de selectiedag
+2026-12-08: 116 verwacht, 107 geldig, 0 uitgesloten en 9 openstaand.
+Het artifact `project-r2-refresh-48430952104-1`, bestand
+`sel_par_input_diagnostics.json`, noemt APN.L, BCG.L, CEPU, CMP.WA, CXM,
+GRDN, PARR, PAS.WA en PNTG. Alle negen hebben `selection_not_seeded`,
+geen technische datum en een lege verrijkingsstatus. De canonieke selectie
+bestond dus wel, maar de bijbehorende `sel_par`-rij ontbrak bij vrijgave.
+De foutstack in job 148767192042 wijst naar de `completed_refresh`-tak
+(regel 238 van die versie): de opgeslagen vrijgave werd geldig bevonden en
+het programma sprong rechtstreeks naar `release_input`, zonder nieuwe seed
+of verrijking. De negen canonieke selecties ontbraken in de eerder vrijgegeven
+subset. De dagelijkse marker controleerde geen nieuw ontbrekende seedrijen.
+Daarnaast retourneert `zaai_sel_par` zonder force `al_ververst` zodra er een
+dagregistratie bestaat; opnieuw proberen alleen lost die situatie dus niet op.
+Het exacte tijdstip waarop de negen bronselecties verschenen is hiermee niet
+vastgesteld; het foutieve overslaan bij deze afwijking is wel aangetoond.
+
+`completed_refresh` controleert nu ook de actuele canonieke selecties tegenover
+`sel_par`. Ontbrekende ticker/datum-rijen laten de volledige keten hervatten.
+Zowel voorbereiding als publicatie gebruiken dezelfde `seed_selections`-helper:
+alleen bij ontbrekende rijen (of expliciet force) omzeilt die de bestaande
+dagmarker. Een tweede vergelijking moet na zaaien leeg zijn; anders stopt de
+transactie vóór verrijking. De bestaande upsert bewaart technische verrijking
+en bewaart labels bij een ongewijzigde selectiekoers. De controle gebruikt
+dezelfde recente datums en uitsluiting van pairs als de vrijgave.
+
+De parameterworkflow heeft al een preflight vóór `maintenance.project_r2_run`.
+Deze controleert nu ook inhoud, ouderdom, peildatum, aantallen en het
+vrijgavecontract via dezelfde pure validatie als `load_feature_context`.
+Een vertrouwde succesvolle GitHub-run met een inmiddels verouderd of
+ongeldig manifest start daardoor geen duur R2-herstel. De bindende
+databasecontrole na herstel blijft nodig. De negen rijen worden opnieuw overgezet en moeten daarna de bestaande
+verrijkings- en vrijgavecontroles doorlopen; ze worden niet automatisch goedgekeurd.
