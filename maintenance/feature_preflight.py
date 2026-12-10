@@ -8,7 +8,10 @@ de R2-database (circa 2 minuten). Faalt de featurebouw, dan stopt de job binnen
 seconden. De echte, bindende controle blijft maintenance.resolve_feature_manifest
 binnen de R2-run; dit is uitsluitend een vroege waarschuwing.
 """
+import json
 import os
+
+from common.feature_pipeline import validate_feature_context
 
 import requests
 
@@ -19,8 +22,9 @@ def main():
     with requests.Session() as session:
         session.headers.update(Authorization=f"Bearer {os.environ['GITHUB_TOKEN']}",
                                Accept='application/vnd.github+json')
-        _payload, expected = resolve(session, os.environ['GITHUB_REPOSITORY'],
+        payload, expected = resolve(session, os.environ['GITHUB_REPOSITORY'],
                                      os.getenv('FEATURE_EXPECTED_RUN_ID'))
+    validate_feature_context(json.loads(payload))
     print('Featurebouw bevestigd (preflight): run ' + expected['source_run_id']
           + ' poging ' + expected['source_run_attempt']
           + ' sha ' + expected['source_sha'][:7], flush=True)

@@ -54,3 +54,24 @@ dropping incomplete rows, exactly as in training. Source exclusions, the total
 cohort, eligible cohort and scored count are reported explicitly. For the
 reviewed 2 December input: 317 total, 117 without an applicable source score,
 200 eligible, 198 complete (99%). The model and its coefficients are unchanged.
+
+
+## Onderzoek 10 december 2026: negen openstaande tickers
+
+Run 48430952104, job 148767192042, blokkeerde terecht op de selectiedag
+2026-12-08: 116 verwacht, 107 geldig, 0 uitgesloten en 9 openstaand.
+Het artifact `project-r2-refresh-48430952104-1`, bestand
+`sel_par_input_diagnostics.json`, noemt APN.L, BCG.L, CEPU, CMP.WA, CXM,
+GRDN, PARR, PAS.WA en PNTG. Alle negen hebben `selection_not_seeded`,
+geen technische datum en een lege verrijkingsstatus. De canonieke selectie
+bestond dus wel, maar de bijbehorende `sel_par`-rij ontbrak bij vrijgave.
+Dit rapport bewijst geen providerstoring; de oorzaak van het ontbreken
+van die seedrijen moet afzonderlijk aan de bron/seedoverdracht worden getoetst.
+
+De parameterworkflow heeft al een preflight vóór `maintenance.project_r2_run`.
+Deze controleert nu ook inhoud, ouderdom, peildatum, aantallen en het
+vrijgavecontract via dezelfde pure validatie als `load_feature_context`.
+Een vertrouwde succesvolle GitHub-run met een inmiddels verouderd of
+ongeldig manifest start daardoor geen duur R2-herstel. De bindende
+databasecontrole na herstel blijft nodig. De negen rijen worden niet
+automatisch uitgesloten of goedgekeurd.
