@@ -67,6 +67,23 @@ def valid_guard(guard):
             and guard.get('queue') == 'max')
 
 
+def bounded_job(root, job, seen=()):
+    """Reusable callers inherit limits from their executable jobs."""
+    uses = job.get('uses', '')
+    if uses:
+        if not uses.startswith('./.github/workflows/') or uses in seen:
+            return False
+        target = Path(root) / uses[2:]
+        if not target.is_file():
+            return False
+        called = yaml.load(target.read_text(encoding='utf-8'), Loader=yaml.BaseLoader)
+        jobs = called.get('jobs', {})
+        return bool(jobs) and all(bounded_job(root, child, (*seen, uses))
+                                  for child in jobs.values())
+    timeout = str(job.get('timeout-minutes', ''))
+    return timeout.isdigit() and 1 <= int(timeout) <= 360
+
+
 def audit(root):
     root = Path(root)
     workflows, errors, warnings, slots = [], [], [], {}
@@ -90,8 +107,7 @@ def audit(root):
             if scope == 'repo-planning':
                 if not (valid_guard(guard) or valid_guard(job_guard)):
                     errors.append(f'{path.name}/{job_id}: run guard or multi-pending queue missing')
-                timeout = job.get('timeout-minutes', '')
-                if not str(timeout).isdigit() or not 1 <= int(timeout) <= 360:
+                if not bounded_job(root, job):
                     errors.append(f'{path.name}/{job_id}: bounded job timeout missing')
             checkout_ref = None
             for step in job.get('steps', []):
