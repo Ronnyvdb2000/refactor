@@ -150,7 +150,7 @@ def test_preflight_failure_cannot_publish_start_output(monkeypatch,tmp_path):
     monkeypatch.chdir(tmp_path)
     for key,value in dict(GITHUB_REPOSITORY='owner/repo',GH_TOKEN='unused',SOURCE_WAIT='120',
                           GITHUB_OUTPUT=str(tmp_path/'output')).items():monkeypatch.setenv(key,value)
-    def fail(*args):raise RuntimeError('source still active')
+    def fail(*args,**kwargs):raise RuntimeError('source still active')
     monkeypatch.setattr(preflight,'wait',fail)
     with pytest.raises(RuntimeError):preflight.main()
     assert not (tmp_path/'output').exists()
@@ -158,17 +158,19 @@ def test_preflight_failure_cannot_publish_start_output(monkeypatch,tmp_path):
     assert result['status']=='blocked' and result['release_verified'] is False
 
 
-def test_preflight_passes_fixed_start_time_and_cutoff_to_worker(monkeypatch,tmp_path):
+@pytest.mark.parametrize('event,require_all', [('workflow_dispatch',False),('schedule',True)])
+def test_preflight_passes_fixed_start_time_and_cutoff_to_worker(monkeypatch,tmp_path,event,require_all):
     monkeypatch.chdir(tmp_path)
     for key,value in dict(GITHUB_REPOSITORY='owner/repo',GH_TOKEN='unused',SOURCE_WAIT='120',
                           GITHUB_OUTPUT=str(tmp_path/'output')).items():monkeypatch.setenv(key,value)
     captured=[]
-    def wait(repo,token,cutoff,minutes):
-        captured.append((cutoff,minutes));return dict(missing=[],active=[],failed_sources=[])
+    monkeypatch.setenv('GITHUB_EVENT_NAME',event)
+    def wait(repo,token,cutoff,minutes,**kwargs):
+        captured.append((cutoff,minutes,kwargs['require_all']));return dict(missing=[],active=[],failed_sources=[])
     monkeypatch.setattr(preflight,'wait',wait)
     preflight.main()
     started=datetime.fromisoformat((tmp_path/'output').read_text().strip().split('=',1)[1])
-    assert captured==[(started.date()-timedelta(days=1),120)]
+    assert captured==[(started.date()-timedelta(days=1),120,require_all)]
 
 
 def test_automatic_schedule_preserves_morning_and_evening_slots():
@@ -378,3 +380,47 @@ def test_daily_result_workflows_supply_telegram_to_prepared_r2_workers():
             worker=next(s for s in workflow['jobs'][name]['steps'] if s.get('uses')=='./.github/actions/project-r2-module')
             assert worker['env']['TELEGRAM_TOKEN']=='${{ secrets.TELEGRAM_TOKEN }}'
             assert worker['env']['TELEGRAM_CHAT_ID']=='${{ secrets.TELEGRAM_CHAT_ID }}'
+
+
+@pytest.mark.parametrize('require_all,expected_waits', [(False,1),(True,2)])
+def test_manual_drain_finishes_active_source_without_waiting_for_new_starts(monkeypatch,require_all,expected_waits):
+    monkeypatch.setattr(preflight,'sources',lambda:{'a.yml':['0 20 * * *'],'b.yml':['0 20 * * *']})
+    done=run('a.yml','2026-12-04T20:01:00Z')
+    snapshots=iter([[dict(done,status='in_progress',conclusion=None)], [done],
+                    [done,run('b.yml','2026-12-04T20:02:00Z')]])
+    monkeypatch.setattr(preflight,'get_runs',lambda *a:next(snapshots))
+    waits=[]
+    report=preflight.wait('repo','unused',DAY,120,require_all=require_all,
+                          clock=lambda:0,pause=waits.append)
+    assert waits==[30]*expected_waits
+    assert not report['active']
+    assert bool(report['missing']) is (not require_all)
+
+
+@pytest.mark.parametrize('event,status,branch,deferred', [
+    ('workflow_dispatch','pending','main',True),
+    ('workflow_dispatch','in_progress','main',True),
+    ('workflow_dispatch','completed','main',False),
+    ('schedule','in_progress','main',False),
+    ('workflow_dispatch','in_progress','other',False),
+])
+def test_manual_feature_priority_does_not_cancel_sources_or_pause_scheduled_catchup(monkeypatch,tmp_path,event,status,branch,deferred):
+    monkeypatch.chdir(tmp_path)
+    for key,value in dict(GITHUB_REF='refs/heads/main',GITHUB_REPOSITORY='owner/repo',GH_TOKEN='unused',
+                          PIPELINE_ACTION='next',PIPELINE_DATE='',
+                          GITHUB_STEP_SUMMARY=str(tmp_path/'summary.md')).items():
+        monkeypatch.setenv(key,value)
+    monkeypatch.setattr(control,'sources',lambda:CONFIG)
+    feature=run(control.FEATURE,NOW.isoformat(),status=status,conclusion=None,event=event,branch=branch,ident=44)
+    monkeypatch.setattr(control,'snapshot',lambda *a:[feature])
+    intent=dict(day=DAY,started=NOW.isoformat(),request_id=99)
+    monkeypatch.setattr(control,'restart_intent',lambda *a:intent)
+    dispatch=MagicMock();monkeypatch.setattr(control,'dispatch',dispatch)
+    control.main()
+    result=json.loads(Path('results/pipeline_control.json').read_text())
+    if deferred:
+        dispatch.assert_not_called()
+        assert result['waiting_for']==44
+        assert result['restart_request']==99
+    else:
+        assert result['submitted']==['a.yml']

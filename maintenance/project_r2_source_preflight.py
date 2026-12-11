@@ -12,18 +12,20 @@ import time
 from maintenance.refresh_sel_par import get_runs, readiness, selection_cutoff, sources
 
 
-def wait(repository, token, cutoff, minutes, *, clock=time.monotonic, pause=time.sleep):
+def wait(repository, token, cutoff, minutes, *, require_all=True, clock=time.monotonic, pause=time.sleep):
     if type(minutes) is not int or not 0 <= minutes <= 240:
         raise ValueError('Source preflight wait must be 0..240 minutes')
     deadline=clock()+minutes*60
     config=sources()
     while True:
         report=readiness(config,get_runs(repository,token,cutoff),cutoff)
-        print(json.dumps(dict(status='waiting_for_sources' if report['missing'] or report['active'] else 'ready',
+        waiting=bool(report['active'] or (require_all and report['missing']))
+        status='waiting_for_sources' if waiting else ('sources_drained' if report['missing'] else 'ready')
+        print(json.dumps(dict(status=status,
                               selection_cutoff=str(cutoff),
                               remaining_seconds=max(0,round(deadline-clock())),
                               r2_writer_requested=False, **report)),flush=True)
-        if not report['missing'] and not report['active']:
+        if not report['active'] and (not require_all or not report['missing']):
             return report
         remaining=deadline-clock()
         if remaining <= 0:
@@ -44,7 +46,12 @@ def main():
                 github_only=True,release_verified=False)
     try:
         minutes=int(os.getenv('SOURCE_WAIT') or '0')
-        report['sources']=wait(os.environ['GITHUB_REPOSITORY'],os.environ['GH_TOKEN'],cutoff,minutes)
+        # A manual repair drains current writers; it must not wait for missing
+        # scans which the central planner deliberately defers for that repair.
+        require_all=os.getenv('GITHUB_EVENT_NAME')!='workflow_dispatch'
+        report['require_all_sources']=require_all
+        report['sources']=wait(os.environ['GITHUB_REPOSITORY'],os.environ['GH_TOKEN'],cutoff,minutes,
+                               require_all=require_all)
         report['status']='ready_for_durable_source_check'
         with open(os.environ['GITHUB_OUTPUT'],'a') as output:
             output.write('started_at='+started.isoformat()+'\n')

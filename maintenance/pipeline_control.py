@@ -317,6 +317,18 @@ def main():
         cutoff=intent['day']
         runs=snapshot(repository,token,cutoff,True)
     def choose(rows):
+        manual_features=[r for r in rows if r.get('head_branch')=='main'
+            and r.get('path','').split('/')[-1]==FEATURE
+            and r.get('event')=='workflow_dispatch' and r['status']!='completed']
+        if action!='status' and manual_features:
+            # Let active sources finish, then give an explicitly requested
+            # feature repair a bounded chance before starting another source.
+            result=plan(config,rows,cutoff,now)
+            result.update(dispatch=[],retry=None,waiting_for=manual_features[0]['id'],
+                          reason='Handmatige featurehercontrole heeft voorrang; geen nieuwe bronstart')
+            if intent:
+                result.update(restart_day=str(intent['day']),restart_request=intent['request_id'])
+            return result
         if intent and action!='status':
             recovery=restart_plan(config,rows,now,intent)
             if not recovery.get('restart_complete') or action=='restart_day':return recovery

@@ -130,6 +130,17 @@ Dit levert een directe vervolgroute naast de bestaande cron- en
 nieuwe centrale run opleverde is hiermee niet vastgesteld.
 
 
+## Voorrang voor handmatige featurehercontrole
+
+Een handmatig aangevraagde featurehercontrole krijgt voorrang zodra de lopende
+bronrun is afgerond. De centrale planner start of herhaalt geen nieuwe bronnen
+zolang die hercontrole op main actief is. De lopende bron wordt niet geannuleerd.
+De handmatige preflight wacht alleen op actieve bronnen; ontbrekende scans
+blijven zichtbaar en worden niet als voltooid aangemerkt. Geplande featurebouw
+blijft op de volledige bronplanning wachten. Na voltooiing, fout of annulering
+vervalt de voorrang. De nulwachttijd onder de R2-writer, duurzame broncontrole,
+featuredekking en model-/papergrenzen blijven gelden.
+
 ## Checkpoint vóór de volgende zware herstelronde
 
 De volumeregel telt ook wijzigingen die de huidige schrijver al bevestigd naar
