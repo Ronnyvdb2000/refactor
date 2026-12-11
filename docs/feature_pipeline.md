@@ -205,3 +205,17 @@ De lokale PostgreSQL-opruiming staat op één plek in
 `always()`- en verzoekvoorwaarden. De actie stopt alleen een cluster met een
 bestaand `postmaster.pid`, gebruikt dezelfde PostgreSQL 17-opdracht en laat
 stopfouten zichtbaar. Dit wijzigt geen R2-journal, model- of paperprotocol.
+
+## Paperuitvoering en blokkades afzonderlijk rapporteren
+
+Het R2-paperartifact bewaart `execution_status`, `measurement_status`, de laatste
+proefrapporten en exacte opgeslagen blokkades (mandje, reden, ticker, datum).
+Een afgeronde uitvoering kan dus `measurement_status=blocked` of `waiting` hebben.
+Onvoldoende historie blijft wachten; het is geen bewijs van rendement.
+
+Ontbrekende prijzen en corporate-action-review krijgen een operationele
+Telegrammelding voor zowel bestaande v1-mandjes als de huidige proef. Een stabiele
+sleutel per mandje en blokkadedetail gebruikt de bestaande duurzame claim en
+bezorgregistratie: bevestigde berichten worden niet opnieuw gestuurd, gewijzigde
+blokkades krijgen een nieuwe sleutel, onzekere bezorging wordt niet blind herhaald.
+De oorspronkelijke meetengine, prijzen en bevroren beslissingen blijven intact.

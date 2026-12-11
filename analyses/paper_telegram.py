@@ -97,7 +97,28 @@ def deliver(text, token, chat_id, post=requests.post):
     return 'uncertain', None
 
 
-def notify(conn, token, chat_id, sender=deliver):
+def blocker_events(trial, batches):
+    """One stable notice per distinct stored blocker; ordinary waiting is silent."""
+    import json
+    events = []
+    for batch in batches:
+        status = batch['status']
+        if status not in ('missing_prices', 'corporate_action_review'):
+            continue
+        result = batch.get('result') or {}
+        detail = dict(status=status, ticker=result.get('ticker'), day=result.get('day'))
+        fingerprint = hashlib.sha256(json.dumps(detail, sort_keys=True).encode()).hexdigest()
+        message = ('⚠️ Paperproef — berekening geblokkeerd\n'
+                   f"Proef: {trial}\nReden: {status}\n"
+                   f"Ticker: {detail['ticker'] or 'niet bepaald'}\n"
+                   f"Datum: {detail['day'] or 'niet bepaald'}\n"
+                   'Gegevens en bevroren beslissing blijven behouden. '
+                   'Er is geen afgerond meetresultaat voor dit mandje.')
+        events.append((f"blocked:{batch['id']}:{fingerprint}", batch['id'], message))
+    return events
+
+
+def notify(conn, token, chat_id, sender=deliver, *, trial_id=TRIAL, blockers_only=False):
     if not token or not chat_id:
         raise ValueError('Telegraminstellingen ontbreken; geen bericht geclaimd')
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -107,23 +128,26 @@ def notify(conn, token, chat_id, sender=deliver):
     sent = 0
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute('SELECT protocol FROM public.paper_trials WHERE id=%s', (TRIAL,))
+            cur.execute('SELECT protocol FROM public.paper_trials WHERE id=%s', (trial_id,))
             protocol = cur.fetchone()['protocol']
-            cur.execute('SELECT id,snapshot,status,result FROM public.paper_batches WHERE trial_id=%s ORDER BY created_at,id', (TRIAL,))
+            cur.execute('SELECT id,snapshot,status,result FROM public.paper_batches WHERE trial_id=%s ORDER BY created_at,id', (trial_id,))
             batches = [dict(r) for r in cur.fetchall()]
-            cur.execute('SELECT n.book,n.day,n.equity FROM public.paper_nav n JOIN public.paper_batches b ON b.id=n.batch_id WHERE b.trial_id=%s ORDER BY n.day,n.book', (TRIAL,))
+            cur.execute('SELECT n.book,n.day,n.equity FROM public.paper_nav n JOIN public.paper_batches b ON b.id=n.batch_id WHERE b.trial_id=%s ORDER BY n.day,n.book', (trial_id,))
             nav = [dict(r) for r in cur.fetchall()]
-        for key, batch, text in milestones(protocol,batches,nav):
+        events = blocker_events(trial_id,batches)
+        if not blockers_only:
+            events = milestones(protocol,batches,nav) + events
+        for key, batch, text in events:
             if len(text.encode('utf-16-le'))//2 > 3900:
                 raise ValueError('Resultaatbericht te lang; niet gedeeltelijk verzonden')
             fingerprint = hashlib.sha256(text.encode()).hexdigest()
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute('''INSERT INTO public.paper_notices(trial_id,event_key,batch_id,message,message_hash)
                     VALUES(%s,%s,%s,%s,%s) ON CONFLICT(trial_id,event_key) DO NOTHING RETURNING status''',
-                    (TRIAL,key,batch,text,fingerprint))
+                    (trial_id,key,batch,text,fingerprint))
                 inserted = cur.fetchone()
                 if not inserted:
-                    cur.execute('SELECT status,message_hash FROM public.paper_notices WHERE trial_id=%s AND event_key=%s FOR UPDATE', (TRIAL,key))
+                    cur.execute('SELECT status,message_hash FROM public.paper_notices WHERE trial_id=%s AND event_key=%s FOR UPDATE', (trial_id,key))
                     previous = cur.fetchone()
                     if previous['status']=='sent':
                         continue
@@ -131,12 +155,12 @@ def notify(conn, token, chat_id, sender=deliver):
                         raise RuntimeError('Berichtinhoud gewijzigd; controleer registratie')
                     if previous['status']!='failed':
                         raise RuntimeError('Vorige bezorging onzeker; controleer Telegram vóór handmatig herstel')
-                    cur.execute("UPDATE public.paper_notices SET status='claimed',updated_at=clock_timestamp() WHERE trial_id=%s AND event_key=%s", (TRIAL,key))
+                    cur.execute("UPDATE public.paper_notices SET status='claimed',updated_at=clock_timestamp() WHERE trial_id=%s AND event_key=%s", (trial_id,key))
             conn.commit()  # Durable claim before the external side effect.
             status, ident = sender(text,token,chat_id)
             with conn.cursor() as cur:
                 cur.execute('UPDATE public.paper_notices SET status=%s,message_id=%s,updated_at=clock_timestamp() WHERE trial_id=%s AND event_key=%s',
-                            (status,ident,TRIAL,key))
+                            (status,ident,trial_id,key))
             conn.commit()
             if status!='sent':
                 raise RuntimeError('Telegrambericht niet bevestigd; resultaten blijven bewaard')
@@ -155,8 +179,10 @@ def main():
     if not token or not chat:
         raise SystemExit('Telegraminstellingen ontbreken; resultaten zijn wel opgeslagen')
     with project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
-        count = notify(conn,token,chat)
+        count = notify(conn,token,chat,trial_id='paper_10d_usd_v1',blockers_only=True)
+        count += notify(conn,token,chat)
     print(f'Paperproef: {count} nieuwe Telegramberichten bevestigd.')
+    return count
 
 
 if __name__=='__main__':
