@@ -147,6 +147,13 @@ class Tests(unittest.TestCase):
         self.assertIn('2/2 selecties',email.call_args.args[1])
         self.assertEqual(db.call_args.kwargs['parameters']['price_currency'],'USD')
 
+    def test_configured_failed_telegram_is_a_delivery_failure(self):
+        with patch.dict(b.os.environ,{'TELEGRAM_TOKEN':'test','TELEGRAM_CHAT_ID':'test'}), \
+             patch.object(b,'send_telegram_report',return_value=False):
+            _,email,_,error=self.run_bot()
+            self.assertIn('Telegram-resultaatbericht niet bevestigd',str(error))
+            email.assert_called_once()
+
     def test_empty_selection_is_valid(self):
         sig=self.analyse();sig.score=0
         db,email,_,error=self.run_bot(result=sig);self.assertIsNone(error)

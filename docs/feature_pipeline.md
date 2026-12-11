@@ -109,3 +109,22 @@ de opgeslagen vrijgave. Het artifact bevat `project_r2_health.json`,
 `project_r2_recovery.json` en de checkpointbeslissing in
 `project_r2_compaction.json`. Onbruikbare snapshots staan expliciet in het
 rapport en worden door deze controle niet goedgekeurd of aangepast.
+
+## Resultaatbezorging en overgang na broncontrole
+
+Superbot-run 48639026002 sloeg twee selecties op, maar meldde
+`Telegram uitgeschakeld (geen configuratie)`. De voorbereide R2-stappen voor
+Superbot EU/NA en GARP/Hoogland dagelijks krijgen daarom nu de bestaande
+Telegram-secrets mee. Bij geconfigureerde Telegrambezorging maakt een
+niet-bevestigd resultaatbericht de run onvolledig; succesvolle databaseopslag
+en e-mail blijven behouden. Een scan zonder kandidaten verstuurt ook zijn
+resultaatmelding.
+
+De broncontroller hervat bestaande verzamelcycli; `completed` voor oude cycli
+bewijst geen nieuwe dagverzameling. Na een geslaagde R2-broncontrole roept een
+aparte afhankelijke job nu de centrale planning als herbruikbare workflow aan.
+De R2-writerjob is dan afgerond. De centrale planning houdt haar bestaande
+concurrencygroep en controles op actieve bronruns, datatijden en herpogingen.
+Dit levert een directe vervolgroute naast de bestaande cron- en
+`workflow_run`-triggers. De precieze reden waarom de Superbot-afronding geen
+nieuwe centrale run opleverde is hiermee niet vastgesteld.

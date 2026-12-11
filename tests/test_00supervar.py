@@ -105,14 +105,14 @@ class Indicators(unittest.TestCase):
         self.assertIn('0.1235',report);self.assertIn('geen koersdoel',report)
 
 class Live(unittest.TestCase):
-    def run_bot(self, data=None, db=True, email=True, candidate=True, error=False):
+    def run_bot(self, data=None, db=True, email=True, candidate=True, error=False, telegram=None):
         if data is None: data=history()
         with patch.multiple(b, REEKS_START=41, REEKS_EINDE=41,
             load_tickers_from_file=MagicMock(return_value=['A']),
             download_history=MagicMock(return_value=data),
             analyse_ticker=MagicMock(side_effect=RuntimeError('analyse test') if error else None,return_value=signal() if candidate else None),
-            send_email=MagicMock(return_value=email),send_telegram=MagicMock(),log_selectie=MagicMock(return_value=db),
-            today_str=MagicMock(return_value='2026-11-13')), patch.dict(b.os.environ,{},clear=True):
+            send_email=MagicMock(return_value=email),send_telegram=MagicMock(return_value=telegram),log_selectie=MagicMock(return_value=db),
+            today_str=MagicMock(return_value='2026-11-13')), patch.dict(b.os.environ,{} if telegram is None else {"TELEGRAM_TOKEN":"test", "TELEGRAM_CHAT_ID":"test"},clear=True):
             failure=None
             try:b.run_live_engine('europa')
             except RuntimeError as e:failure=e
@@ -120,6 +120,18 @@ class Live(unittest.TestCase):
     def test_success_telegram_off(self):
         mocks,error=self.run_bot();self.assertIsNone(error)
         mocks['send_telegram'].assert_not_called();self.assertIn('1/1 selecties',mocks['send_email'].call_args.args[1])
+    def test_configured_telegram_failure_fails_run_after_email(self):
+        mocks,error=self.run_bot(telegram=False)
+        self.assertIn('Telegram-resultaatbericht niet bevestigd',str(error))
+        mocks['send_email'].assert_called_once()
+    def test_configured_telegram_confirms_actual_result(self):
+        mocks,error=self.run_bot(telegram=True)
+        self.assertIsNone(error)
+        mocks['send_telegram'].assert_called_once()
+    def test_no_candidates_still_sends_a_result_notice(self):
+        mocks,error=self.run_bot(candidate=False,telegram=True)
+        self.assertIsNone(error)
+        self.assertIn('geen kandidaat',mocks['send_telegram'].call_args.args[0])
     def test_no_candidates_is_not_error(self):
         mocks,error=self.run_bot(candidate=False);self.assertIsNone(error);mocks['send_email'].assert_called_once()
     def test_no_data_report_and_failure(self):

@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from maintenance.audit_workflows import audit, entrypoints, weekly_slots
+from maintenance.audit_workflows import audit, bounded_job, entrypoints, weekly_slots
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -140,3 +140,18 @@ jobs:
 ''')
     result = audit(tmp_path)
     assert any('missing entrypoint missing.py' in error for error in result['errors'])
+
+
+def test_reusable_job_checks_called_timeouts_and_rejects_cycles(tmp_path):
+    directory = tmp_path / '.github/workflows'
+    directory.mkdir(parents=True)
+    target = directory / 'called.yml'
+    caller = {'uses': './.github/workflows/called.yml'}
+    target.write_text('jobs:\n  run:\n    timeout-minutes: 10\n')
+    assert bounded_job(tmp_path, caller)
+    target.write_text('jobs:\n  run:\n    runs-on: ubuntu-latest\n')
+    assert not bounded_job(tmp_path, caller)
+    target.write_text('jobs:\n  run:\n    uses: ./.github/workflows/called.yml\n')
+    assert not bounded_job(tmp_path, caller)
+    target.unlink()
+    assert not bounded_job(tmp_path, caller)
