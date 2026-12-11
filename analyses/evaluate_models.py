@@ -125,7 +125,16 @@ def run(conn, *, as_of=None, cost_bps=SIGNAL_ROUND_TRIP_BPS, fetch=None, budget_
     deadline=time.monotonic()+budget_minutes*60
     provider_stopped=False
     deferred=0
+    corporate_excluded=0
+    from common.corporate_events import exclusions
     for row in rows:
+        if exclusions(row['ticker'],row['datum']):
+            corporate_excluded += 1
+            bases = ['selection_close'] + (['next_open'] if row['mode']=='prospective' else [])
+            for basis in bases:
+                grouped.setdefault((str(row['id']),row['datum'],basis),[]).append(
+                    {**row,'status':'corporate_event_excluded'})
+            continue  # Keep archived outcomes untouched; do not fetch nonexistent quotes.
         results={'selection_close':selection_outcome(row,as_of)}
         if row['mode']=='prospective':
             key=(str(row['id']),row['datum'],row['ticker'])
@@ -204,6 +213,8 @@ def run(conn, *, as_of=None, cost_bps=SIGNAL_ROUND_TRIP_BPS, fetch=None, budget_
                 compared+=1
     result=dict(scores=len(rows),cohorts=len(grouped),complete=sum(m['status']=='complete' for m in assessments),
                 comparisons=compared,cost_bps=cost_bps)
+    if corporate_excluded:
+        result['corporate_event_excluded']=corporate_excluded
     if deferred or provider_stopped:
         result.update(deferred=deferred,provider_stop=provider_stopped)
     return result

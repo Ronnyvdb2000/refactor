@@ -74,3 +74,22 @@ def test_archived_evaluation_cohort_is_marked_not_silently_reranked():
     assert compare(rows,rows,top_n=1)['status']=='corporate_event_excluded'
     earlier=[dict(row,datum='2026-08-06') for row in rows]
     assert assess(earlier,top_n=1)['status']=='complete'
+
+
+def test_excluded_archived_forecast_never_fetches_or_overwrites_outcomes(monkeypatch):
+    from datetime import date
+    from analyses import evaluate_models as evaluation
+    row=dict(id='archived',ticker='DV',datum=date(2026,11,27),mode='prospective',
+             score=1.,top_n=1,config={},model='a_par',version='v1',horizon=10,target='return')
+    monkeypatch.setattr(evaluation,'load',lambda conn:[row])
+    conn=MagicMock();cur=conn.cursor.return_value.__enter__.return_value
+    cur.fetchall.return_value=[]
+    fetch=MagicMock(side_effect=AssertionError('Excluded forecast must not request prices'))
+    result=evaluation.run(conn,as_of=date(2026,12,11),fetch=fetch)
+    assert result['corporate_event_excluded']==1
+    assert result['cohorts']==2 and result['complete']==0
+    fetch.assert_not_called()
+    sql=[call.args[0] for call in cur.execute.call_args_list]
+    assert not any('INSERT INTO public.ml_outcomes' in statement for statement in sql)
+    assert not any(statement.startswith(('UPDATE','DELETE')) for statement in sql)
+    assert sum('INSERT INTO public.ml_eval' in statement for statement in sql)==2
