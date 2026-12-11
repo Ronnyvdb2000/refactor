@@ -276,3 +276,28 @@ Het log vermeldt de bronlijst, kennisdatum, event-id en policyhash wanneer een
 ticker wordt geweerd. Gewone ontbrekende data worden hiermee niet stilletjes als
 een corporate event behandeld. Op de gecontroleerde NYSE-lijsten blijft DV fysiek
 in de bron staan, maar verdwijnt hij uit het actieve scanuniversum.
+
+## Afzonderlijke paperproef v3
+
+`paper_10d_usd_v3` registreert een eigen prospectieve proef met dezelfde v2-
+meetengine, kosten, horizon en minimumomvang. Elke versie krijgt een afzonderlijke
+module-namespace uit de bewaarde v2-bron; het bronbestand en de bevroren v1/v2-
+protocollen worden niet gewijzigd. De registratie gebruikt alleen INSERT met
+conflictbehoud en controleert het opgeslagen protocol; er is geen runtime-DDL.
+V1 en v2 volgen uitsluitend bestaande mandjes. V3 bindt de actuele model-,
+corporate-event- en nieuwe-beslissingsherkomst.
+
+Bij alleen gewijzigde model/eligibility-herkomst kan een bestaand protocol zijn
+oude mandjes blijven volgen, maar geen nieuwe beslissingen nemen. Economische
+of meetenginewijzigingen blijven geweigerd. Nieuwe beslissingen vereisen scores
+na registratie van de proef, de juiste herkomst en minimaal tien gezamenlijke
+USD-kandidaten. Een lege of te kleine gemeenschappelijke kandidatenlijst wordt
+vóór providerwerk expliciet als wachtend gerapporteerd. De USD- en overige
+protocolcontroles blijven daarna intact. Een registratie is geen geopend mandje;
+een start-Telegrammelding volgt pas op een werkelijk bevroren beslissing.
+
+Het R2-paperartifact bewaart de registratie, de actieve beslissingscontrole,
+scoringsstatus en ruwe bronverdeling van de gesloten dag en de lopende dag.
+Die lopende-dagverdeling is diagnostiek, geen vrijgegeven modelinvoer. Het
+uitsluiten van oude paperblokkades of het leegmaken van scoring-once-markers is
+geen onderdeel van activering.

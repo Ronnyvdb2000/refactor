@@ -23,13 +23,13 @@ def number(value):
     return value
 
 
-def milestones(protocol, batches, nav):
+def milestones(protocol, batches, nav, *, trial_id=TRIAL):
     if not batches:
         return []
     first = batches[0]
     snapshot = first['snapshot']
     text = ('🧪 Virtuele paperproef gestart\n'
-            f"Proef: {TRIAL}\nHorizon: {protocol['horizon']} handelsdagen\n"
+            f"Proef: {trial_id}\nHorizon: {protocol['horizon']} handelsdagen\n"
             f"Virtueel startkapitaal: ${protocol['initial_cash']:,.0f} per portefeuille\n"
             f"Geplande aankoop: {snapshot['sessions'][0]}\n"
             f"Geplande verkoop: {snapshot['sessions'][-1]}\n"
@@ -136,7 +136,7 @@ def notify(conn, token, chat_id, sender=deliver, *, trial_id=TRIAL, blockers_onl
             nav = [dict(r) for r in cur.fetchall()]
         events = blocker_events(trial_id,batches)
         if not blockers_only:
-            events = milestones(protocol,batches,nav) + events
+            events = milestones(protocol,batches,nav,trial_id=trial_id) + events
         for key, batch, text in events:
             if len(text.encode('utf-16-le'))//2 > 3900:
                 raise ValueError('Resultaatbericht te lang; niet gedeeltelijk verzonden')
@@ -181,6 +181,8 @@ def main():
     with project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         count = notify(conn,token,chat,trial_id='paper_10d_usd_v1',blockers_only=True)
         count += notify(conn,token,chat)
+        from analyses.paper_versions import ACTIVE_TRIAL
+        count += notify(conn,token,chat,trial_id=ACTIVE_TRIAL)
     print(f'Paperproef: {count} nieuwe Telegramberichten bevestigd.')
     return count
 

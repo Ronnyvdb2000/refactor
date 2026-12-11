@@ -41,3 +41,31 @@ def test_native_paper_entry_commits_through_prepared_factory(native,monkeypatch)
             with conn.cursor() as cur:
                 cur.execute('SELECT precise FROM parent WHERE id=1')
                 assert cur.fetchone()[0]==7
+
+
+def test_v3_registration_survives_r2_recovery_and_preserves_old_trials(native,monkeypatch):
+    import psycopg2
+    from analyses.paper_versions import register,ACTIVE_TRIAL
+    source_dsn,local_dsn=native
+    with psycopg2.connect(source_dsn) as source,source.cursor() as cur:
+        cur.execute('CREATE TABLE public.paper_trials(id text PRIMARY KEY, '
+                    'started_at timestamptz NOT NULL DEFAULT clock_timestamp(),protocol jsonb NOT NULL)')
+        cur.execute("INSERT INTO public.paper_trials(id,protocol) VALUES ('old','{\"frozen\":true}')")
+    objects=R2Store(FilesS3(),'private-test','project/v1/manifests')
+    snapshot=checkpoint.export_and_verify(source_dsn,local_dsn,objects=objects)
+    journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
+    journal.initialize(snapshot['manifest'][MARKER]['sha256'],snapshot['manifest'])
+    monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,snapshot['manifest'],objects) as runtime:
+        with runtime.connect() as conn:
+            assert register(conn)['registered_now'] is True
+            assert register(conn)['registered_now'] is False
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,snapshot['manifest'],objects) as runtime:
+        with runtime.connect() as conn,conn.cursor() as cur:
+            cur.execute('SELECT protocol FROM public.paper_trials WHERE id=%s',(ACTIVE_TRIAL,))
+            protocol=cur.fetchone()[0]
+            assert protocol['version']==3 and protocol['top_n']==10
+            cur.execute("SELECT protocol FROM public.paper_trials WHERE id='old'")
+            assert cur.fetchone()[0]=={'frozen':True}

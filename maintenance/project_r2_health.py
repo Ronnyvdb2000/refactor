@@ -18,6 +18,7 @@ def inspect(conn, cutoff):
         cur.execute('SELECT resultaat FROM public.sel_par_runs WHERE selecties_tot=%s',(cutoff,))
         row=cur.fetchone()
     result=row[0] if row else {}
+    report['scoring']=result.get('scoring',{})
     context=result.get('run_manifest')
     try:
         if not context or context.get('selection_cutoff') != str(cutoff):
@@ -95,7 +96,18 @@ def inspect_followup(conn, cutoff):
                         (event['ticker'],event['known_from'],cutoff,
                          event['exclude_through'],event['exclude_through']))
             marked.append(dict(event, stored_rows_excluded=cur.fetchone()[0]))
-    return dict(paper=paper, latest_model_sources=meta,
+    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+        cur.execute('SELECT datum::date::text AS day,strategie,count(DISTINCT ticker) AS tickers, '
+                    'count(*) FILTER (WHERE score IS NULL) AS missing_source_scores '
+                    'FROM public.selecties WHERE datum::date BETWEEN %s AND %s '
+                    'GROUP BY datum::date,strategie ORDER BY datum::date,strategie',
+                    (cutoff,cutoff+timedelta(days=1)))
+        raw_sources=[dict(row) for row in cur.fetchall()]
+        cur.execute("SELECT resultaat->'scoring' AS scoring FROM public.sel_par_runs WHERE selecties_tot=%s",(cutoff,))
+        score_state=cur.fetchone()
+        scoring=score_state['scoring'] if score_state else {}
+
+    return dict(selection_cutoff=str(cutoff),paper=paper, latest_model_sources=meta, raw_source_counts=raw_sources, scoring=scoring,
                 corporate_event_policy_hash=policy_hash(), corporate_event_exclusions=marked)
 
 
