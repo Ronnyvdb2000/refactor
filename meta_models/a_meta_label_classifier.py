@@ -475,7 +475,7 @@ def schrijf_scores(conn, df: pd.DataFrame, versie: str, horizon: int):
     insert = """
         INSERT INTO meta_label_scores
             (datum, ticker, strategie, horizon_dagen, model_versie, proba)
-        VALUES (%s, %s, %s, %s, %s, %s)
+        VALUES %s
         ON CONFLICT (datum, ticker, strategie, horizon_dagen, model_versie)
         DO UPDATE SET proba = EXCLUDED.proba, created_at = now();
     """
@@ -486,8 +486,11 @@ def schrijf_scores(conn, df: pd.DataFrame, versie: str, horizon: int):
         )
         for _, r in df.iterrows()
     ]
+    # execute_batch concatenates statements, which the durable R2 guard rejects.
+    # Collapse duplicate conflict keys to preserve its previous last-write result.
+    rijen = list({row[:5]: row for row in rijen}.values())
     with conn.cursor() as cur:
-        psycopg2.extras.execute_batch(cur, insert, rijen, page_size=500)
+        psycopg2.extras.execute_values(cur, insert, rijen, page_size=500)
     conn.commit()
     print(f"{len(rijen)} scores opgeslagen in meta_label_scores.")
 
