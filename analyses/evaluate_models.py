@@ -28,6 +28,9 @@ def assess(rows, top_n=10, cost_bps=SIGNAL_ROUND_TRIP_BPS):
     mature=[r for r in ranked if r['status']=='mature' and number(r.get('gross_pct')) is not None]
     result=dict(status='incomplete',n_scores=len(ranked),n_mature=len(mature),n_top=min(top_n,len(ranked)),
                 top_gross_pct=None,top_net_pct=None,win_rate=None,baseline_pct=None,excess_pp=None,rank_ic=None)
+    from common.corporate_events import exclusions
+    if any(exclusions(row['ticker'],row.get('datum')) for row in ranked):
+        return dict(result,status='corporate_event_excluded')
     if not ranked or len(mature)!=len(ranked):
         return result
     values=[float(r['gross_pct']) for r in ranked]
@@ -51,6 +54,8 @@ def compare(a,b,top_n=10,cost_bps=SIGNAL_ROUND_TRIP_BPS):
                 top_a_pct=None,top_b_pct=None,difference_pp=None,baseline_pct=None,ic_a=None,ic_b=None)
     # A comparison needs at least the chosen basket size, with identical entry/
     # exit sessions and return definitions. Never compare mismatched price bases.
+    if 'corporate_event_excluded' in (first['status'],second['status']):
+        return dict(result,status='corporate_event_excluded')
     if len(common)<top_n or first['status']!='complete' or second['status']!='complete':
         return result
     for t in common:

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "id": "DV_NIELSEN_2026",
+      "ticker": "DV",
+      "issuer_cik": "1819928",
+      "reason": "announced_cash_acquisition",
+      "published_on": "2026-08-06",
+      "known_from": "2026-08-07",
+      "exclude_through": null,
+      "last_trading_day": "2026-11-27",
+      "effective_on": "2026-11-30",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1819928/000110465926092753/tm2621904d8_ex99-1.htm",
+      "completion_source_url": "https://www.sec.gov/Archives/edgar/data/1819928/000110465926132642/tm2630612d1_8k.htm",
+      "date_policy": "next_calendar_day_after_public_announcement; no earlier rows removed"
+    }
+  ]
+}

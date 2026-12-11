@@ -85,7 +85,18 @@ def inspect_followup(conn, cutoff):
         """
         cur.execute(sel_par_query(query), (cutoff,))
         meta = [dict(row) for row in cur.fetchall()]
-    return dict(paper=paper, latest_model_sources=meta)
+    from common.corporate_events import events, policy_hash
+    marked = []
+    with conn.cursor() as cur:
+        for event in events():
+            cur.execute('SELECT count(*) FROM public.sel_par WHERE ticker=%s '
+                        'AND datum::date>=%s AND datum::date<=%s '
+                        'AND (%s::date IS NULL OR datum::date<=%s::date)',
+                        (event['ticker'],event['known_from'],cutoff,
+                         event['exclude_through'],event['exclude_through']))
+            marked.append(dict(event, stored_rows_excluded=cur.fetchone()[0]))
+    return dict(paper=paper, latest_model_sources=meta,
+                corporate_event_policy_hash=policy_hash(), corporate_event_exclusions=marked)
 
 
 def main():

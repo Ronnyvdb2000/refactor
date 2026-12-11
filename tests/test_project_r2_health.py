@@ -39,12 +39,13 @@ def test_followup_exposes_exact_missing_price_and_uses_released_model_projection
               result=dict(ticker='MISSING',day='2026-12-01'))],
         [dict(ticker='ECO',datum='2026-12-10',strategie='bot_00supervar',source_score_missing=True)],
     ]
-    cur.fetchone.return_value=None
+    cur.fetchone.side_effect=[None,(5,)]
     result=inspect_followup(conn,date(2026,12,10))
     assert result['paper']==[dict(batch_id='batch',trial='v1',status='missing_prices',
                                  ticker='MISSING',day='2026-12-01',stored_price=None)]
     assert result['latest_model_sources'][0]['source_score_missing'] is True
     calls=cur.execute.call_args_list
     assert calls[1].args[1]==('batch','MISSING','2026-12-01')
-    assert '__sp_selecties' in calls[-1].args[0]
+    assert '__sp_selecties' in calls[-2].args[0]
+    assert result['corporate_event_exclusions'][0]['stored_rows_excluded']==5
     assert all(call.args[0].lstrip().startswith(('SELECT','WITH')) for call in calls)

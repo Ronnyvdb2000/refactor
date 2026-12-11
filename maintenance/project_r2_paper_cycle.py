@@ -50,7 +50,7 @@ def main():
     # Every stage shares the prepared factory and writer lease. Any stage
     # failure stops the cycle; durable confirmed progress survives a restart.
     paper_legacy_follow.main()
-    paper_dispatch.main()
+    decision_gate=paper_dispatch.main()
     conn=connect(connect_timeout=20)
     try:
         conn.set_session(readonly=True)
@@ -58,6 +58,9 @@ def main():
         conn.rollback()
     finally:
         conn.close()
+    report['new_decision_gate']=decision_gate
+    if decision_gate and decision_gate.get('exclusions'):
+        report.update(status='paper_cycle_blocked', measurement_status='blocked')
     write_report(report)  # Keep the exact blockers even if external delivery fails.
     try:
         report['notifications_sent']=paper_telegram.main()

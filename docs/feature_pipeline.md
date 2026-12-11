@@ -219,3 +219,37 @@ sleutel per mandje en blokkadedetail gebruikt de bestaande duurzame claim en
 bezorgregistratie: bevestigde berichten worden niet opnieuw gestuurd, gewijzigde
 blokkades krijgen een nieuwe sleutel, onzekere bezorging wordt niet blind herhaald.
 De oorspronkelijke meetengine, prijzen en bevroren beslissingen blijven intact.
+
+## Gedateerde uitsluiting van bekende corporate events
+
+`config/corporate_events.json` is het gecontroleerde register met event-id,
+issuer-CIK, reden, publicatiedatum, ingangsdatum, eventuele einddatum en bronnen.
+Het register is geen automatische volledige overnamefeed. Nieuwe gevallen vereisen
+geverifieerd bewijs; intrekkingen en tickerhergebruik vereisen expliciete review.
+Bij alleen een publicatiedag gaat de regel de volgende kalenderdag in.
+
+DV is opgenomen wegens de op 6 augustus 2026 gepubliceerde contante overname,
+met `known_from=2026-08-07`; de handelsstop na 27 november en voltooiing op
+30 november zijn afzonderlijk onderbouwd. Er wordt geen willekeurig venster vóór
+de aankondiging verwijderd. Een vóór die kennis geselecteerde positie blijft
+historisch zichtbaar, ook wanneer het latere rendement door de overname verandert.
+
+De vier gedeelde sel_par-invoerprojecties weren geregistreerde ticker/datum-rijen
+vanaf `known_from` voor nieuwe training en scoring. De fysieke selecties, koersen,
+labels en archieven blijven staan. De health-inspectie rapporteert de markering en
+het aantal bewaarde uitgesloten rijen. De regel en het register tellen mee in de
+implementatiehash; nieuwe modelarchieven bevatten ook de policyhash. Bestaande
+modelbestanden worden hierdoor niet automatisch opnieuw getraind.
+
+Evaluatie van een reeds gearchiveerd cohort met zo'n toen al bekend event krijgt
+`corporate_event_excluded`, zonder de winnaar te verwijderen en de overige rijen
+stilletjes opnieuw te rangschikken. Oude voorspellingen en meetwaarnemingen blijven
+bewaard. Een bestaande backtest met een andere implementatiehash wordt niet onder
+zijn oude run-key overschreven.
+
+Een operationele poort controleert nieuwe paperbeslissingen ook bij oudere
+modelarchieven op wat bij de nieuwe beslissing bekend is. Een uitgesloten
+kandidaat weigert de hele nieuwe beslissing; er wordt niet ongemerkt een andere
+kandidaat ingevuld. Follow-only van bevroren proeven omzeilt deze nieuwe-beslissings-
+poort en behoudt de oorspronkelijke meetengine. Activering van nieuwe beslissingen
+onder de gewijzigde modeldefinitie vereist de bestaande afzonderlijke proefversie.
