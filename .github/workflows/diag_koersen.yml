@@ -1,6 +1,15 @@
 name: Diag koersen
 on:
   workflow_dispatch:
+    inputs:
+      tickers:
+        description: 'Tickers, gescheiden door spaties'
+        type: string
+        default: 'MOL.WA AAPL'
+      start:
+        description: 'Begindatum YYYY-MM-DD'
+        type: string
+        default: '2026-08-01'
 concurrency:
   group: workflow-diag_koersen-${{ github.ref }}
   cancel-in-progress: false
@@ -20,4 +29,14 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -c requirements-runtime-constraints.txt yfinance pandas
-      - run: python -m maintenance.diag_koersen MOL.WA AAPL
+      - name: Controleer gekozen koersen zonder database
+        env:
+          DIAG_TICKERS: ${{ inputs.tickers || 'MOL.WA AAPL' }}
+          DIAG_START: ${{ inputs.start || '2026-08-01' }}
+        run: |
+          python - <<'PY'
+          import os
+          from maintenance.diag_koersen import main
+          raise SystemExit(main(['--start', os.environ['DIAG_START'], '--',
+                                 *os.environ['DIAG_TICKERS'].split()]))
+          PY
