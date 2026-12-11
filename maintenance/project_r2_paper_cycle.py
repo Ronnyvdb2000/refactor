@@ -47,17 +47,29 @@ def main():
     finally:
         conn.close()
     from analyses import paper_legacy_follow,paper_dispatch,paper_telegram
+    from analyses.paper_versions import register
+    conn=connect(connect_timeout=20)
+    try:
+        activation=register(conn)
+    finally:
+        conn.close()
     # Every stage shares the prepared factory and writer lease. Any stage
     # failure stops the cycle; durable confirmed progress survives a restart.
     paper_legacy_follow.main()
+    paper_legacy_follow.follow_v2()
     decision_gate=paper_dispatch.main()
     conn=connect(connect_timeout=20)
     try:
         conn.set_session(readonly=True)
         report=measurement_report(conn)
+        from datetime import datetime,timedelta,timezone
+        from maintenance.project_r2_health import inspect_followup
+        cutoff=(datetime.now(timezone.utc)-timedelta(days=1)).date()
+        report['input_diagnostics']=inspect_followup(conn,cutoff)
         conn.rollback()
     finally:
         conn.close()
+    report['activation']=activation
     report['new_decision_gate']=decision_gate
     if decision_gate and decision_gate.get('exclusions'):
         report.update(status='paper_cycle_blocked', measurement_status='blocked')

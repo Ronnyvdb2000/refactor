@@ -7,17 +7,25 @@ from analyses.paper_dispatch import follow_frozen_protocol
 from common.paper_quotes import optional_quotes
 
 
-def main():
-    import psycopg2
+def follow_engine(legacy):
     legacy.freeze_batch = lambda *args, **kwargs: None
     with project_connect(os.environ['SUPABASE_DB_URL'], connect_timeout=20) as conn:
         with conn.cursor() as cur:
             cur.execute('SELECT protocol FROM public.paper_trials WHERE id=%s',(legacy.TRIAL,))
             row=cur.fetchone()
-        if not row:raise ValueError('Bevroren v1-paperprotocol ontbreekt')
+        if not row:raise ValueError('Bevroren paperprotocol ontbreekt: '+legacy.TRIAL)
         follow_frozen_protocol(legacy,row[0])
         result = legacy.run(conn,fetch=optional_quotes(legacy.provider))
     print(json.dumps(result, sort_keys=True, allow_nan=False))
+
+
+def main():
+    follow_engine(legacy)
+
+
+def follow_v2():
+    from analyses.paper_versions import engine
+    follow_engine(engine(2))
 
 
 if __name__ == '__main__':
