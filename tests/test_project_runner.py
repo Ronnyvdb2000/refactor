@@ -137,7 +137,8 @@ def test_recovery_checkpoint_limits_reject_bad_config(value):
         checkpoint_limits(dict(compact_after_recovery_seconds=value))
 
 
-def test_recovery_trigger_reaches_verified_compaction(monkeypatch,tmp_path):
+@pytest.mark.parametrize('published', [False, True])
+def test_recovery_trigger_reaches_verified_compaction(monkeypatch,tmp_path,published):
     from maintenance import project_r2_run as runner
     from unittest.mock import MagicMock
     from common import project_compaction
@@ -145,13 +146,31 @@ def test_recovery_trigger_reaches_verified_compaction(monkeypatch,tmp_path):
     runtime=MagicMock()
     runtime.recovery_metrics=dict(status='completed',checkpoint='a'*64,changes=149115,seconds=551.2)
     journal=MagicMock();journal.read.return_value=({'sequence':2,'checkpoint':'a'*64},'etag')
+    journal.publication_metrics = None
+    if published:
+        runtime.recovery_metrics.update(changes=14, seconds=5)
+        journal.publication_metrics = dict(status='confirmed', checkpoint='a'*64, changes=99986)
     reference={MARKER:dict(sha256='a'*64)}
     compact=MagicMock(return_value=dict(status='compacted_verified'))
     monkeypatch.setattr(project_compaction,'compact',compact)
     runner.checkpoint_if_due(runtime,'local',journal,reference,'store',threshold=1000,
-                            recovery_limits=dict(compact_after_recovery_seconds=120))
+                            recovery_limits=dict(compact_after_recovery_seconds=120, compact_after_recovery_changes=100000 if published else 0))
     runtime.close.assert_called_once()
     compact.assert_called_once_with('local',journal,runtime.lease,reference,'store')
     import json
     from pathlib import Path
-    assert json.loads(Path('results/project_r2_compaction.json').read_text())['reasons']==['recovery_seconds']
+    assert json.loads(Path('results/project_r2_compaction.json').read_text())['reasons']==(['journal_changes'] if published else ['recovery_seconds'])
+
+
+def test_newly_published_rows_trigger_checkpoint_before_next_restore():
+    from maintenance.project_r2_run import checkpoint_reasons
+    head = dict(sequence=83, checkpoint='a'*64)
+    recovered = dict(status='completed', checkpoint='a'*64, changes=14, seconds=5)
+    published = dict(status='confirmed', checkpoint='a'*64, changes=99986)
+    limits = dict(compact_after_recovery_changes=100000)
+    assert checkpoint_reasons(head, recovered, threshold=1000, recovery_limits=limits,
+                              publication_metrics=published) == ['journal_changes']
+    for invalid in [dict(published, checkpoint='b'*64), dict(published, status='failed'),
+                    dict(published, changes=99985)]:
+        assert checkpoint_reasons(head, recovered, threshold=1000, recovery_limits=limits,
+                                  publication_metrics=invalid) == []

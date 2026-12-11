@@ -74,7 +74,7 @@ def checkpoint_limits(config):
     return limits
 
 
-def checkpoint_reasons(head, metrics, *, threshold, recovery_limits=None, force=False):
+def checkpoint_reasons(head, metrics, *, threshold, recovery_limits=None, force=False, publication_metrics=None):
     reasons = ['manual'] if force else []
     if threshold and head['sequence'] >= threshold:
         reasons.append('transactions')
@@ -86,14 +86,20 @@ def checkpoint_reasons(head, metrics, *, threshold, recovery_limits=None, force=
                 ('compact_after_recovery_changes', 'changes', 'recovery_changes'),
                 ('compact_after_recovery_seconds', 'seconds', 'recovery_seconds')):
             limit = (recovery_limits or {}).get(config_key, 0)
-            if limit and metrics.get(metric, 0) >= limit:
-                reasons.append(reason)
+            workload = metrics.get(metric, 0)
+            if (metric == 'changes' and isinstance(publication_metrics, dict)
+                    and publication_metrics.get('status') == 'confirmed'
+                    and publication_metrics.get('checkpoint') == head['checkpoint']):
+                workload += publication_metrics.get('changes', 0)
+            if limit and workload >= limit:
+                reasons.append('journal_changes' if metric == 'changes' and metrics.get(metric, 0) < limit else reason)
     return reasons
 
 
 def checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints, *, threshold, force=False, recovery_limits=None):
     reasons = checkpoint_reasons(journal.read()[0], getattr(runtime, 'recovery_metrics', None),
-                                 threshold=threshold, recovery_limits=recovery_limits, force=force)
+                                 threshold=threshold, recovery_limits=recovery_limits, force=force,
+                                 publication_metrics=getattr(journal, 'publication_metrics', None))
     if not reasons:
         return
     from common.project_compaction import compact
@@ -106,6 +112,8 @@ def checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints, *, th
     result['seconds'] = round(time.monotonic()-started,3)
     result['reasons'] = reasons
     result['recovery_metrics'] = getattr(runtime, 'recovery_metrics', None)
+    published = getattr(journal, 'publication_metrics', None)
+    result['publication_metrics'] = published if isinstance(published, dict) else None
     path = Path('results/project_r2_compaction.json')
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(result,indent=2)+'\n')
