@@ -161,3 +161,14 @@ bruikbare snapshots voor 9 december. Voor 10 december zijn ECO en PDEX geweigerd
 het voorbereide providerbestand bevat 464 koersdagen per ticker maar een ontbrekende
 slotkoers op 10 december. De kwaliteitsgrens is behouden; dit is geen geslaagde
 featurevrijgave of volledige actuele keten.
+
+
+## Vroege featurecontrole voor alle verplichte consumers
+
+De algemene R2-runner voert bij `FEATURE_BUILD_REQUIRED=1` de databasevrije
+featurepreflight uit vóór opslaginspectie, lease of herstel. Dit dekt ook routes
+zoals modelbeoordeling die geen afzonderlijke preflightstap in hun workflow hadden.
+Een ontbrekende of mislukte featurebouw stopt zo zonder kostbaar databaseherstel.
+Bronbots en featureproducenten zonder deze verplichte-consumervlag blijven buiten
+deze controle. De bindende manifest- en databasecontrole binnen de worker blijft
+actief; een geslaagde preflight is geen vrijgave van modelinvoer.

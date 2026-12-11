@@ -174,3 +174,31 @@ def test_newly_published_rows_trigger_checkpoint_before_next_restore():
                     dict(published, changes=99985)]:
         assert checkpoint_reasons(head, recovered, threshold=1000, recovery_limits=limits,
                                   publication_metrics=invalid) == []
+
+
+@pytest.mark.parametrize('required,feature_fails', [('1',False),('1',True),('0',False),(None,False)])
+def test_required_feature_gate_precedes_all_r2_storage_access(monkeypatch,tmp_path,required,feature_fails):
+    import json
+    from maintenance import project_r2_run as runner, feature_preflight
+    config=tmp_path/'runtime.json'
+    config.write_text(json.dumps(dict(backend='r2',namespace='project/v1')))
+    monkeypatch.setattr(sys,'argv',['runner','--config',str(config),'--module','maintenance.worker'])
+    monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    if required is None:
+        monkeypatch.delenv('FEATURE_BUILD_REQUIRED',raising=False)
+    else:
+        monkeypatch.setenv('FEATURE_BUILD_REQUIRED',required)
+    monkeypatch.setattr(runner,'backend',lambda config:'r2')
+    calls=[]
+    def preflight():
+        calls.append('feature')
+        if feature_fails:raise ValueError('Featurebouw niet geslaagd')
+    def storage():
+        calls.append('storage')
+        raise LookupError('reached storage boundary')
+    monkeypatch.setattr(feature_preflight,'main',preflight)
+    monkeypatch.setattr(runner,'store',storage)
+    with pytest.raises(ValueError if feature_fails else LookupError):
+        runner.main()
+    assert calls==(['feature'] if feature_fails else
+                   ['feature','storage'] if required=='1' else ['storage'])
