@@ -1,0 +1,12 @@
+name: Stop disposable project PostgreSQL
+description: Stop the local PostgreSQL 17 server when preparation created a running cluster.
+runs:
+  using: composite
+  steps:
+    - name: Stop local server if running
+      if: always()
+      shell: bash
+      run: |
+        if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
+          sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
+        fi

@@ -22,11 +22,7 @@ runs:
         python -m maintenance.project_r2_run --config config/project_runtime.json --module "$PROJECT_MODULE" --argv-json "$PROJECT_MODULE_ARGUMENTS"
     - name: Stop disposable PostgreSQL
       if: always()
-      shell: bash
-      run: |
-        if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
-          sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
-        fi
+      uses: ./.github/actions/project-postgres-stop
     - uses: actions/upload-artifact@v4
       if: always()
       with:

@@ -160,10 +160,7 @@ jobs:
           if-no-files-found: warn
       - name: Stop disposable PostgreSQL
         if: always()
-        run: |
-          if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
-            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
-          fi
+        uses: ./.github/actions/project-postgres-stop
   refresh-r2:
     needs: [backend, source-preflight, prepare-r2]
     if: needs.backend.outputs.backend == 'r2'
@@ -220,7 +217,4 @@ jobs:
           retention-days: 30
       - name: Stop disposable PostgreSQL
         if: always()
-        run: |
-          if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
-            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
-          fi
+        uses: ./.github/actions/project-postgres-stop

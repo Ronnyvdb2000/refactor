@@ -241,3 +241,63 @@ def test_manual_model_checks_require_the_same_live_release_inside_one_runtime():
              'compare-diagnosis':'meta_models.vergelijk_meta_par_horizons_diagnose'}
     for name,module in modules.items():
         assert daily.plan(name,{})==[('maintenance.resolve_feature_manifest',[]),('maintenance.run_ready',[module])]
+
+
+def test_every_explicit_project_postgres_setup_has_always_cleanup():
+    paths = list(Path('.github/workflows').glob('*.yml'))
+    paths += [Path('.github/actions/project-r2-module/action.yml')]
+    for path in paths:
+        data = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+        groups = [job.get('steps', []) for job in data.get('jobs', {}).values()]
+        if 'runs' in data:
+            groups.append(data['runs']['steps'])
+        for steps in groups:
+            for index, step in enumerate(steps):
+                if step.get('uses') != './.github/actions/project-postgres':
+                    continue
+                cleanups = [s for s in steps[index+1:]
+                            if s.get('uses') == './.github/actions/project-postgres-stop']
+                assert cleanups, str(path)
+                assert cleanups[0]['if'].startswith('always()'), str(path)
+
+
+@pytest.mark.parametrize('cluster,stop_exit,expected', [
+    ('unset', 0, 0), ('not_started', 0, 0), ('running', 0, 0), ('running', 7, 7),
+])
+def test_postgres_cleanup_skips_unstarted_clusters_and_propagates_stop_failure(
+        tmp_path, cluster, stop_exit, expected):
+    import os
+    import subprocess
+    action = yaml.load(Path('.github/actions/project-postgres-stop/action.yml').read_text(),
+                       Loader=yaml.BaseLoader)
+    script = action['runs']['steps'][0]['run']
+    # Model sudo's existence check and stop command without touching a real server.
+    sudo = tmp_path / 'sudo'
+    sudo.write_text('''#!/bin/bash
+if [ "$1" = test ]; then
+  shift
+  exec /usr/bin/test "$@"
+fi
+printf '%s\\n' "$@" > "$STOP_CALLS"
+exit "$STOP_EXIT"
+''')
+    sudo.chmod(0o755)
+    data = tmp_path / 'cluster with spaces'
+    calls = tmp_path / 'stop_calls'
+    env = dict(os.environ, PATH=str(tmp_path)+':'+os.environ['PATH'],
+               STOP_CALLS=str(calls), STOP_EXIT=str(stop_exit))
+    env.pop('PROJECT_PG_DATA', None)
+    if cluster != 'unset':
+        data.mkdir()
+        env['PROJECT_PG_DATA'] = str(data)
+    if cluster == 'running':
+        (data / 'postmaster.pid').write_text('123\n')
+    result = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', script], env=env,
+                            capture_output=True, text=True)
+    assert result.returncode == expected, result.stderr
+    if cluster == 'running':
+        assert calls.read_text().splitlines() == [
+            '-u', 'postgres', '/usr/lib/postgresql/17/bin/pg_ctl',
+            '-D', str(data), '-m', 'immediate', '-w', 'stop']
+    else:
+        assert not calls.exists()
