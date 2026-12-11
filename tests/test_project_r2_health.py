@@ -29,3 +29,22 @@ def test_actual_database_coverage_and_release_are_both_required(monkeypatch,miss
     assert result['status']==expected
     assert result['coverage']['2026-12-08']['valid']==valid_count
     assert all(not call.args[0].startswith(('UPDATE','INSERT','DELETE')) for call in cur.execute.call_args_list)
+
+
+def test_followup_exposes_exact_missing_price_and_uses_released_model_projection():
+    from maintenance.project_r2_health import inspect_followup
+    conn=MagicMock();cur=conn.cursor.return_value.__enter__.return_value
+    cur.fetchall.side_effect=[
+        [dict(id='batch',trial_id='v1',status='missing_prices',
+              result=dict(ticker='MISSING',day='2026-12-01'))],
+        [dict(ticker='ECO',datum='2026-12-10',strategie='bot_00supervar',source_score_missing=True)],
+    ]
+    cur.fetchone.return_value=None
+    result=inspect_followup(conn,date(2026,12,10))
+    assert result['paper']==[dict(batch_id='batch',trial='v1',status='missing_prices',
+                                 ticker='MISSING',day='2026-12-01',stored_price=None)]
+    assert result['latest_model_sources'][0]['source_score_missing'] is True
+    calls=cur.execute.call_args_list
+    assert calls[1].args[1]==('batch','MISSING','2026-12-01')
+    assert '__sp_selecties' in calls[-1].args[0]
+    assert all(call.args[0].lstrip().startswith(('SELECT','WITH')) for call in calls)

@@ -1,6 +1,12 @@
 name: Project R2 - geverifieerd checkpoint vernieuwen
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Checkpoint vernieuwen of alleen database en blokkades inspecteren
+        type: choice
+        options: [checkpoint, inspect]
+        default: checkpoint
 permissions:
   contents: read
 jobs:
@@ -27,11 +33,17 @@ jobs:
       - run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-object-storage.txt psycopg2-binary pandas numpy
       - name: Restore current head and publish a verified checkpoint
         env:
+          CHECKPOINT_MODE: ${{ inputs.mode || 'checkpoint' }}
           R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: python -m maintenance.project_r2_run --config config/project_runtime.json --module maintenance.project_r2_checkpoint --compact-now
+        run: |
+          case "$CHECKPOINT_MODE" in
+            checkpoint) python -m maintenance.project_r2_run --config config/project_runtime.json --module maintenance.project_r2_checkpoint --compact-now ;;
+            inspect) python -m maintenance.project_r2_run --config config/project_runtime.json --module maintenance.project_r2_health ;;
+            *) exit 2 ;;
+          esac
       - uses: actions/upload-artifact@v4
         if: always()
         with:
