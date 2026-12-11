@@ -21,6 +21,8 @@ class Journal:
             raise ValueError('Project journal requires isolated transaction prefix')
         self.objects = objects
         self.key = namespace+'/head.json'
+        self.publication_metrics = None
+        self._counted_publications = set()
         self.rows = RowObjects(R2Store(objects.client,objects.bucket,namespace+'/values'))
 
     @staticmethod
@@ -103,7 +105,19 @@ class Journal:
         candidate = {**expected,'sequence':record['sequence'],'transaction':reference}
         if 'writer' in expected:
             candidate['writer'] = expected['writer']
-        return self._publish(candidate, etag)
+        changes = payload.get('changes')
+        change_count = len(changes) if isinstance(changes, list) else 0
+        confirmed = self._publish(candidate, etag)
+        # Only count immutable transactions whose head publication was read back.
+        # Identical retries must not inflate the prospective recovery workload.
+        if not self.publication_metrics or self.publication_metrics['checkpoint'] != expected['checkpoint']:
+            self.publication_metrics = dict(status='confirmed', checkpoint=expected['checkpoint'], changes=0)
+            self._counted_publications.clear()
+        identity = (record['sequence'], transaction_id)
+        if identity not in self._counted_publications:
+            self.publication_metrics['changes'] += change_count
+            self._counted_publications.add(identity)
+        return confirmed
 
     def transaction(self, state, *, hydrate=True):
         self.validate(state)

@@ -128,3 +128,25 @@ concurrencygroep en controles op actieve bronruns, datatijden en herpogingen.
 Dit levert een directe vervolgroute naast de bestaande cron- en
 `workflow_run`-triggers. De precieze reden waarom de Superbot-afronding geen
 nieuwe centrale run opleverde is hiermee niet vastgesteld.
+
+
+## Checkpoint vóór de volgende zware herstelronde
+
+De volumeregel telt ook wijzigingen die de huidige schrijver al bevestigd naar
+R2 heeft gepubliceerd. De som van herstelde en nieuw bevestigde wijzigingen
+kan zo bij het afsluiten van dezelfde run de grens van 100.000 bereiken.
+Dit voorkomt dat eerst een volgende runner al die nieuwe rijen moet herstellen
+voordat het volumecheckpoint wordt gekozen. Dit geldt ook als de toepassing na
+eerdere bevestigde commits een gewone fout meldt; die run blijft dan mislukt.
+
+De teller blijft in het geheugen, hoort bij hetzelfde checkpoint en neemt alleen
+publicaties mee waarvan de head is teruggelezen. Identieke retries tellen eenmaal;
+een mislukte head-publicatie telt niet mee. De journal-head en het opslagformaat
+veranderen niet. Het compaction-artifact bewaart de publicatiemeting en vermeldt
+`journal_changes` wanneer de gecombineerde omvang de grens bereikt.
+
+De nachtelijke feature-run 48691545141 heeft 13 seedrijen aangevuld, met 13/13
+bruikbare snapshots voor 9 december. Voor 10 december zijn ECO en PDEX geweigerd:
+het voorbereide providerbestand bevat 464 koersdagen per ticker maar een ontbrekende
+slotkoers op 10 december. De kwaliteitsgrens is behouden; dit is geen geslaagde
+featurevrijgave of volledige actuele keten.
