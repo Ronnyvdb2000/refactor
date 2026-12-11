@@ -172,3 +172,36 @@ Een ontbrekende of mislukte featurebouw stopt zo zonder kostbaar databaseherstel
 Bronbots en featureproducenten zonder deze verplichte-consumervlag blijven buiten
 deze controle. De bindende manifest- en databasecontrole binnen de worker blijft
 actief; een geslaagde preflight is geen vrijgave van modelinvoer.
+
+## Productiecontrole van 11 december 2026
+
+Feature-run [48775625453](https://github.com/Ronnyvdb2000/refactor/actions/runs/48775625453)
+verwerkte alle 1.593 voorbereide tickers buiten provider-I/O onder de writer,
+met 199 technische rijen, 2.434 labelrijen en nul uitvoeringsfouten of uitgestelde
+tickers. De manifestdiagnose bevestigt 10 december 2/2 (ECO en PDEX),
+9 december 13/13 en 8 december 113/116; de drie oorspronkelijke ongeldige
+selectieprijzen blijven uitgesloten. Historische splitbasis-review is niet opgelost.
+
+De automatische parameter-run
+[48779205823](https://github.com/Ronnyvdb2000/refactor/actions/runs/48779205823)
+slaagde, schreef per horizon twee picks en bevestigde Telegram om 12:42:41 UTC.
+XGBoost-run [48779205672](https://github.com/Ronnyvdb2000/refactor/actions/runs/48779205672)
+slaagde en bevestigde Telegram om 12:28:24 UTC. Meta-run
+[48779205734](https://github.com/Ronnyvdb2000/refactor/actions/runs/48779205734)
+stopte op de bestaande grens: 0/0 modelgeschikte snapshots, minimaal tien vereist.
+Technisch bruikbare snapshots zijn dus niet automatisch geschikt voor ieder model.
+
+De daaropvolgende paper-run
+[48785035348](https://github.com/Ronnyvdb2000/refactor/actions/runs/48785035348)
+en de latere run [48830208965](https://github.com/Ronnyvdb2000/refactor/actions/runs/48830208965)
+slaagden als uitvoering. Beide melden `insufficient_history`, geen nieuw mandje,
+geen gesloten batches en nul nieuwe Telegramberichten; proef v1 meldt bovendien
+`missing_prices`. Dit bewijst een actuele feature → parameter → paper-uitvoering
+met bevestigde modelnotificatie, geen complete nieuwe paperportefeuille of bewezen
+rendement en geen nieuwe paper-Telegrammelding.
+
+De lokale PostgreSQL-opruiming staat op één plek in
+`.github/actions/project-postgres-stop`. Aanroepers behouden hun eigen
+`always()`- en verzoekvoorwaarden. De actie stopt alleen een cluster met een
+bestaand `postmaster.pid`, gebruikt dezelfde PostgreSQL 17-opdracht en laat
+stopfouten zichtbaar. Dit wijzigt geen R2-journal, model- of paperprotocol.

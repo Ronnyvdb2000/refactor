@@ -80,7 +80,4 @@ jobs:
           retention-days: 30
       - name: Stop disposable PostgreSQL
         if: always() && steps.request.outputs.enabled == 'true'
-        run: |
-          if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
-            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
-          fi
+        uses: ./.github/actions/project-postgres-stop
