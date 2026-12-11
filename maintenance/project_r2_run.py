@@ -180,6 +180,12 @@ def main():
     recovery_limits = checkpoint_limits(config)
     arguments = json.loads(args.argv_json)
     namespace = config['namespace']
+    # Apply the same cheap gate to every consumer that requires features,
+    # including routes without a separate workflow preflight step. This is
+    # advisory; ready_input still checks the restored database in the worker.
+    if os.getenv('FEATURE_BUILD_REQUIRED') == '1':
+        from maintenance.feature_preflight import main as feature_preflight
+        feature_preflight()
     base = store()
     max_bytes = config.get('max_project_bytes',DEFAULT_MAX_PROJECT_BYTES)
     storage_report(base,max_bytes,'results/project_r2_storage_before.json')
