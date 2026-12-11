@@ -61,7 +61,7 @@ def main():
             row = cur.fetchone()
         if not row:
             raise ValueError('Paperprotocol ontbreekt')
-        follow_frozen_protocol(engine, row[0])
+        follow_only = follow_frozen_protocol(engine, row[0])
         waiting = waiting_for_entry(conn, TRIAL, datetime.now(timezone.utc).date())
     if waiting:
         text='Paperproef wacht op een afgesloten instapsessie; nog geen uitvoeringskoersen nodig.'
@@ -71,7 +71,10 @@ def main():
             with open(summary,'a') as f:
                 f.write('## Paperproef wacht op instap\n\n'+text+'\n')
         return
-    calculate(engine)
+    from common.paper_entry_gate import guard_new_decisions
+    with guard_new_decisions(engine, enabled=not follow_only) as decision_gate:
+        calculate(engine)
+    return decision_gate
 
 
 if __name__=='__main__':
