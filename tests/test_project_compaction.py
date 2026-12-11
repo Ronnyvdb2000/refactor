@@ -59,7 +59,8 @@ def test_native_compaction_verifies_new_root_and_fresh_restart(native,monkeypatc
         assert checkpoint.fingerprint(source,'parent') == report['tables']['parent']
 
 
-def test_native_logical_failure_preserves_failure_and_compacts_committed_rows(native,monkeypatch):
+@pytest.mark.parametrize('published_volume', [False, True])
+def test_native_logical_failure_preserves_failure_and_compacts_committed_rows(native,monkeypatch,published_volume):
     from maintenance import project_r2_run as runner
     source_dsn,local_dsn=native
     objects=R2Store(FilesS3(),'private-test','project/v1/manifests')
@@ -77,7 +78,8 @@ def test_native_logical_failure_preserves_failure_and_compacts_committed_rows(na
     with pytest.raises(ValueError,match='input coverage refused'):
         with prepared(local_dsn,journal,report['manifest'],objects) as runtime:
             runner.execute_with_checkpoint(runtime,'maintenance.worker',[],local_dsn,journal,
-                report['manifest'],objects,threshold=1)
+                report['manifest'],objects,threshold=1000 if published_volume else 1,
+                recovery_limits=dict(compact_after_recovery_changes=1) if published_volume else None)
     assert journal.read()[0]['sequence']==0
     assert journal.read()[0]['checkpoint']!=report['manifest'][MARKER]['sha256']
     clear_runner(local_dsn)
