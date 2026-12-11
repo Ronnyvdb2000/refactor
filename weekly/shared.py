@@ -138,8 +138,9 @@ def normaliseer_lijstticker(naam, ticker):
     return beurscode(naam, ticker)
 
 
-def laad_lijsten(suffix='a'):
-    return {naam: sorted({normaliseer_lijstticker(naam, t) for t in load_tickers_from_file(str(ROOT / 'data' / naam))})
+def laad_lijsten(suffix='a', on_date=None):
+    from common.active_tickers import filter_active_tickers
+    return {naam: filter_active_tickers(sorted({normaliseer_lijstticker(naam, t) for t in load_tickers_from_file(str(ROOT / 'data' / naam))}), on_date=on_date, source=naam)
             for naam in bestandslijst(suffix) if (ROOT / 'data' / naam).exists()}
 
 
@@ -207,7 +208,7 @@ def schrijf_afgebroken_dekking(suffix, lijsten, koersen):
 
 def maak_rapport(suffix='a'):
     maandag, vrijdag = weekgrenzen()
-    lijsten = laad_lijsten(suffix)
+    lijsten = laad_lijsten(suffix, vrijdag)
     koersen = WeekKoersen(maandag, vrijdag)
     try:
         koersen.laad([t for ts in lijsten.values() for t in ts])

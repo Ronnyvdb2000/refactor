@@ -58,6 +58,12 @@ def load_tickers_from_file(path: str) -> List[str]:
     return sorted(set(result))
 
 
+def load_active_tickers_from_file(path: str, *, on_date=None) -> List[str]:
+    from .active_tickers import filter_active_tickers, historical_lists_enabled
+    raw = load_tickers_from_file(path)
+    return raw if historical_lists_enabled() else filter_active_tickers(raw, on_date=on_date, source=path)
+
+
 def alle_tickers(suffix: str = "x") -> List[str]:
     out = set()
     for f in bouw_bestandslijst(suffix):

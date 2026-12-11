@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 from yfinance.exceptions import YFRateLimitError
-from common import (today_str, yahoo_link, load_tickers_from_file, label_voor,
+from common import (today_str, yahoo_link, load_active_tickers_from_file as load_tickers_from_file, label_voor,
                     compute_rsi_series, compute_atr_series, compute_ibs, send_email)
 from common.yahoo import stop_on_throttle, YahooRateLimited
 

@@ -17,9 +17,10 @@ import yfinance as yf
 
 from common import (
     today_str, safe_float, yahoo_link,
-    load_tickers_from_file, bouw_bestandslijst, label_voor,
+    load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     send_telegram, send_email
 )
+from common.active_tickers import historical_ticker_lists
 
 try:
     from common.db_logger import log_selectie
@@ -273,6 +274,7 @@ def run_live_engine():
 
     print(f"\n{'='*60}\nKlaar.")
 
+@historical_ticker_lists
 def run_backtest():
     print("Backtest wordt niet ondersteund voor bot_00Fisher.")
 

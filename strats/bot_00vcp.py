@@ -32,12 +32,13 @@ import pandas as pd
 
 from common import (
     today_str, safe_float, yahoo_link, esc,
-    download_history, load_tickers_from_file, bouw_bestandslijst, label_voor,
+    download_history, load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     compute_atr_series,
     send_telegram, send_email,
     trade_cost,
     SLIPPAGE_PCT
 )
+from common.active_tickers import historical_ticker_lists
 
 try:
     from common.db_logger import log_selectie
@@ -499,6 +500,7 @@ def backtest_ticker(ticker, history, start=BACKTEST_START, end=None):
         evaluated_sessions=len(equity))
 
 
+@historical_ticker_lists
 def run_backtest():
     tickers=sorted({t for path in bouw_bestandslijst() for t in load_tickers_from_file(path)})
     if not tickers: raise RuntimeError("Geen tickers gevonden")

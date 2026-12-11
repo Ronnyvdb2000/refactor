@@ -47,8 +47,10 @@ def fingerprint(value):
 
 
 def protocol():
+    from common.corporate_events import policy_hash
     a=deepcopy(native.get_criteria('048'));b={**a,'VOL_MIN':0.0}
     return dict(version=STUDY_VERSION,A=a,B=b,horizon=10,top_n=10,initial_cash=100000,
+                corporate_event_policy_hash=policy_hash(),
                 **execution_defaults(),hold_weeks=native.MAX_WEKEN_BUITEN,
                 native_hash=hashlib.sha256(Path(native.__file__).read_bytes()).hexdigest(),
                 capture_hash=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
@@ -229,10 +231,16 @@ def collect_sample(limit=60,budget_minutes=15):
         all_tickers=load_tickers_from_file(native.pad_bron(venue))
         tickers=sorted(all_tickers,key=lambda t:hashlib.sha256(t.encode()).hexdigest())[:max(1,limit//len(VENUES))]
         recorder=Recorder.open(venue,tickers,native.laad_master(venue))
-        histories=native.batch_download(tickers)
+        from common.active_tickers import filter_active_tickers
+        active=filter_active_tickers(tickers,source=native.pad_bron(venue))
+        excluded=set(tickers)-set(active)
+        histories=native.batch_download(active)
         for ticker in tickers:
             if time.monotonic()>=deadline:
                 break
+            if ticker in excluded:
+                recorder.observe_safe(ticker,{},None,applied=False,blocked=True)
+                continue
             capture={}
             _,_,reason=native.check_fundamenteel(ticker,native.get_criteria(venue),capture=capture)
             hist=histories.get(ticker)

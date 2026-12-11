@@ -18,7 +18,7 @@ import pandas as pd
 
 from common import (
     today_str, safe_float, yahoo_link,
-    download_history, load_tickers_from_file,
+    download_history, load_active_tickers_from_file as load_tickers_from_file,
     compute_atr_series,
     send_telegram, send_email,
     SLIPPAGE_PCT

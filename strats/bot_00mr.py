@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 from common import (today_str,safe_float,yahoo_link,download_history,
-    load_tickers_from_file,bouw_bestandslijst,label_voor,
+    load_active_tickers_from_file as load_tickers_from_file,bouw_bestandslijst,label_voor,
     compute_rsi_series,compute_ibs,compute_atr_series,send_email,send_telegram)
 try:
     from common.db_logger import log_selectie

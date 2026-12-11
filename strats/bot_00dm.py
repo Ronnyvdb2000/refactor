@@ -20,11 +20,12 @@ import yfinance as yf
 
 from common import (
     today_str, safe_float, yahoo_link, esc,
-    download_history, load_tickers_from_file, bouw_bestandslijst, label_voor,
+    download_history, load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     send_telegram, send_email,
     bereken_positie, trade_cost,
     SLIPPAGE_PCT, TRADE_COST_FIXED, TRADE_COST_PCT, RISICO_PCT_DEFAULT
 )
+from common.active_tickers import historical_ticker_lists
 
 try:
     from common.db_logger import log_selectie
@@ -414,6 +415,7 @@ class BTPosition:
     atr:         float
     days:        int = 0
 
+@historical_ticker_lists
 def run_backtest():
     print(f"{'='*60}")
     print(f"DUAL MOMENTUM BACKTEST  {BACKTEST_START} -> {BACKTEST_END}")

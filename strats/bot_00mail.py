@@ -17,7 +17,7 @@ from datetime import datetime
 
 from common import (
     today_str, safe_float, esc,
-    download_history, load_tickers_from_file,
+    download_history, load_active_tickers_from_file as load_tickers_from_file,
     send_email,
     trade_cost
 )
