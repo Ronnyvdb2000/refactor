@@ -56,6 +56,38 @@ def inspect(conn, cutoff):
     return report
 
 
+def inspect_followup(conn, cutoff):
+    """Expose stored blockers without replaying decisions or contacting providers."""
+    from psycopg2.extras import RealDictCursor
+    from common.model_inputs import canonical_selecties_sql
+    from common.sel_par_inputs import sel_par_query
+    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+        cur.execute("SELECT id,trial_id,status,result FROM public.paper_batches "
+                    "WHERE status <> 'complete' ORDER BY created_at,id")
+        batches = [dict(row) for row in cur.fetchall()]
+        paper = []
+        for batch in batches:
+            result = batch['result'] or {}
+            item = dict(batch_id=str(batch['id']), trial=batch['trial_id'], status=batch['status'],
+                        ticker=result.get('ticker'), day=result.get('day'), stored_price=None)
+            if item['ticker'] and item['day']:
+                cur.execute('SELECT day::text,open,close,dividend,split,currency FROM public.paper_prices '
+                            'WHERE batch_id=%s AND ticker=%s AND day=%s',
+                            (batch['id'], item['ticker'], item['day']))
+                price = cur.fetchone()
+                if price:
+                    item['stored_price'] = dict(price)
+            paper.append(item)
+        query = canonical_selecties_sql() + """
+            SELECT ticker,datum::text,strategie,score IS NULL AS source_score_missing FROM s
+            WHERE datum::date=(SELECT MAX(datum::date) FROM s WHERE datum::date<=%s)
+            ORDER BY ticker,strategie
+        """
+        cur.execute(sel_par_query(query), (cutoff,))
+        meta = [dict(row) for row in cur.fetchall()]
+    return dict(paper=paper, latest_model_sources=meta)
+
+
 def main():
     runtime=current_runtime()
     if runtime is None:
@@ -64,6 +96,7 @@ def main():
     with closing(runtime.connect()) as conn:
         conn.set_session(readonly=True)
         report=inspect(conn,cutoff)
+        report['followup']=inspect_followup(conn,cutoff)
         conn.rollback()
     path=Path('results/project_r2_health.json')
     path.parent.mkdir(parents=True,exist_ok=True)
