@@ -21,10 +21,11 @@ from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 
 from common import (
     today_str, safe_float, yahoo_link, download_history,
-    load_tickers_from_file, bouw_bestandslijst, label_voor,
+    load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     compute_rsi_series, compute_macd_series, compute_atr_series,
     send_email, trade_cost, SLIPPAGE_PCT,
 )
+from common.active_tickers import historical_ticker_lists
 try:
     from common.db_logger import log_selectie
 except ImportError:
@@ -456,6 +457,7 @@ def backtest_ticker(ticker,history,start,end):
     return summary,trades,equity
 
 
+@historical_ticker_lists
 def run_backtest():
     start,end = pd.Timestamp(BACKTEST_START),pd.Timestamp(BACKTEST_END)
     if end<start:

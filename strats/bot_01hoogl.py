@@ -23,7 +23,7 @@ from common.yahoo import stop_on_throttle, YahooRateLimited
 
 from common import (
     today_str, safe_float, yahoo_link,
-    load_tickers_from_file, bouw_bestandslijst, label_voor,
+    load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     send_email
 )
 

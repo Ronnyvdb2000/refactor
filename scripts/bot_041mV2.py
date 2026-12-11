@@ -568,6 +568,8 @@ def sla_export_op(g: str, master: dict, geblokkeerd=None) -> list:
         t for t, e in master.items()
         if e.get("status") in ("actief", "zwakker") and t not in geblokkeerd
     )
+    from common.active_tickers import filter_active_tickers
+    export = filter_active_tickers(export, source=pad_export(g))
     with open(pad_export(g), "w", encoding="utf-8") as f:
         f.write(", ".join(export))
     return export
@@ -634,6 +636,8 @@ def scan_lijst(getal: str, *, recorder_factory=None, fundamental_workers=1) -> d
         if n_ierland:
             print(f"  🇮🇪 {n_ierland} Ierse tickers omgezet van .I naar .IR")
 
+    from common.active_tickers import filter_active_tickers
+
     # ── 2. Suffix-correctie ───────────────────────────────────────────────────
     tickers, correcties, niet_gevonden = [], [], []
     for ticker in ruwe_tickers:
@@ -654,7 +658,7 @@ def scan_lijst(getal: str, *, recorder_factory=None, fundamental_workers=1) -> d
               f"{' ...' if len(niet_gevonden) > 15 else ''}")
 
     # ── 3. Scanlijst + master + OHLCV ─────────────────────────────────────────
-    te_scannen = [t for t in tickers if t not in delisted]
+    te_scannen = filter_active_tickers([t for t in tickers if t not in delisted], source=bron)
     master = laad_master(getal)
     # Read-only sidecar for the production inputs; it cannot change this master.
     ab = None
@@ -721,7 +725,8 @@ def scan_lijst(getal: str, *, recorder_factory=None, fundamental_workers=1) -> d
     sla_master_op(getal, master, naam)
     export = sla_export_op(getal, master, set(delisted))
     if ab:
-        ab.finish_safe(export, set(delisted))
+        blocked = set(delisted) | (set(master)-set(filter_active_tickers(sorted(master), source=pad_master(getal))))
+        ab.finish_safe(export, blocked)
 
     return {
         "getal": getal, "naam": naam, "tellers": tellers, "export": export,

@@ -253,3 +253,26 @@ kandidaat weigert de hele nieuwe beslissing; er wordt niet ongemerkt een andere
 kandidaat ingevuld. Follow-only van bevroren proeven omzeilt deze nieuwe-beslissings-
 poort en behoudt de oorspronkelijke meetengine. Activering van nieuwe beslissingen
 onder de gewijzigde modeldefinitie vereist de bestaande afzonderlijke proefversie.
+
+## Actieve scanlijsten en historische universa
+
+Actieve strategieën gebruiken `load_active_tickers_from_file`; de oorspronkelijke
+`load_tickers_from_file` blijft een ruwe, niet-schrijvende lezer voor historische
+invoer, featureherstel en metadata. De 22 strategie-ingangen gebruiken de actieve
+adapter vóór hun providerwerk. De 14 oude `run_backtest`-ingangen behouden via een
+begrensde context de ruwe lijsten, ook in gedeelde hulpfuncties; de context wordt
+na succes of fout hersteld. Dit verandert hun historische meetcode niet en is geen
+claim dat die oude backtests opnieuw onder een gewijzigde methodiek zijn berekend.
+
+De weekrapporten normaliseren eerst de beurssymbolen en gebruiken de vrijdag van
+de gerapporteerde week als kennisdatum. De tickerlijstgenerator filtert vóór het
+providerwerk en bij het schrijven van actieve x-exporten. Bron-a-lijsten en
+masterhistorie blijven bewaard. Bestaande A/B-masterleden worden voor de huidige
+scan aan beide kanten gelijk geblokkeerd; nieuwe censuswaarnemingen registreren
+een uitsluiting zonder prijs- of fundamentele aanvraag. De policyhash hoort bij
+het nieuwe observatieprotocol; bestaande observaties worden niet overschreven.
+
+Het log vermeldt de bronlijst, kennisdatum, event-id en policyhash wanneer een
+ticker wordt geweerd. Gewone ontbrekende data worden hiermee niet stilletjes als
+een corporate event behandeld. Op de gecontroleerde NYSE-lijsten blijft DV fysiek
+in de bron staan, maar verdwijnt hij uit het actieve scanuniversum.

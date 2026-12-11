@@ -21,9 +21,10 @@ from scipy import stats
 
 from common import (
     today_str, safe_float, yahoo_link, trade_cost,
-    download_history, load_tickers_from_file, bouw_bestandslijst, label_voor,
+    download_history, load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     send_email
 )
+from common.active_tickers import historical_ticker_lists
 
 try:
     from common.db_logger import log_selectie
@@ -504,6 +505,7 @@ TRADE_COLUMNS = ["beurs", "ticker", "jaar", "bucket_type", "bucket_waarde",
                  "entry_price", "exit_price", "size", "pnl", "tax", "net"]
 
 
+@historical_ticker_lists
 def run_backtest():
     exchanges = {}
     for filename in bouw_bestandslijst():

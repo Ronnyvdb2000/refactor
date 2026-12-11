@@ -30,10 +30,11 @@ from statsmodels.tsa.stattools import coint
 
 from common import (
     today_str, safe_float, yahoo_link,
-    load_tickers_from_file, bouw_bestandslijst, label_voor,
+    load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     send_email, download_history as common_download_history,
     trade_cost, SLIPPAGE_PCT, TRADE_COST_FIXED, TRADE_COST_PCT
 )
+from common.active_tickers import historical_ticker_lists
 
 try:
     from common.db_logger import log_selectie
@@ -382,6 +383,7 @@ def laad_exchange_tickers() -> Dict[str, List[str]]:
     return exchange_tickers
 
 
+@historical_ticker_lists
 def run_backtest():
     print(f"{'='*60}")
     print(f"PAIRS TRADING BACKTEST (walk-forward)  {BACKTEST_START} -> {BACKTEST_END}")

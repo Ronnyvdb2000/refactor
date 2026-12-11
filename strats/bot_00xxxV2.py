@@ -24,10 +24,11 @@ import yfinance as yf
 
 from common import (
     today_str, safe_float, yahoo_link,
-    download_history, load_tickers_from_file, bouw_bestandslijst, label_voor,
+    download_history, load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     compute_rsi_series, compute_atr_series, compute_ibs, compute_adx_series,
     send_telegram, send_email, trade_cost, SLIPPAGE_PCT,
 )
+from common.active_tickers import historical_ticker_lists
 
 try:
     from common.db_logger import log_selectie
@@ -561,6 +562,7 @@ def account_stats(bt):
         n_open=len(bt.positions),first_session=snapshots.date.iloc[0],last_session=snapshots.date.iloc[-1])
 
 
+@historical_ticker_lists
 def run_backtest():
     tickers=sorted({t for path in bouw_bestandslijst() for t in load_tickers_from_file(path)})
     if not tickers:raise RuntimeError("Geen tickerlijsten")

@@ -155,7 +155,7 @@ def test_report_writes_dated_json_and_keeps_notifications(monkeypatch,tmp_path,s
     monkeypatch.setattr(storage,'bewaar_selecties',lambda *_:None)
     monkeypatch.setattr(w,'ROOT',tmp_path)
     monkeypatch.setattr(w,'weekgrenzen',lambda:(MON,FRI))
-    monkeypatch.setattr(w,'laad_lijsten',lambda _: {'tickers_041'+suffix+'.txt':['ABC']})
+    monkeypatch.setattr(w,'laad_lijsten',lambda *_: {'tickers_041'+suffix+'.txt':['ABC']})
     def download(tickers,**kw):
         return frame(['2026-11-13','2026-11-16','2026-11-20'],[100,110,121]).rename_axis('Date').reset_index().assign(Ticker='ABC')
     monkeypatch.setattr(w,'download_history',download)
