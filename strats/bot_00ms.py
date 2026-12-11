@@ -521,6 +521,11 @@ def run_backtest():
     scan_dates = [d for d in all_dates if d.weekday() == 0]
     print(f"Scanmomenten: {len(scan_dates)} (wekelijks maandag)")
 
+    # Slotkoersen van de vorige scandag, voor de waardering van open posities bij nieuwe
+    # instappen. None voor de eerste scandag (dan telt alleen cash). Dit vervangt de eerdere
+    # controle 'price_map' in locals() met identiek gedrag.
+    price_map: Optional[Dict[str, float]] = None
+    
     for scan_date in scan_dates:
         df_hist = df[df["Date"] <= pd.Timestamp(scan_date)].copy()
 
@@ -531,7 +536,7 @@ def run_backtest():
             if not sig:
                 continue
             entry      = sig.price * (1 + SLIPPAGE_PCT)
-            total_waarde = cash + sum(price_map.get(t, p.entry_price) * p.size for t, p in positions.items()) if 'price_map' in locals() else cash
+            total_waarde = cash + sum(price_map.get(t, p.entry_price) * p.size for t, p in positions.items()) if price_map is not None else cash
             aandelen, _ = bereken_positie(total_waarde, entry, sig.stop)
             if aandelen <= 0:
                 continue
@@ -547,7 +552,7 @@ def run_backtest():
             )
 
         day_df = df[df["Date"] == pd.Timestamp(scan_date)].copy()
-        price_map: Dict[str, float] = {}
+        price_map = {}
         for _, row in day_df.iterrows():
             t = row.get("Ticker")
             c = safe_float(row.get("Close"))
