@@ -246,13 +246,12 @@ def test_completion_trigger_covers_exact_managed_sources():
     assert workflow['concurrency']['cancel-in-progress']=='false'
 
 
-def test_fixed_evening_order_waits_for_primary_source_time():
+def test_evening_pipeline_order_does_not_wait_for_individual_bot_times():
     cfg={'run_01hoogl.yml':['55 19 * * *'],'run_00cs.yml':['0 19 * * *']}
     now=datetime(2026,12,4,19,30,tzinfo=timezone.utc)
     result=control.automatic_plan(cfg,[],now)
-    assert result['dispatch']==[] and result['waiting_for']=='run_01hoogl.yml'
-    now=now.replace(hour=20)
-    assert control.automatic_plan(cfg,[],now)['dispatch']==['run_01hoogl.yml']
+    assert result['dispatch']==['run_01hoogl.yml']
+    assert result['dispatch_slot']=='2026-12-04T19:55:00+00:00'
 
 
 def test_two_retries_then_next_source(monkeypatch):
@@ -452,3 +451,42 @@ def test_incomplete_prepared_source_does_not_retry_delivery_or_block_next_day(mo
     assert plan['dispatch']==[name] and plan['retry'] is None
     failed['status']='in_progress';failed['conclusion']=None
     assert control.automatic_plan(config,[failed],next_day)['dispatch']==[]
+
+
+def test_evening_chain_advances_on_completion_without_waiting_or_duplicate_later():
+    cfg={'run_01hoogl.yml':['55 19 * * *'],'run_01beurssign.yml':['5 20 * * *']}
+    now=datetime(2026,12,4,19,16,tzinfo=timezone.utc)
+    first=control.automatic_plan(cfg,[],now)
+    assert first['dispatch']==['run_01hoogl.yml']
+    rows=[run('run_01hoogl.yml',now.isoformat(),event='workflow_dispatch',status='in_progress',conclusion=None)]
+    rows[0]['display_title']='Pipeline source | '+first['dispatch_slot']+' | Hoogland'
+    assert control.automatic_plan(cfg,rows,now)['dispatch']==[]
+    rows[0].update(status='completed',conclusion='success')
+    now+=timedelta(minutes=6)
+    second=control.automatic_plan(cfg,rows,now)
+    assert second['dispatch']==['run_01beurssign.yml']
+    assert second['dispatch_slot']=='2026-12-04T20:05:00+00:00'
+    rows.append(run('run_01beurssign.yml',now.isoformat(),event='workflow_dispatch',ident=2))
+    rows[1]['display_title']='Pipeline source | '+second['dispatch_slot']+' | BeursSignalen'
+    assert not control.readiness(cfg,rows,DAY)['missing']
+    assert control.automatic_plan(cfg,rows,now)['dispatch']==[]
+    assert control.automatic_plan(cfg,rows,now.replace(hour=21))['dispatch']==[]
+    # Finishing sources early does not bypass the closed-data-day feature gate.
+    assert control.feature_handoff(cfg,rows,DAY,now.replace(hour=23)) is None
+    assert control.automatic_plan(cfg,rows,now+timedelta(hours=5))['dispatch']==[control.FEATURE]
+
+
+def test_evening_restart_uses_chain_readiness_not_old_bot_clock():
+    cfg={'run_01hoogl.yml':['55 19 * * *']}
+    now=datetime(2026,12,4,19,16,tzinfo=timezone.utc)
+    intent=dict(day=DAY,started=now.isoformat(),request_id=99)
+    result=control.restart_plan(cfg,[],now,intent)
+    assert result['dispatch']==['run_01hoogl.yml']
+    assert result['dispatch_slot']=='2026-12-04T19:55:00+00:00'
+
+
+def test_morning_market_scan_still_waits_for_its_data_moment():
+    cfg={'run_00supervar.yml':['30 6 * * 1-5','15 13 * * 1-5']}
+    now=datetime(2026,12,4,6,0,tzinfo=timezone.utc)
+    result=control.automatic_plan(cfg,[],now)
+    assert result['dispatch']==[] and result['waiting_for']=='run_00supervar.yml'

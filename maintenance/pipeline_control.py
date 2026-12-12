@@ -7,6 +7,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from maintenance.refresh_sel_par import expected_starts, get_runs, readiness, sources
+from common.pipeline_cycle import ready_at, matches, EVENING_CYCLE_START
 
 FEATURE='refresh_sel_par.yml'
 # Failed-jobs retries reuse successful preparation/publication jobs from an old
@@ -24,7 +25,7 @@ FOLLOWUPS={
 def cycle_date(now):
     # The evening console prepares today's source cycle. Morning status follows
     # the previous closed day. Cron times are UTC, not a local-time promise.
-    return now.date() if (now.hour,now.minute)>=(19,15) else now.date()-timedelta(days=1)
+    return now.date() if now.time().replace(tzinfo=None)>=EVENING_CYCLE_START else now.date()-timedelta(days=1)
 
 
 def latest(runs, filename, since):
@@ -125,7 +126,7 @@ def feature_handoff(config, runs, cutoff, now):
 def automatic_plan(config, runs, now):
     rules=policy()
     result=plan(config,runs,now.date(),now)
-    result.update(dispatch=[],retry=None,skipped=[],waiting_for=None)
+    result.update(dispatch=[],retry=None,skipped=[],waiting_for=None,dispatch_slot=None)
     active=result['source_status']['active']
     previous=latest([r for r in runs if r['status']=='completed'], 'pipeline_control.yml', now-timedelta(days=2))
     if previous and previous.get('conclusion') not in ('success','skipped'):
@@ -144,20 +145,22 @@ def automatic_plan(config, runs, now):
     tasks=[]
     for name,crons in config.items():
         slots=expected_starts(crons,now.date()-timedelta(days=1))+expected_starts(crons,now.date())
-        # Preserve timed morning slots; use explicit order for the evening batch.
+        # Morning sources retain data moments; evening sources follow pipeline order.
         for slot in slots:
             if now-slot>timedelta(hours=rules['slot_deadline_hours']):
                 continue
             until=min((t for t in slots if t>slot),default=slot+timedelta(days=1))
             if now>=until:continue
-            row=latest([r for r in runs if datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))<until],name,slot)
+            candidates=[r for r in runs if r.get('head_branch')=='main'
+                        and r.get('path','').split('/')[-1]==name and matches(r,slot,until)]
+            row=max(candidates,key=lambda r:r['created_at']) if candidates else None
             if row and row.get('conclusion')=='success':continue
             phase=0 if slot.hour<19 else 1
             key=(slot.date(),phase,slot if phase==0 else rank.get(name,999),name)
             tasks.append((key,slot,name,row))
     for _,slot,name,row in sorted(tasks):
-        if slot>now:
-            result.update(waiting_for=name,reason='Volgende vaste stap wacht op datatijd '+slot.isoformat())
+        if ready_at(slot)>now:
+            result.update(waiting_for=name,reason='Broncyclus wacht op beschikbare datatijd '+ready_at(slot).isoformat())
             return result
         if row:
             attempts=int(row.get('run_attempt',1))
@@ -173,7 +176,7 @@ def automatic_plan(config, runs, now):
                 return result
             result.update(retry=dict(workflow=name,run_id=row['id'],attempt=attempts+1),reason='Herpoging '+str(attempts+1)+' van 3 voor '+name)
             return result
-        result.update(dispatch=[name],reason='Volgende vaste stap: '+name)
+        result.update(dispatch=[name],dispatch_slot=slot.isoformat(),reason='Volgende bron in pipeline: '+name)
         return result
     result['reason']='Geen bronstap gereed; mislukte stappen blijven zichtbaar voor vrijgavecontrole'
     return result
@@ -223,8 +226,8 @@ def restart_plan(config,runs,now,intent):
             and datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))<min((t for t in slots if t>slot),default=slot+timedelta(days=1))]
         if any(r.get('conclusion')=='success' for r in originals+tagged):continue
         row=max(tagged,key=lambda r:r['created_at']) if tagged else None
-        if slot>now:
-            result['reason']='Herstart wacht op datatijd '+slot.isoformat();return result
+        if ready_at(slot)>now:
+            result['reason']='Herstart wacht op beschikbare datatijd '+ready_at(slot).isoformat();return result
         if row and row.get('conclusion')=='cancelled' and row['created_at']<intent['started']:
             row=None  # explicit later restart may re-arm an earlier cancelled slot
         if row:
