@@ -61,7 +61,7 @@ def test_only_publication_holds_shared_writer_queue():
     assert jobs['bot-combi-volatiel-r2']['concurrency']['group']=='project-r2-writer'
     assert jobs['prepare-combi-r2']['concurrency']['group']!='project-r2-writer'
     assert 'concurrency' not in jobs['report-combi-r2']
-    assert jobs['bot-combi-volatiel-r2']['needs']=='prepare-combi-r2'
+    assert jobs['bot-combi-volatiel-r2']['needs']==['backend','prepare-combi-r2']
     assert jobs['report-combi-r2']['needs']=='bot-combi-volatiel-r2'
     assert 'secrets.EMAIL' not in json.dumps(jobs['prepare-combi-r2'])
     assert 'secrets.EMAIL' not in json.dumps(jobs['bot-combi-volatiel-r2'])

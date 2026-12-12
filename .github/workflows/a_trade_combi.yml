@@ -100,7 +100,8 @@ jobs:
     - uses: ./.github/actions/project-postgres-stop
       if: always()
   bot-combi-volatiel-r2:
-    needs: prepare-combi-r2
+    needs: [backend, prepare-combi-r2]
+    if: needs.backend.outputs.backend == 'r2'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

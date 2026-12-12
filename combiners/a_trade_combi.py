@@ -542,6 +542,7 @@ def selecties_hoogl(shortlist_per_beurs: Dict[str, Set[str]]) -> Dict[str, Set[s
 
 
 def _run_live_engine(*, weights=None, store_selection=None, telegram=None, email=None):
+    delivery_success = "voorbereid" if telegram is not None else "verzonden"
     store_selection = store_selection or db_logger.log_selectie
     telegram = telegram or send_telegram
     email = email or send_email
@@ -690,7 +691,7 @@ def _run_live_engine(*, weights=None, store_selection=None, telegram=None, email
             storage_errors.append(f"{ex_name}: Telegram niet verzonden")
         email_delen.append(bericht)
         print(
-            f"  → Telegram {'verzonden' if ok else 'niet verzonden'}: {ex_name}",
+            f"  → Telegram {delivery_success if ok else 'niet verzonden'}: {ex_name}",
             flush=True,
         )
 
@@ -702,7 +703,7 @@ def _run_live_engine(*, weights=None, store_selection=None, telegram=None, email
             f"Shortlist: {totaal_shortlist} ticker/beurs-combinaties."
         )
         ok = telegram(empty_report, parse_mode=None)
-        print(f"  → Telegram {'verzonden' if ok else 'niet verzonden'}: geen kandidaten", flush=True)
+        print(f"  → Telegram {delivery_success if ok else 'niet verzonden'}: geen kandidaten", flush=True)
         if os.getenv("TELEGRAM_TOKEN") and os.getenv("TELEGRAM_CHAT_ID") and not ok:
             storage_errors.append("Telegram leeg rapport niet verzonden")
         email_delen.append(empty_report)

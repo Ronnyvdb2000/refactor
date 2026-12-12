@@ -197,7 +197,8 @@ def test_wrong_manifest_stops_xgboost_before_even_reading_selection_data(tmp_pat
 @pytest.mark.parametrize('bad', [None, 'latest', 'pending', 'parts', 'counts'])
 def test_v2_historical_shortfall_cannot_dilute_latest_day_or_bypass_other_guards(tmp_path,monkeypatch,bad):
     from common.run_manifest import PARTS
-    latest = '2026-12-04'; older = '2026-12-03'
+    latest = DAY
+    older = (date.fromisoformat(latest)-timedelta(days=1)).isoformat()
     monkeypatch.setenv('FEATURE_SELECTION_CUTOFF',latest)
     monkeypatch.setenv('FEATURE_BUILD_MANIFEST',str(tmp_path/'manifest.json'))
     monkeypatch.setenv('GITHUB_RUN_ID','123')
