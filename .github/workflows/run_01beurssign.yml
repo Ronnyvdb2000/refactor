@@ -1,25 +1,16 @@
-name: "Bot 01: FULL Scanner (041-059) BeursSignalen-methodiek nagebouwd (x-lijsten) — dagelijks"
-
-run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
-on:
-  workflow_dispatch:
-    inputs:
-      pipeline_slot:
-        description: Centrale cyclus en tijdslot; normaal leeg laten
-        type: string
-        required: false
-
+name: 'Bot 01: FULL Scanner (041-059) BeursSignalen-methodiek nagebouwd (x-lijsten) — dagelijks'
+run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow)
+  || github.workflow }}
 concurrency:
   queue: max
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
-
 jobs:
   bot-01beurssig:
     needs: backend
     if: needs.backend.outputs.backend == 'supabase'
     concurrency:
-      group: "refactor-yahoo-daily"
+      group: refactor-yahoo-daily
       queue: max
       cancel-in-progress: false
     runs-on: ubuntu-latest
@@ -27,23 +18,22 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary scikit-learn
-      - name: Controleer Yahoo-repair dependency
-        run: python -c "from sklearn.cluster import DBSCAN"
-      - name: Run bot_01beurssig
-        env:
-          PYTHONUNBUFFERED: "1"
-  #       TELEGRAM_TOKEN:   ${{ secrets.TELEGRAM_TOKEN }}
-  #       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          EMAIL_USER:       ${{ secrets.EMAIL_USER }}
-          EMAIL_PASS:       ${{ secrets.EMAIL_PASS }}
-          EMAIL_RECEIVER:   ${{ secrets.EMAIL_RECEIVER }}
-          SUPABASE_DB_URL:  ${{ secrets.SUPABASE_DB_URL }}
-        run: python -m strats.bot_01beurssign live
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv
+        psycopg2-binary scikit-learn
+    - name: Controleer Yahoo-repair dependency
+      run: python -c "from sklearn.cluster import DBSCAN"
+    - name: Run bot_01beurssig
+      env:
+        PYTHONUNBUFFERED: '1'
+        EMAIL_USER: ${{ secrets.EMAIL_USER }}
+        EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+        EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+        SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      run: python -m strats.bot_01beurssign live
   backend:
     permissions:
       contents: read
@@ -58,39 +48,121 @@ jobs:
         persist-credentials: false
     - id: select
       uses: ./.github/actions/project-backend
-  bot-01beurssig-r2:
-    concurrency:
-      group: project-r2-writer
-      cancel-in-progress: false
-      queue: max
+  prepare-source-r2:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
     permissions:
       contents: read
-    steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-python@v5
-      with:
-        python-version: '3.11'
-    - run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary scikit-learn
-    - name: Controleer Yahoo-repair dependency
-      run: python -c "from sklearn.cluster import DBSCAN"
-    - name: Run bot_01beurssig
-      env:
-        PYTHONUNBUFFERED: '1'
-        EMAIL_USER: ${{ secrets.EMAIL_USER }}
-        EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
-        EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
-        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
-        R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      uses: ./.github/actions/project-r2-module
-      with:
-        module: strats.bot_01beurssign
-        argv-json: '["live"]'
-    needs: backend
-    if: needs.backend.outputs.backend == 'r2'
     env:
       PROJECT_DB_BACKEND: r2
       PYTHONUNBUFFERED: '1'
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    timeout-minutes: 90
+    concurrency:
+      group: refactor-yahoo-daily
+      queue: max
+      cancel-in-progress: false
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv
+        psycopg2-binary scikit-learn
+    - name: Controleer Yahoo-repair dependency
+      run: python -c "from sklearn.cluster import DBSCAN"
+    - name: Scan and calculate outside the R2 writer
+      run: python -m maintenance.project_r2_source_live prepare beurssign
+    - uses: actions/upload-artifact@v4
+      with:
+        name: source-beurssign-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+        path: prepared-source/result.json
+        if-no-files-found: error
+        retention-days: 7
+  bot-01beurssig-r2:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    needs:
+    - backend
+    - prepare-source-r2
+    if: needs.backend.outputs.backend == 'r2'
+    timeout-minutes: 30
+    concurrency:
+      group: project-r2-writer
+      queue: max
+      cancel-in-progress: false
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv
+        psycopg2-binary scikit-learn
+    - uses: actions/download-artifact@v4
+      with:
+        name: source-beurssign-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+        path: prepared-source
+    - name: Recheck active inputs and publish exclusively on the current head
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_source_live
+        argv-json: '["publish","beurssign"]'
+    - uses: actions/upload-artifact@v4
+      with:
+        name: source-beurssign-published-${{ github.run_id }}-${{ github.run_attempt }}
+        path: results/source_published.json
+        if-no-files-found: error
+        retention-days: 7
+  report-source-r2:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      EMAIL_USER: ${{ secrets.EMAIL_USER }}
+      EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+      EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+    needs: bot-01beurssig-r2
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv
+        psycopg2-binary scikit-learn
+    - uses: actions/download-artifact@v4
+      with:
+        name: source-beurssign-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+        path: prepared-source
+    - uses: actions/download-artifact@v4
+      with:
+        name: source-beurssign-published-${{ github.run_id }}-${{ github.run_attempt }}
+        path: results
+    - name: Report the acknowledged durable batch outside the writer
+      run: python -m maintenance.project_r2_source_live notify beurssign
+'on':
+  workflow_dispatch:
+    inputs:
+      pipeline_slot:
+        description: Centrale cyclus en tijdslot; normaal leeg laten
+        type: string
+        required: false

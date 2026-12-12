@@ -287,7 +287,10 @@ def analyse_met_herpoging(ticker, cfg, fx_cache):
     return None, True
 
 
-def run_engine(modus: str):
+def run_engine(modus: str, *, store_selection=None, telegram=None, email=None):
+    store_selection = store_selection or log_selectie
+    telegram = telegram or send_telegram_report
+    email = email or send_email
     cfg = MODUS_CFG[modus]
     reports, issues, errors = [], [], []
     exchanges = {}
@@ -328,7 +331,7 @@ def run_engine(modus: str):
         selected += len(signals)
         for rank, sig in enumerate(signals, 1):
             try:
-                ok = log_selectie(ticker=sig.ticker, datum=today_str(), strategie=cfg["strategie"],
+                ok = store_selection(ticker=sig.ticker, datum=today_str(), strategie=cfg["strategie"],
                     beurs=exchange, koers=sig.price,
                     parameters={"score": sig.score, "rank": rank, "roe_pct": sig.roe_pct,
                         "terugverdienperiode": sig.terugverdienperiode, "forward_pe": sig.forward_pe,
@@ -360,13 +363,13 @@ def run_engine(modus: str):
     body = "\n\n".join([summary]+reports+["Databeperkingen:"]+issues+["Fouten:"]+errors)
     print(body, flush=True)
     subject = ("[ONVOLLEDIG] " if issues or errors else "") + cfg["label"] + " " + today_str()
-    telegram_confirmed = send_telegram_report(subject + "\n\n" + body)
+    telegram_confirmed = telegram(subject + "\n\n" + body)
     if os.getenv("TELEGRAM_TOKEN") and os.getenv("TELEGRAM_CHAT_ID"):
         if not telegram_confirmed:
             errors.append("Telegram-resultaatbericht niet bevestigd")
         else:
             print("Telegram: resultaatrapport bevestigd", flush=True)
-    if not send_email(subject, body):
+    if not email(subject, body):
         errors.append("E-mail niet verzonden")
     if errors:
         raise RuntimeError("; ".join(errors))

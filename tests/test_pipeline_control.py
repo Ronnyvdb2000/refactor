@@ -292,8 +292,12 @@ def test_policy_covers_all_sources_and_bounds_r2_jobs():
     assert set(rules['order'])==set(cfg)
     for name in cfg:
         data=yaml.load(Path('.github/workflows',name).read_text(),Loader=yaml.BaseLoader)
-        for job in data['jobs'].values():
-            if job.get('env',{}).get('PROJECT_DB_BACKEND')=='r2':assert job['timeout-minutes']=='90'
+        for job_name,job in data['jobs'].items():
+            if job.get('env',{}).get('PROJECT_DB_BACKEND')=='r2':
+                expected='90'
+                if name in control.PREPARED_SOURCE_WORKFLOWS:
+                    expected='10' if job_name=='report-source-r2' else ('90' if job_name=='prepare-source-r2' else '30')
+                assert job['timeout-minutes']==expected
 
 
 def test_retry_api_targets_failed_jobs_and_requires_confirmation(monkeypatch):
@@ -376,6 +380,12 @@ def test_daily_result_workflows_supply_telegram_to_prepared_r2_workers():
     for filename, names in [('run_00supervar.yml',['bot-00super-eu-r2','bot-00super-na-r2']),
                             ('run_01hoogl.yml',['bot-01hoogl-r2'])]:
         workflow=yaml.load(Path('.github/workflows',filename).read_text(),Loader=yaml.BaseLoader)
+        if filename=='run_01hoogl.yml':
+            env=workflow['jobs']['report-source-r2']['env']
+            assert env['TELEGRAM_TOKEN']=='${{ secrets.TELEGRAM_TOKEN }}'
+            assert env['TELEGRAM_CHAT_ID']=='${{ secrets.TELEGRAM_CHAT_ID }}'
+            assert 'TELEGRAM_TOKEN' not in workflow['jobs']['bot-01hoogl-r2']['env']
+            continue
         for name in names:
             worker=next(s for s in workflow['jobs'][name]['steps'] if s.get('uses')=='./.github/actions/project-r2-module')
             assert worker['env']['TELEGRAM_TOKEN']=='${{ secrets.TELEGRAM_TOKEN }}'
@@ -424,3 +434,21 @@ def test_manual_feature_priority_does_not_cancel_sources_or_pause_scheduled_catc
         assert result['restart_request']==99
     else:
         assert result['submitted']==['a.yml']
+
+
+@pytest.mark.parametrize('name', ['run_01hoogl.yml','run_01beurssign.yml'])
+def test_incomplete_prepared_source_does_not_retry_delivery_or_block_next_day(monkeypatch,name):
+    monkeypatch.setenv('GITHUB_SHA','same-code')
+    config={name:['0 20 * * *']}
+    failed=run(name,'2026-12-04T20:01:00Z',conclusion='failure')
+    failed['head_sha']='same-code'
+    failed['run_attempt']=1
+    same_day=datetime(2026,12,4,21,tzinfo=timezone.utc)
+    plan=control.automatic_plan(config,[failed],same_day)
+    assert plan['retry'] is None and not plan['dispatch']
+    assert plan['skipped'][0]['run_id']==failed['id']
+    next_day=same_day+timedelta(days=1)
+    plan=control.automatic_plan(config,[failed],next_day)
+    assert plan['dispatch']==[name] and plan['retry'] is None
+    failed['status']='in_progress';failed['conclusion']=None
+    assert control.automatic_plan(config,[failed],next_day)['dispatch']==[]
