@@ -95,7 +95,7 @@ def test_production_compaction_budget_and_manual_workflow():
     workflow=yaml.load(Path('.github/workflows/project_r2_checkpoint.yml').read_text(),Loader=yaml.BaseLoader)
     assert set(workflow['on'])=={'workflow_dispatch'}
     job=workflow['jobs']['checkpoint-r2']
-    assert job['if']=="github.ref == 'refs/heads/main'"
+    assert job['if']=="github.ref == 'refs/heads/main' && inputs.mode != 'plan'"
     assert job['concurrency']['group']=='project-r2-writer'
     assert 'SUPABASE_DB_URL' not in json.dumps(job)
     assert any('--compact-now' in step.get('run','') for step in job['steps'])
