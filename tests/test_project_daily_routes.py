@@ -195,12 +195,19 @@ def test_every_automatic_database_workflow_has_a_guarded_r2_counterpart():
                 'refresh_sel_par.yml':['backend','source-preflight','prepare-r2'],
                 'run__filtertickersmungerV2.yml':['backend','prepare-r2'],
                 'a_trade_combi.yml':['backend','prepare-combi-r2'],
+                'tradingagentsbridge.yml':['backend','prepare-bridge-r2'],
             }.get(path.name,'backend')
             assert r2['needs']==expected_needs,str(path)
             assert "needs.backend.outputs.backend == 'supabase'" in job['if']
             assert r2['if']==job['if'].replace("'supabase'","'r2'")
-            assert r2['concurrency']['group']=='project-r2-writer'
-            assert 'secrets.SUPABASE_DB_URL' not in json.dumps([workflow.get('env',{}),r2])
+            protected = r2
+            if path.name == 'tradingagentsbridge.yml':
+                protected = jobs['prepare-bridge-r2']
+                assert protected['needs'] == 'backend'
+                assert protected['if'] == r2['if']
+                assert 'concurrency' not in r2
+            assert protected['concurrency']['group']=='project-r2-writer'
+            assert 'secrets.SUPABASE_DB_URL' not in json.dumps([workflow.get('env',{}),r2,protected])
 
 
 def test_remaining_model_controls_keep_flags_and_input_gates():
