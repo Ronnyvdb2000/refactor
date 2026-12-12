@@ -47,6 +47,7 @@ def main():
     args = parser.parse_args()
     if not send_telegram_report(build_report(args.directory, dry_run=os.getenv('INPUT_GEEN_DB') == 'true')):
         raise RuntimeError('Parameter report delivery incomplete; do not rerun scoring')
+    print('Parameter report delivery confirmed', flush=True)
 
 
 if __name__ == '__main__':
