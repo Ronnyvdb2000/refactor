@@ -68,8 +68,9 @@ def _rows(conn, changes):
                 location = matches[0][0]
             if operation == 'INSERT':
                 cur.execute(sql.SQL('INSERT INTO {} ({}) OVERRIDING SYSTEM VALUE '
-                                    'SELECT {} FROM json_populate_record(NULL::{},%s::json) r RETURNING row_to_json({}.*)::text').format(
-                                        target,names,selected,target,sql.Identifier(table)), (new,))
+                                    'SELECT {} FROM json_populate_record(NULL::{},%s::json) r '
+                                    'RETURNING row_to_json({}.*)::jsonb=%s::jsonb').format(
+                                        target,names,selected,target,sql.Identifier(table)), (new,new))
             elif operation == 'UPDATE':
                 mutable = [name for name, identity in attributes if identity != 'a']
                 if not mutable:
@@ -80,12 +81,14 @@ def _rows(conn, changes):
                 names = sql.SQL(',').join(map(sql.Identifier, mutable))
                 selected = sql.SQL(',').join(sql.SQL('r.{}').format(sql.Identifier(c)) for c in mutable)
                 cur.execute(sql.SQL('UPDATE {} t SET ({})=(SELECT {} FROM json_populate_record(NULL::{},%s::json) r) '
-                                    'WHERE ctid=%s RETURNING row_to_json(t)::text').format(target,names,selected,target), (new,location))
+                                    'WHERE ctid=%s RETURNING row_to_json(t)::jsonb=%s::jsonb').format(
+                                        target,names,selected,target), (new,location,new))
             else:
                 cur.execute(sql.SQL('DELETE FROM {} WHERE ctid=%s').format(target), (location,))
                 continue
-            actual = cur.fetchone()[0]
-            cur.execute('SELECT %s::jsonb=%s::jsonb', (actual,new))
+            # Compare the complete stored row, including generated columns, in
+            # the DML response. Avoid a second SQL round trip and retransmission
+            # of the actual row for every journal change.
             if not cur.fetchone()[0]:
                 raise ValueError('Replay generated row differs from journal')
 
