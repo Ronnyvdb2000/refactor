@@ -26,7 +26,7 @@ def envelope(monkeypatch, engine, bot='hoogl', now=None):
         started_at=now.isoformat(), completed_at=now.isoformat(), inputs=source.inputs(engine),
         rows=[dict(ticker='SAFE',datum=str(now.date()),strategie=engine.MODUS_CFG['live']['strategie'],
                    beurs='US',koers=12.345678901,parameters={})], telegram=['report'],
-        email=[dict(subject='source',body='report')],scan_error=None)
+        email=[dict(subject='source',body='report')],scan_error=None,scan_complete=True)
     return dict(payload=payload,sha256=source.digest(payload))
 
 
@@ -157,3 +157,18 @@ def test_native_atomic_publication_idempotence_and_fresh_replay(native,monkeypat
         with runtime.connect() as conn,conn.cursor() as cur:
             cur.execute('SELECT ticker FROM public.selecties')
             assert cur.fetchall()==[('SAFE',)]
+
+
+def test_original_nonfatal_data_limitations_are_marked_without_inventing_scan_success(monkeypatch,tmp_path):
+    engine=fake_engine()
+    install(monkeypatch,tmp_path,engine)
+    envelope(monkeypatch,engine)
+    monkeypatch.setattr(source,'require_backend',lambda:None)
+    def run(mode, *, store_selection, telegram, email):
+        email('[ONVOLLEDIG] source','one provider snapshot unavailable')
+        return dict(scan_complete=False,selected=0,stored=0)
+    engine.run_engine=run
+    source.prepare('hoogl')
+    payload=json.loads(source.PATH.read_text())['payload']
+    assert payload['scan_complete'] is False
+    assert payload['scan_error'] is None  # Preserve the engine's nonfatal-warning behavior.

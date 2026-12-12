@@ -427,6 +427,7 @@ def run_engine(modus: str, *, store_selection=None, telegram=None, email=None):
     if errors:
         raise RuntimeError(f"{len(errors)} fout(en): " + "; ".join(errors[:5]))
     print("Klaar — e-mail verzonden.", flush=True)
+    return dict(scan_complete=not issues, selected=selected, stored=stored)
 
 
 if __name__ == "__main__":

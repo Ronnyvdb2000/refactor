@@ -59,8 +59,9 @@ def prepare(bot):
         email.append(dict(subject=subject, body=body))
         return True
     scan_error = None
+    outcome = {}
     try:
-        engine.run_engine('live', store_selection=selection, telegram=message, email=mail)
+        outcome = engine.run_engine('live', store_selection=selection, telegram=message, email=mail)
     except RuntimeError as error:
         # Original engines retain valid selections gathered before a scan error.
         # Preserve those and the failure, without publishing an optimistic success.
@@ -71,13 +72,14 @@ def prepare(bot):
     payload = dict(version=1, bot=bot, identity=identity(), day=str(completed.date()),
                    started_at=started.isoformat(), completed_at=completed.isoformat(),
                    inputs=captured, rows=rows, telegram=telegram, email=email,
-                   scan_error=scan_error, prepare_seconds=round(time.monotonic()-timer,3))
+                   scan_error=scan_error, scan_complete=scan_error is None and bool((outcome or {}).get('scan_complete')),
+                   prepare_seconds=round(time.monotonic()-timer,3))
     envelope = dict(payload=payload, sha256=digest(payload))
     validate(envelope, bot, engine, now=completed)
     PATH.parent.mkdir(exist_ok=True)
     PATH.write_text(json.dumps(envelope, allow_nan=False)+'\n')
     print('Source prepared outside writer: '+json.dumps(dict(bot=bot, rows=len(rows),
-          scan_complete=scan_error is None, seconds=payload['prepare_seconds'])))
+          scan_complete=payload['scan_complete'], seconds=payload['prepare_seconds'])))
 
 
 def validate(envelope, bot, engine, now=None):
@@ -142,7 +144,7 @@ def publish(bot):
             written += int(_write_selectie(cur, row))
     receipt = dict(status='published', identity=identity(), sha256=envelope['sha256'],
                    bot=bot, rows=len(rows), rows_written=written,
-                   scan_complete=payload['scan_error'] is None,
+                   scan_complete=payload['scan_complete'],
                    publication_seconds=round(time.monotonic()-started,3))
     RECEIPT.parent.mkdir(exist_ok=True)
     RECEIPT.write_text(json.dumps(receipt)+'\n')

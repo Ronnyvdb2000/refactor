@@ -38,7 +38,9 @@ No historical rows, scoring markers or paper protocols are removed or reset.
 The engines previously retained valid selections gathered before a scan error.
 Preparation captures those rows and records the error. Publication can retain
 that valid partial batch, and reporting still fails the workflow as incomplete.
-This preserves evidence without declaring a failed scan successful.
+This preserves evidence without declaring a failed scan successful. Nonfatal
+data limitations remain explicitly incomplete in the prepared result and receipt,
+while retaining the engines' existing warning-versus-error behavior.
 
 The central planner does not automatically retry only failed jobs in these two
 split workflows. Such a retry could reuse an old successful preparation or
