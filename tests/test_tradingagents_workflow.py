@@ -132,3 +132,49 @@ def test_tradingagents_consumes_json_picks(tmp_path, monkeypatch, bridge):
     Path('results').mkdir()
     Path('results/a_par_model_10d_picks.json').write_text('[{"ticker":"A"},{"ticker":"B"}]')
     assert bridge.lees_par_picks('10d', 1) == ['A']
+
+
+def test_r2_writer_is_released_before_llm_and_notifications():
+    producer = CONFIG['jobs']['prepare-bridge-r2']
+    consumer = CONFIG['jobs']['run-bridge-r2']
+    assert producer['concurrency']['group'] == 'project-r2-writer'
+    assert 'concurrency' not in consumer
+    assert consumer['needs'] == ['backend', 'prepare-bridge-r2']
+    assert any(step.get('uses') == './.github/actions/project-r2-module' for step in producer['steps'])
+    assert not any(step.get('uses') == './.github/actions/project-r2-module' for step in consumer['steps'])
+    assert not any(step.get('name') == 'Run TradingAgents bridge' for step in producer['steps'])
+    transfer = next(step for step in producer['steps'] if step.get('uses') == 'actions/upload-artifact@v4')
+    assert transfer['with']['if-no-files-found'] == 'error'
+    assert producer['outputs']['artifact_name'] == '${{ steps.input_identity.outputs.artifact_name }}'
+    identity = next(step for step in producer['steps'] if step.get('id') == 'input_identity')['run']
+    assert '${{ github.run_id }}-${{ github.run_attempt }}' in identity
+    download = next(step for step in consumer['steps'] if step.get('uses') == 'actions/download-artifact@v4')
+    assert download['with']['name'] == '${{ needs.prepare-bridge-r2.outputs.artifact_name }}'
+    assert consumer['steps'].index(download) < next(i for i, step in enumerate(consumer['steps'])
+                                                  if step.get('name') == 'Run TradingAgents bridge')
+    assert 'R2_ACCESS_KEY_ID' not in consumer['env']
+    assert not any('R2_ACCESS_KEY_ID' in step.get('env', {}) for step in consumer['steps'])
+
+
+def test_r2_producer_and_file_consumer_share_validated_selection_parameters(tmp_path):
+    producer = CONFIG['jobs']['prepare-bridge-r2']
+    consumer = CONFIG['jobs']['run-bridge-r2']
+    for key in ('SOURCE', 'HORIZON', 'TOP_N', 'DATE_ARG', 'CHANNEL'):
+        assert producer['env'][key] == consumer['env'][key]
+    for job in (producer, consumer):
+        validation = next(step for step in job['steps'] if step.get('name') == 'Valideer invoer')
+        result = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', validation['run']],
+                                env=environment(TOP_N='5; touch injected'), cwd=tmp_path,
+                                capture_output=True, text=True)
+        assert result.returncode != 0 and not (tmp_path / 'injected').exists()
+        for step in job['steps']:
+            if 'run' in step:
+                parsed = subprocess.run(['bash', '-n'], input=step['run'], text=True, capture_output=True)
+                assert parsed.returncode == 0, (step.get('name'), parsed.stderr)
+
+
+def test_workflow_only_deployment_does_not_start_another_paid_analysis():
+    events = CONFIG.get('on', CONFIG.get(True))
+    assert '.github/workflows/tradingagentsbridge.yml' not in events['push']['paths']
+    assert 'tradingagents_bridge.py' in events['push']['paths']
+    assert 'workflow_dispatch' in events and 'schedule' in events
