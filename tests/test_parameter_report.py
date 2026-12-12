@@ -40,3 +40,22 @@ def test_missing_picks_do_not_rerun_model(tmp_path):
         dict(step='parameter', status='completed')))
     with pytest.raises(ValueError, match='scoring is not repeated'):
         parameter_report.build_report(tmp_path)
+
+
+def test_manual_report_recovery_cannot_start_scoring_or_restore():
+    import yaml
+    from pathlib import Path
+    workflow=yaml.load(Path('.github/workflows/a__parameter_model_production.yml').read_text(),Loader=yaml.BaseLoader)
+    jobs=workflow['jobs']
+    assert "report_run_id == ''" in jobs['backend']['if']
+    recovery=jobs['recover-parameter-report']
+    assert "report_run_id != ''" in recovery['if']
+    text=str(recovery)
+    assert 'project-r2-writer' not in text
+    assert 'project_r2_run' not in text
+    assert 'score_once' not in text
+    assert 'R2_SECRET' not in text and 'SUPABASE_DB_URL' not in text
+    check=next(s for s in recovery['steps'] if s.get('id')=='source')['with']['script']
+    assert "run.conclusion !== 'success'" in check
+    assert "run.head_branch !== 'main'" in check
+    assert 'a__parameter_model_production.yml' in check
