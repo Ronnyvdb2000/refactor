@@ -55,15 +55,8 @@ on:
           - openai/gpt-oss-120b
           - qwen/qwen3.8-27b
 
-  schedule:
-    # Dagelijks om 23:00 UTC (na de daily run van a_par_model om 05:00)
-    - cron: "0 23 * * *"
-
-  push:
-    branches: [main]
-    paths:
-      - "tradingagents_bridge.py"
-      - "requirements-tradingagents.txt"
+# Groq/TradingAgents is disabled after repeated production failures.
+# Keep manual metadata for inspection; the root job below cannot execute.
 
 permissions:
   contents: read
@@ -244,6 +237,7 @@ jobs:
             echo '```' >> "$GITHUB_STEP_SUMMARY"
           fi
   backend:
+    if: ${{ false }} # Explicit production kill switch, including manual dispatch.
     permissions:
       contents: read
     runs-on: ubuntu-24.04

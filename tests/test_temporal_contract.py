@@ -171,6 +171,14 @@ def test_local_calendar_helpers_agree_with_common(horizon):
 
 def test_live_push_routes_do_not_run_from_work_branches():
     root=Path(__file__).resolve().parents[1]
-    for filename in ['run_02xgboostV4.yml','tradingagentsbridge.yml']:
+    for filename in ['run_02xgboostV4.yml']:
         workflow=yaml.load((root/'.github/workflows'/filename).read_text(),Loader=yaml.BaseLoader)
         assert workflow['on']['push']['branches']==['main']
+
+
+def test_disabled_tradingagents_has_no_live_entrypoint():
+    root = Path(__file__).resolve().parents[1]
+    workflow = yaml.load((root / '.github/workflows/tradingagentsbridge.yml').read_text(),
+                         Loader=yaml.BaseLoader)
+    assert set(workflow['on']) == {'workflow_dispatch'}
+    assert workflow['jobs']['backend']['if'] == '${{ false }}'
