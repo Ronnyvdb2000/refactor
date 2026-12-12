@@ -9,6 +9,9 @@ from urllib.request import Request, urlopen
 from maintenance.refresh_sel_par import expected_starts, get_runs, readiness, sources
 
 FEATURE='refresh_sel_par.yml'
+# Failed-jobs retries reuse successful preparation/publication jobs from an old
+# attempt. They cannot safely replay attempt-bound artifacts or notifications.
+PREPARED_SOURCE_WORKFLOWS=frozenset(('run_01hoogl.yml','run_01beurssign.yml'))
 FOLLOWUPS={
     'Parametermodel':'a__parameter_model_production.yml',
     'Meta-model':'a__meta_model_production.yml',
@@ -159,7 +162,7 @@ def automatic_plan(config, runs, now):
         if row:
             attempts=int(row.get('run_attempt',1))
             # Old pinned code must not be retried after a deployment.
-            eligible=row.get('conclusion') in ('failure','timed_out') and bool(os.getenv('GITHUB_SHA')) and row.get('head_sha')==os.getenv('GITHUB_SHA')
+            eligible=name not in PREPARED_SOURCE_WORKFLOWS and row.get('conclusion') in ('failure','timed_out') and bool(os.getenv('GITHUB_SHA')) and row.get('head_sha')==os.getenv('GITHUB_SHA')
             if not eligible or attempts>=rules['max_attempts']:
                 result['skipped'].append(dict(workflow=name,run_id=row['id'],attempts=attempts,reason='uitgeput of geen automatische herstart toegestaan'))
                 continue
@@ -226,7 +229,7 @@ def restart_plan(config,runs,now,intent):
             row=None  # explicit later restart may re-arm an earlier cancelled slot
         if row:
             attempt=int(row.get('run_attempt',1))
-            if row.get('conclusion') in ('failure','timed_out') and attempt<rules['max_attempts'] and row.get('head_sha')==os.getenv('GITHUB_SHA'):
+            if name not in PREPARED_SOURCE_WORKFLOWS and row.get('conclusion') in ('failure','timed_out') and attempt<rules['max_attempts'] and row.get('head_sha')==os.getenv('GITHUB_SHA'):
                 result['retry']=dict(workflow=name,run_id=row['id'],attempt=attempt+1)
                 result['reason']='Herstart: herpoging '+str(attempt+1)+' van 3';return result
             result['skipped'].append(dict(workflow=name,run_id=row['id'],attempts=attempt,reason='Herstartpogingen uitgeput of handmatig gestopt'))

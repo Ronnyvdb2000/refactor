@@ -1,25 +1,16 @@
-name: "Bot 01: FULL scanner (041-059) quality scanner (x-lijsten) GARP onderwaardering (Hoogland) — dagelijks"
-
-run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
-on:
-  workflow_dispatch:
-    inputs:
-      pipeline_slot:
-        description: Centrale cyclus en tijdslot; normaal leeg laten
-        type: string
-        required: false
-
+name: 'Bot 01: FULL scanner (041-059) quality scanner (x-lijsten) GARP onderwaardering (Hoogland) — dagelijks'
+run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow)
+  || github.workflow }}
 concurrency:
   queue: max
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
-
 jobs:
   bot-01hoogl:
     needs: backend
     if: needs.backend.outputs.backend == 'supabase'
     concurrency:
-      group: "refactor-yahoo-daily"
+      group: refactor-yahoo-daily
       queue: max
       cancel-in-progress: false
     runs-on: ubuntu-latest
@@ -27,21 +18,19 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary
-      - name: Run bot_01hoogl
-        env:
-          PYTHONUNBUFFERED: "1"
-  #        TELEGRAM_TOKEN:   ${{ secrets.TELEGRAM_TOKEN }}
-  #        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          EMAIL_USER:       ${{ secrets.EMAIL_USER }}
-          EMAIL_PASS:       ${{ secrets.EMAIL_PASS }}
-          EMAIL_RECEIVER:   ${{ secrets.EMAIL_RECEIVER }}
-          SUPABASE_DB_URL:  ${{ secrets.SUPABASE_DB_URL }}
-        run: python -m strats.bot_01hoogl live
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary
+    - name: Run bot_01hoogl
+      env:
+        PYTHONUNBUFFERED: '1'
+        EMAIL_USER: ${{ secrets.EMAIL_USER }}
+        EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+        EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+        SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      run: python -m strats.bot_01hoogl live
   backend:
     permissions:
       contents: read
@@ -56,39 +45,121 @@ jobs:
         persist-credentials: false
     - id: select
       uses: ./.github/actions/project-backend
-  bot-01hoogl-r2:
-    concurrency:
-      group: project-r2-writer
-      cancel-in-progress: false
-      queue: max
+  prepare-source-r2:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
     permissions:
       contents: read
-    steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-python@v5
-      with:
-        python-version: '3.11'
-    - run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary
-    - name: Run bot_01hoogl
-      env:
-        PYTHONUNBUFFERED: '1'
-        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        EMAIL_USER: ${{ secrets.EMAIL_USER }}
-        EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
-        EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
-        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
-        R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      uses: ./.github/actions/project-r2-module
-      with:
-        module: strats.bot_01hoogl
-        argv-json: '["live"]'
-    needs: backend
-    if: needs.backend.outputs.backend == 'r2'
     env:
       PROJECT_DB_BACKEND: r2
       PYTHONUNBUFFERED: '1'
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    timeout-minutes: 90
+    concurrency:
+      group: refactor-yahoo-daily
+      queue: max
+      cancel-in-progress: false
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv
+        psycopg2-binary
+    - name: Scan and calculate outside the R2 writer
+      run: python -m maintenance.project_r2_source_live prepare hoogl
+    - uses: actions/upload-artifact@v4
+      with:
+        name: source-hoogl-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+        path: prepared-source/result.json
+        if-no-files-found: error
+        retention-days: 7
+  bot-01hoogl-r2:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    needs:
+    - backend
+    - prepare-source-r2
+    if: needs.backend.outputs.backend == 'r2'
+    timeout-minutes: 30
+    concurrency:
+      group: project-r2-writer
+      queue: max
+      cancel-in-progress: false
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv
+        psycopg2-binary
+    - uses: actions/download-artifact@v4
+      with:
+        name: source-hoogl-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+        path: prepared-source
+    - name: Recheck active inputs and publish exclusively on the current head
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_source_live
+        argv-json: '["publish","hoogl"]'
+    - uses: actions/upload-artifact@v4
+      with:
+        name: source-hoogl-published-${{ github.run_id }}-${{ github.run_attempt }}
+        path: results/source_published.json
+        if-no-files-found: error
+        retention-days: 7
+  report-source-r2:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      EMAIL_USER: ${{ secrets.EMAIL_USER }}
+      EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+      EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    needs: bot-01hoogl-r2
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv
+        psycopg2-binary
+    - uses: actions/download-artifact@v4
+      with:
+        name: source-hoogl-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+        path: prepared-source
+    - uses: actions/download-artifact@v4
+      with:
+        name: source-hoogl-published-${{ github.run_id }}-${{ github.run_attempt }}
+        path: results
+    - name: Report the acknowledged durable batch outside the writer
+      run: python -m maintenance.project_r2_source_live notify hoogl
+'on':
+  workflow_dispatch:
+    inputs:
+      pipeline_slot:
+        description: Centrale cyclus en tijdslot; normaal leeg laten
+        type: string
+        required: false
