@@ -60,3 +60,27 @@ split requires preserving resumable source progress, immutable provenance,
 current-head checks and exclusive publication. Those migrations are not part
 of this seed change. Re-measure sel_par and checkpoint frequency before tuning
 budgets or changing checkpoint scheduling; no historical rows may be discarded.
+
+## Prepared enrichment transaction sizing
+
+Fresh successful run `48961681725` held the writer for 558.571 seconds, including
+200.338 seconds restore and 358.233 seconds application time. Its prepared
+enrichment processed 1,505 tickers in 76 commits: commits cost 284.981 seconds,
+calculation 6.926 seconds and SQL 2.161 seconds. Seed time was 10.725 seconds.
+The feature gate released 185/196 latest-date tickers (94.4%).
+
+The prepared-only ticker cap is now 100 instead of 20. The existing 200-row and
+15-second flush triggers remain unchanged, as do per-ticker savepoints, final
+flush, error handling, acknowledgement requirements and the exclusive writer.
+The unprepared provider route still commits each ticker. Dense history still
+flushes at the row bound instead of waiting for 100 tickers. A crash can discard
+only unacknowledged work, which the next plan selects again; no stored history
+is removed. Model definitions and paper protocol hashes are unchanged.
+
+A fixed-clock, 1,505-ticker/single-row workload goes from 76 commits to 16.
+This is a test workload, not a production speedup measurement; real history can
+reach the row or time bound earlier. Native R2 recovery now exercises 100
+confirmed rows, an isolated duplicate-key ticker failure and a subsequent
+unacknowledged row lost on connection close. The next valid production refresh
+must provide the actual commit count and blocking time; no duplicate model
+scoring is needed for this change.

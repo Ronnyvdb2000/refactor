@@ -173,11 +173,11 @@ def test_native_batched_savepoint_failure_and_restart_preserve_only_confirmed_ro
     with prepared(local_dsn,journal,report['manifest'],objects):
         conn=connect()
         batch=EnrichmentBatch(conn,enabled=True,seconds=1000)
-        for ident in (2,3,4):
+        for ident in range(2,103):
             batch.begin()
             with conn.cursor() as cur:
                 cur.execute('INSERT INTO parent(id,precise) VALUES(%s,%s)',(ident,ident))
-            if ident == 3:
+            if ident == 51:
                 with pytest.raises(psycopg2.errors.UniqueViolation):
                     with conn.cursor() as cur:
                         cur.execute('INSERT INTO parent(id) VALUES(1)')
@@ -189,11 +189,11 @@ def test_native_batched_savepoint_failure_and_restart_preserve_only_confirmed_ro
         # A crash can discard only the current unacknowledged batch.
         batch.begin()
         with conn.cursor() as cur:
-            cur.execute('INSERT INTO parent(id) VALUES(5)')
+            cur.execute('INSERT INTO parent(id) VALUES(103)')
         conn.close()
     clear_runner(local_dsn)
     with prepared(local_dsn,journal,report['manifest'],objects):
         with connect() as conn:
             with conn.cursor() as cur:
                 cur.execute('SELECT id FROM parent ORDER BY id')
-                assert cur.fetchall() == [(1,),(2,),(4,)]
+                assert cur.fetchall() == [(ident,) for ident in range(1,103) if ident != 51]
