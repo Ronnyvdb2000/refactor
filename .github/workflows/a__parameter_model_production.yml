@@ -213,6 +213,8 @@ jobs:
     if: needs.backend.outputs.backend == 'r2'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    outputs:
+      report_artifact: ${{ steps.report_identity.outputs.artifact }}
     concurrency:
       group: project-r2-writer
       cancel-in-progress: false
@@ -238,6 +240,8 @@ jobs:
       INPUT_GEEN_DB: ${{ github.event.inputs.geen_db_write }}
       INPUT_GEEN_NOTIFY: ${{ github.event.inputs.geen_notify }}
     steps:
+      - id: report_identity
+        run: echo "artifact=project-r2-parameter-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -253,13 +257,16 @@ jobs:
         run: python -m maintenance.feature_preflight
       - name: Run parameter inside the durable R2 context
         env:
+          INPUT_GEEN_NOTIFY: 'true'
           R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
+          mkdir -p results
           export REFRESH_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           python -m maintenance.project_r2_run --config config/project_runtime.json --module maintenance.project_r2_daily_step --argv-json '["parameter"]'
+          cp "$FEATURE_BUILD_MANIFEST" results/parameter_feature_build.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -270,3 +277,27 @@ jobs:
       - name: Stop disposable PostgreSQL
         if: always()
         uses: ./.github/actions/project-postgres-stop
+  notify-parameter-r2:
+    needs: [backend, run-par-model-r2]
+    if: needs.backend.outputs.backend == 'r2' && github.event.inputs.geen_notify != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -c requirements-runtime-constraints.txt requests
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.run-par-model-r2.outputs.report_artifact }}
+          path: parameter-results
+      - name: Report saved picks outside the R2 writer
+        env:
+          INPUT_GEEN_DB: ${{ github.event.inputs.geen_db_write }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m maintenance.parameter_report --directory parameter-results
