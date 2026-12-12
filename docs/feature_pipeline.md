@@ -344,3 +344,15 @@ apart plannen van checkpoints blijven vervolgwerk. Ook de onvoorwaardelijke
 `zaai_sel_par`-updates zijn een apart probleem: die vereisen een geverifieerde
 incrementele vervanging of migratie van de opgeslagen functie, niet alleen het
 bewerken van het historische SQL-bestand.
+
+### Gedeelde kern voor horizonvergelijkingen
+
+`common/meta_par_comparison.py` bevat de gedeelde invoerquery, factor-/strategie-
+selectie, IC-gewichten en parameter-/metascores voor
+`vergelijk_meta_par_horizons` en `vergelijk_meta_par_horizons_diagnose`.
+De vier functies waren inhoudelijk identiek en blijven via beide entrypoints
+beschikbaar. De diagnosevariant behoudt zijn eigen aanvullende rapporten.
+Embargo, labelzuivering, minimumaantallen, IC-afkapping, factorwhitelist,
+shrinkage, rangschikking en de rapportbestanden zijn ongewijzigd.
+Deze consolidatie raakt alleen de alleen-lezen vergelijking, geen modelpromotie,
+bevroren paperdefinitie, opgeslagen voorspelling of productieparameter.
