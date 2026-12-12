@@ -301,3 +301,46 @@ scoringsstatus en ruwe bronverdeling van de gesloten dag en de lopende dag.
 Die lopende-dagverdeling is diagnostiek, geen vrijgegeven modelinvoer. Het
 uitsluiten van oude paperblokkades of het leegmaken van scoring-once-markers is
 geen onderdeel van activering.
+
+
+### Kortere schrijfwachtrij: volatiliteitscombinatie
+
+De R2-route van `a_trade_combi.yml` bestaat uit drie afhankelijke jobs:
+
+| Stap | Exclusieve R2-schrijver | Werk |
+|---|---|---|
+| `prepare-combi-r2` | Nee | Herstel van een vastgelegde, onveranderlijke journalgrens; alleen-lezen gewichten; providerwerk en volledige selectie |
+| `bot-combi-volatiel-r2` | Ja | Actueel herstel, hercontrole gewichten en selectieconflicten, één begrensde duurzame publicatie |
+| `report-combi-r2` | Nee | Rapportage uitsluitend met een passend publicatiebewijs |
+
+Voorbereiding wijzigt geen productiegegevens en heeft geen berichtcredentials.
+Een gewijzigde journalgrens is op zichzelf toegestaan: de actuele relevante
+gewichten worden opnieuw berekend. Gewijzigde gewichten, andere code/run/poging,
+configuratie, verlopen voorbereiding (maximaal zes uur en dezelfde UTC-dag),
+corporate-eventuitsluiting of een conflicterende bestaande selectie blokkeren
+publicatie. Een conflict rolt de volledige selectie terug. De payload is aan een
+SHA-256 gekoppeld; het publicatiebewijs ontstaat pas na bevestigde R2-commit.
+Een identieke herpublicatie schrijft geen nieuwe selectierijen. De bestaande
+strategieregels, dynamische gewichten en fallback bij onvoldoende historie blijven
+gelijk; databasefouten worden bij deze route niet als ontbrekende historie behandeld.
+
+De publicatie is begrensd tot 500 rijen; daarboven volgt expliciete weigering,
+geen gedeeltelijke selectie. De job heeft een limiet van 30 minuten; databaseherstel,
+installatie en eventuele bestaande automatische compactie blijven binnen de
+GitHub-schrijfwachtrij vallen. De verwachte winst is het verwijderen van de lange
+provider-/rekentijd, niet het wegnemen van die vaste kosten. `prepare_seconds`,
+`restore_seconds`, `publication_seconds`, `rows_written` en de bestaande
+`project_r2_writer_timing.json` maken dat onderscheid controleerbaar.
+
+Artifacts zijn per workflowrun én poging gescheiden. Na een mislukte of verlopen
+publicatie moet de volledige workflow opnieuw voorbereiden; een oude payload
+wordt niet blind hervat. Berichten worden niet in de schrijflease verstuurd.
+Externe berichtaflevering heeft nog geen nieuwe duurzame outbox: handmatig herhalen
+van een reeds verzonden rapport kan opnieuw verzenden; er is geen exactly-onceclaim.
+De bestaande Telegramconfiguratie van deze bot blijft ongewijzigd.
+
+Dit is de eerste omgezette lange schrijver. Andere model-/paper-/brontaken en het
+apart plannen van checkpoints blijven vervolgwerk. Ook de onvoorwaardelijke
+`zaai_sel_par`-updates zijn een apart probleem: die vereisen een geverifieerde
+incrementele vervanging of migratie van de opgeslagen functie, niet alleen het
+bewerken van het historische SQL-bestand.

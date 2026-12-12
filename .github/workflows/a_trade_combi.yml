@@ -12,6 +12,9 @@ concurrency:
 
 env:
   PYTHONUNBUFFERED: "1"
+  MIN_ATR_PCT: "4.0"
+  MAX_ATR_PCT: "25.0"
+  TOP_N: "10"
 
 jobs:
   bot-combi-volatiel:
@@ -60,43 +63,107 @@ jobs:
         persist-credentials: false
     - id: select
       uses: ./.github/actions/project-backend
+  prepare-combi-r2:
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    concurrency:
+      group: refactor-yahoo-daily
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - uses: ./.github/actions/project-postgres
+    - run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy scipy requests python-dotenv psycopg2-binary -r requirements-object-storage.txt
+    - name: Fetch and calculate without the R2 writer
+      run: python -m maintenance.project_r2_combi prepare
+    - uses: actions/upload-artifact@v4
+      with:
+        name: combi-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+        path: prepared-combi/result.json
+        if-no-files-found: error
+        retention-days: 7
+    - uses: ./.github/actions/project-postgres-stop
+      if: always()
   bot-combi-volatiel-r2:
+    needs: prepare-combi-r2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
     concurrency:
       group: project-r2-writer
       cancel-in-progress: false
       queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      SUPABASE_DB_URL: prepared-logical-project
+      R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - uses: actions/download-artifact@v4
+      with:
+        name: combi-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+        path: prepared-combi
+    - run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy scipy requests python-dotenv psycopg2-binary
+    - name: Validate current weights and publish only prepared selections
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_combi
+        argv-json: '["publish"]'
+    - uses: actions/upload-artifact@v4
+      with:
+        name: combi-published-${{ github.run_id }}-${{ github.run_attempt }}
+        path: results/combi_published.json
+        if-no-files-found: error
+        retention-days: 7
+  report-combi-r2:
+    needs: bot-combi-volatiel-r2
     runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
     - uses: actions/checkout@v4
       with:
-        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        persist-credentials: false
     - uses: actions/setup-python@v5
       with:
         python-version: '3.11'
     - run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy scipy requests python-dotenv psycopg2-binary
-    - name: Controleer module-import
-      run: python -c "import importlib; importlib.import_module('combiners.a_trade_combi')"
-    - name: Run combiners.a_trade_combi
+    - uses: actions/download-artifact@v4
+      with:
+        name: combi-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+        path: prepared-combi
+    - uses: actions/download-artifact@v4
+      with:
+        name: combi-published-${{ github.run_id }}-${{ github.run_attempt }}
+        path: results
+    - name: Report only the acknowledged durable selection outside the writer
       env:
         EMAIL_USER: ${{ secrets.EMAIL_USER }}
         EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
         EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
-        MIN_ATR_PCT: '4.0'
-        MAX_ATR_PCT: '25.0'
-        TOP_N: '10'
-        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
-        R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      uses: ./.github/actions/project-r2-module
-      with:
-        module: combiners.a_trade_combi
-        argv-json: '[]'
-    needs: backend
-    if: needs.backend.outputs.backend == 'r2'
-    env:
-      PROJECT_DB_BACKEND: r2
-      PYTHONUNBUFFERED: '1'
+      run: python -m maintenance.project_r2_combi notify
