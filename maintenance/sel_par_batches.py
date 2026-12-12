@@ -8,7 +8,7 @@ class EnrichmentBatch:
     Fatal durable-publication errors inherit BaseException and escape unchanged.
     Only an acknowledged conn.commit() counts as a published batch.
     """
-    def __init__(self, conn, *, enabled, ticker_limit=20, row_limit=200, seconds=15):
+    def __init__(self, conn, *, enabled, ticker_limit=100, row_limit=200, seconds=15):
         self.conn = conn
         self.enabled = enabled
         self.ticker_limit = ticker_limit if enabled else 1
