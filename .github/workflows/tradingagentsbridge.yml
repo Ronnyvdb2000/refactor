@@ -64,7 +64,6 @@ on:
     paths:
       - "tradingagents_bridge.py"
       - "requirements-tradingagents.txt"
-      - ".github/workflows/tradingagentsbridge.yml"
 
 permissions:
   contents: read
@@ -258,6 +257,107 @@ jobs:
         persist-credentials: false
     - id: select
       uses: ./.github/actions/project-backend
+  prepare-bridge-r2:
+    runs-on: ubuntu-24.04
+    env:
+      PYTHONUNBUFFERED: '1'
+      SOURCE: ${{ inputs.source || 'par' }}
+      HORIZON: ${{ inputs.horizon || '10d' }}
+      TOP_N: ${{ inputs.top_n || '5' }}
+      CHANNEL: ${{ inputs.channel || 'telegram' }}
+      DATE_ARG: ${{ inputs.trade_date || '' }}
+      GROQ_MODEL: ${{ inputs.groq_model || 'openai/gpt-oss-20b' }}
+      PROJECT_DB_BACKEND: r2
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    timeout-minutes: 45
+    outputs:
+      artifact_name: ${{ steps.input_identity.outputs.artifact_name }}
+    steps:
+    - id: input_identity
+      run: echo "artifact_name=tradingagents-input-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+    - name: Checkout repository
+      uses: actions/checkout@v5
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    - name: Setup Python 3.11
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+        cache: pip
+        cache-dependency-path: requirements-paper.txt
+    - name: Valideer invoer
+      run: |
+        python - <<'PYTHON'
+        import datetime, os
+        assert os.environ['SOURCE'] in ('par', 'vcp'), 'Ongeldige bron'
+        assert os.environ['HORIZON'] in ('5d','10d','20d','30d','60d'), 'Ongeldige horizon'
+        assert os.environ['CHANNEL'] in ('telegram','email','both'), 'Ongeldig kanaal'
+        assert 1 <= int(os.environ['TOP_N']) <= 10, 'top_n moet tussen 1 en 10 liggen'
+        if os.environ['DATE_ARG']:
+            datum = datetime.date.fromisoformat(os.environ['DATE_ARG'])
+            assert datum.isoformat() == os.environ['DATE_ARG'], 'Gebruik YYYY-MM-DD'
+            assert datum <= datetime.date.today(), 'Datum ligt in de toekomst'
+        PYTHON
+    - name: Check secrets
+      env:
+        GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        EMAIL_USER: ${{ secrets.EMAIL_USER }}
+        EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+        EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+      run: |
+        if [ -z "$GROQ_API_KEY" ]; then
+          echo "FOUT: GROQ_API_KEY secret ontbreekt (verplicht voor TradingAgents)"
+          exit 1
+        fi
+        echo "Vereiste secrets aanwezig."
+    - name: Install input dependencies
+      run: python -m pip install -r requirements-paper.txt
+    - name: Execute prepared R2 bridge-input
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_daily_step
+        argv-json: '["bridge-input"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - name: Haal VCP-signalen uit de laatste geslaagde bronrun
+      if: env.SOURCE == 'vcp'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow run_00vcp.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+        if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+          echo "::error::Geen geslaagde VCP-bronrun beschikbaar."
+          exit 1
+        fi
+        gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name vcp-signals --dir .
+        test -s vcp_signals.json
+    - name: Controleer par-picks
+      if: env.SOURCE == 'par'
+      run: |
+        PAD="results/a_par_model_${HORIZON}_picks.json"
+        if [ ! -s "$PAD" ]; then
+          echo "::error::$PAD ontbreekt; TradingAgents kan geen par-picks analyseren."
+          exit 1
+        fi
+    - name: Preserve immutable bridge inputs
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.input_identity.outputs.artifact_name }}
+        path: |-
+          results/a_par_model_*_picks.json
+          vcp_signals.json
+          a_par_model_run.log
+        if-no-files-found: error
+        retention-days: 2
   run-bridge-r2:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -285,42 +385,50 @@ jobs:
         cache: pip
         cache-dependency-path: requirements-tradingagents.txt
     - name: Valideer invoer
-      run: "python - <<'PYTHON'\nimport datetime, os\nassert os.environ['SOURCE'] in ('par', 'vcp'), 'Ongeldige bron'\nassert os.environ['HORIZON'] in ('5d','10d','20d','30d','60d'), 'Ongeldige horizon'\nassert os.environ['CHANNEL'] in ('telegram','email','both'), 'Ongeldig kanaal'\nassert 1 <= int(os.environ['TOP_N']) <= 10, 'top_n moet tussen 1 en 10 liggen'\nif os.environ['DATE_ARG']:\n    datum = datetime.date.fromisoformat(os.environ['DATE_ARG'])\n    assert datum.isoformat() == os.environ['DATE_ARG'], 'Gebruik YYYY-MM-DD'\n    assert datum <= datetime.date.today(), 'Datum ligt in de toekomst'\nPYTHON\n"
+      run: |
+        python - <<'PYTHON'
+        import datetime, os
+        assert os.environ['SOURCE'] in ('par', 'vcp'), 'Ongeldige bron'
+        assert os.environ['HORIZON'] in ('5d','10d','20d','30d','60d'), 'Ongeldige horizon'
+        assert os.environ['CHANNEL'] in ('telegram','email','both'), 'Ongeldig kanaal'
+        assert 1 <= int(os.environ['TOP_N']) <= 10, 'top_n moet tussen 1 en 10 liggen'
+        if os.environ['DATE_ARG']:
+            datum = datetime.date.fromisoformat(os.environ['DATE_ARG'])
+            assert datum.isoformat() == os.environ['DATE_ARG'], 'Gebruik YYYY-MM-DD'
+            assert datum <= datetime.date.today(), 'Datum ligt in de toekomst'
+        PYTHON
     - name: Install dependencies
       run: python -m pip install -r requirements-tradingagents.txt
     - name: Verify installaties
-      run: 'python -c "import tradingagents; print(''tradingagents OK'')"
-
-        python -c "from tradingagents.graph.trading_graph import TradingAgentsGraph; print(''TradingAgentsGraph OK'')"
-
-        python -c "import requests; print(''requests OK'')"
-
-        '
+      run: |
+        python -c "import tradingagents; print('tradingagents OK')"
+        python -c "from tradingagents.graph.trading_graph import TradingAgentsGraph; print('TradingAgentsGraph OK')"
+        python -c "import requests; print('requests OK')"
     - name: Check secrets
       env:
         GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         EMAIL_USER: ${{ secrets.EMAIL_USER }}
         EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
         EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
-      run: "if [ -z \"$GROQ_API_KEY\" ]; then\n  echo \"FOUT: GROQ_API_KEY secret ontbreekt (verplicht voor TradingAgents)\"\n  exit 1\nfi\necho \"Vereiste secrets aanwezig.\"\n"
-    - name: Execute prepared R2 bridge-input
-      uses: ./.github/actions/project-r2-module
+      run: |
+        if [ -z "$GROQ_API_KEY" ]; then
+          echo "FOUT: GROQ_API_KEY secret ontbreekt (verplicht voor TradingAgents)"
+          exit 1
+        fi
+        echo "Vereiste secrets aanwezig."
+    - name: Download this run's prepared inputs
+      uses: actions/download-artifact@v4
       with:
-        module: maintenance.project_r2_daily_step
-        argv-json: '["bridge-input"]'
-      env:
-        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
-        R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-    - name: Haal VCP-signalen uit de laatste geslaagde bronrun
-      if: env.SOURCE == 'vcp'
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: "RUN_ID=$(gh run list --repo \"$GITHUB_REPOSITORY\" --workflow run_00vcp.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')\nif [ -z \"$RUN_ID\" ] || [ \"$RUN_ID\" = \"null\" ]; then\n  echo \"::error::Geen geslaagde VCP-bronrun beschikbaar.\"\n  exit 1\nfi\ngh run download \"$RUN_ID\" --repo \"$GITHUB_REPOSITORY\" --name vcp-signals --dir .\ntest -s vcp_signals.json\n"
+        name: ${{ needs.prepare-bridge-r2.outputs.artifact_name }}
+        path: .
     - name: Controleer par-picks
       if: env.SOURCE == 'par'
-      run: "PAD=\"results/a_par_model_${HORIZON}_picks.json\"\nif [ ! -s \"$PAD\" ]; then\n  echo \"::error::$PAD ontbreekt; TradingAgents kan geen par-picks analyseren.\"\n  exit 1\nfi\n"
+      run: |
+        PAD="results/a_par_model_${HORIZON}_picks.json"
+        if [ ! -s "$PAD" ]; then
+          echo "::error::$PAD ontbreekt; TradingAgents kan geen par-picks analyseren."
+          exit 1
+        fi
     - name: Run TradingAgents bridge
       env:
         GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -329,60 +437,46 @@ jobs:
         EMAIL_USER: ${{ secrets.EMAIL_USER }}
         EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
         EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
-      run: 'set -o pipefail
-
+      run: |
+        set -o pipefail
 
         ARGS=(--source "$SOURCE" --horizon "$HORIZON" --top-n "$TOP_N" --channel "$CHANNEL")
-
         if [ -n "$DATE_ARG" ]; then ARGS+=(--date "$DATE_ARG"); fi
 
-
         echo "============================================================"
-
         echo "TradingAgents bridge start"
-
         echo "  source  = $SOURCE"
-
         echo "  horizon = $HORIZON"
-
         echo "  top_n   = $TOP_N"
-
         echo "  channel = $CHANNEL"
-
         echo "  model   = $GROQ_MODEL"
-
         printf "  args    = %q " "${ARGS[@]}"
-
         echo
-
         echo "============================================================"
-
 
         python -u tradingagents_bridge.py "${ARGS[@]}" 2>&1 | tee tradingagents_output.log
-
-        '
     - name: Bewaar log + picks als artifact
       if: always()
       uses: actions/upload-artifact@v5
       with:
         name: tradingagents-output-${{ github.run_number }}-r2
-        path: 'tradingagents_output.log
-
+        path: |
+          tradingagents_output.log
           a_par_model_run.log
-
           results/a_par_model_*_picks.json
-
           vcp_signals.json
-
-          '
         if-no-files-found: ignore
         retention-days: '30'
     - name: Samenvatting in GitHub Actions
       if: always()
-      run: "if [ -f tradingagents_output.log ]; then\n  echo \"## TradingAgents resultaat\" >> \"$GITHUB_STEP_SUMMARY\"\n  echo '```' >> \"$GITHUB_STEP_SUMMARY\"\n  tail -n 50 tradingagents_output.log >> \"$GITHUB_STEP_SUMMARY\"\n  echo '```' >> \"$GITHUB_STEP_SUMMARY\"\nfi\n"
-    needs: backend
+      run: |
+        if [ -f tradingagents_output.log ]; then
+          echo "## TradingAgents resultaat" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 50 tradingagents_output.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+        fi
+    needs:
+    - backend
+    - prepare-bridge-r2
     if: needs.backend.outputs.backend == 'r2'
-    concurrency:
-      group: project-r2-writer
-      cancel-in-progress: false
-      queue: max
