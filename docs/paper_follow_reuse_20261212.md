@@ -27,4 +27,12 @@ prices cause zero provider requests, INSERTs or commits; a DV hole still invokes
 the provider; new data keeps the original conflict-preserving INSERT and commit;
 provider failures escape. V3 protocol digest remains
 `dad0ccfa7d424648fe2a2e978d629a1a9dbf52d85f2d73b1114ec7309030cdcf`.
-Production blocking-time improvement is not yet measured.
+
+Production verification on commit `c4ff638a6f03608fa18414ff357955de568270f9`,
+run `48972704029`, succeeded. Of 235 legacy tickers, 233 had complete saved
+prices; two still required the provider. V1 follow-up took 10.474 seconds and
+v2 took 5.174 seconds. Total writer occupancy fell from 1,123.439 to 165.258
+seconds (about 85%): restore 126.250 seconds, application 39.007 seconds.
+The original v1 DV/2026-11-30 blocker and original v3 batch
+`26cf10e6-06fb-4ddd-8963-189735a95009` remained intact. V3 waited for its entry
+session, protocol hashes matched, and zero new Telegram notices were sent.
