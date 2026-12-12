@@ -9,7 +9,8 @@ def environment(monkeypatch,stored):
     conn=MagicMock();conn.__enter__.return_value=conn
     conn.cursor.return_value.__enter__.return_value.fetchone.return_value=(stored,)
     engine=SimpleNamespace(TRIAL='frozen-v1',PROTOCOL=dict(top_n=10,implementation_hash='b'*64),
-                           freeze_batch=lambda: 'would-open',provider=lambda *a:(None,None),run=MagicMock(return_value={'status':'followed'}))
+                           freeze_batch=lambda: 'would-open',provider=lambda *a:(None,None),
+                           refresh_prices=MagicMock(), run=MagicMock(return_value={'status':'followed'}))
     monkeypatch.setattr(follow,'legacy',engine)
     monkeypatch.setattr(follow,'project_connect',lambda *a,**k:conn)
     monkeypatch.setenv('SUPABASE_DB_URL','logical-project')
