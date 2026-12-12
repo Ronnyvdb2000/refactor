@@ -72,16 +72,21 @@ def download(objects, reference, path):
 
 
 @coordinated_write
-def upload(objects, path):
-    """Multipart upload to a content-addressed key, then verify every stored byte."""
+def upload(objects, path, *, readback_path=None):
+    """Upload and verify every stored byte; optionally retain that R2 readback."""
+    if readback_path is not None and Path(readback_path).resolve() == Path(path).resolve():
+        raise ValueError('Checkpoint readback must differ from upload source')
     digest, size = file_digest(path)
     reference = dict(sha256=digest, bytes=size, key=f'{PREFIX}/dumps/{digest}.dump')
     validate_reference(reference)
     # Simultaneous uploads of this key have identical contents. It is never a mutable head.
     objects.client.upload_file(str(path), objects.bucket, reference['key'],
                                ExtraArgs={'ContentType': 'application/octet-stream'})
-    with tempfile.TemporaryDirectory() as temp:
-        download(objects, reference, Path(temp) / 'readback.dump')
+    if readback_path is None:
+        with tempfile.TemporaryDirectory() as temp:
+            download(objects, reference, Path(temp) / 'readback.dump')
+    else:
+        download(objects, reference, readback_path)
     return reference
 
 
@@ -305,9 +310,10 @@ def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_b
                 run_pg(['pg_dump', '--format=custom', '--compress=6', '--schema=public', *internal,
                         '--no-owner', '--no-acl', '--lock-wait-timeout=5s',
                         '--snapshot=' + snapshot], source_dsn, readonly=True, stdout=stream)
-        reference = upload(objects, dump)
         downloaded = Path(temp) / 'restored.dump'
-        download(objects, reference, downloaded)
+        # Restore the bytes actually read back and verified from R2. Reusing
+        # this private temporary file avoids downloading the full dump twice.
+        reference = upload(objects, dump, readback_path=downloaded)
         staged_value = dict(version=1,phase='unverified',dump=reference,
                             tables=tables,schema=schema,production_backend=source_backend,
                             reference_inventory=references.report(),
