@@ -41,6 +41,9 @@ def score(conn, cutoff, model, command, runner=run_model):
         previous = released.get('scoring', {}).get(model, {})
         if previous.get('status') == 'completed':
             print(f'{model}: {cutoff} al gescoord; geen nieuwe scores of berichten', flush=True)
+            if os.getenv('GITHUB_OUTPUT'):
+                with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+                    output.write(f'{model}_already_scored=true\n')
             return 0
         if previous:
             raise RuntimeError('Vorige scoring is niet bevestigd afgerond; controleer resultaten en berichten voor handmatig herstel')

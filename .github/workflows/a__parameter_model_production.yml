@@ -215,6 +215,7 @@ jobs:
     timeout-minutes: 45
     outputs:
       report_artifact: ${{ steps.report_identity.outputs.artifact }}
+      already_scored: ${{ steps.parameter.outputs.a_par_already_scored }}
     concurrency:
       group: project-r2-writer
       cancel-in-progress: false
@@ -256,6 +257,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python -m maintenance.feature_preflight
       - name: Run parameter inside the durable R2 context
+        id: parameter
         env:
           INPUT_GEEN_NOTIFY: 'true'
           R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
@@ -279,7 +281,7 @@ jobs:
         uses: ./.github/actions/project-postgres-stop
   notify-parameter-r2:
     needs: [backend, run-par-model-r2]
-    if: needs.backend.outputs.backend == 'r2' && github.event.inputs.geen_notify != 'true'
+    if: needs.backend.outputs.backend == 'r2' && github.event.inputs.geen_notify != 'true' && needs.run-par-model-r2.outputs.already_scored != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

@@ -55,6 +55,28 @@ def test_success_is_recorded_and_repeated_day_has_no_side_effects():
     assert not any(args[0].startswith('UPDATE') for args, _ in cur.execute.call_args_list)
 
 
+@pytest.mark.parametrize('state', [None, 'completed', 'running', 'needs_review'])
+def test_notification_skip_output_requires_confirmed_completed_scoring(state, tmp_path, monkeypatch):
+    output = tmp_path / 'github-output'
+    output.write_text('existing=value\n')
+    monkeypatch.setenv('GITHUB_OUTPUT', str(output))
+    scoring = {'a_par': {'status': state}} if state else {}
+    conn, cur = db({'input_released': True, 'scoring': scoring})
+    runner = MagicMock(return_value=SimpleNamespace(returncode=0))
+    if state in ('running', 'needs_review'):
+        with pytest.raises(RuntimeError, match='handmatig herstel'):
+            score_once.score(conn, DAY, 'a_par', ['command'], runner)
+    else:
+        assert score_once.score(conn, DAY, 'a_par', ['command'], runner) == 0
+    expected = 'existing=value\n' + ('a_par_already_scored=true\n' if state == 'completed' else '')
+    assert output.read_text() == expected
+    if state:
+        runner.assert_not_called()
+        assert not any(args[0].startswith('UPDATE') for args, _ in cur.execute.call_args_list)
+    else:
+        runner.assert_called_once()
+
+
 @pytest.mark.parametrize('state', ['running', 'needs_review'])
 def test_uncertain_attempt_requires_review_instead_of_duplicate_message(state):
     conn, cur = db({'input_released': True, 'scoring': {'a_par': {'status': state}}})
