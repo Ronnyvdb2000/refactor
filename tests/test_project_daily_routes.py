@@ -192,6 +192,7 @@ def test_every_automatic_database_workflow_has_a_guarded_r2_counterpart():
             expected_needs={
                 'refresh_sel_par.yml':['backend','source-preflight','prepare-r2'],
                 'run__filtertickersmungerV2.yml':['backend','prepare-r2'],
+                'a_trade_combi.yml':['backend','prepare-combi-r2'],
             }.get(path.name,'backend')
             assert r2['needs']==expected_needs,str(path)
             assert "needs.backend.outputs.backend == 'supabase'" in job['if']
