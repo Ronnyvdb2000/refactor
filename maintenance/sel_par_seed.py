@@ -1,4 +1,6 @@
 """Reconcile canonical selections before treating a seed marker as complete."""
+import os
+
 
 
 def missing_selections(cursor, cutoff):
@@ -21,9 +23,12 @@ def seed_selections(cursor, cutoff, force, sources):
     """
     from psycopg2.extras import Json
     missing = missing_selections(cursor, cutoff)
-    cursor.execute('SELECT public.zaai_sel_par(%s,%s,%s)',
-                   (cutoff, force or bool(missing), Json(sources)))
-    result = cursor.fetchone()[0]
+    if os.getenv('PROJECT_DB_BACKEND') == 'r2':
+        result = seed_r2(cursor, cutoff, force or bool(missing), sources)
+    else:
+        cursor.execute('SELECT public.zaai_sel_par(%s,%s,%s)',
+                       (cutoff, force or bool(missing), Json(sources)))
+        result = cursor.fetchone()[0]
     remaining = missing_selections(cursor, cutoff)
     if remaining:
         raise RuntimeError('Selectieoverdracht onvolledig na zaaien: ' +
@@ -31,4 +36,44 @@ def seed_selections(cursor, cutoff, force, sources):
     if missing:
         result = dict(result, missing_seed_rows_reconciled=len(missing))
         print(f'Selectieoverdracht aangevuld: {len(missing)} ontbrekende ticker/datum-rijen', flush=True)
+    return result
+
+
+def seed_r2(cursor, cutoff, force, sources):
+    """Apply the same historical mapping using guarded, change-only DML."""
+    from psycopg2.extras import Json
+    from maintenance.sel_par_seed_sql import statements
+    columns, queries = statements()
+    cursor.execute("SELECT %s::date < (statement_timestamp() AT TIME ZONE 'UTC')::date", (cutoff,))
+    if not cursor.fetchone()[0]:
+        raise ValueError('Alleen afgesloten UTC-selectiedagen mogen worden overgezet')
+    cursor.execute('SELECT pg_try_advisory_xact_lock(741206,10)')
+    if not cursor.fetchone()[0]:
+        raise RuntimeError('Een sel_par-verversing is al bezig')
+    cursor.execute('SELECT 1 FROM public.sel_par_runs WHERE selecties_tot=%s', (cutoff,))
+    if cursor.fetchone() and not force:
+        return dict(status='al_ververst', selecties_tot=str(cutoff))
+    cursor.execute("SELECT column_name::text FROM information_schema.columns "
+                   "WHERE table_schema='public' AND table_name='selecties' ORDER BY ordinal_position")
+    if [r[0] for r in cursor.fetchall()] != columns:
+        raise ValueError('Selecties-schema gewijzigd; werk de expliciete onderzoeksmapping bij')
+    cursor.execute('SELECT count(*) FROM public.selecties WHERE datum::date<=%s', (cutoff,))
+    total = cursor.fetchone()[0]
+    if not total:
+        raise ValueError('Geen bronselecties beschikbaar')
+    cursor.execute(queries[2], dict(cutoff=cutoff))
+    staged_rows, staged_sources, staged_strategies = cursor.fetchone()
+    if staged_sources != total:
+        raise ValueError('Bronselecties ontbreken in de samenvoeging')
+    changed = []
+    for query in queries[:2]:
+        cursor.execute(query, dict(cutoff=cutoff))
+        changed.append(cursor.fetchone()[0])
+    result = dict(status='selecties_overgezet', selecties_tot=str(cutoff),
+                  bronselecties=total, aandeel_datums=staged_rows, strategie_rijen=staged_strategies,
+                  changed_strategy_rows=changed[0],
+                  changed_selection_rows=changed[1], bronruns=sources)
+    cursor.execute('INSERT INTO public.sel_par_runs VALUES(%s,clock_timestamp(),%s) '
+                   'ON CONFLICT(selecties_tot) DO UPDATE SET voltooid_op=EXCLUDED.voltooid_op,resultaat=EXCLUDED.resultaat',
+                   (cutoff, Json(result)))
     return result

@@ -96,10 +96,20 @@ def checkpoint_reasons(head, metrics, *, threshold, recovery_limits=None, force=
     return reasons
 
 
-def checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints, *, threshold, force=False, recovery_limits=None):
-    reasons = checkpoint_reasons(journal.read()[0], getattr(runtime, 'recovery_metrics', None),
+def checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints, *, threshold, force=False, recovery_limits=None, plan_only=False):
+    head = journal.read()[0]
+    reasons = checkpoint_reasons(head, getattr(runtime, 'recovery_metrics', None),
                                  threshold=threshold, recovery_limits=recovery_limits, force=force,
                                  publication_metrics=getattr(journal, 'publication_metrics', None))
+    if plan_only:
+        plan = dict(status='due' if reasons else 'not_due', reasons=reasons,
+                    head=head, recovery_metrics=getattr(runtime, 'recovery_metrics', None),
+                    publication_metrics=getattr(journal, 'publication_metrics', None))
+        path = Path('results/project_r2_checkpoint_plan.json')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(plan, indent=2)+'\n')
+        print('Project R2 checkpoint plan: '+json.dumps(plan), flush=True)
+        return
     if not reasons:
         return
     from common.project_compaction import compact
@@ -121,8 +131,10 @@ def checkpoint_if_due(runtime, local_dsn, journal, reference, checkpoints, *, th
 
 
 def execute_with_checkpoint(runtime, module, arguments, local_dsn, journal, reference,
-                            checkpoints, *, threshold, force=False, recovery_limits=None):
+                            checkpoints, *, threshold, force=False, recovery_limits=None, plan_only=False):
     policy = dict(threshold=threshold, force=force)
+    if plan_only:
+        policy['plan_only'] = True
     if recovery_limits is not None:
         policy['recovery_limits'] = recovery_limits
     try:
@@ -169,7 +181,11 @@ def main():
     parser.add_argument('--argv-json',default='[]')
     parser.add_argument('--compact-now',action='store_true',
                         help='Verify and publish a fresh checkpoint after the worker finishes')
+    parser.add_argument('--checkpoint-plan-only', action='store_true',
+                        help='Report checkpoint need without publishing a checkpoint')
     args = parser.parse_args()
+    if args.compact_now and args.checkpoint_plan_only:
+        parser.error('--compact-now cannot be combined with --checkpoint-plan-only')
     config = json.loads(Path(args.config).read_text())
     backend(config)  # Reject blocked production activation before any storage access.
     if config.get('backend') != 'r2' or os.getenv('PROJECT_DB_BACKEND') != 'r2':
@@ -196,7 +212,8 @@ def main():
     with available_runtime(os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,reference,checkpoints) as runtime:
         execute_with_checkpoint(runtime,args.module,arguments,
             os.environ['LOCAL_PROJECT_VERIFY_DB_URL'],journal,reference,checkpoints,
-            threshold=threshold,force=args.compact_now,recovery_limits=recovery_limits)
+            threshold=threshold,force=args.compact_now,recovery_limits=recovery_limits,
+            plan_only=args.checkpoint_plan_only)
         storage_report(base,max_bytes,'results/project_r2_storage_after.json')
 
 
