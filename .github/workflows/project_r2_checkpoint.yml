@@ -41,7 +41,7 @@ jobs:
         run: |
           case "$CHECKPOINT_MODE" in
             checkpoint) python -m maintenance.project_r2_run --config config/project_runtime.json --module maintenance.project_r2_checkpoint --compact-now ;;
-            inspect) python -m maintenance.project_r2_run --config config/project_runtime.json --module maintenance.project_r2_health ;;
+            inspect) python -m maintenance.project_r2_run --config config/project_runtime.json --module maintenance.project_r2_health --checkpoint-plan-only ;;
             *) exit 2 ;;
           esac
       - uses: actions/upload-artifact@v4

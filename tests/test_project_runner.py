@@ -202,3 +202,26 @@ def test_required_feature_gate_precedes_all_r2_storage_access(monkeypatch,tmp_pa
         runner.main()
     assert calls==(['feature'] if feature_fails else
                    ['feature','storage'] if required=='1' else ['storage'])
+
+
+def test_inspection_reports_due_checkpoint_without_extending_writer(monkeypatch, tmp_path):
+    import json
+    from unittest.mock import MagicMock
+    from maintenance.project_r2_run import checkpoint_if_due
+    from common import project_compaction
+    monkeypatch.chdir(tmp_path)
+    runtime = MagicMock()
+    runtime.recovery_metrics = dict(status='completed', checkpoint='a'*64, changes=150000, seconds=130)
+    journal = MagicMock()
+    journal.read.return_value = (dict(sequence=2, checkpoint='a'*64), 'etag')
+    journal.publication_metrics = None
+    compact = MagicMock()
+    monkeypatch.setattr(project_compaction, 'compact', compact)
+    checkpoint_if_due(runtime, 'local', journal, None, None, threshold=1000,
+                      recovery_limits=dict(compact_after_recovery_changes=100000), plan_only=True)
+    compact.assert_not_called()
+    runtime.close.assert_not_called()
+    from pathlib import Path
+    plan = json.loads(Path('results/project_r2_checkpoint_plan.json').read_text())
+    assert plan['status'] == 'due'
+    assert plan['reasons'] == ['recovery_changes']
