@@ -187,6 +187,39 @@ def test_native_identity_generated_columns_and_sequence_restore(db):
         assert cur.fetchone()[0] == ident+1
 
 
+@pytest.mark.parametrize('operation', ['INSERT', 'UPDATE'])
+def test_native_replay_checks_generated_row_in_dml_and_rolls_back(db, operation):
+    from psycopg2.extensions import cursor
+    from common.project_replay import replay
+
+    with db.cursor() as cur:
+        cur.execute('CREATE TABLE capture_parent(id integer PRIMARY KEY, v integer, '
+                    'doubled integer GENERATED ALWAYS AS (v*2) STORED)')
+        cur.execute('INSERT INTO capture_parent(id,v) VALUES(1,3)')
+    db.commit()
+    statements = []
+
+    class ObservedCursor(cursor):
+        def execute(self, query, vars=None):
+            statements.append(query.as_string(self.connection) if hasattr(query, 'as_string') else query)
+            return super().execute(query, vars)
+
+    db.cursor_factory = ObservedCursor
+    change = dict(schema='public', table='capture_parent', operation=operation,
+                  old=None if operation == 'INSERT' else '{"id":1,"v":3,"doubled":6}',
+                  new='{"id":%d,"v":4,"doubled":999}' % (2 if operation == 'INSERT' else 1))
+    with pytest.raises(ValueError, match='generated row differs'):
+        replay(db, [change])
+    # The generated value is checked in the modifying statement, with no
+    # separate round trip carrying the actual stored row back to PostgreSQL.
+    assert any('RETURNING row_to_json(' in query and '::jsonb=%s::jsonb' in query
+               for query in statements)
+    assert not any(query.startswith('SELECT %s::jsonb=%s::jsonb') for query in statements)
+    with db.cursor() as cur:
+        cur.execute('SELECT * FROM capture_parent')
+        assert cur.fetchall() == [(1, 3, 6)]
+
+
 def test_native_commit_and_context_exit_are_acknowledged_in_r2(db):
     from common.backtest_storage import R2Store
     from common.project_journal import Journal
