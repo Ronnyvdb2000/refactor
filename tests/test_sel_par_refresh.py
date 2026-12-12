@@ -130,3 +130,16 @@ def test_source_polling_closes_connections_even_with_runtime_retention(monkeypat
         assert not active
     assert len(retained)==250
     assert events==(['rollback','close'] if failure=='query' else ['commit','close'])*250
+
+
+@pytest.mark.parametrize('title,event,created,missing',[
+    ('Pipeline source | 2026-11-20T22:00:00+00:00 | scan','workflow_dispatch','2026-11-20T19:20:00Z',False),
+    ('Pipeline source | 2026-11-19T22:00:00+00:00 | scan','workflow_dispatch','2026-11-20T19:20:00Z',True),
+    ('Pipeline source | 2026-11-20T22:00:00+00:00 | scan','schedule','2026-11-20T19:20:00Z',True),
+    ('Pipeline source | 2026-11-20T22:00:00+00:00 | scan','workflow_dispatch','2026-11-20T18:20:00Z',True),
+    ('manual scan','workflow_dispatch','2026-11-20T19:20:00Z',True),
+])
+def test_early_source_requires_exact_pipeline_identity_and_cycle_readiness(title,event,created,missing):
+    row=run('scan.yml',created,event=event)
+    row['display_title']=title
+    assert bool(readiness({'scan.yml':['0 22 * * *']},[row],date(2026,11,20))['missing']) is missing

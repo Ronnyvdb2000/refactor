@@ -47,6 +47,7 @@ def expected_starts(crons, cutoff):
 
 
 def readiness(config, runs, cutoff):
+    from common.pipeline_cycle import matches
     missing, active, failures = [], [], []
     day_start = datetime(cutoff.year, cutoff.month, cutoff.day, tzinfo=timezone.utc)
     day_end = day_start + timedelta(days=1)
@@ -60,8 +61,7 @@ def readiness(config, runs, cutoff):
             next_day_starts = expected_starts(crons, cutoff + timedelta(days=1))
             until = min(following) if following else (
                 min(next_day_starts) if next_day_starts else day_end + timedelta(days=1))
-            candidates = [r for r in rows if r.get('event') in ('schedule','workflow_dispatch')
-                          and due <= datetime.fromisoformat(r['created_at'].replace('Z', '+00:00')) < until]
+            candidates = [r for r in rows if matches(r, due, until)]
             if not candidates:
                 missing.append(f'{name}@{due.isoformat()}')
         for run in rows:
