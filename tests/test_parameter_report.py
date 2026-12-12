@@ -45,11 +45,11 @@ def test_missing_picks_do_not_rerun_model(tmp_path):
 def test_manual_report_recovery_cannot_start_scoring_or_restore():
     import yaml
     from pathlib import Path
-    workflow=yaml.load(Path('.github/workflows/a__parameter_model_production.yml').read_text(),Loader=yaml.BaseLoader)
-    jobs=workflow['jobs']
-    assert "report_run_id == ''" in jobs['backend']['if']
-    recovery=jobs['recover-parameter-report']
-    assert "report_run_id != ''" in recovery['if']
+    workflow=yaml.load(Path('.github/workflows/parameter_report_recovery.yml').read_text(),Loader=yaml.BaseLoader)
+    assert set(workflow['on'])=={'workflow_dispatch'}
+    assert set(workflow['jobs'])=={'recover-parameter-report'}
+    assert workflow['name']!='A A Parameter-model'  # No downstream scoring/paper triggers.
+    recovery=workflow['jobs']['recover-parameter-report']
     text=str(recovery)
     assert 'project-r2-writer' not in text
     assert 'project_r2_run' not in text
