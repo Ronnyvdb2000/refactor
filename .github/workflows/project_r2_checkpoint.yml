@@ -3,15 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Checkpoint vernieuwen of alleen database en blokkades inspecteren
+        description: Alleen journal plannen, database inspecteren of checkpoint vernieuwen
         type: choice
-        options: [checkpoint, inspect]
-        default: checkpoint
+        options: [plan, checkpoint, inspect]
+        default: plan
 permissions:
   contents: read
 jobs:
   checkpoint-r2:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.mode != 'plan'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     concurrency:
@@ -54,3 +54,38 @@ jobs:
       - name: Stop disposable PostgreSQL
         if: always()
         uses: ./.github/actions/project-postgres-stop
+
+  plan-r2:
+    if: github.ref == 'refs/heads/main' && inputs.mode == 'plan'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: project-r2-checkpoint-plan-${{ github.ref }}
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-object-storage.txt psycopg2-binary
+      - name: Plan from immutable journal without writer lease or database restore
+        env:
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.project_r2_checkpoint_plan --config config/project_runtime.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: project-r2-checkpoint-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: results/project_r2_checkpoint_plan.json
+          if-no-files-found: warn
+          retention-days: 30

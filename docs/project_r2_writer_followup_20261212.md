@@ -84,3 +84,29 @@ confirmed rows, an isolated duplicate-key ticker failure and a subsequent
 unacknowledged row lost on connection close. The next valid production refresh
 must provide the actual commit count and blocking time; no duplicate model
 scoring is needed for this change.
+
+
+## Journal-only checkpoint planning
+
+The checkpoint workflow now defaults to `plan`. A separate job reads the
+current head and immutable transaction metadata without PostgreSQL, a writer
+lease or `project-r2-writer` concurrency. It counts inline changes or the
+verified transaction's declared batch count without hydrating large values.
+The report is advisory: actual batch contents, replay time and database health
+are not verified by this route. Below the volume threshold, a nonempty journal
+with an enabled recovery-time limit reports `requires_recovery_measurement`,
+not `not_due`. No replay-time estimate is invented from download duration.
+
+The planner validates each sequence/checkpoint link, transaction identity and
+payload shape, then rereads the head and ETag. Movement reports `stale` and fails
+without a current recommendation. Publication must always restore and recheck
+the actual current head under the existing exclusive writer. Explicit
+`checkpoint` and database-health `inspect` retain that protected route; no
+threshold, historical row or scoring marker changes.
+
+The earlier health inspection `48941022178` failed before Dec 11 feature inputs
+were ready; it was not a checkpoint-publication failure. Its 159.453-second
+lease was mostly restore (156.065 seconds). The subsequent successful feature,
+model and paper chain supersedes that old quality result. A new journal-only
+production plan still needs separate verification after deployment; it cannot
+stand in for a database health check.
