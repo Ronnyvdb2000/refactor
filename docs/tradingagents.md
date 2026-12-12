@@ -54,3 +54,32 @@ or dependency changes retain their push trigger, and scheduled/manual entrypoint
 remain available. Existing running jobs keep their original code; no active run
 is cancelled or duplicated for rollout. End-to-end timing on the split route
 remains to be verified on a subsequent legitimate bridge run.
+
+## Hervatten na een Groq-minuutlimiet
+
+Run `48972900260` eindigde met vijf mislukte analyses door de gemelde Groq-limiet
+van 8.000 tokens per minuut. De foutmelding is naar Telegram verstuurd. De oude
+bridge herhaalde `propagate()` zonder checkpoint en vroeg daarmee eerder
+geslaagde analysestappen opnieuw aan.
+
+De vastgezette TradingAgents-code ondersteunt SQLite-checkpoints en hervat een
+onderbroken graaf met `None` als invoer. De bridge schakelt dit in en scheidt de
+cache per workflowrun en poging. Een TPM-herpoging wacht minstens 63 seconden,
+of langer als de provider dat vraagt. Maximaal zes pogingen per ticker; verborgen
+SDK-retries blijven uitgeschakeld. Andere 429-fouten houden maximaal drie
+pogingen. Daglimieten, 413 en een afzonderlijke aanvraag groter dan de gemelde
+minuutlimiet stoppen direct. Uitputting blijft een fout, zonder verzonnen advies.
+
+De bestaande artifactstap bewaart de checkpointmap voor onderzoek. Er is geen
+automatisch herstel van checkpoints uit een andere workflowrun en geen wijziging
+aan de database-scoringmarkers of paperdefinities. De upstream-client wist zijn
+eigen voltooide analysethread pas na een geslaagde analyse.
+
+Verificatie: 23 workflow-/bridgetests slagen zonder netwerkcalls. Een afzonderlijke
+proef met de exacte upstream-checkpointcode en echte LangGraph/SQLite bevestigt
+dat een geslaagde eerste node niet opnieuw draait na een fout in de tweede node;
+na heropenen draait alleen de mislukte node opnieuw. Een andere invoersignatuur
+vindt geen checkpoint. Dit is geen bewijs van voldoende live Groq-budget.
+
+Bron: [checkpointgebruik in de vastgezette graph](https://github.com/TauricResearch/TradingAgents/blob/9fa1196fffbcfd9de5146d2dd2869df84ab99838/tradingagents/graph/trading_graph.py),
+[vastgezette SQLite-checkpointer](https://github.com/TauricResearch/TradingAgents/blob/9fa1196fffbcfd9de5146d2dd2869df84ab99838/tradingagents/graph/checkpointer.py).

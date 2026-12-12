@@ -230,6 +230,7 @@ jobs:
             tradingagents_output.log
             a_par_model_run.log
             results/a_par_model_*_picks.json
+            results/tradingagents_resume/
             vcp_signals.json
           if-no-files-found: ignore
           retention-days: 30
@@ -464,6 +465,7 @@ jobs:
           tradingagents_output.log
           a_par_model_run.log
           results/a_par_model_*_picks.json
+          results/tradingagents_resume/
           vcp_signals.json
         if-no-files-found: ignore
         retention-days: '30'

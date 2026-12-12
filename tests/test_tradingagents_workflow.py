@@ -178,3 +178,69 @@ def test_workflow_only_deployment_does_not_start_another_paid_analysis():
     assert '.github/workflows/tradingagentsbridge.yml' not in events['push']['paths']
     assert 'tradingagents_bridge.py' in events['push']['paths']
     assert 'workflow_dispatch' in events and 'schedule' in events
+
+
+def test_tpm_retry_reuses_one_checkpointed_graph_after_full_cooldown(bridge, monkeypatch):
+    from unittest.mock import MagicMock
+    monkeypatch.setenv('GITHUB_RUN_ID', '123')
+    monkeypatch.setenv('GITHUB_RUN_ATTEMPT', '2')
+    graph = MagicMock()
+    graph.propagate.side_effect = [RuntimeError(
+        '429 tokens per minute (TPM): Limit 8000, Used 7200, Requested 2175. Please try again in 4.8s.'),
+        ({}, 'HOLD')]
+    factory = MagicMock(return_value=graph)
+    sleep = MagicMock()
+    monkeypatch.setattr(bridge, 'TradingAgentsGraph', factory)
+    monkeypatch.setattr(bridge.time, 'sleep', sleep)
+    assert bridge.analyze_ticker('A', '2026-12-11', max_retries=2) == 'HOLD'
+    factory.assert_called_once()
+    config = factory.call_args.kwargs['config']
+    assert config['checkpoint_enabled'] is True and config['llm_max_retries'] == 0
+    assert config['data_cache_dir'] == os.path.join('results', 'tradingagents_resume', '123-2')
+    assert graph.propagate.call_count == 2
+    sleep.assert_called_once_with(63)
+
+
+@pytest.mark.parametrize('message,exception', [
+    ('429 tokens per day (TPD): no budget', 'DailyLimitReached'),
+    ('413 Request too large', 'PromptTooLarge'),
+    ('429 tokens per minute (TPM): Limit 8,000, Used 0, Requested 8,001', 'PromptTooLarge'),
+    ('database or transport failure', 'RuntimeError'),
+])
+def test_nonrecoverable_bridge_errors_do_not_retry_or_wait(bridge, monkeypatch, message, exception):
+    from unittest.mock import MagicMock
+    graph = MagicMock()
+    graph.propagate.side_effect = RuntimeError(message)
+    monkeypatch.setattr(bridge, 'TradingAgentsGraph', MagicMock(return_value=graph))
+    sleep = MagicMock()
+    monkeypatch.setattr(bridge.time, 'sleep', sleep)
+    kind = RuntimeError if exception == 'RuntimeError' else getattr(bridge, exception)
+    with pytest.raises(kind):
+        bridge.analyze_ticker('A', '2026-12-11')
+    graph.propagate.assert_called_once()
+    sleep.assert_not_called()
+
+
+def test_exhausted_minute_budget_is_a_failure_not_an_invented_decision(bridge, monkeypatch):
+    from unittest.mock import MagicMock
+    graph = MagicMock()
+    graph.propagate.side_effect = RuntimeError('429 tokens per minute (TPM)')
+    monkeypatch.setattr(bridge, 'TradingAgentsGraph', MagicMock(return_value=graph))
+    sleep = MagicMock()
+    monkeypatch.setattr(bridge.time, 'sleep', sleep)
+    with pytest.raises(RuntimeError, match='429'):
+        bridge.analyze_ticker('A', '2026-12-11', max_retries=2)
+    assert graph.propagate.call_count == 2
+    sleep.assert_called_once_with(63)
+
+
+def test_producing_and_later_run_attempts_never_share_checkpoints(bridge, monkeypatch):
+    monkeypatch.setenv('GITHUB_RUN_ID', '123')
+    monkeypatch.setenv('GITHUB_RUN_ATTEMPT', '1')
+    first = bridge.build_config()['data_cache_dir']
+    monkeypatch.setenv('GITHUB_RUN_ATTEMPT', '2')
+    assert bridge.build_config()['data_cache_dir'] != first
+    for name in ('run-bridge', 'run-bridge-r2'):
+        upload = next(step for step in CONFIG['jobs'][name]['steps']
+                      if step.get('name') == 'Bewaar log + picks als artifact')
+        assert 'results/tradingagents_resume/' in upload['with']['path']

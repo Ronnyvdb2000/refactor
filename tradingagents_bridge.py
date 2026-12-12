@@ -78,6 +78,12 @@ def build_config():
     config["global_news_article_limit"] = 2
     config["global_news_lookback_days"] = 3
     config["llm_max_retries"] = 0  # Geen verborgen SDK-retries bovenop de bridge.
+    # The pinned graph resumes failed nodes instead of replaying successful
+    # analysts on each TPM retry. Keep checkpoints isolated to this run/attempt.
+    config["checkpoint_enabled"] = True
+    run = re.sub(r'[^A-Za-z0-9_-]', '_', os.getenv('GITHUB_RUN_ID') or 'local')
+    attempt = re.sub(r'[^A-Za-z0-9_-]', '_', os.getenv('GITHUB_RUN_ATTEMPT') or '1')
+    config["data_cache_dir"] = os.path.join('results', 'tradingagents_resume', f'{run}-{attempt}')
 
     # Begrens de output-grootte per model-call (helpt tegen 429 TPM,
     # niet tegen 413: dat is een input-grootte probleem).
@@ -119,6 +125,10 @@ def parse_groq_error(msg: str) -> tuple:
     if "tokens per day" in msg or "(TPD)" in msg:
         return ("TPD", wait)
     if "tokens per minute" in msg or "(TPM)" in msg:
+        limit = re.search(r'\bLimit\s+([\d,]+)', msg)
+        requested = re.search(r'\bRequested\s+([\d,]+)', msg)
+        if limit and requested and int(requested[1].replace(',', '')) > int(limit[1].replace(',', '')):
+            return ("SIZE", None)  # Waiting cannot make one oversized request fit.
         return ("TPM", wait)
     return ("OTHER", wait)
 
@@ -128,21 +138,21 @@ class DailyLimitReached(Exception):
 
 
 class PromptTooLarge(Exception):
-    """413: prompt past niet in de TPM-limiet; retry lost niets op."""
+    """Aanvraag past niet in de providerlimiet; wachten lost dit niet op."""
 
 
 # ============================================================
 # ANALYSE
 # ============================================================
 
-def analyze_ticker(ticker: str, trade_date: str, max_retries: int = 3) -> str:
+def analyze_ticker(ticker: str, trade_date: str, max_retries: int = 6) -> str:
     """
     Analyseer één ticker via TradingAgents.
 
     Retry-strategie:
       - 413 (SIZE)  : raise PromptTooLarge (geen retry)
       - 429 TPD     : raise DailyLimitReached (geen retry)
-      - 429 TPM     : wacht `wait_seconds` (of 30s fallback) en retry
+      - 429 TPM     : wacht minstens één minuut en hervat vanaf checkpoint
       - 429 OTHER   : korte fallback-wait en retry
       - anders      : raise
     """
@@ -162,8 +172,9 @@ def analyze_ticker(ticker: str, trade_date: str, max_retries: int = 3) -> str:
             if kind == "TPD":
                 raise DailyLimitReached(msg)
 
-            if kind in ("TPM", "OTHER") and attempt < max_retries - 1:
-                sleep_s = (wait if wait is not None else 30) + 3
+            if (kind in ("TPM", "OTHER") and attempt < max_retries - 1
+                    and (kind != 'OTHER' or attempt < 2)):
+                sleep_s = (max(60, wait or 0) if kind == 'TPM' else (wait if wait is not None else 30)) + 3
                 print(
                     f"  {ticker}: {kind}-limiet, {sleep_s:.0f}s wachten "
                     f"(poging {attempt + 1}/{max_retries})"
