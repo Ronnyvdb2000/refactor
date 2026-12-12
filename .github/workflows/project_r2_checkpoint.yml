@@ -59,6 +59,10 @@ jobs:
     if: github.ref == 'refs/heads/main' && inputs.mode == 'plan'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    concurrency:
+      group: project-r2-checkpoint-plan-${{ github.ref }}
+      cancel-in-progress: false
+      queue: max
     env:
       PROJECT_DB_BACKEND: r2
       PYTHONUNBUFFERED: '1'

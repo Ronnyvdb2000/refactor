@@ -82,7 +82,8 @@ def test_checkpoint_plan_and_database_routes_keep_separate_locks():
     workflow = yaml.load(Path('.github/workflows/project_r2_checkpoint.yml').read_text(), Loader=yaml.BaseLoader)
     assert workflow['on']['workflow_dispatch']['inputs']['mode']['default'] == 'plan'
     planner = workflow['jobs']['plan-r2']
-    assert 'concurrency' not in planner
+    assert planner['concurrency']['group'] == 'project-r2-checkpoint-plan-${{ github.ref }}'
+    assert planner['concurrency']['queue'] == 'max'
     assert planner['if'] == "github.ref == 'refs/heads/main' && inputs.mode == 'plan'"
     assert all('project-postgres' not in step.get('uses', '') for step in planner['steps'])
     assert any('maintenance.project_r2_checkpoint_plan' in s.get('run','') for s in planner['steps'])
