@@ -173,8 +173,11 @@ def test_r2_producer_and_file_consumer_share_validated_selection_parameters(tmp_
                 assert parsed.returncode == 0, (step.get('name'), parsed.stderr)
 
 
-def test_workflow_only_deployment_does_not_start_another_paid_analysis():
+def test_disabled_groq_has_no_automatic_trigger_and_manual_route_is_blocked():
     events = CONFIG.get('on', CONFIG.get(True))
-    assert '.github/workflows/tradingagentsbridge.yml' not in events['push']['paths']
-    assert 'tradingagents_bridge.py' in events['push']['paths']
-    assert 'workflow_dispatch' in events and 'schedule' in events
+    assert set(events) == {'workflow_dispatch'}
+    jobs = CONFIG['jobs']
+    assert jobs['backend']['if'] == '${{ false }}'
+    for name in ('run-bridge', 'prepare-bridge-r2'):
+        assert jobs[name]['needs'] == 'backend'
+    assert set(jobs['run-bridge-r2']['needs']) == {'backend', 'prepare-bridge-r2'}

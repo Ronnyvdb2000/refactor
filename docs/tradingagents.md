@@ -1,3 +1,18 @@
+# Productiestatus: Groq/TradingAgents uitgeschakeld
+
+Op 12 december 2026 uitgeschakeld na herhaalde mislukte productieanalyses.
+De automatische schedule- en pushtriggers zijn verwijderd. Ook handmatig
+starten voert geen jobs uit: de backend-rootjob heeft een vaste false-voorwaarde,
+waardoor alle afhankelijke voorbereiding en LLM-analyse worden overgeslagen.
+Er zijn geen andere actieve rootjobs in deze workflow.
+
+PR #87 met een mogelijke checkpointoplossing is gesloten zonder samenvoeging.
+Historische resultaten, foutlogs, scoringmarkers en paperproeven blijven behouden.
+De overige scoring- en paperpipeline gebruikt deze Groq-analyse niet als vereiste.
+Heractivering vereist een bewuste codewijziging en nieuwe validatie.
+
+De onderstaande beschrijving blijft als technische achtergrond bewaard.
+
 # TradingAgents Bridge — controle 15 november 2026
 
 De actieve workflow is `.github/workflows/tradingagentsbridge.yml`. De losse TradingAgents-job onder `run_00vcp.yml` blijft uitgeschakeld. Telegram blijft beschikbaar in de actieve bridge.
