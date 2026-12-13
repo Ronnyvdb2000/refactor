@@ -37,8 +37,8 @@ def validate_release(context):
         from .source_manifest import validate_manifest
         for proof in readiness.get('source_manifests', []):
             validate_manifest(proof['manifest'], proof['manifest_hash'], cutoff)
-        from .model_inputs import technical_day
-        if not technical_day(cutoff).date() <= latest <= cutoff:
+        from .selection_dates import technical_date
+        if not technical_date(cutoff) <= latest <= cutoff:
             raise ValueError('peildatum ' + str(latest) + ' valt buiten technische dag..cutoff ' + str(cutoff))
         valid_total = 0
         for day, values in counts.items():
