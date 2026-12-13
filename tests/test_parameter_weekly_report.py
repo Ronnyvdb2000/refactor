@@ -93,3 +93,45 @@ def test_weekly_route_reads_artifacts_without_scoring_or_database_restore():
     assert 'project-r2-writer' not in text
     assert 'SUPABASE_DB_URL' not in text and 'project-postgres' not in text
     assert 'project_r2_run' not in text
+
+
+@pytest.mark.parametrize('skipped_latest,old,artifact_present,expected', [
+    (True, False, True, 101),
+    (False, False, True, 102),
+    (True, True, True, None),
+    (False, False, False, None),
+])
+def test_source_resolver_skips_already_scored_and_rejects_stale_or_missing_artifacts(
+        skipped_latest, old, artifact_present, expected):
+    import shutil
+    import subprocess
+    from pathlib import Path
+    if not shutil.which('node'):
+        pytest.skip('Node required to execute the workflow resolver')
+    workflow = yaml.load(Path('.github/workflows/parameter_weekly_cards.yml').read_text(), Loader=yaml.BaseLoader)
+    script = next(s['with']['script'] for s in workflow['jobs']['weekly-cards']['steps'] if s.get('id') == 'source')
+    harness = r'''
+    const script = JSON.parse(process.argv[1]);
+    const cfg = JSON.parse(process.argv[2]);
+    const outputs = {};
+    const make = id => ({id, event:'workflow_run', path:'.github/workflows/a__parameter_model_production.yml',
+      created_at:new Date(Date.now() - (cfg.old ? 9 : 1)*86400000).toISOString(),
+      head_repository:{full_name:'owner/repo'},run_attempt:1,head_sha:'abc'});
+    const github = {rest:{actions:{listWorkflowRuns:async()=>({data:{workflow_runs:[make(102),make(101)]}}),
+      listJobsForWorkflowRun:'jobs',listWorkflowRunArtifacts:'artifacts'}},
+      paginate:async (kind,args)=>kind==='jobs' ?
+        [{name:'notify-parameter-r2', conclusion:args.run_id===102 && cfg.skipped_latest ? 'skipped':'success'}] :
+        (cfg.artifact_present ? [{name:`project-r2-parameter-${args.run_id}-1`,expired:false,id:1}] : [])};
+    const core={setOutput:(k,v)=>outputs[k]=v};
+    const context={repo:{owner:'owner',repo:'repo'},payload:{repository:{full_name:'owner/repo'}}};
+    const fakeRequire=()=>({mkdirSync:()=>{},writeFileSync:()=>{}});
+    const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+    new AsyncFunction('github','core','context','require',script)(github,core,context,fakeRequire)
+      .then(()=>console.log(JSON.stringify(outputs)))
+      .catch(()=>console.log(JSON.stringify({error:true})));
+    '''
+    output = subprocess.check_output(['node', '-e', harness, json.dumps(script), json.dumps(dict(
+        skipped_latest=skipped_latest, old=old, artifact_present=artifact_present))], text=True)
+    result = json.loads(output)
+    assert result.get('run_id') == (str(expected) if expected is not None else None)
+    assert bool(result.get('error')) is (expected is None)

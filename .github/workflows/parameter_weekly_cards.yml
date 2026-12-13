@@ -49,11 +49,22 @@ jobs:
               branch: 'main', status: 'success', per_page: 50
             });
             // Manual runs may be dry runs: use automatic production publications.
-            const run = data.workflow_runs.find(r =>
+            const candidates = data.workflow_runs.filter(r =>
               ['workflow_run', 'schedule'].includes(r.event) &&
               r.path === '.github/workflows/a__parameter_model_production.yml' &&
               r.head_repository.full_name === context.payload.repository.full_name);
-            if (!run || Date.now() - Date.parse(run.created_at) > 7 * 86400000)
+            let run;
+            for (const candidate of candidates) {
+              if (Date.now() - Date.parse(candidate.created_at) > 7 * 86400000) continue;
+              const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun,
+                {...context.repo, run_id: candidate.id, per_page: 100});
+              // Already-scored runs succeed but skip this job and contain no picks.
+              if (jobs.some(j => j.name === 'notify-parameter-r2' && j.conclusion === 'success')) {
+                run = candidate;
+                break;
+              }
+            }
+            if (!run)
               throw new Error('No recent successful automatic Parameter publication');
             const scope = {...context.repo, run_id: run.id};
             const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, scope);
