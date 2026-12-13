@@ -8,6 +8,9 @@ later starten dan de geplande tijd.
 De afzonderlijke rapportworkflow leest het artifact van de laatste geslaagde
 **automatische** Parameter-productierun op main uit dezelfde repository.
 Handmatige runs worden uitgesloten omdat ze zonder databasewrites kunnen draaien.
+Ook geslaagde `already_scored`-runs zonder nieuwe picks worden overgeslagen: de
+gekozen bronrun moet een geslaagde `notify-parameter-r2`-job hebben, waarmee de
+aanwezigheid van een echt gepubliceerd picks-rapport is aangetoond.
 Ontbrekende/verlopen artifacts, onvolledige publicatie en picks ouder dan zeven
 dagen of uit de toekomst blokkeren de verwerking. Er wordt geen database hersteld,
 model getraind, nieuwe score berekend of actuele koers opgehaald. De dagelijkse
