@@ -135,7 +135,9 @@ def test_confirmed_telegram_receipt_is_reported(monkeypatch, capsys):
     assert 'Telegram-foutmelding bevestigd.' in capsys.readouterr().out
 
 
-@pytest.mark.parametrize('filename', ['run_02XLightGBM V2 Trading.yml', 'catboostV1_gecontroleerd.yml'])
+@pytest.mark.parametrize('filename', ['run_02XLightGBM V2 Trading.yml', 'catboostV1_gecontroleerd.yml',
+                                     'run_02xgboostV3.yml', 'run_02xgboostV4.yml',
+                                     'a_meta_model.yml', 'a_meta_labeling_classifier.yml'])
 def test_weekly_workflows_pin_source_before_backend_or_writer_queue(filename):
     workflow = yaml.load((Path('.github/workflows')/filename).read_text(), Loader=yaml.BaseLoader)
     assert workflow['on']['workflow_run']['workflows'] == ['sel_par - dagelijkse onderzoekstabel']
@@ -150,6 +152,8 @@ def test_weekly_workflows_pin_source_before_backend_or_writer_queue(filename):
         if name in ('backend', 'feature-preflight', 'notify-failure'): continue
         assert job['needs'] == 'backend'
         assert job['env']['FEATURE_EXPECTED_RUN_ID'] == '${{ needs.backend.outputs.source_run_id }}'
+        assert job['env']['FEATURE_EXPECTED_RUN_ATTEMPT'] == '${{ needs.backend.outputs.source_run_attempt }}'
+        assert job['env']['FEATURE_EXPECTED_SHA'] == '${{ needs.backend.outputs.source_sha }}'
         if name.endswith('-r2'):
             assert job['concurrency']['group'] == 'project-r2-writer'
             assert 'maintenance.project_r2_daily_step' in json.dumps(job)
@@ -180,3 +184,111 @@ def test_manual_partial_horizon_run_does_not_consume_automatic_week():
     session.get.return_value = response(dict(workflow_runs=[dict(run(), event='workflow_dispatch')]))
     assert not gate.completed_week(session, 'o/r', 'x.yml', ['train'], gate.weekly_slot(NOW, 2), 8)
     assert session.get.call_count == 1
+
+
+@pytest.mark.parametrize('cadence,stamp,hour,minute,expected', [
+    ('daily', '2026-12-14T00:36:00+00:00', 23, 0, '2026-12-13T23:00:00+00:00'),
+    ('daily', '2026-12-14T22:59:00+00:00', 23, 0, '2026-12-13T23:00:00+00:00'),
+    ('daily', '2026-12-14T23:00:00+00:00', 23, 0, '2026-12-14T23:00:00+00:00'),
+    ('weekdays', '2026-12-12T00:36:00+00:00', 22, 30, '2026-12-11T22:30:00+00:00'),
+    ('weekdays', '2026-12-14T22:29:00+00:00', 22, 30, '2026-12-11T22:30:00+00:00'),
+    ('weekdays', '2026-12-14T22:30:00+00:00', 22, 30, '2026-12-14T22:30:00+00:00'),
+    ('weekly', '2026-12-13T03:59:00+00:00', 4, 0, '2026-12-13T04:00:00+00:00'),
+    ('weekly', '2026-12-13T05:00:00+00:00', 5, 0, '2026-12-13T05:00:00+00:00'),
+])
+def test_original_daily_weekday_and_weekly_boundaries(cadence, stamp, hour, minute, expected):
+    assert gate.model_slot(datetime.fromisoformat(stamp), cadence, hour, minute).isoformat() == expected
+
+
+def input_payload(day):
+    return dict(schema_version=1, status='ready', selection_cutoff=day,
+                generated_at=NOW.isoformat(), rows_written=1,
+                rows_by_date={day: 1}, **EXPECTED)
+
+
+@pytest.mark.parametrize('cadence,hour,minute,day,expected', [
+    ('daily', '23', '0', '2026-12-12', True),
+    ('daily', '23', '0', '2026-12-11', 'old'),
+    ('weekdays', '22', '30', '2026-12-11', True),
+    ('weekdays', '22', '30', '2026-12-12', False),
+])
+def test_daily_catchup_uses_the_planned_feature_day(monkeypatch, cadence, hour, minute, day, expected):
+    monkeypatch.setattr(gate, 'completed_week', lambda *a: False)
+    resolve = Mock(return_value=(json.dumps(input_payload(day)).encode(), EXPECTED))
+    monkeypatch.setattr(resolver, 'resolve', resolve)
+    values = dict(env(), MODEL_CADENCE=cadence, MODEL_HOUR=hour, MODEL_MINUTE=minute)
+    if expected == 'old':
+        with pytest.raises(ValueError, match='ouder dan de geplande modeldag'):
+            gate.prepare(Mock(), values, NOW)
+    else:
+        outputs = gate.prepare(Mock(), values, NOW)
+        assert outputs['due'] == str(expected).lower()
+        if expected:
+            assert all(outputs[k] == v for k,v in EXPECTED.items())
+
+
+@pytest.mark.parametrize('cadence', ['daily', 'weekdays', 'weekly'])
+def test_successful_period_skips_repeated_feature_events(monkeypatch, cadence):
+    monkeypatch.setattr(gate, 'completed_week', lambda *a: True)
+    fetch = Mock(side_effect=AssertionError('period already complete'))
+    monkeypatch.setattr(resolver, 'resolve', fetch)
+    assert gate.prepare(Mock(), dict(env(), MODEL_CADENCE=cadence), NOW) == dict(due='false')
+    fetch.assert_not_called()
+
+
+def test_code_push_keeps_explicit_training_but_does_not_skip_feature_validation(monkeypatch):
+    monkeypatch.setattr(gate, 'completed_week', Mock(side_effect=AssertionError('explicit code update')))
+    monkeypatch.setattr(resolver, 'resolve', Mock(side_effect=ValueError('bad input')))
+    with pytest.raises(ValueError, match='bad input'):
+        gate.prepare(Mock(), dict(env(), GITHUB_EVENT_NAME='push'), NOW)
+
+
+@pytest.mark.parametrize('name', ['A Meta-labeling Classifier', 'XLightGBM V2 Trading Model',
+                                 'CatBoost V1 - wekelijkse kandidaat-evaluatie'])
+def test_all_gated_evaluation_sources_ignore_noop_completions(tmp_path, name):
+    event = dict(run(), name=name)
+    path = tmp_path/'event.json'
+    path.write_text(json.dumps(dict(workflow_run=event)))
+    session = Mock()
+    session.get.return_value = response(dict(total_count=1, jobs=[dict(name='feature-preflight', conclusion='success')]))
+    assert not gate.consumer_ready(session, dict(env(), GITHUB_EVENT_PATH=str(path)))
+
+
+@pytest.mark.parametrize('filename,cadence,hour,minute,cron', [
+    ('run_02xgboostV3.yml', 'daily', '23', '0', '0 23 * * *'),
+    ('run_02xgboostV4.yml', 'weekly', '4', '0', '0 4 * * 0'),
+    ('a_meta_model.yml', 'weekdays', '22', '30', '30 22 * * 1-5'),
+    ('a_meta_labeling_classifier.yml', 'weekly', '5', '0', '0 5 * * 0'),
+])
+def test_automated_models_keep_frequency_and_failure_notifications(filename, cadence, hour, minute, cron):
+    workflow = yaml.load((Path('.github/workflows')/filename).read_text(), Loader=yaml.BaseLoader)
+    assert workflow['on']['schedule'] == [dict(cron=cron)]
+    assert 'workflow_dispatch' in workflow['on']
+    assert '${{ github.ref }}' not in workflow['concurrency']['group']
+    jobs = workflow['jobs']
+    check = next(s for s in jobs['feature-preflight']['steps'] if s.get('id') == 'prepare')
+    assert check['env']['MODEL_CADENCE'] == cadence
+    assert check['env']['MODEL_HOUR'] == hour and check['env']['MODEL_MINUTE'] == minute
+    assert check['env']['FEATURE_EXPECTED_RUN_ID'] == '${{ github.event.workflow_run.id }}'
+    assert 'feature-preflight' in jobs['notify-failure']['needs']
+    assert jobs['notify-failure']['steps'][-1]['env']['PREFLIGHT_RESULT'] == '${{ needs.feature-preflight.result }}'
+    for key in ('source_run_id', 'source_run_attempt', 'source_sha'):
+        assert key in jobs['backend']['outputs']
+
+
+def test_classifier_manual_options_remain_available_and_silent_really_stays_silent():
+    workflow = yaml.load(Path('.github/workflows/a_meta_labeling_classifier.yml').read_text(), Loader=yaml.BaseLoader)
+    inputs = workflow['on']['workflow_dispatch']['inputs']
+    assert set(inputs) == {'horizon','threshold','model','strategieen','train_tot','geen_db_write','geen_notify'}
+    assert "geen_notify != 'true'" in workflow['jobs']['notify-failure']['if']
+
+
+def test_new_day_is_not_trained_once_as_catchup_and_again_in_its_own_slot(monkeypatch):
+    now = datetime(2026, 12, 14, 22, 45, tzinfo=timezone.utc)
+    payload = input_payload('2026-12-14')
+    payload['generated_at'] = now.isoformat()
+    monkeypatch.setattr(gate, 'completed_week', lambda *a: False)
+    monkeypatch.setattr(resolver, 'resolve', Mock(return_value=(json.dumps(payload).encode(), EXPECTED)))
+    values = dict(env(), MODEL_CADENCE='daily', MODEL_HOUR='23', MODEL_MINUTE='0')
+    assert gate.prepare(Mock(), values, now) == dict(due='false')
+    assert gate.prepare(Mock(), values, now.replace(hour=23)) == dict(due='true', **EXPECTED)

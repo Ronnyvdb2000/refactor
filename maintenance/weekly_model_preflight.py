@@ -1,8 +1,9 @@
-"""Gate weekly model work before writer admission; pin the accepted feature run.
+"""Gate periodic model work before writer admission; pin the accepted feature run.
 
 Workflow-level concurrency serializes this history check and the model jobs.
-Only a successful training job satisfies the week, never a skipped workflow.
-Manual invocations deliberately bypass the weekly completion gate.
+Only a successful training job satisfies the period, never a skipped workflow.
+Manual and code-push invocations deliberately bypass the period completion gate.
+The original weekly environment names remain compatible with existing workflows.
 """
 from datetime import datetime, timedelta, timezone
 import argparse
@@ -15,9 +16,21 @@ import requests
 
 
 def weekly_slot(now, hour):
+    return model_slot(now, 'weekly', hour, 15)
+
+
+def model_slot(now, cadence, hour, minute):
+    """Keep the existing UTC frequency; delayed builds catch up the latest slot."""
     now = now.astimezone(timezone.utc)
-    sunday = now.date() - timedelta(days=(now.weekday() + 1) % 7)
-    slot = datetime.combine(sunday, datetime.min.time(), timezone.utc).replace(hour=hour, minute=15)
+    slot = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if cadence == 'weekly':
+        return slot - timedelta(days=(now.weekday() + 1) % 7)
+    if cadence not in ('daily', 'weekdays'):
+        raise ValueError('Unknown model cadence')
+    if now < slot:
+        slot -= timedelta(days=1)
+    while cadence == 'weekdays' and slot.weekday() >= 5:
+        slot -= timedelta(days=1)
     return slot
 
 
@@ -54,10 +67,14 @@ def completed_week(session, repository, workflow, job_names, slot, current_run):
 
 
 def prepare(session, env, now):
-    slot = weekly_slot(now, int(env['WEEKLY_HOUR']))
-    if env.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' and now < slot:
+    cadence = env.get('MODEL_CADENCE', 'weekly')
+    hour = int(env.get('MODEL_HOUR', env.get('WEEKLY_HOUR', '0')))
+    minute = int(env.get('MODEL_MINUTE', '15'))
+    slot = model_slot(now, cadence, hour, minute)
+    explicit = env.get('GITHUB_EVENT_NAME') in ('workflow_dispatch', 'push')
+    if not explicit and now < slot:
         return dict(due='false')
-    if env.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' and completed_week(
+    if not explicit and completed_week(
             session, env['GITHUB_REPOSITORY'], env['WEEKLY_WORKFLOW'],
             env['WEEKLY_JOB_NAMES'].split(','), slot, env['GITHUB_RUN_ID']):
         return dict(due='false')
@@ -65,17 +82,26 @@ def prepare(session, env, now):
     from maintenance.resolve_feature_manifest import resolve
     from common.feature_pipeline import validate_feature_context
     payload, expected = resolve(session, env['GITHUB_REPOSITORY'], env.get('FEATURE_EXPECTED_RUN_ID'))
-    validate_feature_context(json.loads(payload), now=now)
+    context = validate_feature_context(json.loads(payload), now=now)
+    if not explicit and cadence in ('daily', 'weekdays'):
+        from datetime import date
+        source_day = date.fromisoformat(context['selection_cutoff'])
+        if source_day < slot.date():
+            raise ValueError('Featurebouw is ouder dan de geplande modeldag')
+        if source_day > slot.date():
+            # Never consume tomorrow's data as catch-up for a missed older slot.
+            return dict(due='false')
     return dict(due='true', **expected)
 
 
 def consumer_ready(session, env):
-    """A weekly no-op must not launch another database evaluation."""
+    """A model no-op must not launch another database evaluation."""
     if env.get('GITHUB_EVENT_NAME') != 'workflow_run':
         return True
     event = json.loads(Path(env['GITHUB_EVENT_PATH']).read_text())['workflow_run']
     names = {'XLightGBM V2 Trading Model': {'LightGBM V2 Training'},
-             'CatBoost V1 - wekelijkse kandidaat-evaluatie': {'evaluate', 'evaluate-r2'}}
+             'CatBoost V1 - wekelijkse kandidaat-evaluatie': {'evaluate', 'evaluate-r2'},
+             'A Meta-labeling Classifier': {'classifier', 'classifier-r2'}}
     if event['name'] not in names:
         return True
     if (event['conclusion'] != 'success' or event['head_branch'] != 'main'
