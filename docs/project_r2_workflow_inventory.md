@@ -1,5 +1,9 @@
 # R2-workflowcontrole
 
+Historische route-inventaris. De actuele intrekkingen staan in het
+[consolidatieoverzicht](workflow_consolidation.md); verwijderde routes hieronder
+blijven uitsluitend als historische inventaris vermeld.
+
 Statische controle; dit rapport geeft geen productieacceptatie.
 
 | Workflow | Job | Route | Rechtstreeks databasecontact |
