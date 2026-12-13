@@ -1,5 +1,6 @@
 """Native full checkpoint -> explicit runtime -> commit -> fresh restart proof."""
 import hashlib
+import json
 from pathlib import Path
 
 import psycopg2
@@ -30,7 +31,7 @@ def clear_runner(dsn):
         conn.close()
 
 
-def test_native_full_runtime_bootstrap_and_restart(native,monkeypatch):
+def test_native_full_runtime_bootstrap_and_restart(native,monkeypatch,tmp_path):
     source_dsn,local_dsn = native
     client = FilesS3()
     objects = R2Store(client,'private-test','project/v1/manifests')
@@ -39,12 +40,21 @@ def test_native_full_runtime_bootstrap_and_restart(native,monkeypatch):
     journal = Journal(R2Store(client,'private-test','project/v1/transactions'))
     journal.initialize(report['manifest'][MARKER]['sha256'])
     monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    monkeypatch.chdir(tmp_path)
     clear_runner(local_dsn)
     with prepared(local_dsn,journal,report['manifest'],objects):
         with connect('postgresql://never-contact-source.invalid/db') as conn:
             with conn.cursor() as cur:
                 cur.execute('UPDATE parent SET precise=7 WHERE id=1')
     assert journal.read()[0]['sequence'] == 1
+    timing = json.loads(Path('results/project_r2_writer_timing.json').read_text())
+    assert timing['status'] == 'completed'
+    phases = timing['restore_phases']
+    assert set(phases) == {'checkpoint_download_seconds', 'checkpoint_restore_verify_seconds',
+                           'capture_install_seconds', 'journal_recovery_seconds',
+                           'analyze_seconds', 'access_configure_seconds'}
+    assert all(value >= 0 for value in phases.values())
+    assert sum(phases.values()) <= timing['restore_seconds'] + .01
     with psycopg2.connect(local_dsn) as admin, admin.cursor() as cur:
         cur.execute("SELECT count(*) FROM pg_stats WHERE schemaname='public' AND tablename='parent'")
         assert cur.fetchone()[0] > 0
@@ -71,7 +81,7 @@ def test_runtime_rejects_admin_role_and_connection_override_before_network(monke
             runtime.connect(**kwargs)
 
 
-def test_native_late_recovery_failure_never_exposes_partial_database(native,monkeypatch):
+def test_native_late_recovery_failure_never_exposes_partial_database(native,monkeypatch,tmp_path):
     import json
     from uuid import uuid4
     from common.project_changes import install,pending
@@ -96,8 +106,13 @@ def test_native_late_recovery_failure_never_exposes_partial_database(native,monk
     head=journal.append(*head,str(uuid4()),dict(changes=[invalid],sequences=sequences))
     clear_runner(local_dsn)
     monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    monkeypatch.chdir(tmp_path)
     with pytest.raises(RecoveryFailure):
         with prepared(local_dsn,journal,report['manifest'],objects):
             pytest.fail('A partially recovered database must never reach an application')
     with pytest.raises(RuntimeError,match='not enabled'):connect()
     assert journal.read()[0]['sequence']==head[0]['sequence']
+    timing = json.loads(Path('results/project_r2_writer_timing.json').read_text())
+    assert timing['status'] == 'failed'
+    assert 'journal_recovery_seconds' in timing['restore_phases']
+    assert 'analyze_seconds' not in timing['restore_phases']

@@ -23,6 +23,15 @@ from common.project_locale import database_locale,require_compatible
 OPTIONS = '-c timezone=UTC -c extra_float_digits=3 -c standard_conforming_strings=on'
 
 
+@contextmanager
+def _phase(timings, name):
+    started = time.monotonic()
+    try:
+        yield
+    finally:
+        timings[name] = round(time.monotonic() - started, 3)
+
+
 class Runtime:
     def __init__(self, dsn, journal, lease):
         validate_local(dsn)
@@ -70,6 +79,7 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
     lease = Lease(journal.objects).acquire()
     acquired_at = time.monotonic()
     ready_at = None
+    restore_phases = {}
     runtime = admin = None
     failed = True
     try:
@@ -94,24 +104,30 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
             journal.fence(state,etag,lease.owner)
             with tempfile.TemporaryDirectory() as temp:
                 path = Path(temp)/'project.dump'
-                download(checkpoint_objects,manifest['dump'],path)
-                verify_restore(path,local_dsn,manifest['tables'],manifest['schema'],
-                               sequences=manifest.get('sequence_states'),
-                               reference_inventory=manifest.get('reference_inventory'))
-            admin = psycopg2.connect(local_dsn,options=OPTIONS)
-            install(admin)
-            admin.commit()
+                with _phase(restore_phases, 'checkpoint_download_seconds'):
+                    download(checkpoint_objects,manifest['dump'],path)
+                with _phase(restore_phases, 'checkpoint_restore_verify_seconds'):
+                    verify_restore(path,local_dsn,manifest['tables'],manifest['schema'],
+                                   sequences=manifest.get('sequence_states'),
+                                   reference_inventory=manifest.get('reference_inventory'))
+            with _phase(restore_phases, 'capture_install_seconds'):
+                admin = psycopg2.connect(local_dsn,options=OPTIONS)
+                install(admin)
+                admin.commit()
             recovery_metrics = {}
-            recover(admin,journal,state['checkpoint'],metrics=recovery_metrics)
+            with _phase(restore_phases, 'journal_recovery_seconds'):
+                recover(admin,journal,state['checkpoint'],metrics=recovery_metrics)
             # pg_dump does not preserve planner statistics. Refresh them after
             # journal replay, before any application joins the restored tables.
-            with admin.cursor() as cur:
-                cur.execute('ANALYZE')
-            admin.commit()
+            with _phase(restore_phases, 'analyze_seconds'):
+                with admin.cursor() as cur:
+                    cur.execute('ANALYZE')
+                admin.commit()
             print('Project R2 planner statistics refreshed', flush=True)
-            password = secrets.token_urlsafe(32)
-            configure(admin,password)
-            admin.commit()
+            with _phase(restore_phases, 'access_configure_seconds'):
+                password = secrets.token_urlsafe(32)
+                configure(admin,password)
+                admin.commit()
             runtime = Runtime(make_dsn(local_dsn,user=ROLE,password=password),journal,lease)
             runtime.recovery_metrics = recovery_metrics
             ready_at = time.monotonic()
@@ -144,7 +160,8 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
                 timing = dict(status='failed' if failed else 'completed',
                               lease_seconds=round(ended-acquired_at,3),
                               restore_seconds=round((ready_at or ended)-acquired_at,3),
-                              application_seconds=round(ended-ready_at,3) if ready_at else 0)
+                              application_seconds=round(ended-ready_at,3) if ready_at else 0,
+                              restore_phases=restore_phases)
                 path = Path('results/project_r2_writer_timing.json')
                 path.parent.mkdir(parents=True,exist_ok=True)
                 path.write_text(json.dumps(timing,indent=2)+'\n')
