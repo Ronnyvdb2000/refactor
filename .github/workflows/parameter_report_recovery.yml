@@ -6,6 +6,14 @@ on:
         description: "Parameter-run met opgeslagen picks waarvan de aflevering mislukte"
         required: true
         type: string
+      preview_cards:
+        description: "Alleen proefkaarten opslaan, geen Telegram versturen"
+        default: false
+        type: boolean
+      send_preview:
+        description: "Proefkaarten ook eenmalig naar Telegram sturen (vereist preview_cards)"
+        default: false
+        type: boolean
 permissions:
   contents: read
   actions: read
@@ -52,6 +60,26 @@ jobs:
           path: parameter-results
       - name: Deliver saved parameter picks without scoring or a writer lease
         env:
+          PREVIEW_CARDS: ${{ inputs.preview_cards }}
+          SEND_PREVIEW: ${{ inputs.send_preview }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python -m maintenance.parameter_report --directory parameter-results
+        run: |
+          if [ "$SEND_PREVIEW" = 'true' ] && [ "$PREVIEW_CARDS" != 'true' ]; then
+            echo 'send_preview requires preview_cards' >&2
+            exit 1
+          fi
+          if [ "$PREVIEW_CARDS" = 'true' ]; then
+            args=(--directory parameter-results --preview-cards)
+            if [ "$SEND_PREVIEW" = 'true' ]; then args+=(--send-preview); fi
+            python -m maintenance.parameter_report "${args[@]}"
+          else
+            python -m maintenance.parameter_report --directory parameter-results
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.preview_cards
+        with:
+          name: parameter-card-preview-${{ github.run_id }}
+          path: parameter-results/parameter_cards_preview.*
+          if-no-files-found: error
+          retention-days: 30
