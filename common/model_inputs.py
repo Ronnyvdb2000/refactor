@@ -1,6 +1,7 @@
 """Input integrity checks shared by model scorers; no network or storage access."""
 import numpy as np
 import pandas as pd
+from common.selection_dates import technical_date
 
 
 class InputUnavailable(RuntimeError):
@@ -39,7 +40,7 @@ def technical_day(value):
     day = local_day(value)
     if pd.isna(day):
         return pd.NaT
-    return day - pd.Timedelta(days=max(0, day.weekday() - 4))
+    return pd.Timestamp(technical_date(day.date()))
 
 
 def technical_day_sql(selection="s.datum"):
