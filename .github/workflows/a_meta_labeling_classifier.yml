@@ -254,6 +254,8 @@ jobs:
         EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
         EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
       run: "if [ -z \"$TELEGRAM_TOKEN\" ] || [ -z \"$TELEGRAM_CHAT_ID\" ]; then\n  echo \"::warning::Telegram-secrets ontbreken \u2014 er wordt geen Telegram-bericht verstuurd.\"\nfi\nif [ -z \"$EMAIL_USER\" ] || [ -z \"$EMAIL_PASS\" ] || [ -z \"$EMAIL_RECEIVER\" ]; then\n  echo \"::warning::E-mail-secrets ontbreken \u2014 er wordt geen e-mail verstuurd.\"\nfi\n"
+    - name: Check trusted feature input before R2 restore
+      run: python -m maintenance.feature_preflight
     - name: Execute trusted feature handoff and meta-label
       uses: ./.github/actions/project-r2-module
       with:
@@ -300,3 +302,20 @@ jobs:
       EMAIL_USER: ${{ secrets.EMAIL_USER }}
       EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
       EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+  notify-failure:
+    permissions:
+      contents: read
+    needs: [classifier, backend, classifier-r2]
+    if: always() && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Report failed model workflow outside writer queue
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m maintenance.model_workflow_notice

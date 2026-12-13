@@ -381,6 +381,8 @@ jobs:
     - name: Controleer oude modelbestanden
       shell: bash
       run: "set -euo pipefail\n\necho \"\"\necho \"========================================\"\necho \"CONTROLE OUDE MODELFILES\"\necho \"========================================\"\n\nfor f in \\\n  models/xgboostV3_10d_model.pkl \\\n  models/xgboostV3_30d_model.pkl \\\n  models/xgboostV3_60d_model.pkl\ndo\n  if [ -f \"$f\" ]; then\n\n    grootte=$(stat -c%s \"$f\")\n\n    echo \"\"\n    echo \"$f: $grootte bytes\"\n\n    if [ \"$grootte\" -lt 1000 ]; then\n      echo \"\u26A0\uFE0F Ongeldig/placeholderbestand.\"\n      echo \"\U0001F5D1\uFE0F Verwijderen: $f\"\n      rm -f \"$f\"\n    else\n      echo \"\u2705 Bestand groot genoeg.\"\n      echo \"\u27A1\uFE0F Bestaand model wordt behouden.\"\n    fi\n\n  else\n    echo \"\"\n    echo \"$f bestaat niet.\"\n  fi\ndone\n\necho \"\"\necho \"Modelbestanden na opschoning:\"\nls -lah models/xgboostV3_*_model.pkl 2>/dev/null || true\n"
+    - name: Check trusted feature input before R2 restore
+      run: python -m maintenance.feature_preflight
     - name: Execute trusted feature handoff and xgboost-train
       uses: ./.github/actions/project-r2-module
       with:
@@ -467,3 +469,20 @@ jobs:
       EMAIL_USER: ${{ secrets.EMAIL_USER }}
       EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
       EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+  notify-failure:
+    permissions:
+      contents: read
+    needs: [train-and-update, backend, train-and-update-r2]
+    if: always() && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Report failed model workflow outside writer queue
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m maintenance.model_workflow_notice

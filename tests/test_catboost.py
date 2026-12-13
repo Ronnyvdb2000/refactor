@@ -135,7 +135,8 @@ def test_workflow_is_weekly_with_dispatch_defaults_and_safe_inputs():
     import yaml
     path = Path(__file__).resolve().parents[1] / '.github/workflows/catboostV1_gecontroleerd.yml'
     workflow = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
-    assert set(workflow['on']) == {'workflow_dispatch', 'schedule'}
+    assert set(workflow['on']) == {'workflow_dispatch', 'schedule', 'workflow_run'}
+    assert workflow['on']['workflow_run']['workflows'] == ['sel_par - dagelijkse onderzoekstabel']
     assert workflow['on']['schedule'] == [{'cron': '15 3 * * 0'}]
     assert workflow['permissions'] == {'contents': 'read', 'actions': 'read'}
     steps = workflow['jobs']['evaluate']['steps']
