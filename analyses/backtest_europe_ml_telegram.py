@@ -5,6 +5,7 @@ import os
 from analyses.backtest_telegram import notify
 from analyses.paper_telegram import number
 from common.horizons import horizon_days
+from analyses.backtest_report import excess, display
 
 LABELS={'a_par:a_par_model_v1':'Parameter-model', 'xgboostV3:walk_forward_abs':'XGBoost V3',
         'lightgbmV2:walk_forward_abs':'LightGBM V2','catboostV1:walk_forward_abs':'CatBoost V1',
@@ -22,7 +23,9 @@ def message(row):
     lines.extend(['Zelfde kandidaten met 11 volledige technische kenmerken; parameter-model behoudt eigen factoren.',
                   'ML opnieuw getraind op toen bekende Europese invoer. Eerdere parameteruitslag blijft apart. Geen nieuwe koersen.'])
     for name,b in r.get('books',{}).items():
-        lines.append(f"{LABELS.get(name,name)}: {number(b['net_return_pct']):+.2f}%; "
+        delta=excess(r.get('books',{}),name)
+        comparison=('; vs index '+display(delta,signed=True)+' pp') if name!='benchmark' and delta is not None else ''
+        lines.append(f"{LABELS.get(name,name)}: {number(b['net_return_pct']):+.2f}%{comparison}; "
                      f"terugval {number(b['max_drawdown_pct']):.2f}%; eind €{number(b['ending_equity']):,.0f}.")
     if r.get('periods'):
         last=r['periods'][-1]

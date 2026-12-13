@@ -336,11 +336,9 @@ def main():
             result=run(conn,key,horizon=horizon)
         else:
             raise ValueError('Onbekende backtestbron')
+        from analyses.backtest_report import export_run
+        export_run(conn,key)
     print(json.dumps(result,sort_keys=True,allow_nan=False))
-    summary=os.getenv('GITHUB_STEP_SUMMARY')
-    if summary:
-        with open(summary,'a') as f:
-            f.write('## Historische reconstructie — geen prospectief bewijs\n\n```json\n'+json.dumps(result,indent=2)+'\n```\n')
     if result['status']=='partial':
         raise SystemExit('Backtest onvolledig; voortgang in Supabase bewaard')
 
