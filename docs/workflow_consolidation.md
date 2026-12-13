@@ -41,11 +41,34 @@ Er zijn geen workflowruns gestart of geannuleerd. Een bestaande run op een oude
 commit kan zijn oorspronkelijke code blijven uitvoeren; verwijderen op main
 annuleert of deactiveert historische runs niet.
 
-## Verdere consolidatie
+## Tweede verwijdering — 13 december 2026
 
-De eerstvolgende beoordeling betreft historische migratie-/probe-workflows:
-welke zijn nog nodig voor herstel of verificatie, en welke zijn alleen bewijs
-van de uitgevoerde omschakeling? Die inventaris moet rekening houden met hun
-specifieke privilege-, opslag- en datacontroles voordat routes verdwijnen.
-Verschillende veiligheidscontroles alleen samenvoegen om het bestandenaantal
-te verlagen zou hun functie onduidelijk maken.
+Drie historische backtest-overgangsroutes zijn verwijderd. Het aantal
+workflowbestanden daalt in deze wijziging van **112 naar 109**; samen met de
+eerste opruiming verdwijnen vijf workflows ten opzichte van de 114-bestandenbasis.
+
+| Verwijderde workflow | Reden |
+| --- | --- |
+| `backtest_archive.yml` | Job was al expliciet uitgeschakeld; beperkte back-up van acht duplicaten hoorde bij de omschakeling van november |
+| `r2_migration_batch.yml` | Job was al expliciet uitgeschakeld en verzoek gepauzeerd; oude begrensde batchroute naast de volledige tabelmigratie |
+| `delete_backtest_archive.yml` | Inline opruimscript was uitsluitend gebonden aan artifact `15295633269` van run `46226409516` |
+
+Ook de drie bijbehorende vaste verzoekbestanden, twee specifieke hulpprogramma's
+en hun twee testbestanden zijn verwijderd. De [code vóór verwijdering](https://github.com/Ronnyvdb2000/refactor/tree/2ac3589a004c637e341b263e3275b712a95faa1b)
+blijft beschikbaar. Deze verwijdering leest, herstelt of verwijdert zelf geen
+artifact, databasegegevens of R2-objecten; er wordt geen nieuwe back-up of
+migratie gestart. De toestand van het oude artifact is hiermee niet vastgesteld.
+
+De algemene [backtest-opslagbediening](../.github/workflows/backtest_storage.yml),
+[volledige research-tabelmigratie](../.github/workflows/research_r2_migration.yml),
+[R2-opslagproef](../.github/workflows/r2_storage_probe.yml), en de bestaande
+research-/project-opslagtests blijven beschikbaar. Hun gedeelde migratiecode
+wordt nog aangeroepen en wordt daarom behouden. De [research-omschakeling van
+29 november](research_r2_cutover_20261129.md) bevat het historische uitvoeringsbewijs.
+
+## Behouden verificatie- en herstelroutes
+
+De project-checkpoint-, runtime-, privilege-, equivalence- en andere proefroutes
+hebben verschillende controlefuncties. Alleen een historische naam maakt een
+route niet overbodig. Deze ronde verwijdert daarom geen unieke
+verificatiecontrole en introduceert geen brede alles-in-één migratieworkflow.
