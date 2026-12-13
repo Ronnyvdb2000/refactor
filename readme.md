@@ -4,19 +4,25 @@ Python-repository voor aandelenscreening, technische en fundamentele features, f
 
 Deze handleiding beschrijft de code op `main`. De repository `Ronnyvdb2000/refactor-lab` is een afzonderlijk project; gebruik daarvoor eigen code, configuratie en documentatie.
 
-## Productiestatus — 4 december 2026
+## Productiestatus — 13 december 2026
 
-De productieconfiguratie staat op **R2** (`backend=r2`, `production_activation=approved`). PostgreSQL 17 draait tijdelijk op de Actions-runner; checkpoints en transactiejournalen worden duurzaam in R2 bewaard. R2 vervangt de opslag, niet de SQL-engine.
+De productieconfiguratie gebruikt **R2**. PostgreSQL 17 draait tijdelijk op de
+Actions-runner; checkpoints en transactiejournalen worden duurzaam in R2 bewaard.
 
-**De volledige dagelijkse keten is nog niet geaccepteerd.** XGBoost, het parametermodel, modelbeoordeling en een echte paper-cyclus zijn op R2 uitgevoerd. De vijf resterende modelcontroles zijn uitgevoerd, maar onder meer de 60d-horizon heeft onvoldoende historie. Het meta-herstel, de nieuwe featurebouw en de nieuwe paper-cyclus wachten bij deze controle nog op uitvoering.
+De nachtelijke keten van 13 december is technisch geslaagd: featurebouw,
+parameter-, meta- en XGBoost-scoring, modelbeoordeling en paperopvolging.
+XGBoost en het parameterrapport hebben verzendbevestigingen. De brondekking was
+expliciet gedeeltelijk: `a_trade` en `a_trade_q` ontbraken in het vrijgegeven
+manifest. Daarmee is volledige productieacceptatie nog niet aangetoond.
 
-Alle R2-schrijftaken delen `project-r2-writer`. Lange bronbots blokkeren daardoor ook modellen en rapportage. Twee dubbele wachtende featurebouwruns zijn geannuleerd; de oorspronkelijke keten blijft behouden. Deze wachtrij en de totale doorlooptijd zijn nog openstaande productieproblemen. Een vroegere cron lost de exclusieve schrijfbezetting niet op.
+De [actuele evaluatie](docs/EVALUATION.md) bevat de centrale statuslijst,
+uitvoeringsbewijzen en resterende verificatie- en datapunten. Deze handleiding
+vat die status samen. Succesvolle uitvoering bewijst geen voorspellende meerwaarde.
 
-De [volledige inventaris van alle 111 workflows](docs/project_r2_complete_inventory_20261205.md) geeft per workflow de route, uitvoeringsstatus en resterende actie. De vier handmatige tools `a_voorl`, `backfill_rank_kolommen`, `run_top_dist_sma50` en `backfill` zijn nu aangesloten op de R2-runner; live-uitvoeringsbewijs ontbreekt nog.
-
-Zie [de actuele evaluatie met uitvoeringsbewijs en resterende criteria](docs/EVALUATION.md). Succesvolle uitvoering bewijst geen voorspellende meerwaarde of voldoende onderzoekshistorie.
-
-De volgende aanpassingsronde heeft ook de tien resterende actieve analyse-/onderzoeksroutes op R2 aangesloten. Twee oude backtestmigratieworkflows bleken al uitgeschakeld en bevatten geen secrets meer. De [inventaris](docs/project_r2_complete_inventory_20261205.md) markeert de nieuwe routes als nog te testen; de volledige migratie is daarmee niet als productie afgerond.
+De [workflowconsolidatie](docs/workflow_consolidation.md) verwijderde vijf oude
+routes: er zijn 109 workflowbestanden over. De [inventaris van 5 december](docs/project_r2_complete_inventory_20261205.md)
+is historisch en bepaalt niet de huidige planning. Schrijfplek en herstel zijn
+verbeterd; de productiewinst moet nog met vergelijkbare werkvolumes worden gemeten.
 
 ## Dataflow
 
@@ -191,7 +197,7 @@ De vereiste variabelen en extra providerconfiguratie verschillen per workflow. B
 
 ## GitHub Actions
 
-De [centrale pipelinebediening](docs/pipeline_control.md) neemt de losse crons van 29 bronbots over. Na afronding van een bronrun start hij de volgende, met één beheerde bronrun tegelijk; een kwartiercontrole dient als vangnet, pas na hun bestaande datatijden; actieve en wachtende runs tellen mee. `status` toont alleen het overzicht, `next` bedient een handmatige volgende batch. Featurebouw en model/paper-vervolgtriggers blijven behouden. De featurebouw wacht buiten het exclusieve R2-schrijfslot en controleert daarna de duurzame bronmanifests opnieuw.
+De [centrale pipelinebediening](docs/pipeline_control.md) neemt de losse crons van 29 bronbots over. Na afronding van een bronrun start hij de volgende, met één beheerde bronrun tegelijk; een kwartiercontrole dient als vangnet. De avondketen gaat na de gezamenlijke toelatingsgrens door op afronding; afzonderlijke oude avondtijdstippen veroorzaken geen extra wachttijd. Ochtend- en intraday-datamomenten blijven behouden. Actieve en wachtende runs tellen mee. `status` toont alleen het overzicht, `next` bedient een handmatige volgende batch. Featurebouw en model/paper-vervolgtriggers blijven behouden. De featurebouw wacht buiten het exclusieve R2-schrijfslot en controleert daarna de duurzame bronmanifests opnieuw.
 
 
 Zie het [volledige workflowoverzicht](docs/workflow_planning.md) en de [controle van runbeveiliging, planning en Git-publicatie](docs/controles/controle_workflow_planning_20261115.md).

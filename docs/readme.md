@@ -4,7 +4,8 @@ Aanvullende documentatie voor `Ronnyvdb2000/refactor`. Zie de [hoofdhandleiding]
 
 ## Evaluatie en tickercorrecties
 
-- [Architectuurevaluatie](EVALUATION.md) — eerdere evaluatie; controleer voortgangsclaims aan de hand van de huidige code.
+- [Actuele evaluatie en centrale statuslijst](EVALUATION.md) — bevestigd uitgevoerd, resterende verificatie en databeperkingen.
+- [Historische evaluatie van 4 t/m 13 december](EVALUATION_history_20261204_13.md) — oude incidenten en toenmalige wachtstatussen.
 - [Tickercorrecties mailbot](ticker_correcties_00mail.md)
 
 ## Uitvoering
