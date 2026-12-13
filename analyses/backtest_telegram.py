@@ -8,6 +8,7 @@ from psycopg2.extras import RealDictCursor
 
 from analyses.paper_telegram import deliver, number, LABELS
 from common.horizons import horizon_days
+from analyses.backtest_report import excess, display
 
 LABELS={**LABELS,'xgboostV3:walk_forward_abs':'XGBoost V3 (onderzoek)',
         'lightgbmV2:walk_forward_abs':'LightGBM V2 (onderzoek)',
@@ -43,8 +44,10 @@ def message(row):
         if result.get('skipped_cohorts'):
             lines.append(f"Overgeslagen instapmomenten (onvoldoende invoer of onderscheidend signaal): {len(result['skipped_cohorts'])}.")
     for book, value in result.get('books', {}).items():
+        delta = excess(result.get('books', {}), book)
+        comparison = ('; vs index '+display(delta, signed=True)+' pp') if book != 'benchmark' and delta is not None else ''
         lines.extend(['', LABELS.get(book, book),
-                      f"Netto rendement incl. cash: {number(value['net_return_pct']):+.2f}%",
+                      f"Netto rendement incl. cash: {number(value['net_return_pct']):+.2f}%{comparison}",
                       f"Eindwaarde: ${number(value['ending_equity']):,.2f}",
                       f"Maximale terugval: {number(value['max_drawdown_pct']):.2f}%",
                       f"Koersen verwerkt t/m: {value['valued_through']}"])
