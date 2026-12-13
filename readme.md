@@ -169,6 +169,10 @@ Een vroege blokkade of technische fout bij LightGBM/CatBoost krijgt een afzonder
 
 Handmatige LightGBM-/CatBoost-proeven tellen niet als automatische weekuitvoering, omdat zij een afwijkende horizon of doelinstelling kunnen gebruiken. De automatische weekcontrole gebruikt de bewaarde GitHub-run- en jobhistorie; verwijdering van die historie kan een nieuwe uitvoering toelaten.
 
+## Automatische modelvervolging
+
+Ook XGBoost V3/V4-training, meta-walk-forward en de meta-labelingclassifier volgen nu featurebouw. Een latere featurebouw kan een geblokkeerde poging alsnog activeren; na een geslaagde automatische modeljob wordt dezelfde periode overgeslagen. De bestaande dag-/weekfrequentie, handmatige opties, invoercontroles en foutmeldingen blijven behouden. De vroege controle staat vóór de R2-schrijfqueue. Zie [modeltraining na featurebouw](docs/model_training_handoff.md) voor de UTC-grenzen, peildatums en beperkingen.
+
 ## Onderzoekslaag
 
 De [onderzoekslaag](docs/quantify_principles.md) scheidt signalen van fictieve portefeuille-allocatie, met ATR-stops, kosten en blootstellingslimieten. De dagelijkse USD-simulatie leest selecties alleen-lezen, bewaart mandjes in een apart logboek en rapporteert naar Telegram om 07:17 UTC. [Opvolging na 10/30/60 handelsdagen](docs/research_followup.md) draait dagelijks om 07:47 UTC. Code, configuratie en tests staan op `main`; er is geen afhankelijkheid meer van de onderzoeksbranch. Er worden geen orders uitgevoerd.

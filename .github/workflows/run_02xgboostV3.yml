@@ -5,16 +5,54 @@ env:
 name: XGBoostV3 Model Retraining
 
 on:
+  workflow_run:
+    workflows: ["sel_par - dagelijkse onderzoekstabel"]
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '0 23 * * *'
   workflow_dispatch:
 
 concurrency:
-  group: workflow-run_02xgboostv3-${{ github.ref }}
+  group: workflow-run_02xgboostv3-main
   cancel-in-progress: false
   queue: max
 
 jobs:
+  feature-preflight:
+    permissions:
+      contents: read
+      actions: read
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      due: ${{ steps.prepare.outputs.due }}
+      source_run_id: ${{ steps.prepare.outputs.source_run_id }}
+      source_run_attempt: ${{ steps.prepare.outputs.source_run_attempt }}
+      source_sha: ${{ steps.prepare.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-model-io.txt
+      - id: prepare
+        name: Check model cadence and trusted feature input before writer queue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WEEKLY_WORKFLOW: 'run_02xgboostV3.yml'
+          WEEKLY_JOB_NAMES: 'train-and-update,train-and-update-r2'
+          MODEL_CADENCE: 'daily'
+          MODEL_HOUR: '23'
+          MODEL_MINUTE: '0'
+          FEATURE_EXPECTED_RUN_ID: ${{ github.event.workflow_run.id }}
+          FEATURE_EXPECTED_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          FEATURE_EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python -m maintenance.weekly_model_preflight
   train-and-update:
     needs: backend
     if: needs.backend.outputs.backend == 'supabase'
@@ -25,6 +63,11 @@ jobs:
 
       actions: read
       contents: write
+
+    env:
+      FEATURE_EXPECTED_RUN_ID: ${{ needs.backend.outputs.source_run_id }}
+      FEATURE_EXPECTED_RUN_ATTEMPT: ${{ needs.backend.outputs.source_run_attempt }}
+      FEATURE_EXPECTED_SHA: ${{ needs.backend.outputs.source_sha }}
 
     steps:
 
@@ -342,16 +385,21 @@ jobs:
         if-no-files-found: warn
 
   backend:
+    needs: feature-preflight
+    if: needs.feature-preflight.outputs.due == 'true'
     permissions:
       contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       backend: ${{ steps.select.outputs.backend }}
+      source_run_id: ${{ needs.feature-preflight.outputs.source_run_id }}
+      source_run_attempt: ${{ needs.feature-preflight.outputs.source_run_attempt }}
+      source_sha: ${{ needs.feature-preflight.outputs.source_sha }}
     steps:
     - uses: actions/checkout@v4
       with:
-        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        ref: ${{ github.sha }}
         persist-credentials: false
     - id: select
       uses: ./.github/actions/project-backend
@@ -365,7 +413,7 @@ jobs:
     - name: Uitpakken repository code
       uses: actions/checkout@v4
       with:
-        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        ref: ${{ github.sha }}
     - name: Python instellen
       uses: actions/setup-python@v5
       with:
@@ -458,6 +506,9 @@ jobs:
       cancel-in-progress: false
       queue: max
     env:
+      FEATURE_EXPECTED_RUN_ID: ${{ needs.backend.outputs.source_run_id }}
+      FEATURE_EXPECTED_RUN_ATTEMPT: ${{ needs.backend.outputs.source_run_attempt }}
+      FEATURE_EXPECTED_SHA: ${{ needs.backend.outputs.source_sha }}
       PROJECT_DB_BACKEND: r2
       PYTHONUNBUFFERED: '1'
       GITHUB_TOKEN: ${{ github.token }}
@@ -472,7 +523,7 @@ jobs:
   notify-failure:
     permissions:
       contents: read
-    needs: [train-and-update, backend, train-and-update-r2]
+    needs: [feature-preflight, train-and-update, backend, train-and-update-r2]
     if: always() && contains(needs.*.result, 'failure')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -483,6 +534,7 @@ jobs:
           persist-credentials: false
       - name: Report failed model workflow outside writer queue
         env:
+          PREFLIGHT_RESULT: ${{ needs.feature-preflight.result }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python -m maintenance.model_workflow_notice
