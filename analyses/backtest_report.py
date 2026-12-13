@@ -119,6 +119,41 @@ def telegram(row):
     return text
 
 
+def telegram_summary(rows):
+    """One fixed 10-day focus; other horizons and risk details stay in email."""
+    lines = ['📊 Modelvergelijking · 10 handelsdagen',
+             'Netto rendement | verschil met index in procentpunten', '']
+    by_family = {r['run_key'].split(':',1)[0]: r for r in rows}
+    for family, region in [('ml_compare_10d','VS · USD'), ('europe_ml_10d','Europa · EUR')]:
+        row = by_family.get(family)
+        lines.append(region)
+        if row is None:
+            lines += ['Geen opgeslagen 10-daagse vergelijking.', '']
+            continue
+        result = row.get('result') or {}
+        books = result.get('books') or {}
+        index = books.get('benchmark') or {}
+        lines.append('Index '+benchmark(row)+': '+display(index.get('net_return_pct'),'%',True).replace('.',','))
+        for name in LABELS:
+            if name == 'equal_universe' or name not in books:
+                continue
+            lines.append(LABELS[name]+': '+display(books[name].get('net_return_pct'),'%',True).replace('.',',')
+                         +' | '+display(excess(books,name),' pp',True).replace('.',','))
+        if not books:
+            lines.append('Geen geldige rendementsberekening ('+row['status']+').')
+        lines.append('Periode: '+str(result.get('valuation_start') or '?')+' – '+str(result.get('valuation_end') or '?'))
+        lines.append('Afgesloten: '+str(result.get('closed_batches',0))+'/'+str(result.get('planned_batches','?'))
+                     + (' · tussentijds' if row['status']!='complete' else ''))
+        lines.append('')
+    lines += ['+ pp = beter dan de index; − pp = slechter.',
+              'Korte historische proef; geen bewezen toekomstige meerwaarde.',
+              'Mail: alle horizons, terugvallen, eindwaardes en beperkingen.']
+    text = '\n'.join(lines)
+    if len(text.encode('utf-16-le'))//2 > 3900:
+        raise ValueError('Kernoverzicht te lang voor één Telegrambericht')
+    return text
+
+
 def stem(key):
     return re.sub(r'[^a-zA-Z0-9_-]', '_', key)[:100]+'_'+hashlib.sha256(key.encode()).hexdigest()[:10]
 
@@ -230,15 +265,16 @@ def send(rows, limited=False):
     with connect('dbname=backtest_research') as conn:
         count = 0
         failures = []
-        for row in rows:
-            def frozen(current, saved=row):
-                if any(current[k] != saved[k] for k in ('run_key','status','config','result')):
-                    raise ValueError('Opgeslagen resultaat veranderde vóór verzending')
-                return telegram(saved)
-            try:
-                count += notify(conn, row['run_key'], os.getenv('TELEGRAM_TOKEN'), os.getenv('TELEGRAM_CHAT_ID'), formatter=frozen)
-            except (ValueError, RuntimeError):
-                failures.append(row['run_key'])
+        anchor = rows[0]
+        def frozen(current):
+            if any(current[k] != anchor[k] for k in ('run_key','status','config','result')):
+                raise ValueError('Opgeslagen resultaat veranderde vóór verzending')
+            return telegram_summary(rows)
+        try:
+            count = notify(conn, anchor['run_key'], os.getenv('TELEGRAM_TOKEN'), os.getenv('TELEGRAM_CHAT_ID'), formatter=frozen)
+        except (ValueError, RuntimeError) as error:
+            failures.append(anchor['run_key'])
+            print('Telegram-kernoverzicht niet bevestigd: '+type(error).__name__, flush=True)
         if not all(os.getenv(k) for k in ('EMAIL_USER','EMAIL_PASS','EMAIL_RECEIVER')):
             raise ValueError('Mailinstellingen ontbreken; Telegramstatus blijft bewaard')
         body = 'Opgeslagen backtestresultaten; geen nieuwe training.\n\n'

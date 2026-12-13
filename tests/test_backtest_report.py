@@ -146,3 +146,34 @@ def test_report_mode_has_no_supabase_secret_and_does_not_invoke_smoke_or_trainin
     verify=next(s for s in job['steps'] if 'maintenance.research_r2_smoke' in s.get('run',''))
     assert verify['if']=="steps.request.outputs.mode == 'verify'"
     assert workflow['concurrency']['group']=='research-r2-store'
+
+
+def test_telegram_is_one_fixed_ten_day_overview_and_email_stays_detailed(monkeypatch):
+    rows=[row('ml_compare_10d:123'),row('europe_ml_10d:456'),row('ml_compare_5d:789')]
+    rows[1]['config'].update(currency='EUR',benchmark='EXSA.DE')
+    rows[2]['result']['books']['xgboostV3:walk_forward_abs']['net_return_pct']=999
+    text=report.telegram_summary(rows)
+    assert '10 handelsdagen' in text and 'VS · USD' in text and 'Europa · EUR' in text
+    assert 'XGBoost V3: +4,50% | +2,50 pp' in text
+    assert '999' not in text and 'ml_compare_' not in text and 'Max. terugval' not in text
+    assert 'SPY' in text and 'EXSA.DE' in text and 'alle horizons' in text
+    calls=[]
+    def notify(conn,key,token,chat,sender=None,formatter=None):
+        calls.append(formatter(rows[0]))
+        return 0 if sender else 1  # Already delivered mail must remain deduplicated.
+    install_notifications(monkeypatch,notify)
+    report.send(rows)
+    assert len(calls)==2  # One Telegram overview and one durable email lookup, never per-run spam.
+    assert 'ml_compare_5d:789' in calls[1] and '+999.00%' in calls[1]
+
+
+def test_summary_does_not_replace_missing_ten_day_results_with_a_better_horizon():
+    text=report.telegram_summary([row('ml_compare_5d:123')])
+    assert text.count('Geen opgeslagen 10-daagse vergelijking.')==2
+    assert '+4,50%' not in text
+
+
+def test_tussentijdse_summary_and_missing_index_numbers_remain_explicit():
+    r=row(status='pending_final_period');r['result']['books'].pop('benchmark')
+    text=report.telegram_summary([r])
+    assert 'tussentijds' in text and 'Index SPY: —' in text and '| —' in text
