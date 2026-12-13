@@ -112,7 +112,7 @@ V3- en V4-training gebruiken een [kwaliteitsblokkade vóór modelpublicatie](doc
 
 ## LightGBM V2
 
-De workflow [XLightGBM V2 Trading Model](.github/workflows/run_02XLightGBM%20V2%20Trading.yml) start `models.xLightgbmV2` met Python 3.11. Deze workflow loopt wekelijks op zondag om 02:15 UTC en kan ook handmatig worden gestart. De bestaande Telegram- en e-mailrapportage blijft actief.
+De workflow [XLightGBM V2 Trading Model](.github/workflows/run_02XLightGBM%20V2%20Trading.yml) start `models.xLightgbmV2` met Python 3.11. Deze workflow wordt wekelijks vanaf zondag 02:15 UTC toegelaten en kan ook handmatig worden gestart. Een latere afgeronde featurebouw activeert een nieuwe poging zolang die week geen modeljob is geslaagd. De broncontrole loopt vóór de schrijfqueue en het R2-herstel; de geaccepteerde bronrun, poging en commit blijven vastgezet voor de bindende databasecontrole. De bestaande Telegram- en e-mailrapportage blijft actief.
 
 Het model:
 
@@ -163,7 +163,11 @@ Een modelbundel bevat `model` voor evaluatie en `model_full` voor productie. De 
 
 ## CatBoost
 
-De wekelijkse [CatBoost V1-proef](docs/catboost.md) evalueert kandidaten voor 10/30/60 handelsdagen met chronologisch embargo, een relatief controlemodel en kwaliteitsadvies. De proef loopt zondag om 03:15 UTC en blijft handmatig startbaar. JSON-rapporten en toegelaten kandidaatmodellen worden als Actions-artifact bewaard; Telegram rapporteert de uitkomst. De proef vervangt de bestaande productie-scorer niet.
+De wekelijkse [CatBoost V1-proef](docs/catboost.md) evalueert kandidaten voor 10/30/60 handelsdagen met chronologisch embargo, een relatief controlemodel en kwaliteitsadvies. De proef wordt wekelijks vanaf zondag 03:15 UTC toegelaten en blijft handmatig startbaar. Na een geblokkeerde poging kan een latere featurebouw de proef opnieuw activeren. Een geslaagde modeljob sluit de automatische weekuitvoering af; handmatige starts blijven expliciet mogelijk. JSON-rapporten en toegelaten kandidaatmodellen worden als Actions-artifact bewaard; Telegram rapporteert de uitkomst. De proef vervangt de bestaande productie-scorer niet.
+
+Een vroege blokkade of technische fout bij LightGBM/CatBoost krijgt een afzonderlijke Telegram-foutmelding buiten de R2-schrijfqueue. De melding verwijst naar de Actions-run; ontbrekende verzendbevestiging blijft daar als fout zichtbaar. Een week zonder nieuwe training start geen extra modelbeoordeling. Deze regeling bewijst geen modelkwaliteit: `WAIT_DATA` en `HOLD` blijven inhoudelijke uitkomsten die in het modelrapport moeten worden gelezen.
+
+Handmatige LightGBM-/CatBoost-proeven tellen niet als automatische weekuitvoering, omdat zij een afwijkende horizon of doelinstelling kunnen gebruiken. De automatische weekcontrole gebruikt de bewaarde GitHub-run- en jobhistorie; verwijdering van die historie kan een nieuwe uitvoering toelaten.
 
 ## Onderzoekslaag
 

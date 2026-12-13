@@ -75,9 +75,19 @@ jobs:
     steps:
     - uses: actions/checkout@v4
       with:
-        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        ref: ${{ github.sha }}
         persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -r requirements-model-io.txt
+    - id: source
+      name: Ignore weekly model completions without an executed model job
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: python -m maintenance.weekly_model_preflight --consumer
     - id: select
+      if: steps.source.outputs.admitted == 'true'
       uses: ./.github/actions/project-backend
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
   evaluate-r2:
@@ -92,7 +102,7 @@ jobs:
     - uses: actions/checkout@v5
       with:
         persist-credentials: false
-        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        ref: ${{ github.sha }}
     - uses: actions/setup-python@v6
       with:
         python-version: '3.11'

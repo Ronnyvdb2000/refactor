@@ -4,6 +4,10 @@ env:
 
 name: CatBoost V1 - wekelijkse kandidaat-evaluatie
 on:
+  workflow_run:
+    workflows: ["sel_par - dagelijkse onderzoekstabel"]
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '15 3 * * 0'  # Zondag 03:15 UTC
   workflow_dispatch:
@@ -21,15 +25,48 @@ permissions:
   actions: read
   contents: read
 concurrency:
-  group: catboostV1-controle-${{ github.ref }}
+  group: catboostV1-controle-main
   cancel-in-progress: false
   queue: max
 jobs:
+  feature-preflight:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      due: ${{ steps.prepare.outputs.due }}
+      source_run_id: ${{ steps.prepare.outputs.source_run_id }}
+      source_run_attempt: ${{ steps.prepare.outputs.source_run_attempt }}
+      source_sha: ${{ steps.prepare.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-model-io.txt
+      - id: prepare
+        name: Check weekly completion and trusted feature input before writer queue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WEEKLY_WORKFLOW: 'catboostV1_gecontroleerd.yml'
+          WEEKLY_HOUR: '3'
+          WEEKLY_JOB_NAMES: 'evaluate,evaluate-r2'
+          FEATURE_EXPECTED_RUN_ID: ${{ github.event.workflow_run.id }}
+          FEATURE_EXPECTED_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          FEATURE_EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python -m maintenance.weekly_model_preflight
   evaluate:
     needs: backend
     if: needs.backend.outputs.backend == 'supabase'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      FEATURE_EXPECTED_RUN_ID: ${{ needs.backend.outputs.source_run_id }}
+      FEATURE_EXPECTED_RUN_ATTEMPT: ${{ needs.backend.outputs.source_run_attempt }}
+      FEATURE_EXPECTED_SHA: ${{ needs.backend.outputs.source_sha }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -60,16 +97,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
   backend:
+    needs: feature-preflight
+    if: needs.feature-preflight.outputs.due == 'true'
     permissions:
       contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       backend: ${{ steps.select.outputs.backend }}
+      source_run_id: ${{ needs.feature-preflight.outputs.source_run_id }}
+      source_run_attempt: ${{ needs.feature-preflight.outputs.source_run_attempt }}
+      source_sha: ${{ needs.feature-preflight.outputs.source_sha }}
     steps:
     - uses: actions/checkout@v4
       with:
-        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        ref: ${{ github.sha }}
         persist-credentials: false
     - id: select
       uses: ./.github/actions/project-backend
@@ -79,7 +121,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
       with:
-        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        ref: ${{ github.sha }}
     - uses: actions/setup-python@v5
       with:
         python-version: '3.11'
@@ -110,6 +152,9 @@ jobs:
       cancel-in-progress: false
       queue: max
     env:
+      FEATURE_EXPECTED_RUN_ID: ${{ needs.backend.outputs.source_run_id }}
+      FEATURE_EXPECTED_RUN_ATTEMPT: ${{ needs.backend.outputs.source_run_attempt }}
+      FEATURE_EXPECTED_SHA: ${{ needs.backend.outputs.source_sha }}
       PROJECT_DB_BACKEND: r2
       PYTHONUNBUFFERED: '1'
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -117,3 +162,21 @@ jobs:
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       CATBOOST_HORIZONS: ${{ inputs.horizons || '10d,30d,60d' }}
       CATBOOST_TARGET: ${{ inputs.target || 'excess' }}
+  notify-failure:
+    permissions:
+      contents: read
+    needs: [feature-preflight, backend, evaluate, evaluate-r2]
+    if: always() && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Report blocked or failed model workflow outside writer queue
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PREFLIGHT_RESULT: ${{ needs.feature-preflight.result }}
+        run: python -m maintenance.model_workflow_notice

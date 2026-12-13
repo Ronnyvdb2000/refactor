@@ -113,6 +113,8 @@ jobs:
         pip install -r requirements-analysis.txt
 
         '
+    - name: Check trusted feature input before R2 restore
+      run: python -m maintenance.feature_preflight
     - name: Execute trusted feature handoff and meta-walk
       uses: ./.github/actions/project-r2-module
       with:
@@ -150,3 +152,20 @@ jobs:
       INPUT_MIN_TRAIN_DATUMS: ${{ github.event.inputs.min_train_datums }}
       TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+  notify-failure:
+    permissions:
+      contents: read
+    needs: [run, backend, run-r2]
+    if: always() && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Report failed model workflow outside writer queue
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m maintenance.model_workflow_notice
