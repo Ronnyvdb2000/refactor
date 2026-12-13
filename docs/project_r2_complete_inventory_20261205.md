@@ -1,5 +1,9 @@
 # Volledige R2-workflowinventaris — 5 december 2026
 
+Historische momentopname. De twee incidentroutes voor 2 december zijn later
+[uit de huidige code verwijderd](workflow_consolidation.md); hun vermeldingen
+hieronder behouden het toenmalige uitvoeringsbewijs.
+
 Alle 111 workflowbestanden op main zijn opgenomen. Statische routecontrole is gecombineerd met de 300 meest recente Actions-runs (60 verschillende workflows). Geen waargenomen run betekent niet dat een workflow nooit draaide. Dit rapport geeft geen volledige productieacceptatie.
 
 De categorie Werkt vereist een daadwerkelijk geslaagde job met een R2-jobnaam. Een groene backendselector, overgeslagen job of geslaagde CI-test telt daarvoor niet. Eerder bewezen hoofdroutes kunnen hier Nog te testen zijn als de meest recente uitvoering nog wacht of faalde; historische bewijzen blijven in [EVALUATION.md](EVALUATION.md).
@@ -70,8 +74,8 @@ De categorie Werkt vereist een daadwerkelijk geslaagde job met een R2-jobnaam. E
 | [project_r2_cutover_probe.yml](../.github/workflows/project_r2_cutover_probe.yml) | Migratie/probe | [47156814597](https://github.com/Ronnyvdb2000/refactor/actions/runs/47156814597) — success | Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie. |
 | [project_r2_equivalence.yml](../.github/workflows/project_r2_equivalence.yml) | Migratie/probe | Geen in onderzochte 300 runs | Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie. |
 | [project_r2_label_probe.yml](../.github/workflows/project_r2_label_probe.yml) | Nog te testen | [46973722099](https://github.com/Ronnyvdb2000/refactor/actions/runs/46973722099) — success | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
-| [project_r2_meta_recovery.yml](../.github/workflows/project_r2_meta_recovery.yml) | Nog te testen | [47335508543](https://github.com/Ronnyvdb2000/refactor/actions/runs/47335508543) — failure | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
-| [project_r2_model_recovery.yml](../.github/workflows/project_r2_model_recovery.yml) | Nog te testen | [47271711350](https://github.com/Ronnyvdb2000/refactor/actions/runs/47271711350) — success | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
+| [project_r2_meta_recovery.yml](https://github.com/Ronnyvdb2000/refactor/blob/ccd7cff20cfd1fa2b06f7a2db4e27b30287142e6/.github/workflows/project_r2_meta_recovery.yml) | Nog te testen | [47335508543](https://github.com/Ronnyvdb2000/refactor/actions/runs/47335508543) — failure | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
+| [project_r2_model_recovery.yml](https://github.com/Ronnyvdb2000/refactor/blob/ccd7cff20cfd1fa2b06f7a2db4e27b30287142e6/.github/workflows/project_r2_model_recovery.yml) | Nog te testen | [47271711350](https://github.com/Ronnyvdb2000/refactor/actions/runs/47271711350) — success | R2-route aanwezig; succesvolle uitvoering van deze route nog aantonen. |
 | [project_r2_paper_probe.yml](../.github/workflows/project_r2_paper_probe.yml) | Migratie/probe | [47055932975](https://github.com/Ronnyvdb2000/refactor/actions/runs/47055932975) — success | Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie. |
 | [project_r2_privilege_probe.yml](../.github/workflows/project_r2_privilege_probe.yml) | Migratie/probe | [47162413526](https://github.com/Ronnyvdb2000/refactor/actions/runs/47162413526) — success | Behouden voor expliciete migratie/diagnose; geen bewijs van dagelijkse R2-productie. |
 | [project_r2_progress.yml](../.github/workflows/project_r2_progress.yml) | Handmatig beoordelen | Geen in onderzochte 300 runs | Dynamische/import- of inline-route vereist afzonderlijke controle. |
