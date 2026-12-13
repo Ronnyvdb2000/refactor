@@ -1,5 +1,14 @@
 # refactor — Evaluatie en productieacceptatie
 
+## Actuele aanvulling — 13 december 2026
+
+De [productiemetingen van 13 december](project_r2_production_measurements_20261213.md)
+bevestigen geslaagde featurebouw, parameter-, meta- en XGBoost-scoring,
+modelbeoordeling en paperopvolging op `921ddf6`, met verzendbevestigingen voor
+XGBoost en het parameterrapport. De brondekking bleef expliciet gedeeltelijk.
+De oudere openstaande meta-uitvoeringsstatus hieronder is daarmee historisch;
+volledige actuele brondekking en gemeten prestatiewinst zijn niet aangetoond.
+
 Statuscontrole: **4 december 2026**. Dit document vervangt de eerdere globale fase-inschatting. Runstatussen hieronder zijn een momentopname; controleer de gekoppelde uitvoeringen voor latere wijzigingen.
 
 ## Aanvulling — workflowinventaris 5 december 2026
