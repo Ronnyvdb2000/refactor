@@ -101,9 +101,18 @@ def main():
     parser.add_argument('--directory', default='results')
     parser.add_argument('--preview-cards', action='store_true',
                         help='Save JSON/Markdown trial cards without sending messages')
+    parser.add_argument('--send-preview', action='store_true',
+                        help='Also send the trial cards to the configured Telegram chat')
     args = parser.parse_args()
+    if args.send_preview and not args.preview_cards:
+        parser.error('--send-preview requires --preview-cards')
     if args.preview_cards:
-        print(save_card_preview(args.directory))
+        report = save_card_preview(args.directory)
+        print(report)
+        if args.send_preview:
+            if not send_telegram_report(report):
+                raise RuntimeError('Parameter card preview delivery incomplete; check Telegram before retrying')
+            print('Parameter card preview delivery confirmed', flush=True)
         return
     if not send_telegram_report(build_report(args.directory, dry_run=os.getenv('INPUT_GEEN_DB') == 'true')):
         raise RuntimeError('Parameter report delivery incomplete; do not rerun scoring')

@@ -15,6 +15,11 @@ bestaande succesvolle main-run en `preview_cards=true`. Deze route bewaart
 JSON en Markdown in een Actions-artifact gedurende 30 dagen en verstuurt niets.
 Zonder deze optie blijft de bestaande herstelbezorging behouden.
 
+Met daarnaast `send_preview=true` worden de gemaakte proefkaarten eenmalig
+naar de bestaande Telegram-chat verstuurd. De lokale equivalent is
+`--preview-cards --send-preview`. Bij onzekere of gedeeltelijke aflevering
+eerst Telegram controleren voordat opnieuw wordt verzonden.
+
 Lokaal: `python -m maintenance.parameter_report --directory <opgeslagen-artifact> --preview-cards`.
 De bronbestanden blijven ongewijzigd. De JSON bevat de publicatiebevestiging en
 het beschikbare featuremanifest. GitHub-run en SHA identificeren de previewrun,
