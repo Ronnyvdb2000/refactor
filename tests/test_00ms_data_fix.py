@@ -60,7 +60,7 @@ class MinerviniTests(unittest.TestCase):
         signal = bot.SEPASignaal(
             ticker="EU.PA", price=179.8, trend_passed=True, trend_details=[],
             vcp_score=2, vcp_details=[], pivot=180, stop=170, rs=80,
-            pct_from_high=0, pct_from_low=30, atr=4, total_score=70)
+            pct_from_high=0, pct_from_low=30, atr=4, total_score=70, target=210, rr=(210-179.8)/(179.8-170))
         output = io.StringIO()
         old_cwd = Path.cwd()
         with tempfile.TemporaryDirectory() as directory:
@@ -70,6 +70,7 @@ class MinerviniTests(unittest.TestCase):
                      patch.object(bot, "load_tickers_from_file", return_value=["EU.PA", "MISSING"]), \
                      patch.object(bot, "download_history", return_value=frame), \
                      patch.object(bot, "analyse_ticker", return_value=signal if candidate else None), \
+                     patch.object(bot, "load_benchmark_series", return_value={}), \
                      patch.object(bot, "log_selectie"), \
                      patch("common.send_telegram") as telegram, \
                      patch.object(bot, "send_email", return_value=True), \

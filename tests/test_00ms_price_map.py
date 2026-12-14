@@ -32,7 +32,9 @@ def _signal(ticker, group):
     last = group['Close'].iloc[-1]
     if last > group['Close'].tail(20).mean() * 1.01:
         return types.SimpleNamespace(price=float(last), stop=float(last * 0.93),
-                                     pivot=float(last * 1.10), atr=float(last * 0.02))
+                                     pivot=float(last * 1.10), atr=float(last * 0.02),
+                                     ticker=ticker, target=float(last * 1.10),
+                                     total_score=70, vcp_score=3, rs=80, rr=0.10/0.07)
     return None
 
 
@@ -43,12 +45,14 @@ def test_backtest_runs_and_sizes_positions_without_price_map_hack(monkeypatch, c
     monkeypatch.setattr(ms, 'load_tickers_from_file', lambda name: sorted(frame['Ticker'].unique()))
     monkeypatch.setattr(ms, 'download_history', lambda tickers, period='5y': frame.copy())
     monkeypatch.setattr(ms, 'compute_rs_ratings', lambda data: {t: 50 for t in data['Ticker'].unique()})
-    monkeypatch.setattr(ms, 'add_indicators', lambda data, rs: data)
+    monkeypatch.setattr(ms, 'add_indicators', lambda data, rs: data.assign(Stage2=1.0))
+    monkeypatch.setattr(ms, 'load_benchmark_series', lambda period: {})
     monkeypatch.setattr(ms, 'analyse_ticker', _signal)
     monkeypatch.setattr(ms, 'write_csv', lambda tdf, name, **kwargs: captured.setdefault('trades', tdf.copy()))
     monkeypatch.setattr(ms, 'csv_exports_enabled', lambda: False)
     ms.run_backtest()
     assert len(captured['trades']) > 0
+    assert (captured['trades']['size'] > 0).all()
     assert 'Eindkapitaal' in capsys.readouterr().out
 
 
