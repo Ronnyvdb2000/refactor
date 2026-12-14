@@ -60,3 +60,23 @@ USD-drempel, boekjaarafstemming, ongeldige PPE-vervanging, EV-fallback, FX-cache
 gelijke rangen, overlap tussen beurzen, lege selectie en verzend-/opslagfouten.
 Yahoo, SMTP, Telegram en database zijn gemockt; er zijn geen live-notificaties
 verzonden. Een nieuwe workflow-run op main blijft nodig voor live-validatie.
+
+## Aanvullende TTM-meting — 14 december 2026
+
+TTM staat standaard aan als extra meting (`ttm_enabled`), zonder wijziging van
+jaarranking of selectiecriteria. Vier aansluitende Yahoo-kwartalen van dezelfde
+resultaatpost worden opgeteld (EBIT, anders Operating Income voor alle vier).
+Kwartaalafstanden moeten 70–110 dagen zijn; het nieuwste kwartaal mag maximaal
+200 dagen oud zijn (`ttm_max_age_days`) en niet toekomstig. ROC gebruikt de balans
+op hetzelfde laatste kwartaaleinde; earnings yield gebruikt de actuele EV.
+Dit is een praktische kwartaalcontrole, geen verificatie van publicatiedata of
+historische point-in-time beschikbaarheid. Historische backtests blijven uit.
+
+Opslag bevat `ebit_ttm`, `roc_ttm`, `earnings_yield_ttm`, `ttm_period_end`,
+`ttm_balance_date`, `ttm_source` en `ttm_status`. Onbruikbare kwartalen leveren
+null-metingen en een reden op; de jaarberekening blijft beschikbaar. Negatieve
+TTM-winst blijft zichtbaar als aanvullende informatie. Rapportregels tonen de
+TTM-ratio's en het kwartaaleinde, de e-mail bevat de dekkingsredenen voor alle
+jaargekwalificeerde aandelen. Bestaande jaarfilters blijven vooraf gelden.
+
+Validatie: 30 offline tests geslaagd; geen live-data, databasewrites of meldingen.
