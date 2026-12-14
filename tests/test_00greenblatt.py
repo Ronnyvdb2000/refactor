@@ -200,3 +200,64 @@ class LiveTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TTMTests(unittest.TestCase):
+    def fixture(self):
+        obj = company()
+        dates = pd.to_datetime(['2026-09-30', '2026-06-30', '2026-03-31', '2025-12-31'])
+        obj.quarterly_income_stmt = pd.DataFrame([[4e6, 3e6, 2e6, 1e6]], index=['EBIT'], columns=dates)
+        obj.quarterly_balance_sheet = pd.DataFrame({dates[0]: {
+            'Current Assets': 40e6, 'Current Liabilities': 10e6, 'Net PPE': 70e6}})
+        return obj
+
+    def calculate(self, obj):
+        with patch.object(bot, 'today_str', return_value='2026-11-13'):
+            return bot.bereken_ttm(obj, bot.GREENBLATT_CFG, 80e6)
+
+    def test_quarter_sum_and_matching_balance(self):
+        result = self.calculate(self.fixture())
+        self.assertEqual(result['ebit_ttm'], 10e6)
+        self.assertAlmostEqual(result['roc_ttm'], .1)
+        self.assertAlmostEqual(result['earnings_yield_ttm'], .125)
+        self.assertEqual(result['ttm_period_end'], '2026-09-30')
+
+    def test_incomplete_gapped_duplicate_future_and_stale_quarters(self):
+        for dates in [
+            ['2026-09-30', '2026-06-30', '2026-03-31'],
+            ['2026-09-30', '2026-03-31', '2025-12-31', '2025-09-30'],
+            ['2026-09-30', '2026-09-30', '2026-03-31', '2025-12-31'],
+            ['2026-12-31', '2026-09-30', '2026-06-30', '2026-03-31'],
+            ['2025-09-30', '2025-06-30', '2025-03-31', '2024-12-31'],
+        ]:
+            with self.subTest(dates=dates):
+                obj = self.fixture()
+                obj.quarterly_income_stmt = pd.DataFrame([[1e6]*len(dates)], index=['EBIT'], columns=pd.to_datetime(dates))
+                self.assertNotIn('ebit_ttm', self.calculate(obj))
+
+    def test_missing_value_uses_consistent_operating_income(self):
+        obj = self.fixture()
+        obj.quarterly_income_stmt.iloc[0, 0] = float('nan')
+        obj.quarterly_income_stmt.loc['Operating Income'] = [1e6]*4
+        self.assertEqual(self.calculate(obj)['ebit_ttm'], 4e6)
+
+    def test_negative_earnings_are_visible_without_changing_year_selection(self):
+        obj = self.fixture()
+        obj.quarterly_income_stmt.loc['EBIT'] = [-1e6]*4
+        result = self.calculate(obj)
+        self.assertEqual(result['ebit_ttm'], -4e6)
+        self.assertIn('niet positief', result['ttm_status'])
+
+    def test_missing_balance_and_fetch_errors_fall_back(self):
+        obj = self.fixture()
+        obj.quarterly_balance_sheet = pd.DataFrame()
+        self.assertNotIn('ebit_ttm', self.calculate(obj))
+        obj.quarterly_income_stmt = None
+        self.assertIn('jaarcijfers gebruikt', self.calculate(obj)['ttm_status'])
+
+    def test_ttm_is_added_to_analysis_without_changing_annual_ratios(self):
+        with patch.object(bot.yf, 'Ticker', return_value=self.fixture()), patch.object(bot, 'today_str', return_value='2026-11-13'):
+            sig = bot.analyse_ticker('TEST', 'Test', bot.GREENBLATT_CFG)
+        self.assertEqual(sig.ebit, 8e6)
+        self.assertEqual(sig.ebit_ttm, 10e6)
+        self.assertAlmostEqual(sig.roc, .1)
+        self.assertIn('TTM ROC:', bot._sig_regel(sig, 1))
