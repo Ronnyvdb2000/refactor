@@ -10,6 +10,50 @@ import time
 from maintenance.sel_par_prepared import frame_data, save_ticker
 
 
+def invalid_price_dates(history, selections):
+    """Report incomplete required OHLC bars; never manufacture a close price."""
+    from common.model_inputs import technical_day
+    from maintenance.sel_par_direct import finite
+    bad = []
+    for selection in selections:
+        day = technical_day(selection['datum'])
+        if day not in history.index:
+            bad.append(str(day.date()))
+            continue
+        row = history.loc[day]
+        prices = [finite(row.get(name)) for name in ('Open', 'High', 'Low', 'Close')]
+        adj = finite(row.get('Adj Close')) if 'Adj Close' in history else prices[-1]
+        if (any(v is None or v <= 0 for v in prices) or adj is None or adj <= 0
+                or prices[1] < max(prices[0], prices[2], prices[3])
+                or prices[2] > min(prices[0], prices[3])):
+            bad.append(str(day.date()))
+    return sorted(set(bad))
+
+
+def fetch_price_history(client, start, end, cutoff, selections):
+    """One repair attempt outside writer on incomplete provider bars."""
+    from common.yahoo import stop_on_throttle
+    from maintenance.sel_par_direct import closed_history, DataUnavailable
+    with stop_on_throttle():
+        history = client.history(start=start, end=end, auto_adjust=False, timeout=20)
+    if history is None or history.empty:
+        raise DataUnavailable('Geen koershistorie')
+    history = closed_history(history, cutoff)
+    bad = invalid_price_dates(history, selections)
+    if bad:
+        with stop_on_throttle():
+            repaired = client.history(start=start, end=end, auto_adjust=False, repair=True, timeout=20)
+        if repaired is not None and not repaired.empty:
+            repaired = closed_history(repaired, cutoff)
+            if not invalid_price_dates(repaired, selections):
+                return repaired, dict(repair_attempted=True, repair_succeeded=True)
+        # Retain original data for diagnostics and other dates. Publication still
+        # rejects the incomplete snapshot; no stale bar or filled close is used.
+        return history, dict(repair_attempted=True, repair_succeeded=False,
+                             invalid_price_dates=bad)
+    return history, dict(repair_attempted=False)
+
+
 def prepare_inputs(conn, cutoff, root, *, workers=2):
     import yfinance as yf
     from common.yahoo import stop_on_throttle, YahooRateLimited
@@ -42,11 +86,9 @@ def prepare_inputs(conn, cutoff, root, *, workers=2):
             try:
                 if '/' in ticker:
                     raise DataUnavailable('Pairsymbool: geen afzonderlijk aandeel')
-                with stop_on_throttle():
-                    hist = yf.Ticker(ticker).history(start=start, end=end, auto_adjust=False, timeout=20)
-                if hist is None or hist.empty:
-                    raise DataUnavailable('Geen koershistorie')
-                hist = closed_history(hist, cutoff)
+                hist, price_quality = fetch_price_history(
+                    yf.Ticker(ticker), start, end, cutoff, selections)
+                payload['price_quality'] = price_quality
                 adjusted = hist.copy()
                 if 'Adj Close' in hist:
                     factor = hist['Adj Close']/hist['Close']
