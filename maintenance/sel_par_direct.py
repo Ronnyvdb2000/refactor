@@ -313,7 +313,7 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
                         target = pd.Timestamp(row['datum'])
                         pos = indicators.index.searchsorted(target, side='right')-1
                         status['technical_details'] = dict(
-                            available_sessions=max(0, pos+1), required_sessions=252,
+                            available_sessions=int(max(0, pos+1)), required_sessions=252,
                             missing_features=([name for name in REQUIRED
                                 if finite(indicators.iloc[pos].get(name.upper())) is None]
                                 if pos >= 0 else list(REQUIRED)),
