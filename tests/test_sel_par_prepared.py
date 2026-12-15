@@ -258,3 +258,24 @@ def test_valid_bar_never_retries_and_short_history_is_not_invented():
     assert client.history.call_count == 1
     assert not quality['repair_attempted']
     assert technical_values(result, '2026-12-04') == {}
+
+
+def test_missing_technical_diagnostics_can_be_persisted_as_json(tmp_path, monkeypatch):
+    import json
+    from psycopg2.extras import Json
+    prepare, direct = providers(monkeypatch, ['TEST'])
+    from scripts import bouw_generieke_technicals as tech
+    def incomplete(history, index):
+        return pd.DataFrame({key.upper(): float('nan') for key in direct.TECH}, index=history.index)
+    monkeypatch.setattr(tech, 'bereken_indicatoren', incomplete)
+    prepare.prepare_inputs(None, DAY, tmp_path)
+    monkeypatch.setenv('SEL_PAR_PREPARED_INPUTS', str(tmp_path))
+    captured = []
+    def persist(conn, row, values, dates, status):
+        Json(status).getquoted()  # Exercise the actual database JSON adapter.
+        captured.append(json.loads(json.dumps(status)))
+    monkeypatch.setattr(direct, 'update_row', persist)
+    report = direct.enrich(MagicMock(), DAY)
+    assert report['errors'] == []
+    assert captured[0]['technical_details']['available_sessions'] >= 252
+    assert captured[0]['technical_details']['missing_features'] == direct.REQUIRED
