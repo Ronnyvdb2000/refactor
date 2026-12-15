@@ -263,9 +263,9 @@ def run_live_engine():
 
         bericht = format_bericht(ex_name, signalen, alle, cfg)
         if bericht:
-            send_telegram(bericht, parse_mode="Markdown")
+            delivered = send_telegram(bericht, parse_mode="Markdown")
             email_delen.append(bericht)
-            print(f"  → Telegram verstuurd")
+            print("  → Telegram verstuurd" if delivered else "  → Telegram niet verstuurd (uitgeschakeld of verzendfout)")
         else:
             print(f"  → Overgeslagen: {ex_name}")
 
