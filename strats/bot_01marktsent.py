@@ -26,11 +26,7 @@ from common import (
     send_email, trade_cost, SLIPPAGE_PCT,
 )
 from common.active_tickers import historical_ticker_lists
-try:
-    from common.db_logger import log_selectie
-except ImportError:
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 START_CAPITAL = 50_000.0
 RISICO_PCT_PER_TRADE = .05
