@@ -1,0 +1,61 @@
+# Centrale pipelinebediening in GitHub Actions
+
+Open **Actions → Pipeline - centraal status en volgende batch → Run workflow** op `main`.
+
+| Keuze | Gedrag |
+| --- | --- |
+| `status` (standaard) | Toont bronbots, featurebouw, parameter/meta/XGBoost, modelbeoordeling en paper. Start niets. |
+| `next` | Controleert de actuele queue opnieuw. Start hoogstens één ontbrekende, reeds geplande bronbots, rekening houdend met waargenomen actieve bronruns. Start geen bot vóór zijn bestaande datatijd. |
+| `selection_date` | Optionele UTC-selectiedag voor het overzicht. Startbediening is beperkt tot de actuele cyclus; historisch herstel blijft een aparte workflow. |
+
+`next` en `auto` gebruiken dezelfde vaste bronvolgorde en foutafhandeling. Featurebouw, modellen, evaluatie en paper behouden hun bestaande triggers en invoercontroles.
+Na afronding van elke beheerde bronworkflow activeert `workflow_run: completed` de centrale sturing. Die start de volgende toegelaten bron, alleen als er geen bronrun meer actief of wachtend is. De stuurworkflow zelf is geserialiseerd. Een afrondingsmelding betekent dus geen blinde start.
+
+Als vangnet controleert de centrale cron **elk kwartier**, op minuut 07, 22, 37 en 52 (UTC). Hij begint daardoor ook vóór de ochtendbots en blijft tijdens de avond en nacht bijsturen. De oorspronkelijke datatijden van **29 bronworkflows** staan in `config/pipeline_sources.json`; hun eigen `schedule`-triggers zijn verwijderd. Een bot start pas na zijn datatijd en alleen als er geen actieve of wachtende beheerde bronruns zijn. Ook oude wachtrij-items buiten het normale datumvenster tellen mee. Handmatige starts kunnen dit maximum tijdelijk overschrijden.
+
+De vaste planning staat in `config/pipeline_policy.json`; datatijden staan in `config/pipeline_sources.json`.
+
+| Blok | Volgorde |
+| --- | --- |
+| Ochtend en marktopening | Geplande tijd: Superbot EU, seizoensscan, MR ORB, Superbot NA, tweede MR ORB |
+| Kernbronnen avond | GARP/Hoogland dagelijks (`run_01hoogl.yml`) → BeursSignalen dagelijks |
+| Technische scans | VCP → Minervini → CAN SLIM → Darvas → Dual Momentum → MR EOD |
+| Aanvullende scans | Graham → kasstroom/Piotroski → marktsentiment → pairs → kritische selectie → xxx V2 → mail → ultmail |
+| Weekbronnen, op hun weekdag | Fisher → Greenblatt → O'Shaughnessy → BeursSignalen volledig → Hoogland volledig → volatiele dipscan |
+| Rapporten en selecties | Weekly Report → Weekly Report X → A trade → A trade Q |
+
+Een eerdere vaste stap die nog op zijn datatijd wacht, wordt niet door een latere stap ingehaald. Niet-geplande weekbots worden overgeslagen. EU/NA krijgen expliciet de juiste regio.
+
+Bij `failure` of `timed_out` volgt maximaal **twee keer opnieuw proberen**, via herstart van de mislukte jobs van dezelfde run. GitHub `run_attempt` bewaart de teller: maximaal drie pogingen inclusief de eerste, zonder tellerreset bij een nieuwe stuurcontrole. Dit geldt alleen voor runs op de huidige commit; oude vastgezette code, handmatig geannuleerde en overgeslagen runs worden niet automatisch herhaald. Na uitputting verschijnt de bot als overgeslagen in het JSON-rapport en de Summary, en kiest de planner de volgende onafhankelijke bot. Een nieuwe selectiedag heeft eigen pogingen.
+
+Nieuwe R2-botjobs hebben een harde timeout van **90 minuten per job/poging**. Een actieve of wachtende run blijft een blokkade totdat GitHub hem als afgerond meldt; er wordt geen tweede schrijver naast gestart. Na 30 minuten verschijnt een waarschuwing met het runnummer in het JSON-rapport. Wachttijd vóór toewijzing van een runner valt buiten de jobtimeout. De bestaande wachtrij houdt haar oude tijdslimieten en wordt niet automatisch geannuleerd.
+
+Na 12 uur wordt een oud slot niet alsnog als verse scan gestart. Ontbrekende dekking blijft een probleem voor de featurevrijgave. De bronplanning gaat na een mislukte bot verder; afhankelijke feature-/modelstappen worden daarmee niet als geldig vrijgegeven. De bestaande duurzame manifest- en dekkingscontroles beslissen daarover.
+
+Featurebouw, modellen, evaluatie en paper behouden hun bestaande crons/vervolgtriggers en eigen invoercontroles. Andere workflows buiten deze 29 bronnen vallen buiten deze overname. De bestaande wachtrij wordt niet gewist of geannuleerd; oude runs houden hun vastgelegde code. Minder nieuwe bronstarts tegelijk moet de wachtrij beheersbaarder maken; de totale doorlooptijd en voltooiing vóór de ochtend zijn nog geen bewezen garantie.
+
+Het overzicht staat in de run Summary; `pipeline_control.json` wordt als artifact bewaard. Een geslaagde stuurcontrole is geen bewijs van complete brondekking, correcte modeluitkomsten of Telegram-bezorging. De werkelijke feature-/modelcontroles blijven beslissend. De centrale workflow serialiseert haar bedieningsacties en leest de queue opnieuw vóór dispatch. Een mislukte of onzekere stuurcontrole pauzeert volgende automatische starts. Controleer de dispatch en voer daarna handmatig `status` uit: een geslaagde statuscontrole hervat de planning bij de volgende kwartiercontrole.
+
+## Wachten vóór de exclusieve R2-schrijver
+
+`refresh_sel_par` heeft nu een aparte `source-preflight`-job die alleen GitHub leest. Hij gebruikt geen databasecredentials, R2-runtime of `project-r2-writer`-slot. Een handmatig opgegeven wachttijd (standaard 120 minuten) vindt daar plaats. Geplande pogingen behouden hun bestaande gedrag zonder extra wachttijd: actieve bronruns blokkeren de poging.
+
+Pas na een geslaagde preflight gaat `refresh-r2` de schrijfqueue in. De starttijd/selectiedag wordt doorgegeven en verandert niet door wachten over middernacht. Na het herstel voert de worker de volledige bestaande controle opnieuw uit, inclusief opgeslagen bronmanifests. De worker wacht daar niet opnieuw op actieve bronnen: hij stopt vóór wijzigingen als die nog actief blijken. Een preflight is dus geen vrijgavebewijs; zonder geslaagde featurebouw wordt geen featuremanifest gepubliceerd.
+
+Deze wijziging voorkomt wachten op bronbots terwijl dezelfde bots de exclusieve schrijver nodig hebben. Reeds ingeplande runs gebruiken hun vastgelegde oude commit en veranderen niet achteraf. Een structurele capaciteitswinst voor de hele keten moet nog met nieuwe productie-uitvoeringen worden gemeten.
+
+De tabellen `source_bot_cycles`, `source_bot_items` en `source_bot_attempts` bewaren de hervatbare bronverwerking. De planner leest voor startbeslissingen de GitHub-runstatus en herstelt daarvoor geen database. De duurzame bronmanifests blijven de controle voor featurevrijgave.
+
+## Telegram-waarschuwingen
+
+De stuurworkflow meldt langdurig actieve/wachtende bots (na 30 minuten), overgeslagen mislukte runs en fouten in de sturing via de bestaande `TELEGRAM_TOKEN` en `TELEGRAM_CHAT_ID`. Het bericht bevat botnamen, runnummers, het gevolg voor de planning en een link naar het centrale overzicht. Meerdere blokkades worden samengevoegd; details staan in de Summary en artifacts.
+
+Een verzendbewijs wordt na Telegram-bevestiging in een GitHub Actions-cache bewaard. De geserialiseerde stuurworkflow hergebruikt die cache, zodat dezelfde runwaarschuwing normaal niet elk kwartier terugkomt. Cacheverwijdering of een onzekere netwerkrespons kan een dubbel bericht veroorzaken; dit is geen garantie van exact één aflevering. Zonder bevestiging volgt een waarschuwing in GitHub en kan de volgende controle opnieuw proberen. Een Telegram-storing stopt de botplanning niet. `pipeline_alerts.json` bewaart de bezorgstatus zonder tokens of chat-ID.
+
+## Geannuleerde dagcyclus hervatten
+
+Kies **Run workflow → action: `restart_day` → selection_date: YYYY-MM-DD (UTC) → main**. De datum is verplicht en mag vandaag of een van de twee vorige dagen zijn. Dit annuleert zelf geen runs. Laat de actieve schrijver afronden en annuleer desgewenst eerst uitsluitend wachtende runs.
+
+De sturing bewaart de herstartopdracht in de GitHub-runtitel. Nieuwe bronruns krijgen een expliciet dag-/tijdslotlabel; afrondingsmeldingen en kwartiercontroles vervolgen dezelfde cyclus zonder opnieuw op de knop te drukken. Geslaagde slots blijven behouden. Geannuleerde en ontbrekende slots worden op de huidige main-code opnieuw gestart, ook buiten de normale twaalfuursgrens. Oude mislukte slots blijven zichtbaar voor gericht herstel. Nieuw gestarte slots behouden de limiet van drie pogingen. Een nieuwe expliciete herstart kan eerder geannuleerde herstartslots opnieuw activeren.
+
+Zolang er nog een beheerde bronrun actief of wachtend is, start de herstart niets. Datatijden in de toekomst blijven gelden. Na afronding hervat de normale planning. Een herstart op een vorige datum maakt nieuwe koers-/fundamentalswaarnemingen niet historisch beschikbaar: duurzame manifests en de feitelijke beschikbaarheid blijven bepalend voor feature- en modelvrijgave. Er wordt geen peildatum in de database vervalst.

@@ -1,9 +1,13 @@
 name: "Bot 00: FULL Scanner (041-059) Darvas Box"
 
+run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
 on:
-  schedule:
-    - cron: "55 19 * * 1-5"
   workflow_dispatch:
+    inputs:
+      pipeline_slot:
+        description: Centrale cyclus en tijdslot; normaal leeg laten
+        type: string
+        required: false
 
 concurrency:
   group: workflow-run_00db-${{ github.ref }}
@@ -27,7 +31,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install yfinance pandas numpy requests python-dotenv psycopg2-binary
+      - run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary
       - name: Run bot_00db
         env:
           # TELEGRAM_TOKEN:   ${{ secrets.TELEGRAM_TOKEN }}
@@ -56,7 +60,7 @@ jobs:
       group: project-r2-writer
       cancel-in-progress: false
       queue: max
-    timeout-minutes: 300
+    timeout-minutes: 90
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -65,7 +69,7 @@ jobs:
     - uses: actions/setup-python@v5
       with:
         python-version: '3.11'
-    - run: pip install yfinance pandas numpy requests python-dotenv psycopg2-binary
+    - run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary
     - name: Run bot_00db
       env:
         EMAIL_USER: ${{ secrets.EMAIL_USER }}

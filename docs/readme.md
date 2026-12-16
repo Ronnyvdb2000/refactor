@@ -1,61 +1,101 @@
 # Documentatie refactor
 
-Aanvullende documentatie voor `Ronnyvdb2000/refactor`. Zie de [hoofdhandleiding](../readme.md) voor installatie, dataflow, workflows en LightGBM V2.
+Zie de [hoofdhandleiding](../readme.md) voor installatie en dataflow.
 
-## Evaluatie en tickercorrecties
+## Startpunten
 
-- [Architectuurevaluatie](EVALUATION.md) — eerdere evaluatie; controleer voortgangsclaims aan de hand van de huidige code.
-- [Tickercorrecties mailbot](ticker_correcties_00mail.md)
+- [Gedateerde productiestatus en openstaande acceptatiecriteria](EVALUATION.md)
+- [Dependencyprofielen en versiebeheer](dependencies.md)
+- [Centrale pipelinebediening](pipeline_control.md)
+- [Pipelinecontract](pipeline_contract.md)
+- [Workflowplanning](workflow_planning.md)
+- [Featurebouw en modelvervolging](feature_pipeline.md)
+- [Herstel van sel_par](sel_par_recovery.md)
+- [Modelinvoer en dekkingscontroles](model_inputs.md)
+- [Kwaliteitscontrole vóór modelpublicatie](model_publication.md)
+- [Paperproeven](paper_trial.md)
+- [Centraal dashboard](central_dashboard.md)
 
-## Uitvoering
+## Handleidingen en technische referenties
 
-- [Basisstrategieën: strats-map en gekoppelde workflows](../strats/README.md)
-- [Weekly bots: structuur, weekgrenzen en rapportage](weekly.md)
-- [TradingAgents: workflowcontrole, Groq-instellingen en beperkingen](tradingagents.md)
+Dit is een navigatie-indeling, geen bevestiging dat iedere beschrijving overeenkomt met de huidige productie. Controleer bij uitvoering de code, workflow en vermelde peildatum.
 
-- [Onderhoud en backfills](maintenance.md)
+- [backtest_r2_storage.md](backtest_r2_storage.md)
+- [catboost.md](catboost.md)
+- [combiners.md](combiners.md)
+- [elastic_net.md](elastic_net.md)
+- [europe_ml_comparison.md](europe_ml_comparison.md)
+- [europe_parameter_backtest.md](europe_parameter_backtest.md)
+- [extra_trees.md](extra_trees.md)
+- [factor_evaluation.md](factor_evaluation.md)
+- [filter_ab.md](filter_ab.md)
+- [maintenance.md](maintenance.md)
+- [missing_quotes.md](missing_quotes.md)
+- [ml_portfolio_backtest.md](ml_portfolio_backtest.md)
+- [model_evaluation.md](model_evaluation.md)
+- [model_training_handoff.md](model_training_handoff.md)
+- [opslag_integriteit.md](opslag_integriteit.md)
+- [parameter_backtest.md](parameter_backtest.md)
+- [parameter_cards.md](parameter_cards.md)
+- [pipeline_routes.json](pipeline_routes.json)
+- [project_postgres_runner.md](project_postgres_runner.md)
+- [project_r2_migration.md](project_r2_migration.md)
+- [project_r2_workflow_inventory.md](project_r2_workflow_inventory.md)
+- [quantify_principles.md](quantify_principles.md)
+- [research_followup.md](research_followup.md)
+- [research_r2_tables.md](research_r2_tables.md)
+- [scantempo.md](scantempo.md)
+- [sel_par.md](sel_par.md)
+- [shared_definitions.md](shared_definitions.md)
+- [source_bot_progress.md](source_bot_progress.md)
+- [source_cycle_release.md](source_cycle_release.md)
+- [ticker_correcties_00mail.md](ticker_correcties_00mail.md)
+- [tradingagents.md](tradingagents.md)
+- [weekly.md](weekly.md)
+- [workflow_consolidation.md](workflow_consolidation.md)
+- [xgboost_evaluation.md](xgboost_evaluation.md)
 
-- [Combineerders: structuur en inhoudelijke controle](combiners.md)
+## Historische rapporten en inventarissen
 
-- [Scantempo en wachttijden](scantempo.md)
-- [Volledig workflowoverzicht](workflow_planning.md)
-- [Repo-vervolgcontrole en open punten — 19 november](controles/controle_repo_vervolg_20261119.md)
-- [Generieke technicals: onvoldoende dekking en diagnose — 19 november](controles/controle_generieke_technicals_20261119.md)
-- [Generieke fundamentals: runstatus en Telegram — 19 november](controles/controle_fundamentals_status_20261119.md)
-- [Controle workflowplanning en gelijktijdige publicatie](controles/controle_workflow_planning_20261115.md)
-- [Opslagintegriteit en herstarts](opslag_integriteit.md)
-- [Forward returns, modelhorizons en 60d-controle](controles/controle_forward_modellen_20261115.md)
-- [Modelinvoer: datum, dekking en veilige publicatie](model_inputs.md)
+Deze bestanden leggen een controle of uitvoering op een bepaalde datum vast. Ze zijn geen actuele instructies of bewijs dat een probleem vandaag nog bestaat. Ze blijven op hun bestaande pad staan, zodat verwijzingen en uitvoeringsbewijs behouden blijven.
 
-- [CatBoost: wekelijkse kandidaat-evaluatie](catboost.md)
+- [EVALUATION_history_20261204_13.md](EVALUATION_history_20261204_13.md)
+- [paper_follow_reuse_20261212.md](paper_follow_reuse_20261212.md)
+- [pipeline_progression_20261212.md](pipeline_progression_20261212.md)
+- [project_r2_acceptance_20261203.md](project_r2_acceptance_20261203.md)
+- [project_r2_bootstrap_report_20261130.md](project_r2_bootstrap_report_20261130.md)
+- [project_r2_cleanup_report_20261201.md](project_r2_cleanup_report_20261201.md)
+- [project_r2_compaction_report_20261130.md](project_r2_compaction_report_20261130.md)
+- [project_r2_complete_inventory_20261205.json](project_r2_complete_inventory_20261205.json)
+- [project_r2_complete_inventory_20261205.md](project_r2_complete_inventory_20261205.md)
+- [project_r2_cutover_rehearsal_20261203.md](project_r2_cutover_rehearsal_20261203.md)
+- [project_r2_daily_routes_20261201.md](project_r2_daily_routes_20261201.md)
+- [project_r2_daily_source_publication_20261212.md](project_r2_daily_source_publication_20261212.md)
+- [project_r2_equivalence_report_20261130.md](project_r2_equivalence_report_20261130.md)
+- [project_r2_extended_model_report_20261130.md](project_r2_extended_model_report_20261130.md)
+- [project_r2_paper_probe_report_20261201.md](project_r2_paper_probe_report_20261201.md)
+- [project_r2_paper_route_20261130.md](project_r2_paper_route_20261130.md)
+- [project_r2_phase1_20261129.md](project_r2_phase1_20261129.md)
+- [project_r2_privilege_recovery_20261203.md](project_r2_privilege_recovery_20261203.md)
+- [project_r2_production_cutover_20261203.md](project_r2_production_cutover_20261203.md)
+- [project_r2_production_measurements_20261213.md](project_r2_production_measurements_20261213.md)
+- [project_r2_queue_optimization_20261205.md](project_r2_queue_optimization_20261205.md)
+- [project_r2_remaining_acceptance_20261204.md](project_r2_remaining_acceptance_20261204.md)
+- [project_r2_runtime_report_20261130.md](project_r2_runtime_report_20261130.md)
+- [project_r2_source_report_20261203.md](project_r2_source_report_20261203.md)
+- [project_r2_workflow_acceptance_20261201.md](project_r2_workflow_acceptance_20261201.md)
+- [project_r2_writer_followup_20261212.md](project_r2_writer_followup_20261212.md)
+- [r2_migration_status_20261129.md](r2_migration_status_20261129.md)
+- [r2_replay_verification_20261212.md](r2_replay_verification_20261212.md)
+- [research_r2_cutover_20261129.md](research_r2_cutover_20261129.md)
+- [sel_par_recovery_20261203.md](sel_par_recovery_20261203.md)
 
-- [Onderzoekslaag: signalen, risico en USD-allocatiesimulatie](quantify_principles.md)
+## Afzonderlijke botcontroles
 
-- [Onderzoeksmandjes: opslag en opvolging](research_followup.md)
+De [controlerapporten](controles/) beschrijven bevindingen op hun eigen controledatum; ook een rapport zonder datum in de bestandsnaam kan historisch zijn. Gebruik voor de huidige productiestatus de centrale evaluatie en recent uitvoeringsbewijs.
 
-- [V3/V4: kwaliteitsblokkade en vergelijking met bestaande modellen](model_publication.md)
+## Omvang en onderhoud
 
-## Controlerapporten
+Inventaris van 16 december 2026: 76 bestanden direct onder `docs/`, 110 inclusief submappen. Dit omvat naast Markdown ook JSON-inventarissen en routegegevens. Er zijn 111 workflowbestanden en 20 requirementsbestanden in de hoofdmap: 19 `requirements-*.txt` plus `requirements.txt`.
 
-Deze rapporten beschrijven de controle op de vermelde datum. Latere codewijzigingen kunnen de bevindingen veranderen.
-
-| Rapport | Onderwerp |
-| --- | --- |
-| [controle_00greenblatt.md](controles/controle_00greenblatt.md) | Controle Greenblatt — 13 november 2026 |
-| [controle_00mr.md](controles/controle_00mr.md) | Controle MR EOD en ORB — 13 november 2026 |
-| [controle_00oshaughnessy.md](controles/controle_00oshaughnessy.md) | Controle bot_00oshaughnessy — 13 november 2026 |
-| [controle_00supervar.md](controles/controle_00supervar.md) | Controle Superbot — 13 november 2026 |
-| [controle_00ultmail.md](controles/controle_00ultmail.md) | Controle Ultimate-mailbot — 13 november 2026 |
-| [controle_00vcp.md](controles/controle_00vcp.md) | Controle VCP — 13 november 2026 |
-| [controle_00xxxV2.md](controles/controle_00xxxV2.md) | Controle GLOBAL ENGINE xxx V2 — 13 november 2026 |
-| [controle_01beurssign.md](controles/controle_01beurssign.md) | Controle BeursSignalen — 14 november 2026 |
-| [controle_01cointegr.md](controles/controle_01cointegr.md) | Controle Pairs Trading — 14 november 2026 |
-| [controle_01hoogl.md](controles/controle_01hoogl.md) | Controle Hoogland GARP — 14 november 2026 |
-| [controle_01kasstr.md](controles/controle_01kasstr.md) | Controle Kasstroom Onderwaardering — 14 november 2026 |
-| [controle_01marktsent.md](controles/controle_01marktsent.md) | Controle Marktsentiment — 14 november 2026 |
-| [controle_01repititief.md](controles/controle_01repititief.md) | Controle Seizoenseffecten — 14 november 2026 |
-| [controle_01volhunter.md](controles/controle_01volhunter.md) | Controle Volatiele Dip-Scan — 14 november 2026 |
-
-- [Controle weekly bots — 14 november 2026](controles/controle_weekly_20261114.md)
-
-- [Weekly livecontrole en downloadherstel — 14 november 2026](controles/controle_weekly_live_20261114.md)
+Aantallen zijn een momentopname. Tel bij een volgende controle de bestanden opnieuw; behandel een historische inventaris niet als actuele waarheid. Verwijder technische referenties of rapporten pas na controle van inkomende links en gebruik door scripts/tests. Dependencyprofielen zijn toegelicht in [dependencybeheer](dependencies.md).

@@ -59,6 +59,40 @@ def test_oversized_download_stops(objects, tmp_path):
         project.download(objects, ref, tmp_path / 'invalid.dump')
 
 
+def test_upload_retains_verified_r2_readback_once(objects, tmp_path, monkeypatch):
+    original, readback = tmp_path / 'input.dump', tmp_path / 'readback.dump'
+    original.write_bytes(b'PGDMP verified stored bytes')
+    get = Mock(wraps=objects.client.get_object)
+    monkeypatch.setattr(objects.client, 'get_object', get)
+    reference = project.upload(objects, original, readback_path=readback)
+    project.verify_file(readback, reference)
+    assert readback.read_bytes() == original.read_bytes()
+    assert sum(call.kwargs['Key'].endswith('.dump') for call in get.call_args_list) == 1
+
+
+def test_retained_readback_rejects_corrupt_stored_upload(objects, tmp_path, monkeypatch):
+    original = tmp_path / 'input.dump'
+    original.write_bytes(b'PGDMP valid source')
+    upload = objects.client.upload_file
+
+    def corrupt(path, bucket, key, **kwargs):
+        upload(path, bucket, key, **kwargs)
+        objects.client.data[key] = b'x' * original.stat().st_size
+
+    monkeypatch.setattr(objects.client, 'upload_file', corrupt)
+    with pytest.raises(ValueError, match='checksum'):
+        project.upload(objects, original, readback_path=tmp_path / 'readback.dump')
+
+
+def test_readback_cannot_overwrite_upload_source(objects, tmp_path):
+    original = tmp_path / 'input.dump'
+    original.write_bytes(b'PGDMP source')
+    with pytest.raises(ValueError, match='differ'):
+        project.upload(objects, original, readback_path=original)
+    assert original.read_bytes() == b'PGDMP source'
+    assert not any(key.endswith('.dump') for key in objects.client.data)
+
+
 @pytest.mark.parametrize('dsn', [
     'postgresql://user:pass@production.example/project_r2_verify',
     'postgresql://user:pass@localhost/postgres',
@@ -144,10 +178,14 @@ def native():
 def test_native_full_checkpoint_roundtrip(native, objects, monkeypatch):
     source_dsn, local_dsn = native
     monkeypatch.setattr(project, 'object_store', lambda: objects)
+    get = Mock(wraps=objects.client.get_object)
+    monkeypatch.setattr(objects.client, 'get_object', get)
     report = project.export_and_verify(source_dsn, local_dsn)
     assert report['status'] == 'project_snapshot_restore_verified'
     assert report['tables']['empty_table']['rows'] == 0
     assert report['production_backend'] == 'supabase'
+    dump_reads = [call for call in get.call_args_list if call.kwargs['Key'].endswith('.dump')]
+    assert len(dump_reads) == 1
     assert report['source_modified'] is False
     with project.snapshot_connection(local_dsn) as conn:
         with conn.cursor() as cur:

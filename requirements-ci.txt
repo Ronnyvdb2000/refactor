@@ -1,7 +1,8 @@
+-c requirements-runtime-constraints.txt
 # Offline CI shares the pinned model/backtest numerical environment.
 -r requirements-paper.txt
 -r requirements-ml-research.txt
-pytest>=8,<10
-PyYAML>=6,<7
+pytest
+PyYAML
 vaderSentiment==3.3.2
-python-dotenv>=1,<2
+python-dotenv

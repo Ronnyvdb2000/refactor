@@ -1,9 +1,13 @@
 name: "Bot 00: FULL Scanner (01-09) mail"
 
+run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '30 19 * * 1-5'
+    inputs:
+      pipeline_slot:
+        description: Centrale cyclus en tijdslot; normaal leeg laten
+        type: string
+        required: false
 concurrency:
   group: workflow-run_00mail-${{ github.ref }}
   cancel-in-progress: false
@@ -31,7 +35,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install yfinance pandas requests python-dotenv numpy
+          pip install -c requirements-runtime-constraints.txt yfinance pandas requests python-dotenv numpy
 
       - name: Run Trading Bot
         env:

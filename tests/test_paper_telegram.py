@@ -126,3 +126,29 @@ def test_explicit_failure_can_retry_and_missing_secrets_never_claim():
 def test_no_price_fetch_before_first_closed_entry_session(row,today,waiting):
     conn=MagicMock();conn.cursor.return_value.__enter__.return_value.fetchone.return_value=row
     assert waiting_for_entry(conn,'trial',today) is waiting
+
+
+def test_blocker_identity_is_stable_and_changes_with_missing_day():
+    from analyses.paper_telegram import blocker_events
+    batch=dict(id='old-basket',status='missing_prices',result=dict(ticker='ABC',day='2026-12-01'))
+    first=blocker_events('v1',[batch])
+    assert first==blocker_events('v1',[batch])
+    assert 'ABC' in first[0][2] and '2026-12-01' in first[0][2]
+    assert 'geen afgerond meetresultaat' in first[0][2]
+    changed={**batch,'result':dict(ticker='ABC',day='2026-12-02')}
+    assert first[0][0]!=blocker_events('v1',[changed])[0][0]
+    assert blocker_events('v1',[dict(batch,status='pending')])==[]
+    assert blocker_events('v1',[dict(batch,status='complete')])==[]
+
+
+def test_legacy_blocker_uses_durable_claim_and_confirmed_notices_are_not_resent():
+    batch=dict(id='old-basket',status='missing_prices',result=dict(ticker='ABC',day='2026-12-01'))
+    for inserted,expected in [(True,1),(False,0)]:
+        conn,cur=db(inserted=inserted,previous=dict(status='sent',message_hash='old'))
+        cur.fetchall.side_effect=[[batch],[]]
+        sender=MagicMock(return_value=('sent',42))
+        assert notify(conn,'token','chat',sender,trial_id='v1',blockers_only=True)==expected
+        assert sender.call_count==expected
+        claim=next(c for c in cur.execute.call_args_list if c.args[0].startswith('INSERT'))
+        assert claim.args[1][0]=='v1'
+        assert claim.args[1][1].startswith('blocked:old-basket:')

@@ -123,15 +123,22 @@ def xgboost_scores(frame):
     return result
 
 
+def require_readonly_snapshot(conn):
+    # SELECT is supported by the prepared R2 SQL boundary; SHOW is deliberately
+    # outside that boundary. Inspect the active transaction, not its default.
+    with conn.cursor() as cur:
+        cur.execute("SELECT current_setting('transaction_read_only')")
+        if cur.fetchone()[0] != 'on':
+            raise ValueError('Equivalence observer requires a read-only snapshot')
+        cur.execute("SET LOCAL statement_timeout='600s'")
+
+
 def observe(conn):
     # This evidence deliberately uses the snapshot's saved release flags. It is
     # not a new feature release and must not borrow a live workflow manifest.
     if os.getenv('FEATURE_BUILD_MANIFEST') or os.getenv('FEATURE_BUILD_REQUIRED') == '1':
         raise ValueError('Snapshot equivalence cannot consume a live feature-release context')
-    with conn.cursor() as cur:
-        cur.execute('SHOW transaction_read_only')
-        if cur.fetchone()[0] != 'on':raise ValueError('Equivalence observer requires a read-only snapshot')
-        cur.execute("SET LOCAL statement_timeout='600s'")
+    require_readonly_snapshot(conn)
     from meta_models import a_par_model as parameter
     from meta_models import a_meta_model as meta
     from models import xgboostV3 as xgboost

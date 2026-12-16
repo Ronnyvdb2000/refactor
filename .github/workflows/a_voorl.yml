@@ -1,33 +1,53 @@
-name: "Analyse: Forward Returns per strategie (met BH-correctie) — handmatig"
-
-on:
+name: 'Analyse: Forward Returns per strategie (met BH-correctie) — handmatig'
+'on':
   workflow_dispatch:
     inputs:
       min_n:
-        description: "Minimum aantal observaties per strategie/horizon"
+        description: Minimum aantal observaties per strategie/horizon
         required: false
-        default: "30"
-
+        default: '30'
 concurrency:
   group: workflow-a_voorl-${{ github.ref }}
   cancel-in-progress: false
   queue: max
-
 jobs:
   analyse-forward-returns:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    concurrency:
+      group: project-r2-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      PROJECT_DB_BACKEND: r2
+      PYTHONUNBUFFERED: '1'
+      INPUT_MIN_N: ${{ inputs.min_n }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: pip install psycopg2-binary pandas numpy scipy requests
-      - name: Run analyse_forward_returns
-        env:
-          SUPABASE_DB_URL:  ${{ secrets.SUPABASE_DB_URL }}
-          TELEGRAM_TOKEN:   ${{ secrets.TELEGRAM_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python -m analyses.analyse_forward_returns --min-n ${{ github.event.inputs.min_n }}
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -r requirements-paper.txt
+    - name: Execute manual task in prepared durable R2 runtime
+      uses: ./.github/actions/project-r2-module
+      with:
+        module: maintenance.project_r2_manual_step
+        argv-json: '["forward-returns"]'
+      env:
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: manual-r2-${{ github.run_id }}
+        path: results/
+        if-no-files-found: warn
+        retention-days: 30
+permissions:
+  contents: read

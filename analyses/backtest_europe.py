@@ -2,7 +2,7 @@
 from common.research_r2 import connect as research_connect
 from common.backtest_storage import copy_cache, hydrate_cache, snapshot_json, cache_json
 from common.costs import execution_defaults, execution_rates, FX_BPS_PER_SIDE
-from datetime import date,datetime,timedelta,timezone
+from datetime import date, timedelta
 import hashlib
 from importlib.metadata import version
 import json
@@ -279,10 +279,9 @@ def main():
     key=f'a_par_europe_{horizon}d:'+os.environ['GITHUB_RUN_ID']
     with research_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         result=run(conn,key,horizon)
+        from analyses.backtest_report import export_run
+        export_run(conn,key)
     print(json.dumps(result,allow_nan=False,sort_keys=True),flush=True)
-    if os.getenv('GITHUB_STEP_SUMMARY'):
-        with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
-            f.write('## Europese parameterproef in EUR\n\n```json\n'+json.dumps(result,indent=2)+'\n```\n')
     if result['status'] in ('error','partial'):
         raise SystemExit('Europese proef onvolledig; status en voortgang zijn bewaard')
 

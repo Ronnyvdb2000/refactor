@@ -251,6 +251,26 @@ class Tests(unittest.TestCase):
         self.assertIn('[ONVOLLEDIG]',email.call_args.args[0])
 
     def test_unexpected_analysis_failure(self):self.assertIsNotNone(self.run_bot(error=RuntimeError('bug'))[-1])
+
+    def test_rate_limit_stops_before_next_ticker_or_partial_publication(self):
+        db,email,analyse,error=self.run_bot(error=RuntimeError('HTTP Error 429: Too Many Requests'),lists=['A','B'])
+        self.assertIsInstance(error,b.YahooRateLimited)
+        analyse.assert_called_once()
+        db.assert_not_called()
+        email.assert_not_called()
+
+    def test_logged_rate_limit_stops_even_when_provider_returns_data(self):
+        import logging
+        sig=self.analyse()
+        def limited(*args,**kwargs):
+            logging.getLogger('yfinance').error('HTTP Error 429: Too Many Requests')
+            return sig
+        db,email,analyse,error=self.run_bot(result=sig,error=limited,lists=['A','B'])
+        self.assertIsInstance(error,b.YahooRateLimited)
+        analyse.assert_called_once()
+        db.assert_not_called()
+        email.assert_not_called()
+
     def test_database_false(self):self.assertIsNotNone(self.run_bot(db=False)[-1])
     def test_email_false(self):self.assertIsNotNone(self.run_bot(email=False)[-1])
     def test_missing_lists(self):self.assertIsNotNone(self.run_bot(lists=[])[-1])

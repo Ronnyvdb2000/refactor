@@ -1,6 +1,7 @@
 """R2 is durable storage; isolated runner PostgreSQL preserves research SQL semantics.
 
-Supabase is opened read-only, lazily, for training inputs. Every research commit
+Project inputs are read lazily; explicit R2 execution uses its prepared local
+project database, while the legacy source remains read-only. Every research commit
 is published to an atomic R2 head before callers can perform external effects.
 """
 import hashlib
@@ -309,8 +310,21 @@ class ResearchConnection:
 
     def source(self):
         if self.remote is None:
-            self.remote = psycopg2.connect(self.dsn, **self.kwargs)
-            self.remote.set_session(readonly=True)
+            source_dsn = self.dsn
+            if os.getenv('PROJECT_DB_BACKEND', '').strip().lower() == 'r2':
+                from common.project_db import current_runtime
+                runtime = current_runtime()
+                if runtime is None:
+                    raise RuntimeError('Research input reads require a prepared R2 project runtime')
+                # Never reuse a legacy/source DSN captured before runtime setup.
+                source_dsn = runtime.dsn
+            remote = psycopg2.connect(source_dsn, **self.kwargs)
+            try:
+                remote.set_session(readonly=True)
+            except BaseException:
+                remote.close()
+                raise
+            self.remote = remote
         return self.remote
 
     def cursor(self, *args, **kwargs): return ResearchCursor(self, *args, **kwargs)

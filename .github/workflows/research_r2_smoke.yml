@@ -1,7 +1,18 @@
 name: Backtest - R2 workflow herstelproef
 on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Opgeslagen resultaten uitlezen of bestaande herstelproef uitvoeren
+        type: choice
+        options: [report, verify]
+        default: report
+      notify:
+        description: Overzicht naar ingestelde Telegram-chat en mailadres sturen
+        type: boolean
+        default: false
   push:
-    branches: [main, 'codex/full-backtest-r2']
+    branches: [main, 'codex/full-backtest-r2', 'codex/backtest-comparison-report']
     paths: ['config/r2_research_smoke_request.json']
 permissions:
   contents: read
@@ -27,7 +38,6 @@ jobs:
     env:
       RESEARCH_TABLE_BACKEND: r2
       LOCAL_BACKTEST_DB_URL: postgresql://postgres:runner-only@127.0.0.1:5432/backtest_research
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
       R2_BUCKET: ${{ secrets.R2_BUCKET }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -40,5 +50,47 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r requirements-paper.txt
+      - id: request
+        name: Kies expliciet rapportage of herstelcontrole
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_NOTIFY: ${{ inputs.notify }}
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          request=json.loads(Path('config/r2_research_smoke_request.json').read_text())
+          manual=os.environ['GITHUB_EVENT_NAME']=='workflow_dispatch'
+          mode=os.environ.get('INPUT_MODE') if manual else request.get('mode','verify')
+          notify=os.environ.get('INPUT_NOTIFY')=='true' if manual else request.get('notify') is True
+          if mode not in ('report','verify'):raise SystemExit('Unknown research operation')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              out.write(f'mode={mode}\nnotify={str(notify).lower()}\n')
+          PY
+      - name: Lees bestaande R2-resultaten zonder training of koersophaling
+        if: steps.request.outputs.mode == 'report'
+        env:
+          REPORT_NOTIFY: ${{ steps.request.outputs.notify }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+        run: |
+          if [ "$REPORT_NOTIFY" = "true" ]; then
+            python -m analyses.backtest_report --stored --notify
+          else
+            python -m analyses.backtest_report --stored
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.request.outputs.mode == 'report'
+        with:
+          name: backtest-comparison-${{ github.run_id }}-${{ github.run_attempt }}
+          path: results/backtest-reports/
+          if-no-files-found: warn
+          retention-days: 30
       - name: Herstel en herbereken uitsluitend bevroren beslissingen
+        if: steps.request.outputs.mode == 'verify'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python -m maintenance.research_r2_smoke

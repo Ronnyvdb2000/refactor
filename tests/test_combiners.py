@@ -131,7 +131,7 @@ def test_xgb_query_uses_one_snapshot_not_historical_extremes(monkeypatch):
     conn = MagicMock()
     cur = conn.__enter__.return_value.cursor.return_value.__enter__.return_value
     cur.fetchall.return_value = []
-    with patch.object(best.psycopg2, "connect", return_value=conn):
+    with patch.object(best, "project_connect", return_value=conn):
         best.haal_xgboost_scores_op(3)
     query = cur.execute.call_args.args[0]
     assert "MAX(score)" not in query and "MIN(rang)" not in query
@@ -266,7 +266,7 @@ def test_weight_minimum_counts_dates_and_negative_history_gets_zero(monkeypatch)
         dict(strategie="bot_01kasstr", n=40, gem=2, std=1),
         dict(strategie="bot_00Fisher", n=2, gem=10, std=1),
     ]
-    with patch.object(weighted.psycopg2, "connect", return_value=conn):
+    with patch.object(weighted, "project_connect", return_value=conn):
         weights = weighted.herbereken_gewichten()
     assert weights["vcp"] == 0 and weights["kasstr"] > 0
     assert weights["fisher"] == weighted.GEWICHTEN_FALLBACK["fisher"]
@@ -310,7 +310,7 @@ def test_xgb_snapshot_sql_in_standalone_postgresql(tmp_path, monkeypatch):
     conn = MagicMock()
     cur = conn.__enter__.return_value.cursor.return_value.__enter__.return_value
     cur.fetchall.return_value = []
-    with patch.object(best.psycopg2, "connect", return_value=conn):
+    with patch.object(best, "project_connect", return_value=conn):
         best.haal_xgboost_scores_op(3)
     query, params = cur.execute.call_args.args
     query = query % tuple(extensions.adapt(v).getquoted().decode() for v in params)

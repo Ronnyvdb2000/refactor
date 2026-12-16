@@ -78,7 +78,7 @@ def test_production_routes_are_exclusive_and_r2_never_receives_supabase_secret(f
     assert jobs[job]['if']=="needs.backend.outputs.backend == 'supabase'"
     r2=jobs[job+'-r2']
     assert r2['if']=="needs.backend.outputs.backend == 'r2'"
-    assert r2['needs']=='backend'
+    assert r2['needs']==(['backend','source-preflight','prepare-r2'] if filename=='refresh_sel_par.yml' else 'backend')
     assert r2['concurrency']['group']=='project-r2-writer'
     assert r2['env']['PROJECT_DB_BACKEND']=='r2'
     assert 'SUPABASE_DB_URL' not in json.dumps(r2)
@@ -106,7 +106,9 @@ def test_all_database_source_workflows_have_exclusive_r2_routes_and_preserve_tim
             if name=='backend' or name.endswith('-r2') or job.get('if')=='false':continue
             if 'secrets.SUPABASE_DB_URL' not in json.dumps(job):continue
             r2=jobs[name+'-r2']
-            assert job['needs']==r2['needs']=='backend'
+            assert job['needs']=='backend'
+            expected=['backend','prepare-source-r2'] if filename in ('run_01hoogl.yml','run_01beurssign.yml') else 'backend'
+            assert r2['needs']==expected
             assert "needs.backend.outputs.backend == 'supabase'" in job['if']
             assert "needs.backend.outputs.backend == 'r2'" in r2['if']
             assert r2['concurrency']['group']=='project-r2-writer'
@@ -188,11 +190,24 @@ def test_every_automatic_database_workflow_has_a_guarded_r2_counterpart():
             if name=='backend' or name.endswith('-r2') or job.get('if','').strip() in ('false','${{ false }}'):continue
             if 'secrets.SUPABASE_DB_URL' not in json.dumps(job):continue
             r2=jobs[name+'-r2']
-            assert job['needs']==r2['needs']=='backend',str(path)
+            assert job['needs']=='backend',str(path)
+            expected_needs={
+                'refresh_sel_par.yml':['backend','source-preflight','prepare-r2'],
+                'run__filtertickersmungerV2.yml':['backend','prepare-r2'],
+                'a_trade_combi.yml':['backend','prepare-combi-r2'],
+                'tradingagentsbridge.yml':['backend','prepare-bridge-r2'],
+            }.get(path.name,'backend')
+            assert r2['needs']==expected_needs,str(path)
             assert "needs.backend.outputs.backend == 'supabase'" in job['if']
             assert r2['if']==job['if'].replace("'supabase'","'r2'")
-            assert r2['concurrency']['group']=='project-r2-writer'
-            assert 'secrets.SUPABASE_DB_URL' not in json.dumps([workflow.get('env',{}),r2])
+            protected = r2
+            if path.name == 'tradingagentsbridge.yml':
+                protected = jobs['prepare-bridge-r2']
+                assert protected['needs'] == 'backend'
+                assert protected['if'] == r2['if']
+                assert 'concurrency' not in r2
+            assert protected['concurrency']['group']=='project-r2-writer'
+            assert 'secrets.SUPABASE_DB_URL' not in json.dumps([workflow.get('env',{}),r2,protected])
 
 
 def test_remaining_model_controls_keep_flags_and_input_gates():
@@ -236,3 +251,63 @@ def test_manual_model_checks_require_the_same_live_release_inside_one_runtime():
              'compare-diagnosis':'meta_models.vergelijk_meta_par_horizons_diagnose'}
     for name,module in modules.items():
         assert daily.plan(name,{})==[('maintenance.resolve_feature_manifest',[]),('maintenance.run_ready',[module])]
+
+
+def test_every_explicit_project_postgres_setup_has_always_cleanup():
+    paths = list(Path('.github/workflows').glob('*.yml'))
+    paths += [Path('.github/actions/project-r2-module/action.yml')]
+    for path in paths:
+        data = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+        groups = [job.get('steps', []) for job in data.get('jobs', {}).values()]
+        if 'runs' in data:
+            groups.append(data['runs']['steps'])
+        for steps in groups:
+            for index, step in enumerate(steps):
+                if step.get('uses') != './.github/actions/project-postgres':
+                    continue
+                cleanups = [s for s in steps[index+1:]
+                            if s.get('uses') == './.github/actions/project-postgres-stop']
+                assert cleanups, str(path)
+                assert cleanups[0]['if'].startswith('always()'), str(path)
+
+
+@pytest.mark.parametrize('cluster,stop_exit,expected', [
+    ('unset', 0, 0), ('not_started', 0, 0), ('running', 0, 0), ('running', 7, 7),
+])
+def test_postgres_cleanup_skips_unstarted_clusters_and_propagates_stop_failure(
+        tmp_path, cluster, stop_exit, expected):
+    import os
+    import subprocess
+    action = yaml.load(Path('.github/actions/project-postgres-stop/action.yml').read_text(),
+                       Loader=yaml.BaseLoader)
+    script = action['runs']['steps'][0]['run']
+    # Model sudo's existence check and stop command without touching a real server.
+    sudo = tmp_path / 'sudo'
+    sudo.write_text('''#!/bin/bash
+if [ "$1" = test ]; then
+  shift
+  exec /usr/bin/test "$@"
+fi
+printf '%s\\n' "$@" > "$STOP_CALLS"
+exit "$STOP_EXIT"
+''')
+    sudo.chmod(0o755)
+    data = tmp_path / 'cluster with spaces'
+    calls = tmp_path / 'stop_calls'
+    env = dict(os.environ, PATH=str(tmp_path)+':'+os.environ['PATH'],
+               STOP_CALLS=str(calls), STOP_EXIT=str(stop_exit))
+    env.pop('PROJECT_PG_DATA', None)
+    if cluster != 'unset':
+        data.mkdir()
+        env['PROJECT_PG_DATA'] = str(data)
+    if cluster == 'running':
+        (data / 'postmaster.pid').write_text('123\n')
+    result = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', script], env=env,
+                            capture_output=True, text=True)
+    assert result.returncode == expected, result.stderr
+    if cluster == 'running':
+        assert calls.read_text().splitlines() == [
+            '-u', 'postgres', '/usr/lib/postgresql/17/bin/pg_ctl',
+            '-D', str(data), '-m', 'immediate', '-w', 'stop']
+    else:
+        assert not calls.exists()

@@ -12,6 +12,7 @@ from pathlib import Path
 import requests
 
 from maintenance.audit_project_r2_workflows import ROOT, audit
+from maintenance.resolve_feature_manifest import request_with_retry
 
 
 def routes(inventory):
@@ -50,13 +51,13 @@ def collect(get, inventory, *, repository, sha, now, max_age_hours=48):
             jobs = []
             if reason is None:
                 # GitHub's unqualified jobs endpoint returns the latest attempt.
-                page = 1
-                while True:
+                for page in range(1, 11):
                     batch = get(f"/actions/runs/{run['id']}/jobs", {'per_page': 100, 'page': page})['jobs']
                     jobs.extend(batch)
                     if len(batch) < 100:
                         break
-                    page += 1
+                else:
+                    raise RuntimeError('Joboverzicht overschrijdt de limiet van tien pagina’s')
             cache[workflow] = run, reason, jobs
         run, reason, jobs = cache[workflow]
         if reason is None:
@@ -92,10 +93,8 @@ def main():
     if token:
         session.headers['Authorization'] = 'Bearer ' + token
     def get(path, params=None):
-        response = session.get('https://api.github.com/repos/' + repository + path,
-                               params=params, timeout=30)
-        response.raise_for_status()
-        return response.json()
+        return request_with_retry(session, 'https://api.github.com/repos/' + repository + path,
+                                  params=params, consume=lambda response: response.json())
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     report = dict(status='inspection_failed', all_routes_executed=False, production_acceptance=False)
@@ -110,7 +109,10 @@ def main():
         report['error_type'] = type(error).__name__
         raise
     finally:
-        output.write_text(json.dumps(report, indent=2)+'\n')
+        try:
+            output.write_text(json.dumps(report, indent=2)+'\n')
+        finally:
+            session.close()
     print(json.dumps({key: report[key] for key in ('all_routes_executed', 'configured_backend', 'production_acceptance')}))
     return 0 if report['all_routes_executed'] else 1
 

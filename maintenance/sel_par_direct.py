@@ -6,6 +6,8 @@ import time
 import pandas as pd
 import numpy as np
 
+from maintenance.sel_par_batches import EnrichmentBatch
+
 HORIZONS = (5, 10, 20, 30, 60)
 TECH = ('atr14 atr14_pct rsi14 ibs ma50 ma200 pct_from_ma50 pct_from_ma200 '
         'vol_ratio_20d high52w pct_from_high52w macd macd_signaal macd_hist '
@@ -38,6 +40,26 @@ def finite(value):
         return result if math.isfinite(result) else None
     except (TypeError, ValueError):
         return None
+
+
+def technical_repair_needed(row):
+    from common.model_inputs import technical_day
+    return (not row.get('technicals_aanwezig')
+            or any(finite(row.get('tech_'+name)) is None for name in REQUIRED)
+            or str(row.get('tech_koersdatum') or row['datum']) != str(technical_day(row['datum']).date()))
+
+
+def snapshot_rejection_reasons(row):
+    from common.model_inputs import technical_day
+    if not row['selection_seeded']:return ['selection_not_seeded']
+    reasons=[]
+    if any(finite(row.get('tech_'+name)) is None for name in REQUIRED):
+        reasons.append('missing_or_nonfinite_features')
+    if row['bar_datum'] != str(technical_day(row['datum']).date()):
+        reasons.append('wrong_technical_date')
+    quote=finite(row.get('koers_selectiedatum'))
+    if quote is None or quote<=0:reasons.append('invalid_selection_price')
+    return reasons
 
 
 def fundamental_values(data, selection_day, observed):
@@ -141,8 +163,16 @@ def technical_values(indicators, selection_day):
 def update_row(conn, row, values, dates=None, status=None):
     from psycopg2 import sql
     from psycopg2.extras import Json
+    # Keep one attempt per UTC day for retry ordering, without publishing an
+    # identical status-only row again on every rerun of the same day.
+    if not values and not dates and status:
+        previous = row.get('verrijking_status') or {}
+        same = all(previous.get(k) == v for k,v in status.items() if k != 'geprobeerd_op')
+        same_day = str(previous.get('geprobeerd_op', ''))[:10] == str(status.get('geprobeerd_op', ''))[:10]
+        if same and same_day:
+            return False
     if not values and not dates and not status:
-        return
+        return False
     assignments, args = [], []
     # Technical rows form one coherent snapshot; partial old rows must not be
     # silently mixed with adjusted values from a different observation.
@@ -162,54 +192,98 @@ def update_row(conn, row, values, dates=None, status=None):
     with conn.cursor() as cur:
         cur.execute(sql.SQL('UPDATE public.sel_par SET {} WHERE ticker=%s AND datum=%s')
                     .format(sql.SQL(',').join(assignments)), args)
+    return True
 
 
-def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
-    import yfinance as yf
+def enrichment_plan(conn, cutoff):
+    """Select pending rows identically for preparation and current-head publication."""
     from psycopg2.extras import RealDictCursor
-    from common.yahoo import stop_on_throttle, YahooRateLimited
-    from scripts.bouw_generieke_technicals import bereken_indicatoren
-    from scripts.bouw_generieke_fundamentals import haal_fundamentals_op
+    from common.model_inputs import technical_day_sql
     clauses = ["NOT coalesce(technicals_aanwezig,false)",
                "NOT coalesce(fundamentals_aanwezig,false)"]
     clauses.extend('tech_'+name+' IS NULL' for name in REQUIRED)
+    clauses.extend("tech_"+name+"::text IN ('NaN','Infinity','-Infinity')" for name in REQUIRED)
+    clauses.append('coalesce(tech_koersdatum,datum::date) IS DISTINCT FROM '+technical_day_sql('datum'))
     for h in HORIZONS:
         clauses.append(f"(selectiedatum <= %s::date - {math.ceil(h*7/5)} "
                        f"AND koers_selectiedatum>0 AND (koers_{h}d IS NULL OR rendement_{h}d_pct IS NULL "
                        f"OR NULLIF(koersdatums->>'{h}','') IS NULL))")
+    # Strategy snapshots are large JSON values and are never needed to enrich
+    # a row. Do not fetch/decode every strategy payload again for this plan.
+    columns = ['ticker','datum','koers_selectiedatum','technicals_aanwezig',
+               'fundamentals_aanwezig','tech_koersdatum','koersdatums',
+               'rendement_basis_koers','verrijking_status']
+    columns += ['tech_'+name for name in REQUIRED]
+    columns += [name for h in HORIZONS for name in (f'koers_{h}d',f'rendement_{h}d_pct')]
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
-        cur.execute('SELECT * FROM public.sel_par WHERE selectiedatum<=%s AND ('+
+        cur.execute('SELECT '+','.join(columns)+' FROM public.sel_par WHERE selectiedatum<=%s AND ('+
                     ' OR '.join(clauses)+') ORDER BY '
                     "verrijking_status->>'geprobeerd_op' NULLS FIRST,ticker,datum", [cutoff]*6)
         rows = cur.fetchall()
     grouped = {}
     for row in rows:
         grouped.setdefault(row['ticker'], []).append(dict(row))
+    return rows, grouped
+
+
+def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
+    import yfinance as yf
+    from psycopg2.extras import RealDictCursor
+    from common.yahoo import stop_on_throttle, YahooRateLimited
+    from common.model_inputs import technical_day_sql
+    from scripts.bouw_generieke_technicals import bereken_indicatoren
+    from scripts.bouw_generieke_fundamentals import haal_fundamentals_op
+    plan_started = time.monotonic()
+    rows, grouped = enrichment_plan(conn, cutoff)
+    plan_seconds = time.monotonic()-plan_started
     report = dict(tickers_pending=len(grouped), tickers_processed=0, technical_rows=0,
                   fundamental_rows=0, label_rows=0, errors=[], review=[], deferred=0)
     if not grouped:
         report['complete_execution'] = True
         return report
-    deadline = time.monotonic()+budget_minutes*60
+    import os
+    from maintenance.sel_par_prepared import PreparedInputs
+    cache = PreparedInputs(os.environ['SEL_PAR_PREPARED_INPUTS'], cutoff) if os.getenv('SEL_PAR_PREPARED_INPUTS') else None
+    if cache:
+        cache.require_tickers(dict(list(grouped.items())[:max_tickers]))
+    report['provider_io_under_writer'] = not bool(cache)
+    batch = EnrichmentBatch(conn, enabled=bool(cache))
+    timings = dict(plan_seconds=plan_seconds, prepared_load_seconds=0.0, calculation_seconds=0.0, sql_seconds=0.0)
+    started_at = time.monotonic()
+    deadline = started_at+budget_minutes*60
     index = None
     earliest = min((r['datum'] for r in rows), default=cutoff.isoformat())
     start = (date.fromisoformat(earliest)-timedelta(days=550)).isoformat()
     end = (cutoff+timedelta(days=1)).isoformat()
     # Include the same benchmark used by the existing indicator calculator.
-    with stop_on_throttle():
-        benchmark = yf.Ticker('^GSPC').history(start=start,end=end,auto_adjust=True,timeout=20)
+    if cache:
+        benchmark = None
+    else:
+        with stop_on_throttle():
+            benchmark = yf.Ticker('^GSPC').history(start=start,end=end,auto_adjust=True,timeout=20)
     if benchmark is not None and not benchmark.empty:
         index = closed_history(benchmark, cutoff).Close
     for ticker, selections in grouped.items():
-        if report['tickers_processed'] >= max_tickers or time.monotonic() >= deadline:
+        if report['tickers_processed'] >= max_tickers:
+            report['stop_reason'] = 'ticker_limit'
+            break
+        if time.monotonic() >= deadline:
+            report['stop_reason'] = 'time_budget'
             break
         report['tickers_processed'] += 1
         changed = dict(technical_rows=0, fundamental_rows=0, label_rows=0)
+        batch.begin()
         try:
             if '/' in ticker:
                 raise DataUnavailable('Pairsymbool: geen afzonderlijk aandeel')
-            with stop_on_throttle():
-                hist = yf.Ticker(ticker).history(start=start,end=end,auto_adjust=False,timeout=20)
+            load_started = time.monotonic()
+            prepared = cache.load(ticker, selections) if cache else None
+            timings['prepared_load_seconds'] += time.monotonic()-load_started
+            if cache:
+                hist = prepared['history']
+            else:
+                with stop_on_throttle():
+                    hist = yf.Ticker(ticker).history(start=start,end=end,auto_adjust=False,timeout=20)
             if hist is None or hist.empty:
                 raise DataUnavailable('Geen koershistorie')
             hist = closed_history(hist, cutoff)
@@ -218,23 +292,36 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
                 factor = hist['Adj Close']/hist['Close']
                 for column in ('Open','High','Low','Close'):
                     adjusted[column] = hist[column]*factor
-            indicators = bereken_indicatoren(adjusted, index)
+            indicators = prepared['indicators'] if cache else bereken_indicatoren(adjusted, index)
             fund, fund_status = None, 'niet_nodig'
             if any(not r.get('fundamentals_aanwezig') for r in selections):
-                with stop_on_throttle():
-                    fund, fund_status = haal_fundamentals_op(ticker)
+                if cache:
+                    fund, fund_status = prepared['fundamentals'], prepared['fund_status']
+                else:
+                    with stop_on_throttle():
+                        fund, fund_status = haal_fundamentals_op(ticker)
                 if fund_status == 'rate_limit':
                     raise YahooRateLimited('Fundamentals providerstop')
             for row in selections:
+                calculation_started = time.monotonic()
                 values, status = {}, {'geprobeerd_op':datetime.now(timezone.utc).isoformat()}
-                if not row.get('technicals_aanwezig') or any(row.get('tech_'+k) is None for k in REQUIRED):
+                if technical_repair_needed(row):
                     tech = technical_values(indicators, row['datum'])
                     values.update(tech)
                     status['technicals'] = 'aangevuld' if tech else 'onvoldoende_historie_of_features'
+                    if not tech:
+                        target = pd.Timestamp(row['datum'])
+                        pos = indicators.index.searchsorted(target, side='right')-1
+                        status['technical_details'] = dict(
+                            available_sessions=int(max(0, pos+1)), required_sessions=252,
+                            missing_features=([name for name in REQUIRED
+                                if finite(indicators.iloc[pos].get(name.upper())) is None]
+                                if pos >= 0 else list(REQUIRED)),
+                            price_quality=prepared.get('price_quality', {}) if cache else {})
                     changed['technical_rows'] += bool(tech)
                 if not row.get('fundamentals_aanwezig'):
                     if fund:
-                        observed = datetime.now(timezone.utc)
+                        observed = datetime.fromisoformat(prepared['observed_at']) if cache else datetime.now(timezone.utc)
                         values.update(fundamental_values(fund,row['datum'],observed))
                         changed['fundamental_rows'] += 1
                     status['fundamentals'] = fund_status
@@ -248,31 +335,45 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
                     report['review'].append({'ticker':ticker,'datum':row['datum'],'reason':str(exc)})
                 values.update(newlabels)
                 changed['label_rows'] += bool(newlabels)
+                timings['calculation_seconds'] += time.monotonic()-calculation_started
+                sql_started = time.monotonic()
                 update_row(conn,row,values,dates,status)
-            conn.commit()
+                timings['sql_seconds'] += time.monotonic()-sql_started
+            batch.finish(len(selections))
             for key, value in changed.items():
                 report[key] += value
         except YahooRateLimited:
-            conn.rollback()
+            batch.abort()
+            report['stop_reason'] = 'provider_stop'
             report['errors'].append({'ticker':ticker,'reason':'providerstop'})
             break
         except DataUnavailable as exc:
-            conn.rollback()
+            batch.rollback_ticker()
             report['review'].append({'ticker':ticker,'reason':str(exc)})
-            for row in selections:
-                update_row(conn,row,{},status={'data_review':str(exc),
-                           'geprobeerd_op':datetime.now(timezone.utc).isoformat()})
-            conn.commit()
+            try:
+                for row in selections:
+                    update_row(conn,row,{},status={'data_review':str(exc),
+                               'geprobeerd_op':datetime.now(timezone.utc).isoformat()})
+            except Exception as review_error:
+                batch.abort()
+                report['errors'].append({'ticker':ticker,'reason':str(review_error)[:180]})
+            else:
+                batch.finish(len(selections))
         except Exception as exc:
-            conn.rollback()
+            batch.abort()
             report['errors'].append({'ticker':ticker,'reason':str(exc)[:180]})
-        time.sleep(1)
+        if not cache:
+            time.sleep(0.3)
+    batch.flush()  # Also acknowledge the final short batch after a limit/error.
+    report['timings'] = dict(**{k:round(v,3) for k,v in timings.items()},
+        commit_seconds=round(batch.commit_seconds,3), batches=batch.commits,
+        total_seconds=round(time.monotonic()-plan_started,3))
     report['deferred'] = max(0,len(grouped)-report['tickers_processed'])
     report['complete_execution'] = not report['errors'] and not report['deferred']
     return report
 
 
-def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=None):
+def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=None, source_coverage=None):
     """Release scoring only for sufficiently covered, correctly dated sel_par rows."""
     import os
     from psycopg2.extras import RealDictCursor
@@ -293,6 +394,9 @@ def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=Non
                     (cutoff-timedelta(days=3),cutoff))
         rows=cur.fetchall()
     diagnosis=[]
+    rejected=[]
+    from collections import Counter
+    reason_counts={}
     coverage={}
     seen=set()
     for row in rows:
@@ -300,10 +404,16 @@ def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=Non
         if key in seen:
             raise ValueError('Dubbele ticker/peildatum in vrijgave')
         seen.add(key)
-        ready=row['selection_seeded'] and all(finite(row['tech_'+key]) is not None for key in REQUIRED)
-        ready=ready and str(technical_day(row['datum']).date())==row['bar_datum']
+        reasons=snapshot_rejection_reasons(row)
+        ready=not reasons
         quote=finite(row['koers_selectiedatum'])
-        ready=ready and quote is not None and quote>0
+        if reasons:
+            counter=reason_counts.setdefault(str(row['datum']),Counter())
+            counter.update(reasons)
+            rejected.append(dict(ticker=row['ticker'],selection_date=str(row['datum']),
+                                 technical_date=row['bar_datum'],reasons=reasons,
+                                 missing_features=[name for name in REQUIRED if finite(row.get('tech_'+name)) is None],
+                                 enrichment_status=row.get('verrijking_status') or {}))
         diagnosis.append(dict(status='geschreven' if ready else 'ontbreekt',
                               koersdatum=row['bar_datum']))
         counts=coverage.setdefault(row['datum'],dict(expected_tickers=0,valid_tickers=0,excluded_tickers=0,pending_tickers=0))
@@ -315,12 +425,23 @@ def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=Non
         counts['pending_tickers']+=int(not confirmed)
     if not coverage:
         raise ValueError('Geen recente selecties voor vrijgave van sel_par')
+    import json
+    from pathlib import Path
+    diagnostics=Path('results/sel_par_input_diagnostics.json')
+    diagnostics.parent.mkdir(parents=True,exist_ok=True)
+    diagnostics.write_text(json.dumps(dict(coverage=coverage,rejection_reasons=reason_counts,
+                                           rejected_snapshots=rejected),default=str,indent=2)+'\n')
     latest=max(coverage)
     good,total=coverage[latest]['valid_tickers'],coverage[latest]['expected_tickers']
     if good/total < .80:
         raise ValueError(f'Nieuwste selectiedatum {latest}: slechts {good}/{total} bruikbare technische snapshots; geen vrijgave')
     os.environ['FEATURE_SELECTION_CUTOFF']=cutoff.isoformat()
     provenance = {'source_manifests': source_manifests} if source_manifests else {}
+    if source_coverage is not None:
+        provenance['source_coverage'] = source_coverage
+    for day, counts in sorted(coverage.items()):
+        if day != latest and counts['valid_tickers']/counts['expected_tickers'] < .80:
+            print(f"::warning::Historische dekking {day}: {counts['valid_tickers']}/{counts['expected_tickers']}; onbruikbare rijen blijven uitgesloten", flush=True)
     return write_feature_manifest(diagnosis,.80,readiness=dict(
         latest_selection_date=latest, minimum_coverage=.80,
         coverage_by_selection_date=coverage,required_parts=required_parts,**provenance))

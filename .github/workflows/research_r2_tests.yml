@@ -35,6 +35,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install -r requirements-model-io.txt -r requirements-object-storage.txt pytest
+      - run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-model-io.txt -r requirements-object-storage.txt pytest
       - name: Test echte PostgreSQL restore en duurzame R2 commits
         run: python -m pytest tests/test_research_r2.py -q

@@ -756,6 +756,10 @@ def sel_par_query(query):
     from .feature_pipeline import load_feature_context
     context = load_feature_context()
     definitions = [DEFINITIONS[key] for key in ALIASES if key in used]
+    from .corporate_events import eligible_sql
+    release = "p.verrijking_status->>'invoer_vrijgegeven'='true'"
+    definitions = [definition.replace(release, release+' AND ('+eligible_sql()+')')
+                   for definition in definitions]
     if context:
         cutoff = context['selection_cutoff']  # validated ISO date, never raw SQL input
         definitions = [definition.replace('FROM public.sel_par p',

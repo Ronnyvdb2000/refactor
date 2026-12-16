@@ -3,6 +3,7 @@
 Only the research tables are written; TradingAgents Bridge is excluded.
 """
 import argparse
+from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 import json
 import os
@@ -23,13 +24,15 @@ EXTRA_SOURCES = {
 
 
 def sources(root=ROOT):
+    registry = root / "config/pipeline_sources.json"
+    managed = json.loads(registry.read_text()) if registry.exists() else {}
     result = {}
     for path in sorted((root / '.github/workflows').glob('*.y*ml')):
         if not (path.name.startswith(('run_00', 'run_01')) or path.name in EXTRA_SOURCES):
             continue
         data = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
         triggers = data.get('on') or {}
-        result[path.name] = [x['cron'] for x in triggers.get('schedule', [])]
+        result[path.name] = managed.get(path.name, [x['cron'] for x in triggers.get('schedule', [])])
     return result
 
 
@@ -44,6 +47,7 @@ def expected_starts(crons, cutoff):
 
 
 def readiness(config, runs, cutoff):
+    from common.pipeline_cycle import matches
     missing, active, failures = [], [], []
     day_start = datetime(cutoff.year, cutoff.month, cutoff.day, tzinfo=timezone.utc)
     day_end = day_start + timedelta(days=1)
@@ -57,8 +61,7 @@ def readiness(config, runs, cutoff):
             next_day_starts = expected_starts(crons, cutoff + timedelta(days=1))
             until = min(following) if following else (
                 min(next_day_starts) if next_day_starts else day_end + timedelta(days=1))
-            candidates = [r for r in rows if r.get('event') in ('schedule','workflow_dispatch')
-                          and due <= datetime.fromisoformat(r['created_at'].replace('Z', '+00:00')) < until]
+            candidates = [r for r in rows if matches(r, due, until)]
             if not candidates:
                 missing.append(f'{name}@{due.isoformat()}')
         for run in rows:
@@ -106,7 +109,7 @@ def durable_source_runs(runs, cutoff):
     """A batch is not a completed, temporally available source snapshot."""
     from common.project_db import connect
     from common.source_manifest import project_source_runs
-    with connect(connect_timeout=30) as conn:
+    with closing(connect(connect_timeout=30)) as conn, conn:
         from psycopg2.extras import RealDictCursor
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("SELECT c.cycle_id,c.bot,c.origin_run_id,c.status,c.updated_at, "
@@ -146,7 +149,12 @@ def completed_refresh(conn, cutoff):
     if not context or context.get('selection_cutoff') != cutoff.isoformat():
         return None
     try:
-        return validate_stored(result,context)
+        validated = validate_stored(result,context)
+        from maintenance.sel_par_seed import missing_selections
+        with conn.cursor() as cur:
+            if missing_selections(cur, cutoff):
+                return None
+        return validated
     except (ValueError,RuntimeError):
         return None
 
@@ -154,7 +162,7 @@ def completed_refresh(conn, cutoff):
 def release_input(conn, cutoff):
     """Publish the central release atomically, after all checks and row updates."""
     from maintenance.sel_par_direct import publish_input_manifest
-    from common.run_manifest import manifest_hash, sources_ready
+    from common.run_manifest import manifest_hash, sources_ready, source_coverage
     from psycopg2.extras import Json
     with conn.cursor() as cur:
         cur.execute('SELECT pg_try_advisory_xact_lock(741206,11)')
@@ -164,12 +172,16 @@ def release_input(conn, cutoff):
         row=cur.fetchone()
     result=row[0] if row else {}
     sources=result.get('bronruns')
+    try:
+        coverage=source_coverage(sources)
+    except ValueError as exc:
+        raise RuntimeError('Brononderdelen zijn nog niet volledig bevestigd; geen vrijgave') from exc
     parts=dict(selection_seed=bool(row),
-               source_scans=sources_ready(sources),
+               source_scans=True,
                feature_enrichment=result.get('enrichment',{}).get('complete_execution') is True)
     if not all(parts.values()):
         raise RuntimeError('Brononderdelen zijn nog niet volledig bevestigd; geen vrijgave')
-    options = dict(required_parts=parts)
+    options = dict(required_parts=parts, source_coverage=coverage)
     if sources.get('source_manifests'):
         options['source_manifests'] = sources['source_manifests']
     context=publish_input_manifest(conn,cutoff,**options)
@@ -225,7 +237,7 @@ def _run():
     write_report(dict(status='checking_input',selecties_tot=cutoff,stage_only=args.stage_only))
     from common.project_db import connect
     if not args.force:
-        with connect(connect_timeout=30) as conn:
+        with closing(connect(connect_timeout=30)) as conn, conn:
             if completed_refresh(conn, cutoff):
                 if not args.stage_only:
                     release_input(conn, cutoff)
@@ -237,8 +249,10 @@ def _run():
     report = wait_for_sources(os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'],
                               cutoff, args.wait_minutes)
     write_report(dict(status='checking_sources',selecties_tot=cutoff,stage_only=args.stage_only,bronruns=report))
-    if args.require_sources and report['missing']:
-        raise RuntimeError('Bronruns ontbreken nog; volgende herstelpoging wacht op dezelfde selectiedag')
+    from common.run_manifest import source_coverage
+    coverage = source_coverage(report)
+    if coverage['status'] == 'partial':
+        print('::warning::Gedeeltelijke brondekking; alleen beschikbare gecontroleerde selecties worden vrijgegeven', flush=True)
     # A completed but failed strategy can have stored partial selections. Preserve
     # those; record its failure rather than claiming the dataset is complete.
     for failure in report['failed_sources']:
@@ -246,7 +260,8 @@ def _run():
     for missing in report['missing']:
         print('::warning::Bronrun ontbreekt: '+missing+'; alleen beschikbare selecties worden verwerkt',flush=True)
     from psycopg2.extras import Json
-    with connect(connect_timeout=30) as conn:
+    seed_started = time.monotonic()
+    with closing(connect(connect_timeout=30)) as conn, conn:
         conn.set_session(isolation_level='REPEATABLE READ')
         with conn.cursor() as cursor:
             cursor.execute("SET LOCAL statement_timeout = '15min'")
@@ -257,21 +272,22 @@ def _run():
             cursor.execute('SELECT resultaat FROM public.sel_par_runs WHERE selecties_tot=%s FOR UPDATE', (cutoff,))
             previous = cursor.fetchone()
             scoring = previous[0].get('scoring', {}) if previous else {}
-            cursor.execute('SELECT public.zaai_sel_par(%s,%s,%s)',
-                           (cutoff, args.force, Json(report)))
-            result = cursor.fetchone()[0]
+            from maintenance.sel_par_seed import seed_selections
+            result = seed_selections(cursor, cutoff, args.force, report)
             cursor.execute("UPDATE public.sel_par_runs SET resultaat=resultaat || %s WHERE selecties_tot=%s",
                            (Json({'input_released': False, 'data_ready': False, 'run_manifest': None, 'manifest_hash': None, 'scoring': scoring}), cutoff))
             # Preserve strategy-specific inputs inside sel_par for all readers.
             # This is ordinary row enrichment; no production function/schema change.
             snapshot_sql = ROOT / 'maintenance/sql/20261122_sel_par_selection_snapshots.sql'
             cursor.execute(snapshot_sql.read_text())
+    result['seed_seconds'] = round(time.monotonic()-seed_started,3)
+    print('sel_par seed completed: '+str(result['seed_seconds'])+' seconds',flush=True)
     if args.seed_only:
         write_report(dict(result,status='historical_seeded_not_released',selecties_tot=cutoff,
                           input_released=False,data_ready=False,bronruns=report))
         return
     from maintenance.sel_par_direct import enrich
-    with connect(connect_timeout=30) as conn:
+    with closing(connect(connect_timeout=30)) as conn, conn:
         # A session-level lock spans per-ticker commits and all provider calls.
         with conn.cursor() as cursor:
             cursor.execute('SELECT pg_try_advisory_lock(741206,11)')
@@ -305,7 +321,7 @@ def _run():
                           input_released=False,data_ready=False))
         print('Historische invoer bijgewerkt; geen manifest of live-scoring vrijgegeven',flush=True)
         return
-    with connect(connect_timeout=30) as conn:
+    with closing(connect(connect_timeout=30)) as conn, conn:
         release_input(conn, cutoff)
 
 

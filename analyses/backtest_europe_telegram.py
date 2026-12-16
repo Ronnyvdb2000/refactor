@@ -5,6 +5,7 @@ import os
 from analyses.backtest_telegram import notify
 from analyses.paper_telegram import number
 from common.horizons import horizon_days
+from analyses.backtest_report import excess, display
 
 LABELS={'a_par:a_par_model_v1':'A Parameter-model Europa',
         'equal_universe':'Gelijkgewogen Europese kandidaten',
@@ -22,8 +23,10 @@ def message(row):
         lines.append(f"Beleggingsperiode: {r['valuation_start']} t/m {r['valuation_end']}")
     lines.append('Aandelenkoersen uit bevroren bron; ETF en FX afzonderlijk vastgelegd. Dagkoersen zijn uitvoeringsproxies.')
     for book,b in r.get('books',{}).items():
+        delta=excess(r.get('books',{}),book)
+        comparison=('; vs index '+display(delta,signed=True)+' pp') if book!='benchmark' and delta is not None else ''
         lines.extend(['',LABELS.get(book,book),
-                      f"Netto rendement incl. cash: {number(b['net_return_pct']):+.2f}%",
+                      f"Netto rendement incl. cash: {number(b['net_return_pct']):+.2f}%{comparison}",
                       f"Eindwaarde: €{number(b['ending_equity']):,.2f}",
                       f"Maximale terugval: {number(b['max_drawdown_pct']):.2f}%"])
     if r.get('periods'):

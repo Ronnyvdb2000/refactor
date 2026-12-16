@@ -1,11 +1,13 @@
 name: "Bot 01: FULL scanner (041-059) Pairs trading"
 
+run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
 on:
-  schedule:
-    # Weekdagen 19:50 UTC — binnen het bestaande 19:30-20:10 UTC-venster van de andere bots
-    - cron: '50 19 * * 1-5'
   workflow_dispatch:
     inputs:
+      pipeline_slot:
+        description: Centrale cyclus en tijdslot; normaal leeg laten
+        type: string
+        required: false
       mode:
         description: 'Modus: live of backtest'
         required: false
@@ -45,7 +47,7 @@ jobs:
       - name: Installeer dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install yfinance pandas numpy requests statsmodels psycopg2-binary
+          pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests statsmodels psycopg2-binary
 
       - name: Draai bot_01cointegr
         env:
@@ -87,7 +89,7 @@ jobs:
       cancel-in-progress: false
       queue: max
     runs-on: ubuntu-24.04
-    timeout-minutes: 300
+    timeout-minutes: 90
     steps:
     - name: Checkout repo
       uses: actions/checkout@v4
@@ -98,7 +100,7 @@ jobs:
     - name: Installeer dependencies
       run: 'python -m pip install --upgrade pip
 
-        pip install yfinance pandas numpy requests statsmodels psycopg2-binary
+        pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests statsmodels psycopg2-binary
 
         '
     - name: Draai bot_01cointegr

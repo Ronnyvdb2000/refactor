@@ -8,12 +8,11 @@ Combineert VWAP-trend, Overhead Supply en Insider-transacties.
 """
 
 import argparse
-import sys
 import math
 import time
 import warnings
 from dataclasses import dataclass
-from typing import List, Dict, Optional
+from typing import List, Optional
 
 import numpy as np
 import pandas as pd
@@ -25,16 +24,11 @@ from common.yahoo import stop_on_throttle, YahooRateLimited
 
 from common import (
     today_str, safe_float, yahoo_link,
-    load_tickers_from_file, bouw_bestandslijst, label_voor,
+    load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     send_email
 )
 
-try:
-    from common.db_logger import log_selectie
-except Exception as _e:
-    print(f"[WARN] db_logger niet beschikbaar ({_e}) — DB-logging wordt overgeslagen")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -329,7 +323,10 @@ def format_bericht(exchange_name: str, signalen: List[BeursSigSignaal], alle: Li
 # ENGINE
 # ============================================================
 
-def run_engine(modus: str):
+def run_engine(modus: str, *, store_selection=None, telegram=None, email=None):
+    store_selection = store_selection or log_selectie
+    telegram = telegram or send_telegram_report
+    email = email or send_email
     cfg = MODUS_CFG[modus]
     reports, issues, errors = [], [], []
     cache = {}
@@ -395,7 +392,7 @@ def run_engine(modus: str):
               f"{len(candidates)} kandidaten, {len(signals)} topselecties", flush=True)
         for rank, sig in enumerate(signals, 1):
             try:
-                ok = log_selectie(ticker=sig.ticker, datum=sig.signal_date,
+                ok = store_selection(ticker=sig.ticker, datum=sig.signal_date,
                     strategie=cfg["strategie"], beurs=exchange, koers=sig.price,
                     parameters={"score": sig.score, "max_score": sig.max_score, "rank": rank,
                         "signal_date": sig.signal_date, "data_note": sig.data_note, "vwap20_pct": sig.vwap20_pct,
@@ -418,12 +415,13 @@ def run_engine(modus: str):
     body = "\n\n".join([summary] + reports + ["Databeperkingen:"] + issues + ["Fouten:"] + errors)
     print(body, flush=True)
     subject = ("[ONVOLLEDIG] " if issues or errors else "") + cfg["label"] + " " + today_str()
-    send_telegram_report(subject + "\n\n" + body)
-    if not send_email(subject, body):
+    telegram(subject + "\n\n" + body)
+    if not email(subject, body):
         errors.append("E-mail niet verzonden")
     if errors:
         raise RuntimeError(f"{len(errors)} fout(en): " + "; ".join(errors[:5]))
     print("Klaar — e-mail verzonden.", flush=True)
+    return dict(scan_complete=not issues, selected=selected, stored=stored)
 
 
 if __name__ == "__main__":

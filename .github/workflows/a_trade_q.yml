@@ -1,10 +1,13 @@
 name: A trade Q - Beste Signaal
 
+run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
 on:
-  schedule:
-    # Elke dag om 19:20 UTC, vijf minuten na de geplande a_trade-start.
-    - cron: '20 19 * * *'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      pipeline_slot:
+        description: Centrale cyclus en tijdslot; normaal leeg laten
+        type: string
+        required: false
 
 concurrency:
   queue: max
@@ -32,7 +35,7 @@ jobs:
           python-version: '3.11'
 
       - name: Installeer dependencies
-        run: pip install psycopg2-binary requests pandas numpy yfinance
+        run: pip install -c requirements-runtime-constraints.txt psycopg2-binary requests pandas numpy yfinance
 
       - name: Controleer module-import
         run: python -c "import importlib; importlib.import_module('combiners.a_trade_q')"
@@ -66,7 +69,7 @@ jobs:
       uses: ./.github/actions/project-backend
   vers-signaal-r2:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
@@ -77,7 +80,7 @@ jobs:
       with:
         python-version: '3.11'
     - name: Installeer dependencies
-      run: pip install psycopg2-binary requests pandas numpy yfinance
+      run: pip install -c requirements-runtime-constraints.txt psycopg2-binary requests pandas numpy yfinance
     - name: Controleer module-import
       run: python -c "import importlib; importlib.import_module('combiners.a_trade_q')"
     - name: Draai combiners.a_trade_q

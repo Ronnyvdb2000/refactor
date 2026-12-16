@@ -207,7 +207,7 @@ def warm_up_yfinance() -> bool:
 # ============================================================
 
 
-def herbereken_gewichten() -> Dict[str, float]:
+def herbereken_gewichten(*, connection_factory=None, strict=False) -> Dict[str, float]:
     if FORCE_STATIC_GEWICHTEN:
         print("[gewichten] FORCE_STATIC_GEWICHTEN=1 — statische fallback gebruikt.")
         return dict(GEWICHTEN_FALLBACK)
@@ -244,11 +244,13 @@ def herbereken_gewichten() -> Dict[str, float]:
     """
 
     try:
-        with project_connect(db_url, connect_timeout=15) as conn:
+        with (connection_factory or project_connect)(db_url, connect_timeout=15) as conn:
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                 cur.execute(sel_par_query(query), {"strats": db_namen, "cutoff": cutoff})
                 rows = cur.fetchall()
     except Exception as e:
+        if strict:
+            raise
         print(f"[gewichten] DB-query faalde: {e} — statische fallback gebruikt.")
         return dict(GEWICHTEN_FALLBACK)
 
@@ -539,7 +541,11 @@ def selecties_hoogl(shortlist_per_beurs: Dict[str, Set[str]]) -> Dict[str, Set[s
 # ============================================================
 
 
-def _run_live_engine():
+def _run_live_engine(*, weights=None, store_selection=None, telegram=None, email=None):
+    delivery_success = "voorbereid" if telegram is not None else "verzonden"
+    store_selection = store_selection or db_logger.log_selectie
+    telegram = telegram or send_telegram
+    email = email or send_email
     print(f"{'=' * 60}")
     print(f"COMBI-SELECTIE VOLATIEL v2.0 (dynamische gewichten)  {today_str()}")
     print(f"  ATR% tussen {MIN_ATR_PCT} en {MAX_ATR_PCT}")
@@ -559,9 +565,9 @@ def _run_live_engine():
         and WARMUP_WACHT >= 0
     ):
         raise ValueError("Ongeldige ATR-, retry- of TOP_N-configuratie")
-    if not os.getenv("SUPABASE_DB_URL"):
+    if weights is None and not os.getenv("SUPABASE_DB_URL"):
         raise RuntimeError("SUPABASE_DB_URL ontbreekt; scan niet gestart")
-    gewichten = herbereken_gewichten()
+    gewichten = herbereken_gewichten() if weights is None else weights
     print(f"Gewichten: {gewichten}\n")
 
     exchange_tickers, all_tickers = bouw_exchange_tickers()
@@ -638,7 +644,7 @@ def _run_live_engine():
 
         for ticker, score, atr, strategieen in top:
             price, quote_date = quotes[ticker]
-            stored = db_logger.log_selectie(
+            stored = store_selection(
                 ticker=ticker,
                 datum=quote_date,
                 strategie="bot_combi_volatiel",
@@ -680,12 +686,12 @@ def _run_live_engine():
             )
 
         bericht = "\n\n".join(delen)
-        ok = send_telegram(bericht, parse_mode="Markdown")
+        ok = telegram(bericht, parse_mode="Markdown")
         if os.getenv("TELEGRAM_TOKEN") and os.getenv("TELEGRAM_CHAT_ID") and not ok:
             storage_errors.append(f"{ex_name}: Telegram niet verzonden")
         email_delen.append(bericht)
         print(
-            f"  → Telegram {'verzonden' if ok else 'niet verzonden'}: {ex_name}",
+            f"  → Telegram {delivery_success if ok else 'niet verzonden'}: {ex_name}",
             flush=True,
         )
 
@@ -696,13 +702,13 @@ def _run_live_engine():
             f"{len(atr_pct)}/{len(all_tickers)} tickers met bruikbare ATR.\n"
             f"Shortlist: {totaal_shortlist} ticker/beurs-combinaties."
         )
-        ok = send_telegram(empty_report, parse_mode=None)
-        print(f"  → Telegram {'verzonden' if ok else 'niet verzonden'}: geen kandidaten", flush=True)
+        ok = telegram(empty_report, parse_mode=None)
+        print(f"  → Telegram {delivery_success if ok else 'niet verzonden'}: geen kandidaten", flush=True)
         if os.getenv("TELEGRAM_TOKEN") and os.getenv("TELEGRAM_CHAT_ID") and not ok:
             storage_errors.append("Telegram leeg rapport niet verzonden")
         email_delen.append(empty_report)
     if email_delen:
-        email_ok = send_email(
+        email_ok = email(
             subject=f"Combi-Selectie Volatiel rapport {today_str()}",
             body="\n\n" + ("=" * 40 + "\n\n").join(email_delen),
         )

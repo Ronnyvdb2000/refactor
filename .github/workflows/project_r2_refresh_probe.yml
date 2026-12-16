@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: '3.11'
       - if: steps.request.outputs.enabled == 'true'
-        run: python -m pip install -r requirements-paper.txt PyYAML==6.0.3
+        run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-paper.txt PyYAML
       - name: Load or verify an immutable source snapshot in R2
         if: steps.request.outputs.enabled == 'true'
         env:
@@ -88,7 +88,4 @@ jobs:
           retention-days: 30
       - name: Stop disposable PostgreSQL
         if: always() && steps.request.outputs.enabled == 'true'
-        run: |
-          if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
-            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
-          fi
+        uses: ./.github/actions/project-postgres-stop

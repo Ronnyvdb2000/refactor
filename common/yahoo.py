@@ -9,8 +9,12 @@ class YahooRateLimited(RuntimeError):
     """Do not turn provider throttling into individual fallback requests."""
 
 
+class YahooInputCacheInvalid(ValueError):
+    """Corrupt saved inputs cannot be treated as a missing market observation."""
+
+
 def download_workers():
-    value = os.getenv('YAHOO_DOWNLOAD_WORKERS', '4')
+    value = os.getenv('YAHOO_DOWNLOAD_WORKERS', '1')
     try:
         workers = int(value)
     except (TypeError, ValueError) as exc:
@@ -58,3 +62,16 @@ def stop_on_throttle():
     finally:
         logger.removeHandler(handler)
         logger.setLevel(old_level)
+
+
+def history_batch_budget():
+    """Bound the request burst without changing the requested market universe."""
+    try:
+        size = int(os.getenv('YAHOO_HISTORY_BATCH_SIZE', '10'))
+        pause = float(os.getenv('YAHOO_HISTORY_PAUSE_SECONDS', '3'))
+    except (TypeError, ValueError) as error:
+        raise ValueError('Invalid Yahoo history batch budget') from error
+    import math
+    if not 1 <= size <= 100 or not math.isfinite(pause) or not 0 <= pause <= 60:
+        raise ValueError('Invalid Yahoo history batch budget')
+    return size, pause

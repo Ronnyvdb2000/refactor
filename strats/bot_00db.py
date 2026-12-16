@@ -18,19 +18,15 @@ import pandas as pd
 
 from common import (
     today_str, safe_float, yahoo_link, esc,
-    download_history, load_tickers_from_file, bouw_bestandslijst, label_voor,
+    download_history, load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     compute_atr_series, compute_ema,
     send_telegram, send_email,
     bereken_positie, trade_cost,
     SLIPPAGE_PCT, TRADE_COST_FIXED, TRADE_COST_PCT, RISICO_PCT_DEFAULT
 )
+from common.active_tickers import historical_ticker_lists
 
-try:
-    from common.db_logger import log_selectie
-except Exception as _e:
-    print(f"[WARN] db_logger niet beschikbaar ({_e}) — DB-logging wordt overgeslagen")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 # ============================================================
 # CONFIG
@@ -396,9 +392,9 @@ def run_live_engine():
 
         bericht = format_bericht(ex_name, signalen, portfolio_waarde)
         if bericht:
-            send_telegram(bericht, parse_mode="Markdown")
+            delivered = send_telegram(bericht, parse_mode="Markdown")
             email_delen.append(bericht)
-            print(f"  → Telegram verstuurd: {ex_name}")
+            print(f"  → Telegram verstuurd: {ex_name}" if delivered else f"  → Telegram niet verstuurd (uitgeschakeld of verzendfout): {ex_name}")
         else:
             print(f"  → Overgeslagen (geen signalen): {ex_name}")
 
@@ -429,6 +425,7 @@ class BTPosition:
     atr:         float
     days:        int = 0
 
+@historical_ticker_lists
 def run_backtest():
     print(f"{'='*60}")
     print(f"DARVAS BOX BACKTEST  {BACKTEST_START} -> {BACKTEST_END}")

@@ -12,7 +12,7 @@ from common.exports import write_csv, csv_exports_enabled
 import sys
 import math
 from dataclasses import dataclass
-from typing import List, Dict, Optional, Tuple
+from typing import List, Dict, Optional
 
 import numpy as np
 import pandas as pd
@@ -20,18 +20,12 @@ import yfinance as yf
 
 from common import (
     today_str, safe_float, yahoo_link, esc,
-    download_history, load_tickers_from_file, bouw_bestandslijst, label_voor,
+    download_history, load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     send_telegram, send_email,
     bereken_positie, trade_cost,
     SLIPPAGE_PCT, TRADE_COST_FIXED, TRADE_COST_PCT, RISICO_PCT_DEFAULT
 )
-
-try:
-    from common.db_logger import log_selectie
-except Exception as _e:
-    print(f"[WARN] db_logger niet beschikbaar ({_e}) — DB-logging wordt overgeslagen")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.active_tickers import historical_ticker_lists
 
 # ============================================================
 # CONFIG
@@ -368,24 +362,11 @@ def run_live_engine():
         exits: List[Dict] = []
         print(f"  → {len(signalen)} Dual Momentum kandidaten")
 
-        for rank, s in enumerate(signalen, start=1):
-            log_selectie(
-                ticker=s.ticker, datum=today_str(), strategie="bot_00dm",
-                beurs=ex_name, koers=s.price,
-                parameters={
-                    "score": s.score, "total_score": s.total_score, "rank": rank,
-                    "rev_growth_pct": s.rev_growth, "rs": s.rs,
-                    "pct_from_high": s.pct_from_high, "breakout": s.breakout,
-                    "breakout_vol": s.breakout_vol, "high52w": s.high52w,
-                    "grafiek": yahoo_link(s.ticker),
-                },
-            )
-
         bericht = format_dm_per_exchange(ex_name, signalen, exits, portfolio_waarde)
         if bericht:
-            send_telegram(bericht, parse_mode="Markdown")
+            delivered = send_telegram(bericht, parse_mode="Markdown")
             email_delen.append(bericht)
-            print(f"  → Telegram verstuurd: {ex_name}")
+            print(f"  → Telegram verstuurd: {ex_name}" if delivered else f"  → Telegram niet verstuurd (uitgeschakeld of verzendfout): {ex_name}")
         else:
             print(f"  → Overgeslagen: {ex_name}")
 
@@ -414,6 +395,7 @@ class BTPosition:
     atr:         float
     days:        int = 0
 
+@historical_ticker_lists
 def run_backtest():
     print(f"{'='*60}")
     print(f"DUAL MOMENTUM BACKTEST  {BACKTEST_START} -> {BACKTEST_END}")

@@ -1,0 +1,137 @@
+"""Gate periodic model work before writer admission; pin the accepted feature run.
+
+Workflow-level concurrency serializes this history check and the model jobs.
+Only a successful training job satisfies the period, never a skipped workflow.
+Manual and code-push invocations deliberately bypass the period completion gate.
+The original weekly environment names remain compatible with existing workflows.
+"""
+from datetime import datetime, timedelta, timezone
+import argparse
+import json
+import os
+from pathlib import Path
+from urllib.parse import quote
+
+import requests
+
+
+def weekly_slot(now, hour):
+    return model_slot(now, 'weekly', hour, 15)
+
+
+def model_slot(now, cadence, hour, minute):
+    """Keep the existing UTC frequency; delayed builds catch up the latest slot."""
+    now = now.astimezone(timezone.utc)
+    slot = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if cadence == 'weekly':
+        return slot - timedelta(days=(now.weekday() + 1) % 7)
+    if cadence not in ('daily', 'weekdays'):
+        raise ValueError('Unknown model cadence')
+    if now < slot:
+        slot -= timedelta(days=1)
+    while cadence == 'weekdays' and slot.weekday() >= 5:
+        slot -= timedelta(days=1)
+    return slot
+
+
+def completed_week(session, repository, workflow, job_names, slot, current_run):
+    base = f'https://api.github.com/repos/{repository}'
+    def get(path):
+        response = session.get(base + path, timeout=30)
+        response.raise_for_status()
+        return response.json()
+    # Use created-time filtering so old reruns cannot satisfy the current week.
+    since = quote(slot.isoformat(), safe='')
+    for page in range(1, 6):
+        runs = get(f'/actions/workflows/{quote(workflow, safe="")}/runs?branch=main&status=success'
+                   f'&created=%3E%3D{since}&per_page=100&page={page}')['workflow_runs']
+        for run in runs:
+            if run.get('event') == 'workflow_dispatch':
+                # A manual partial-horizon experiment cannot consume the automatic week.
+                continue
+            if str(run['id']) == str(current_run):
+                continue
+            if (run['head_branch'] != 'main' or run['head_repository']['full_name'] != repository
+                    or run['status'] != 'completed' or run['conclusion'] != 'success'):
+                raise ValueError('Untrusted weekly workflow history')
+            if datetime.fromisoformat(run['created_at'].replace('Z', '+00:00')) < slot:
+                continue
+            jobs = get(f'/actions/runs/{int(run["id"])}/jobs?per_page=100')
+            if jobs['total_count'] > 100:
+                raise ValueError('Weekly job history exceeds bounded check')
+            if any(j['name'] in job_names and j['conclusion'] == 'success' for j in jobs['jobs']):
+                return True
+        if len(runs) < 100:
+            return False
+    raise ValueError('Weekly run history exceeds bounded check')
+
+
+def prepare(session, env, now):
+    cadence = env.get('MODEL_CADENCE', 'weekly')
+    hour = int(env.get('MODEL_HOUR', env.get('WEEKLY_HOUR', '0')))
+    minute = int(env.get('MODEL_MINUTE', '15'))
+    slot = model_slot(now, cadence, hour, minute)
+    explicit = env.get('GITHUB_EVENT_NAME') in ('workflow_dispatch', 'push')
+    if not explicit and now < slot:
+        return dict(due='false')
+    if not explicit and completed_week(
+            session, env['GITHUB_REPOSITORY'], env['WEEKLY_WORKFLOW'],
+            env['WEEKLY_JOB_NAMES'].split(','), slot, env['GITHUB_RUN_ID']):
+        return dict(due='false')
+    # Same provenance/content guards as the durable consumer, without SQL/R2.
+    from maintenance.resolve_feature_manifest import resolve
+    from common.feature_pipeline import validate_feature_context
+    payload, expected = resolve(session, env['GITHUB_REPOSITORY'], env.get('FEATURE_EXPECTED_RUN_ID'))
+    context = validate_feature_context(json.loads(payload), now=now)
+    if not explicit and cadence in ('daily', 'weekdays'):
+        from datetime import date
+        source_day = date.fromisoformat(context['selection_cutoff'])
+        if source_day < slot.date():
+            raise ValueError('Featurebouw is ouder dan de geplande modeldag')
+        if source_day > slot.date():
+            # Never consume tomorrow's data as catch-up for a missed older slot.
+            return dict(due='false')
+    return dict(due='true', **expected)
+
+
+def consumer_ready(session, env):
+    """A model no-op must not launch another database evaluation."""
+    if env.get('GITHUB_EVENT_NAME') != 'workflow_run':
+        return True
+    event = json.loads(Path(env['GITHUB_EVENT_PATH']).read_text())['workflow_run']
+    names = {'XLightGBM V2 Trading Model': {'LightGBM V2 Training'},
+             'CatBoost V1 - wekelijkse kandidaat-evaluatie': {'evaluate', 'evaluate-r2'},
+             'A Meta-labeling Classifier': {'classifier', 'classifier-r2'}}
+    if event['name'] not in names:
+        return True
+    if (event['conclusion'] != 'success' or event['head_branch'] != 'main'
+            or event['head_repository']['full_name'] != env['GITHUB_REPOSITORY']):
+        raise ValueError('Untrusted model completion')
+    response = session.get(f"https://api.github.com/repos/{env['GITHUB_REPOSITORY']}"
+                           f"/actions/runs/{int(event['id'])}/jobs?per_page=100", timeout=30)
+    response.raise_for_status()
+    jobs = response.json()
+    if jobs['total_count'] > 100:
+        raise ValueError('Model jobs exceed bounded check')
+    return any(j['name'] in names[event['name']] and j['conclusion'] == 'success'
+               for j in jobs['jobs'])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--consumer", action="store_true")
+    args = parser.parse_args()
+    with requests.Session() as session:
+        session.headers.update(Authorization=f"Bearer {os.environ['GITHUB_TOKEN']}",
+                               Accept='application/vnd.github+json')
+        outputs = (dict(admitted=str(consumer_ready(session, os.environ)).lower()) if args.consumer
+                   else prepare(session, os.environ, datetime.now(timezone.utc)))
+    if os.getenv('GITHUB_OUTPUT'):
+        with Path(os.environ['GITHUB_OUTPUT']).open('a') as output:
+            for key, value in outputs.items():
+                output.write(f'{key}={value}\n')
+    print(json.dumps(outputs), flush=True)
+
+
+if __name__ == '__main__':
+    main()

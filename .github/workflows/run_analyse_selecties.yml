@@ -31,7 +31,7 @@ jobs:
           python-version: '3.11'
 
       - name: Installeer dependencies
-        run: pip install psycopg2-binary yfinance pandas requests --break-system-packages
+        run: pip install -c requirements-runtime-constraints.txt psycopg2-binary yfinance pandas requests --break-system-packages
 
       - name: Run analyse
         env:
@@ -73,7 +73,7 @@ jobs:
       with:
         python-version: '3.11'
     - name: Installeer dependencies
-      run: pip install psycopg2-binary yfinance pandas requests --break-system-packages
+      run: pip install -c requirements-runtime-constraints.txt psycopg2-binary yfinance pandas requests --break-system-packages
     - name: Run analyse
       env:
         TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}

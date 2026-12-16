@@ -4,11 +4,32 @@ Python-repository voor aandelenscreening, technische en fundamentele features, f
 
 Deze handleiding beschrijft de code op `main`. De repository `Ronnyvdb2000/refactor-lab` is een afzonderlijk project; gebruik daarvoor eigen code, configuratie en documentatie.
 
+## Productiestatus — 13 december 2026
+
+De productieconfiguratie gebruikt **R2**. PostgreSQL 17 draait tijdelijk op de
+Actions-runner; checkpoints en transactiejournalen worden duurzaam in R2 bewaard.
+
+De nachtelijke keten van 13 december is technisch geslaagd: featurebouw,
+parameter-, meta- en XGBoost-scoring, modelbeoordeling en paperopvolging.
+XGBoost en het parameterrapport hebben verzendbevestigingen. De brondekking was
+expliciet gedeeltelijk: `a_trade` en `a_trade_q` ontbraken in het vrijgegeven
+manifest. Daarmee is volledige productieacceptatie nog niet aangetoond.
+
+De [actuele evaluatie](docs/EVALUATION.md) bevat de centrale statuslijst,
+uitvoeringsbewijzen en resterende verificatie- en datapunten. Deze handleiding
+vat die status samen. Succesvolle uitvoering bewijst geen voorspellende meerwaarde.
+
+De [workflowconsolidatie](docs/workflow_consolidation.md) verwijderde vijf oude
+routes. De inventaris van 16 december 2026 telt 111 workflowbestanden; dit aantal
+zegt niets over de ingeschakelde status of recente uitvoer. De [inventaris van 5 december](docs/project_r2_complete_inventory_20261205.md)
+is historisch en bepaalt niet de huidige planning. Schrijfplek en herstel zijn
+verbeterd; de productiewinst moet nog met vergelijkbare werkvolumes worden gemeten.
+
 ## Dataflow
 
 1. Tickerlijsten (`data/tickers_*.txt`) vormen het universum voor de scanners.
 2. Strategieën (`strats/bot_*.py`) produceren selecties en rapporten.
-3. Feature-builders vullen technische en fundamentele gegevens in Supabase/PostgreSQL.
+3. Feature-builders vullen technische en fundamentele gegevens in de voorbereide PostgreSQL-runtime; productieopslag loopt via R2.
 4. `scripts/bouw_forward_returns.py` koppelt selecties aan latere rendementen.
 5. Analyse- en modelscripts gebruiken deze gegevens voor evaluatie, training en scoring.
 6. Workflows bewaren, afhankelijk van het script, CSV-bestanden, modelresultaten of andere rapporten en sturen notificaties.
@@ -23,19 +44,18 @@ Alle aanvullende documentatie staat in [docs/](docs/readme.md), met een overzich
 | --- | --- |
 | [models/](models/) | XGBoost/LightGBM-training, scoring en opgeslagen modellen met metadata |
 | [common/](common/) | Gedeelde indicatoren, koersdownloads, notificaties, tekst- en positiegroottefuncties |
-| [common.py](common.py) | Compatibiliteitsbestand naast de package |
 | [tests/](tests/) | Tests voor gedeelde functies en verschillende bots |
 | [strats/](strats/README.md) | Alle `bot_00*`- en `bot_01*`-strategieën en scanners |
 | [combiners/](combiners/) | Combineerders van strategische signalen |
-| `a_*.py` | Parameter- en meta-modellen |
+| [meta_models/](meta_models/) | Parameter- en meta-modellen, training, scoring en vergelijkingen |
 | `scripts/bouw_*.py` | Feature-stores en forward returns |
 | [weekly/](weekly/) | Weekrapporten a/x met gedeelde winnaaropslag, winnaarsanalyse en weekly-correlaties |
 | [data/](data/) | Tickeruniversums, filter-masterlijsten, actieve lijsten en delisted-caches |
 | [scripts/](scripts/) | Uitvoerbare tools voor tickerlijstvoorbereiding |
 | [maintenance/](maintenance/) | Handmatige backfills en onderhoud |
-| `analyse_*.py`, `analyseer_*.py` | Rendements-, parameter- en correlatieanalyses |
+| [analyses/](analyses/) | Rendements-, parameter-, portefeuille- en correlatieanalyses |
 | [.github/workflows/](.github/workflows/) | Planning, dependencies, secrets en uitvoercommando's per taak |
-| [EVALUATION.md](docs/EVALUATION.md) | Eerdere architectuurevaluatie; voortgangsclaims daarin opnieuw controleren |
+| [EVALUATION.md](docs/EVALUATION.md) | Actuele architectuur, R2-uitvoeringsbewijs en openstaande acceptatiecriteria |
 | [docs/controles/](docs/controles/) | Gerichte controlerapporten van afzonderlijke bots |
 
 ### Gedeelde functies
@@ -47,7 +67,7 @@ Importeer gedeelde functies via `from common import ...`. Deze exports worden pa
 - [notify.py](common/notify.py): Telegram en e-mail.
 - [sizing.py](common/sizing.py): positiegrootte, ATR-stops en transactiekosten.
 - [features.py](common/features.py): gedeelde featurelijsten, modelhorizon en doelkolom voor analyses en meta-modellen.
-- [db_logger.py](common/db_logger.py): gedeelde opslag van selecties in Supabase, inclusief controles tegen dubbele invoer.
+- [db_logger.py](common/db_logger.py): gedeelde opslag van selecties via de projectdatabase, inclusief controles tegen dubbele invoer.
 - [fundamentals.py](common/fundamentals.py): beschikbaarheidscontrole voor opgeslagen fundamentals.
 - [horizons.py](common/horizons.py): horizons en kalenderembargo.
 - [reports.py](common/reports.py): JSON-rapporten en optionele CSV-export.
@@ -92,7 +112,7 @@ V3- en V4-training gebruiken een [kwaliteitsblokkade vóór modelpublicatie](doc
 
 ## LightGBM V2
 
-De workflow [XLightGBM V2 Trading Model](.github/workflows/run_02XLightGBM%20V2%20Trading.yml) start `models.xLightgbmV2` met Python 3.11. Deze workflow loopt wekelijks op zondag om 02:15 UTC en kan ook handmatig worden gestart. De bestaande Telegram- en e-mailrapportage blijft actief.
+De workflow [XLightGBM V2 Trading Model](.github/workflows/run_02XLightGBM%20V2%20Trading.yml) start `models.xLightgbmV2` met Python 3.11. Deze workflow wordt wekelijks vanaf zondag 02:15 UTC toegelaten en kan ook handmatig worden gestart. Een latere afgeronde featurebouw activeert een nieuwe poging zolang die week geen modeljob is geslaagd. De broncontrole loopt vóór de schrijfqueue en het R2-herstel; de geaccepteerde bronrun, poging en commit blijven vastgezet voor de bindende databasecontrole. De bestaande Telegram- en e-mailrapportage blijft actief.
 
 Het model:
 
@@ -108,7 +128,7 @@ De rendementsopmaak in dit script verwacht forward returns in procentpunten: `2.
 
 ### Eerst databeschikbaarheid controleren
 
-[lightgbm_v2_preflight.py](common/lightgbm_v2_preflight.py) controleert de buitenste train/test-split zonder training of schrijfacties naar Supabase:
+[lightgbm_v2_preflight.py](common/lightgbm_v2_preflight.py) controleert de buitenste train/test-split zonder training of databasewijzigingen:
 
 ```bash
 python -m common.lightgbm_v2_preflight --database --output preflight.json
@@ -124,7 +144,7 @@ python -m common.lightgbm_v2_preflight --csv trainingsdata.csv
 
 ### Training uitvoeren
 
-Installeer eerst de dependencies uit de V2-workflow en stel `SUPABASE_DB_URL` in.
+Gebruik voor productie de R2-route in de V2-workflow. Die bereidt PostgreSQL, herstel uit R2 en duurzame commits voor. Onderstaande modulecommando's beschrijven de applicatie-opties; start ze alleen binnen een daarvoor voorbereide databaseomgeving. Alleen een `SUPABASE_DB_URL` instellen activeert geen R2-runtime.
 
 ```bash
 python -m models.xLightgbmV2 --horizons 10d --geen-notify
@@ -143,7 +163,15 @@ Een modelbundel bevat `model` voor evaluatie en `model_full` voor productie. De 
 
 ## CatBoost
 
-De wekelijkse [CatBoost V1-proef](docs/catboost.md) evalueert kandidaten voor 10/30/60 handelsdagen met chronologisch embargo, een relatief controlemodel en kwaliteitsadvies. De proef loopt zondag om 03:15 UTC en blijft handmatig startbaar. JSON-rapporten en toegelaten kandidaatmodellen worden als Actions-artifact bewaard; Telegram rapporteert de uitkomst. De proef vervangt de bestaande productie-scorer niet.
+De wekelijkse [CatBoost V1-proef](docs/catboost.md) evalueert kandidaten voor 10/30/60 handelsdagen met chronologisch embargo, een relatief controlemodel en kwaliteitsadvies. De proef wordt wekelijks vanaf zondag 03:15 UTC toegelaten en blijft handmatig startbaar. Na een geblokkeerde poging kan een latere featurebouw de proef opnieuw activeren. Een geslaagde modeljob sluit de automatische weekuitvoering af; handmatige starts blijven expliciet mogelijk. JSON-rapporten en toegelaten kandidaatmodellen worden als Actions-artifact bewaard; Telegram rapporteert de uitkomst. De proef vervangt de bestaande productie-scorer niet.
+
+Een vroege blokkade of technische fout bij LightGBM/CatBoost krijgt een afzonderlijke Telegram-foutmelding buiten de R2-schrijfqueue. De melding verwijst naar de Actions-run; ontbrekende verzendbevestiging blijft daar als fout zichtbaar. Een week zonder nieuwe training start geen extra modelbeoordeling. Deze regeling bewijst geen modelkwaliteit: `WAIT_DATA` en `HOLD` blijven inhoudelijke uitkomsten die in het modelrapport moeten worden gelezen.
+
+Handmatige LightGBM-/CatBoost-proeven tellen niet als automatische weekuitvoering, omdat zij een afwijkende horizon of doelinstelling kunnen gebruiken. De automatische weekcontrole gebruikt de bewaarde GitHub-run- en jobhistorie; verwijdering van die historie kan een nieuwe uitvoering toelaten.
+
+## Automatische modelvervolging
+
+Ook XGBoost V3/V4-training, meta-walk-forward en de meta-labelingclassifier volgen nu featurebouw. Een latere featurebouw kan een geblokkeerde poging alsnog activeren; na een geslaagde automatische modeljob wordt dezelfde periode overgeslagen. De bestaande dag-/weekfrequentie, handmatige opties, invoercontroles en foutmeldingen blijven behouden. De vroege controle staat vóór de R2-schrijfqueue. Zie [modeltraining na featurebouw](docs/model_training_handoff.md) voor de UTC-grenzen, peildatums en beperkingen.
 
 ## Onderzoekslaag
 
@@ -159,13 +187,15 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 ```
 
-Kies daarna de dependencies van de specifieke workflow. [requirements.txt](requirements.txt) en [requirements-analysis.txt](requirements-analysis.txt) zijn geen volledige dependencylijst voor alle scripts. De V2-workflow installeert bijvoorbeeld ook LightGBM, SciPy, scikit-learn en joblib met vastgelegde versies.
+Kies daarna het dependencyprofiel van de specifieke workflow. `python -m pip install -r requirements.txt` installeert de standaard botomgeving. Gedeelde versies voor bots, analyse en CI staan in [requirements-runtime-constraints.txt](requirements-runtime-constraints.txt); de numerieke versies staan in [requirements-numerical.txt](requirements-numerical.txt). De profielbestanden includeren deze constraints. Ook losse workflow-installaties gebruiken ze. Modelprofielen behouden hun eigen estimatorversies; TradingAgents draait afzonderlijk met pandas 3. Zie [dependencybeheer](docs/dependencies.md) voor de profielen en de updateprocedure.
 
 Veelgebruikte omgevingsvariabelen:
 
 | Variabele | Gebruik |
 | --- | --- |
-| `SUPABASE_DB_URL` | PostgreSQL-verbinding voor scripts die Supabase gebruiken |
+| `PROJECT_DB_BACKEND` | Expliciete backendkeuze; productie gebruikt `r2` |
+| `R2_ENDPOINT_URL`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2-opslagcredentials voor de voorbereide runtime |
+| `SUPABASE_DB_URL` | Legacy verbindingsnaam die sommige modules intern behouden; bij R2 verwijst de voorbereide runtime naar tijdelijke lokale PostgreSQL |
 | `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` | Telegram-notificaties waar ingeschakeld |
 | `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_RECEIVER` | E-mailrapporten waar ingeschakeld |
 | `RUN_URL` | Link naar de Actions-run, onder meer in V2 |
@@ -175,6 +205,9 @@ De vereiste variabelen en extra providerconfiguratie verschillen per workflow. B
 
 ## GitHub Actions
 
+De [centrale pipelinebediening](docs/pipeline_control.md) neemt de losse crons van 29 bronbots over. Na afronding van een bronrun start hij de volgende, met één beheerde bronrun tegelijk; een kwartiercontrole dient als vangnet. De avondketen gaat na de gezamenlijke toelatingsgrens door op afronding; afzonderlijke oude avondtijdstippen veroorzaken geen extra wachttijd. Ochtend- en intraday-datamomenten blijven behouden. Actieve en wachtende runs tellen mee. `status` toont alleen het overzicht, `next` bedient een handmatige volgende batch. Featurebouw en model/paper-vervolgtriggers blijven behouden. De featurebouw wacht buiten het exclusieve R2-schrijfslot en controleert daarna de duurzame bronmanifests opnieuw.
+
+
 Zie het [volledige workflowoverzicht](docs/workflow_planning.md) en de [controle van runbeveiliging, planning en Git-publicatie](docs/controles/controle_workflow_planning_20261115.md).
 
 De repository bevat zowel geplande als handmatig startbare workflows. De YAML-bestanden beschrijven de triggers; de feitelijke ingeschakelde status en recente uitkomsten controleer je op de [Actions-pagina](https://github.com/Ronnyvdb2000/refactor/actions).
@@ -183,15 +216,16 @@ Voorbeelden van de huidige YAML-configuratie:
 
 | Taak | Planning / uitvoering |
 | --- | --- |
+| Dagelijkse featurebouw (`refresh_sel_par`) | Dagelijks 02:45 UTC; herstelpogingen 08:15, 12:15 en 16:15 UTC; handmatig startbaar |
 | Generieke technicals | Dagelijks 22:15 UTC en handmatig; legt een feature-peildatum en bronmanifest vast |
 | Forward returns | Dagelijks 22:00 UTC en handmatig; commando `python -m scripts.bouw_forward_returns build` |
 | Kritische selectie | Maandag–vrijdag 19:45 UTC en handmatig; commando `python -m strats.bot_00kr live` |
 | LightGBM V2 | Zondag 02:15 UTC en handmatig |
 | CatBoost V1 kandidaat-evaluatie | Zondag 03:15 UTC en handmatig; Telegram-rapport |
 
-Geselecteerde Yahoo-jobs delen vier aparte wachtrijen, zodat lange scans de dagelijkse, feature- en tijdgebonden groepen niet bezet houden. De gedeelde koersdownloader gebruikt maximaal vier workers.
+Naast de Yahoo-wachtrijen gebruiken R2-schrijftaken de gedeelde exclusieve wachtrij `project-r2-writer`. Die kan bronbots, featurebouw en modellen alsnog achter elkaar laten wachten. De gedeelde koersdownloader gebruikt maximaal vier workers.
 
-Productie-XGBoost- en Ridge-meta-scoring starten automatisch na een geslaagde technicals-bouwrun op `main`, met het manifest en de peildatum van die bronrun. Nieuwere selecties wachten op een volgende bouwrun; per toegelaten datum blijven de bestaande dekkingscontroles vereist. De zondagse meta-hertraining blijft apart. Zie [de dagdataketen](docs/feature_pipeline.md).
+Het parametermodel, productie-XGBoost- en Ridge-meta-scoring starten automatisch na een geslaagde `sel_par - dagelijkse onderzoekstabel`-run op `main`, met het manifest en de peildatum van die bronrun. Nieuwere selecties wachten op een volgende bouwrun; per toegelaten datum blijven de bestaande dekkingscontroles vereist. De zondagse meta-hertraining blijft apart. Zie [de dagdataketen](docs/feature_pipeline.md).
 
 Ridge-meta- en productie-XGBoost-scoring controleren [datum en invoerdekking vóór publicatie](docs/model_inputs.md). Voor weekendselecties wordt uitsluitend de voorafgaande vrijdag als koersdatum gebruikt; beide datums worden vermeld. Op werkdagen blijft dezelfde datum vereist.
 
@@ -217,4 +251,10 @@ Bij verdere wijzigingen:
 - Houd rekening met ontbrekende of gewijzigde Yahoo Finance-data.
 - Controleer per analyse hoe overlappende rendementen en meerdere toetsen worden behandeld.
 - Controleer database- en bestandsgebruik voordat dezelfde pipeline vanuit een andere repository wordt gestart.
-- Gebruik `docs/controles/controle_*.md` en `docs/EVALUATION.md` als achtergrond; actuele code en nieuwe controles bepalen de huidige status.
+- Gebruik `docs/controles/controle_*.md` voor gerichte controles en `docs/EVALUATION.md` voor de gedateerde productiestatus; actuele code en uitvoeringsbewijs bepalen de huidige status.
+
+De centrale bronplanning gebruikt nu een vaste volgorde (`config/pipeline_policy.json`), één bot tegelijk en maximaal drie pogingen (eerste + twee herpogingen). Na uitputting gaat de onafhankelijke bronplanning verder; duurzame featurecontroles blijven vereist. Nieuwe R2-bronjobs stoppen na maximaal 90 minuten per poging; oude wachtende runs behouden hun oude code en limieten.
+
+De centrale sturing meldt langdurige bronblokkades, overgeslagen mislukte runs en stuurfouten via Telegram. Verzendbewijzen in een Actions-cache beperken herhaalde meldingen; `pipeline_alerts.json` bewaart de bezorgstatus. Een Telegram-storing blokkeert geen bronstarts.
+
+De centrale workflow heeft nu `restart_day` met een verplichte UTC-`selection_date`: behoud van geslaagde slots, opnieuw starten van geannuleerde/ontbrekende slots en automatische voortzetting via expliciete GitHub-slotlabels. Bestaande mislukte slots vragen gericht herstel; de herstart vervalst geen historische beschikbaarheid. GARP/Hoogland dagelijks (`run_01hoogl.yml`) blijft de eerste avondbron.

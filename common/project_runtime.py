@@ -3,6 +3,8 @@ from contextlib import contextmanager
 from common.project_maintenance import coordinated_runtime
 import secrets
 import tempfile
+import json
+import time
 from pathlib import Path
 
 import psycopg2
@@ -19,6 +21,15 @@ from common.project_db import runtime_session
 from common.project_locale import database_locale,require_compatible
 
 OPTIONS = '-c timezone=UTC -c extra_float_digits=3 -c standard_conforming_strings=on'
+
+
+@contextmanager
+def _phase(timings, name):
+    started = time.monotonic()
+    try:
+        yield
+    finally:
+        timings[name] = round(time.monotonic() - started, 3)
 
 
 class Runtime:
@@ -66,13 +77,21 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
     """
     validate_local(local_dsn)
     lease = Lease(journal.objects).acquire()
+    acquired_at = time.monotonic()
+    ready_at = None
+    restore_phases = {}
     runtime = admin = None
     failed = True
     try:
         with Heartbeat(lease):
             state, etag = journal.read()
             if checkpoint_reference[MARKER]['sha256'] != state['checkpoint']:
-                raise ValueError('Configured checkpoint does not match the project head')
+                # Another writer can compact while this runner waits for its
+                # lease. Resolve the verified head again after acquisition.
+                candidate = state.get('checkpoint_reference')
+                if candidate is None or candidate[MARKER]['sha256'] != state['checkpoint']:
+                    raise ValueError('Configured checkpoint does not match the project head')
+                checkpoint_reference = candidate
             manifest = checkpoint_objects.read(checkpoint_reference)
             if manifest.get('version') != 1 or manifest.get('phase') != 'shadow_verified':
                 raise ValueError('An explicitly verified project checkpoint is required')
@@ -85,18 +104,33 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
             journal.fence(state,etag,lease.owner)
             with tempfile.TemporaryDirectory() as temp:
                 path = Path(temp)/'project.dump'
-                download(checkpoint_objects,manifest['dump'],path)
-                verify_restore(path,local_dsn,manifest['tables'],manifest['schema'],
-                               sequences=manifest.get('sequence_states'),
-                               reference_inventory=manifest.get('reference_inventory'))
-            admin = psycopg2.connect(local_dsn,options=OPTIONS)
-            install(admin)
-            admin.commit()
-            recover(admin,journal,state['checkpoint'])
-            password = secrets.token_urlsafe(32)
-            configure(admin,password)
-            admin.commit()
+                with _phase(restore_phases, 'checkpoint_download_seconds'):
+                    download(checkpoint_objects,manifest['dump'],path)
+                with _phase(restore_phases, 'checkpoint_restore_verify_seconds'):
+                    verify_restore(path,local_dsn,manifest['tables'],manifest['schema'],
+                                   sequences=manifest.get('sequence_states'),
+                                   reference_inventory=manifest.get('reference_inventory'))
+            with _phase(restore_phases, 'capture_install_seconds'):
+                admin = psycopg2.connect(local_dsn,options=OPTIONS)
+                install(admin)
+                admin.commit()
+            recovery_metrics = {}
+            with _phase(restore_phases, 'journal_recovery_seconds'):
+                recover(admin,journal,state['checkpoint'],metrics=recovery_metrics)
+            # pg_dump does not preserve planner statistics. Refresh them after
+            # journal replay, before any application joins the restored tables.
+            with _phase(restore_phases, 'analyze_seconds'):
+                with admin.cursor() as cur:
+                    cur.execute('ANALYZE')
+                admin.commit()
+            print('Project R2 planner statistics refreshed', flush=True)
+            with _phase(restore_phases, 'access_configure_seconds'):
+                password = secrets.token_urlsafe(32)
+                configure(admin,password)
+                admin.commit()
             runtime = Runtime(make_dsn(local_dsn,user=ROLE,password=password),journal,lease)
+            runtime.recovery_metrics = recovery_metrics
+            ready_at = time.monotonic()
             with runtime_session(runtime):
                 yield runtime
             runtime.close()
@@ -119,3 +153,18 @@ def prepared(local_dsn, journal, checkpoint_reference, checkpoint_objects):
         except LeaseLost:
             if not failed:
                 raise
+        finally:
+            # Timing is diagnostic only and must never mask durability failures.
+            try:
+                ended = time.monotonic()
+                timing = dict(status='failed' if failed else 'completed',
+                              lease_seconds=round(ended-acquired_at,3),
+                              restore_seconds=round((ready_at or ended)-acquired_at,3),
+                              application_seconds=round(ended-ready_at,3) if ready_at else 0,
+                              restore_phases=restore_phases)
+                path = Path('results/project_r2_writer_timing.json')
+                path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_text(json.dumps(timing,indent=2)+'\n')
+                print('Project R2 writer timing: '+json.dumps(timing),flush=True)
+            except Exception:
+                pass

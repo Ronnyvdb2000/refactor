@@ -1,0 +1,91 @@
+{
+  "a_trade.yml": [
+    "15 19 * * *"
+  ],
+  "a_trade_q.yml": [
+    "20 19 * * *"
+  ],
+  "run_00cs.yml": [
+    "00 20 * * 1-5"
+  ],
+  "run_00db.yml": [
+    "55 19 * * 1-5"
+  ],
+  "run_00dm.yml": [
+    "40 19 * * 1-5"
+  ],
+  "run_00fisher.yml": [
+    "0 22 * * 5"
+  ],
+  "run_00graham.yml": [
+    "0 20 * * 1-5"
+  ],
+  "run_00greenblatt.yml": [
+    "10 22 * * 5"
+  ],
+  "run_00kr.yml": [
+    "45 19 * * 1-5"
+  ],
+  "run_00mail.yml": [
+    "30 19 * * 1-5"
+  ],
+  "run_00mrEOD.yml": [
+    "30 19 * * 1-5"
+  ],
+  "run_00mrORB.yml": [
+    "0 10 * * 1-5",
+    "30 15 * * 1-5"
+  ],
+  "run_00ms.yml": [
+    "50 19 * * 1-5"
+  ],
+  "run_00oshaughnessy.yml": [
+    "20 22 * * 5"
+  ],
+  "run_00supervar.yml": [
+    "30 6 * * 1-5",
+    "15 13 * * 1-5"
+  ],
+  "run_00ultmail.yml": [
+    "45 19 * * 1-5"
+  ],
+  "run_00ultxxxV2.yml": [
+    "30 20 * * 1-5"
+  ],
+  "run_00vcp.yml": [
+    "05 20 * * 1-5"
+  ],
+  "run_01beurssign.yml": [
+    "5 20 * * 1-5"
+  ],
+  "run_01beurssignfull.yml": [
+    "40 22 * * 5"
+  ],
+  "run_01cointr.yml": [
+    "50 19 * * 1-5"
+  ],
+  "run_01hoogl.yml": [
+    "55 19 * * 1-5"
+  ],
+  "run_01hoogl_full.yml": [
+    "0 23 * * 5"
+  ],
+  "run_01kasstr.yml": [
+    "50 19 * * 1-5"
+  ],
+  "run_01marktsent.yml": [
+    "50 19 * * 1-5"
+  ],
+  "run_01repititief.yml": [
+    "15 7 * * 1-5"
+  ],
+  "run_01volatieledipscan.yml": [
+    "10 23 * * 5"
+  ],
+  "weekly_run.yml": [
+    "0 23 * * 5"
+  ],
+  "weekly_run_x.yml": [
+    "15 23 * * 5"
+  ]
+}

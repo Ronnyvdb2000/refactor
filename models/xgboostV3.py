@@ -1434,9 +1434,9 @@ def model_status(
         stil=True,
     ):
 
-        return "bestaand geldig model"
+        return "bestaand model technisch gecontroleerd; kwaliteit niet bevestigd"
 
-    return "nog geen geldig model"
+    return "geen technisch bruikbaar modelbestand"
 
 
 def bouw_bericht(
@@ -1513,7 +1513,7 @@ def bouw_bericht(
 
     regels.append(
         "Trend: tabel xgboost_runs "
-        "in Supabase."
+        "in de projectdatabase."
     )
 
     return "\n".join(regels)

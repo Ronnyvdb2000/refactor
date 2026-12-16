@@ -1,9 +1,13 @@
 name: Weekly Report
 
+run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
 on:
-  schedule:
-    - cron: '0 23 * * 5'   # Vrijdag 23:00 UTC, na de reguliere sessies in alle seizoenen
   workflow_dispatch:
+    inputs:
+      pipeline_slot:
+        description: Centrale cyclus en tijdslot; normaal leeg laten
+        type: string
+        required: false
 
 concurrency:
   group: weekly-json-main
@@ -27,7 +31,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install dependencies
-        run: pip install yfinance pandas numpy requests python-dotenv psycopg2-binary
+        run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary
       - name: Verify weekly import
         run: python -c "import weekly.weekly_report"
       - name: Bepaal cacheweek
@@ -116,7 +120,7 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install dependencies
-      run: pip install yfinance pandas numpy requests python-dotenv psycopg2-binary
+      run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary
     - name: Verify weekly import
       run: python -c "import weekly.weekly_report"
     - name: Bepaal cacheweek

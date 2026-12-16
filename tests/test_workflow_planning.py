@@ -4,9 +4,23 @@ from pathlib import Path
 import pytest
 import yaml
 
-from maintenance.audit_workflows import audit, entrypoints, weekly_slots
+from maintenance.audit_workflows import audit, bounded_job, dispatch_schema_errors, entrypoints, weekly_slots
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize('value', ["''", '""', 'false', '[]', 'unexpected'])
+def test_dispatch_schema_rejects_non_mapping_event_options(value):
+    assert dispatch_schema_errors('on:\n  workflow_dispatch: ' + value + '\n')
+
+
+@pytest.mark.parametrize('source', [
+    'on: workflow_dispatch\n', 'on: [push, workflow_dispatch]\n',
+    'on:\n  workflow_dispatch:\n', 'on:\n  workflow_dispatch: {}\n',
+    "'on':\n  workflow_dispatch:\n    inputs:\n      date:\n        type: string\n",
+])
+def test_dispatch_schema_accepts_supported_event_forms(source):
+    assert dispatch_schema_errors(source) == []
 
 
 def test_all_workflows_in_scope_have_existing_scripts_and_bounded_runs():
@@ -140,3 +154,18 @@ jobs:
 ''')
     result = audit(tmp_path)
     assert any('missing entrypoint missing.py' in error for error in result['errors'])
+
+
+def test_reusable_job_checks_called_timeouts_and_rejects_cycles(tmp_path):
+    directory = tmp_path / '.github/workflows'
+    directory.mkdir(parents=True)
+    target = directory / 'called.yml'
+    caller = {'uses': './.github/workflows/called.yml'}
+    target.write_text('jobs:\n  run:\n    timeout-minutes: 10\n')
+    assert bounded_job(tmp_path, caller)
+    target.write_text('jobs:\n  run:\n    runs-on: ubuntu-latest\n')
+    assert not bounded_job(tmp_path, caller)
+    target.write_text('jobs:\n  run:\n    uses: ./.github/workflows/called.yml\n')
+    assert not bounded_job(tmp_path, caller)
+    target.unlink()
+    assert not bounded_job(tmp_path, caller)

@@ -26,6 +26,10 @@ INFO_FIELDS=('returnOnEquity','revenueGrowth','profitMargins','debtToEquity','to
              'currentRatio','earningsGrowth','enterpriseToEbitda','numberOfAnalystOpinions','quoteType')
 
 
+class PreparedObservationConflict(ValueError):
+    """A retry must never replace immutable inputs with a new observation."""
+
+
 def clean(value):
     if isinstance(value,dict):
         return {str(k):clean(v) for k,v in value.items()}
@@ -43,8 +47,10 @@ def fingerprint(value):
 
 
 def protocol():
+    from common.corporate_events import policy_hash
     a=deepcopy(native.get_criteria('048'));b={**a,'VOL_MIN':0.0}
     return dict(version=STUDY_VERSION,A=a,B=b,horizon=10,top_n=10,initial_cash=100000,
+                corporate_event_policy_hash=policy_hash(),
                 **execution_defaults(),hold_weeks=native.MAX_WEKEN_BUITEN,
                 native_hash=hashlib.sha256(Path(native.__file__).read_bytes()).hexdigest(),
                 capture_hash=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
@@ -90,8 +96,9 @@ def compare_states(seed_a,seed_b,observations,*,blocked=(),actual_a=None,sample=
     blocked=set(blocked)|{r['ticker'] for r in observations if r['blocked']}
     for obs in sorted(observations,key=lambda r:r['ticker']):
         if obs['applied']:
-            native.update_master(a,obs['ticker'],obs['native_pass_A'],{})
-            native.update_master(b,obs['ticker'],obs['native_pass_B'],{})
+            as_of=(obs.get('observed_at') or '')[:10] or None
+            native.update_master(a,obs['ticker'],obs['native_pass_A'],{},as_of=as_of)
+            native.update_master(b,obs['ticker'],obs['native_pass_B'],{},as_of=as_of)
     def members(state):
         return {t for t,e in state.items() if e.get('status') in ('actief','zwakker') and t not in blocked}
     ma=members(a);mb=members(b)
@@ -168,6 +175,30 @@ class Recorder:
             self.conn.rollback();self.errors+=1
             print('[A/B] Observatie niet opgeslagen; dekking wordt als onvolledig gemeld.',flush=True)
 
+    def record_prepared(self,observations,*,batch_size=100):
+        """Publish already computed observations; never call a data provider."""
+        if not 1<=batch_size<=200:
+            raise ValueError('Invalid observation batch size')
+        tickers=[r['ticker'] for r in observations]
+        if len(tickers)!=len(set(tickers)) or not set(tickers)<=set(self.expected):
+            raise ValueError('Prepared observations differ from frozen universe')
+        hashes={r['ticker']:fingerprint(r) for r in observations}
+        started=time.monotonic()
+        for offset in range(0,len(observations),batch_size):
+            chunk=observations[offset:offset+batch_size]
+            with self.conn.cursor() as cur:
+                cur.executemany('INSERT INTO public.research_filter_ab_observations(cycle_key,ticker,observation,observation_hash) '
+                                'VALUES(%s,%s,%s,%s) ON CONFLICT(cycle_key,ticker) DO NOTHING',
+                                [(self.key,r['ticker'],Json(r),hashes[r['ticker']]) for r in chunk])
+            self.conn.commit()
+            print(f'[A/B] Prepared observations saved: {min(offset+batch_size,len(observations))}/{len(observations)}',flush=True)
+        with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute('SELECT ticker,observation_hash FROM public.research_filter_ab_observations WHERE cycle_key=%s',(self.key,))
+            saved={r['ticker']:r['observation_hash'] for r in cur.fetchall()}
+        if any(saved.get(t)!=expected for t,expected in hashes.items()):
+            raise PreparedObservationConflict('Stored observation differs from prepared artifact')
+        print(f'[A/B] Batch publication seconds: {time.monotonic()-started:.3f}',flush=True)
+
     def finish_safe(self,actual_a=None,blocked=()):
         try:
             with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -200,10 +231,16 @@ def collect_sample(limit=60,budget_minutes=15):
         all_tickers=load_tickers_from_file(native.pad_bron(venue))
         tickers=sorted(all_tickers,key=lambda t:hashlib.sha256(t.encode()).hexdigest())[:max(1,limit//len(VENUES))]
         recorder=Recorder.open(venue,tickers,native.laad_master(venue))
-        histories=native.batch_download(tickers)
+        from common.active_tickers import filter_active_tickers
+        active=filter_active_tickers(tickers,source=native.pad_bron(venue))
+        excluded=set(tickers)-set(active)
+        histories=native.batch_download(active)
         for ticker in tickers:
             if time.monotonic()>=deadline:
                 break
+            if ticker in excluded:
+                recorder.observe_safe(ticker,{},None,applied=False,blocked=True)
+                continue
             capture={}
             _,_,reason=native.check_fundamenteel(ticker,native.get_criteria(venue),capture=capture)
             hist=histories.get(ticker)

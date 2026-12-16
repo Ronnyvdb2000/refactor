@@ -48,11 +48,11 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install \
-            numpy==1.26.4 \
-            pandas==2.2.3 \
-            scipy==1.14.1 \
-            psycopg2-binary==2.9.10
+          pip install -c requirements-runtime-constraints.txt \
+            numpy \
+            pandas \
+            scipy \
+            psycopg2-binary
 
       - name: Verify install
         run: |
@@ -137,7 +137,7 @@ jobs:
         python-version: '3.11'
         cache: pip
     - name: Install dependencies
-      run: "python -m pip install --upgrade pip\npip install \\\n  numpy==1.26.4 \\\n  pandas==2.2.3 \\\n  scipy==1.14.1 \\\n  psycopg2-binary==2.9.10\n"
+      run: "python -m pip install --upgrade pip\npip install -c requirements-runtime-constraints.txt \\\n  numpy \\\n  pandas \\\n  scipy \\\n  psycopg2-binary\n"
     - name: Verify install
       run: 'python --version
 

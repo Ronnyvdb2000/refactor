@@ -7,8 +7,13 @@ zelfstandig toegevoegd; er is geen branch samengevoegd.
 ## Uitvoeren
 
 Start de workflow [CatBoost V1](../.github/workflows/catboostV1_gecontroleerd.yml)
-via Actions. Deze loopt ook wekelijks op zondag om 03:15 UTC met alle drie
-horizons, target `excess` en Telegram-rapportage. In België is dat 04:15 in de
+via Actions. Deze wordt wekelijks vanaf zondag 03:15 UTC toegelaten met alle drie
+horizons, target `excess` en Telegram-rapportage. Een latere afgeronde featurebouw
+activeert opnieuw een poging als nog geen modeljob voor die week is geslaagd.
+De vroege broncontrole staat buiten de schrijfqueue en vóór R2-herstel; de
+geaccepteerde run/poging/commit worden binnen de runtime opnieuw gecontroleerd.
+Een blokkade of technische fout krijgt een afzonderlijke Telegram-foutmelding.
+Een handmatige start omzeilt alleen de weekfrequentie, nooit de invoercontroles. In België is dat 04:15 in de
 winter en 05:15 in de zomer. Of voer vanuit de repository-root uit:
 
 ```bash
@@ -63,3 +68,5 @@ Een positief advies is uitsluitend een kandidaat voor review. De rendementen zij
 historisch en bruto, zonder kosten, portefeuille-simulatie of bewijs van toekomstige
 meerwaarde. V3, V4 en LightGBM moeten voor een eerlijke vergelijking op dezelfde
 datums, invoerrijen, doelen en evaluatieregels worden getest.
+
+Handmatige LightGBM-/CatBoost-proeven tellen niet als automatische weekuitvoering, omdat zij een afwijkende horizon of doelinstelling kunnen gebruiken. De automatische weekcontrole gebruikt de bewaarde GitHub-run- en jobhistorie; verwijdering van die historie kan een nieuwe uitvoering toelaten.

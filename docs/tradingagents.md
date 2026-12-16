@@ -1,3 +1,18 @@
+# Productiestatus: Groq/TradingAgents uitgeschakeld
+
+Op 12 december 2026 uitgeschakeld na herhaalde mislukte productieanalyses.
+De automatische schedule- en pushtriggers zijn verwijderd. Ook handmatig
+starten voert geen jobs uit: de backend-rootjob heeft een vaste false-voorwaarde,
+waardoor alle afhankelijke voorbereiding en LLM-analyse worden overgeslagen.
+Er zijn geen andere actieve rootjobs in deze workflow.
+
+PR #87 met een mogelijke checkpointoplossing is gesloten zonder samenvoeging.
+Historische resultaten, foutlogs, scoringmarkers en paperproeven blijven behouden.
+De overige scoring- en paperpipeline gebruikt deze Groq-analyse niet als vereiste.
+Heractivering vereist een bewuste codewijziging en nieuwe validatie.
+
+De onderstaande beschrijving blijft als technische achtergrond bewaard.
+
 # TradingAgents Bridge — controle 15 november 2026
 
 De actieve workflow is `.github/workflows/tradingagentsbridge.yml`. De losse TradingAgents-job onder `run_00vcp.yml` blijft uitgeschakeld. Telegram blijft beschikbaar in de actieve bridge.
@@ -33,3 +48,24 @@ Bronnen: [Groq-modelvervanging](https://console.groq.com/docs/deprecations), [GP
 
 
 Validatie: 24 gerichte workflow-/bridge-/planningtests geslaagd; volledige suite 761 tests en 17 deeltests geslaagd, 9 verbindingstests overgeslagen. De gezamenlijke dependencies zijn daadwerkelijk geïnstalleerd in een aparte verificatieomgeving; TradingAgents 0.7.1, de graph-import, `--help` en het construeren van de grafiek met deze configuratie slagen. De lokale verificatie gebruikte Python 3.12; de Actions-run controleert Python 3.11. Er is lokaal geen `propagate()` of echte LLM-analyse uitgevoerd. De volgende productierun moet beschikbaarheid en het actuele Groq-budget nog bevestigen.
+
+## R2 writer boundary
+
+The R2 route prepares its parameter/VCP input in `prepare-bridge-r2`, protected
+by `project-r2-writer` and the existing prepared runtime. Input validation,
+feature readiness and parameter flags are unchanged. The job preserves its
+files in an immutable artifact identified by workflow run and producing attempt.
+
+`run-bridge-r2` requires successful preparation and downloads exactly that
+artifact. LLM analysis, provider waits and Telegram/email reporting run outside
+the R2 writer queue, without R2 access keys. The bridge reads files and performs
+no project-database writes. The workflow's own concurrency still prevents
+overlapping bridge runs; only unrelated project writers are released earlier.
+Missing inputs fail rather than starting an alternative scan. Retries of the
+consumer retain the producing job's artifact identity.
+
+Workflow-only deployments no longer trigger a fresh paid analysis. Application
+or dependency changes retain their push trigger, and scheduled/manual entrypoints
+remain available. Existing running jobs keep their original code; no active run
+is cancelled or duplicated for rollout. End-to-end timing on the split route
+remains to be verified on a subsequent legitimate bridge run.

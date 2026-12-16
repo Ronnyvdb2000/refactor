@@ -18,7 +18,7 @@ from psycopg2.extras import Json, execute_values
 def implementation_hash():
     """Fingerprint the frozen parameter-model implementation and input definitions."""
     root=Path(__file__).resolve().parents[1]
-    names=['meta_models/a_par_model.py','common/model_inputs.py','common/sel_par_inputs.py',
+    names=['common/corporate_events.py','config/corporate_events.json','meta_models/a_par_model.py','common/model_inputs.py','common/sel_par_inputs.py',
            'common/feature_pipeline.py','common/model_archive.py','common/temporal_contract.py','common/horizons.py','common/run_manifest.py','common/model_definitions.py','common/costs.py']
     return hashlib.sha256(b''.join((root/n).read_bytes() for n in names)).hexdigest()
 
@@ -85,6 +85,8 @@ def record(conn, frame, *, model, version, horizon, mode, target, top_n=10,
     horizon=int(str(horizon).removesuffix('d'))
     if horizon not in (5,10,20,30,60) or mode not in ('prospective','backtest','legacy'):
         raise ValueError('Ongeldige meettermijn of modus')
+    from common.corporate_events import policy_hash
+    config = dict(config or {}, corporate_event_policy_hash=policy_hash())
     scores=ranked_scores(frame,top_n)
     params=parameter_rows(parameters,kind,selected)
     if (mode=='backtest' and train_end is None) or (train_end is not None and any(r['datum']<=day(train_end) for r in scores)):

@@ -1,65 +1,135 @@
-# Fantasie — Evaluatie en Audit
+# refactor — Actuele evaluatie en productieacceptatie
 
-## Repo-overzicht en architectuur
+Statuscontrole: **13 december 2026**. Codebasis: `1624590` (na PR #96).
+Dit document bevat de centrale statuslijst. De hoofdhandleiding verwijst
+hiernaar; gedateerde rapporten leveren het bewijs. Een nieuwe geslaagde run
+wijzigt een oudere incidentstatus niet met terugwerkende kracht.
 
-De repo is geen standaard applicatie, maar een quant/research pipeline voor aandelenselectie en modelbouw. De kern van het project is als volgt:
+## Huidig oordeel
 
-- De tickers van verschillende beurzen staan in bestanden als `tickers_0??a.txt`, waarbij `??` varieert van `01` tot `099`.
-- Deze tickers worden wekelijks geselecteerd op kwaliteit volgens `bot_041m.py`.
-- De selectie wordt aangevuld of verwijderd en opgeslagen in bestanden zoals `tickers_0??m.txt`.
-- De geselecteerde aandelen worden in een Supabase-database weggeschreven, samen met de parameters waarop ze geselecteerd zijn.
-- Naast deze selectieparameters worden ook alle andere relevante parameters berekend.
-- Op basis van deze selecties worden verschillende meta-modellen opgebouwd die aandelen selecteren met een verwachte koersstijging voor verschillende horizonten:
-  - 5 dagen
-  - 10 dagen
-  - 20 dagen
-  - 30 dagen
-  - 60 dagen
+**De R2-productieketen is technisch uitgevoerd; volledige productieacceptatie
+blijft gedeeltelijk open.** Featurebouw, parameter-, meta- en XGBoost-scoring,
+modelbeoordeling en paperopvolging zijn op 13 december geslaagd. De keten gebruikte
+gecontroleerde maar gedeeltelijke brondekking. XGBoost en het parameterrapport
+hebben bevestigde bezorging.
 
-Deze structuur wijst op een dataflow van:
+De eerdere wachtlijst voor meta-uitvoering, nieuwe featurebouw en paperopvolging
+is geen actuele takenlijst meer. De [historische evaluatie](EVALUATION_history_20261204_13.md)
+bewaart die momentopnamen. De oude incidentroutes voor 2 december zijn verwijderd;
+dat bewijst geen volledig herstel van die oude selectiedag.
 
-1. Ticker-bronnen verzamelen
-2. Selectie op kwaliteit
-3. Opslaan in database
-4. Feature-engineering / parameterberekening
-5. Training / validatie van meta-modellen
-6. Scoring en selectie van kansrijke aandelen per horizon
+## Centrale statuslijst
 
-## Sterke punten
-- 25+ strategieën, allemaal naar één `selecties`-tabel
-- Twee modellen met walk-forward validatie (`a_par_model`, `a_meta_model`)
-- Feature-stores (technicals + fundamentals + forward_returns)
-- Uitstekende documentatie in docstrings
-- Bewustzijn van eigen beperkingen (XGBoost AUC 0.51-0.53 = geen edge)
-- Duidelijke data- en modelstroom voor selectie van tickers en modellen
-- Relevante scheiding tussen bron-data, selectie, database en modeleren
+| Onderdeel | Status | Bewijs of resterende beperking |
+| --- | --- | --- |
+| Productieopslag op R2 | Bevestigd geconfigureerd en uitgevoerd | [Runtimeconfiguratie](../config/project_runtime.json) en onderstaande productieruns; PostgreSQL 17 blijft de SQL-engine |
+| Featurebouw en drie productiescorers | Bevestigd uitgevoerd | Nachtelijke keten op `921ddf6`; brondekking gedeeltelijk |
+| Modelbeoordeling en paperopvolging | Bevestigd uitgevoerd | Geslaagde workflows; uitvoering zegt niets over modelkwaliteit of portefeuillerendement |
+| XGBoost- en parameterbezorging | Bevestigd | Verzendbewijzen in het [meetrapport](project_r2_production_measurements_20261213.md); niet iedere onderzoekstaak of meta-notificatie is hiermee geverifieerd |
+| Volledige actuele brondekking | Nog te verifiëren | `a_trade.yml` en `a_trade_q.yml` ontbraken in het gecontroleerde manifest; daarna één aansluitende keten met complete bronnen aantonen |
+| Schrijfplek en herstel | Geïmplementeerd; effect deels gemeten | PR #92 en #93 gebruikt door de nachtelijke codebasis; geen gelijkwaardige vóór/nameting en geen gemeten checkpointpublicatie met #93 |
+| Herstelmeting per fase | Geïmplementeerd; productie-uitvoer nog te beoordelen | PR #94 voegt fasetijden toe; de laatst gecontroleerde productieketen draaide vóór die wijziging |
+| Workflowconsolidatie | Eerste twee opruimrondes afgerond | PR #95 en #96 verwijderen vijf oude routes: 114 → 109 bestanden; overige controles behouden |
+| Onderzoeks- en paperhistorie | Databeperkingen afzonderlijk beoordelen | Eerdere controles meldden onvoldoende historie/koersen; huidige geschiktheid moet per horizon en paperprotocol uit resultaten blijken |
+| Supabase uitschakelen/wissen | Niet aangetoond | R2-activering is geen bewijs van uitschakeling of verwijdering van Supabase |
 
-## Zwakke punten
-1. **Codeduplicatie**: `download_history`, `_normalise`, `send_telegram`, etc. waren 15-25x gekopieerd.
-2. **Inconsistente Wilder-implementaties**: loop vs ewm met/zonder min_periods. Dit is nu opgelost in `common/indicators.py`.
-3. **Geen unit tests**: nu opgelost met `tests/`.
-4. **Yahoo Finance = single point of failure**: nog niet opgelost (Fase 4).
-5. **Feature-store wordt niet overal gebruikt**: bots berekenen nog eigen indicatoren.
-6. **Forward-return overlap**: te optimistische p-waarden in IC-analyses (Fase 3).
-7. **FDR per horizon**: zou over alle horizonten samen moeten (Fase 3).
-8. **Architectuur is nog deels script-gebaseerd**: veel logica ligt verspreid over losse Python-bestanden in plaats van in een centrale service- of package-architectuur.
+## Actueel uitvoeringsbewijs
 
-## Methodologische kanttekeningen
-- Newey-West of block-bootstrap nodig voor IC-t-toetsen (Fase 3).
-- Backtests zijn kort (1-5 jaar), gebruiken soms technische proxy's.
-- Geen rekening met werkelijke liquiditeit bij slippage.
-- Modelresultaten zijn mogelijk gevoelig voor selectie bias en data snooping, vooral bij meerdere horizonten en meerdere kandidaatmodellen.
-- Het gebruik van meerdere verschillende modelvarianten kan de interpretatie van prestaties bemoeilijken als er geen duidelijke validatieroute is.
+De onderstaande productieruns gebruiken commit `921ddf6`. Dit is de laatste
+productieketen die voor deze evaluatie is gecontroleerd; latere codewijzigingen
+hebben hun eigen CI-bewijs en worden niet aan deze runs toegeschreven.
 
-## Voortgang
-- [x] **Fase 1: Fundament** — `common/` package, `tests/`, `common.py` shim.
-- [ ] **Fase 2: Bots migreren** — per bot vervangen door `common/`.
-- [ ] **Fase 3: Statistiek** — Newey-West, FDR over alle horizonten.
-- [ ] **Fase 4: Databron** — fallback voor Yahoo.
-- [ ] **Fase 5: CI** — GitHub Actions voor pytest.
+| Onderdeel | Uitvoering | Vastgesteld |
+| --- | --- | --- |
+| Featurebouw | [49044286860](https://github.com/Ronnyvdb2000/refactor/actions/runs/49044286860) | Geslaagd; selecties t/m 12 december, met expliciete waarschuwing voor ontbrekende bronnen |
+| XGBoost | [49046552718](https://github.com/Ronnyvdb2000/refactor/actions/runs/49046552718) | Geslaagd; Telegram-verzending gelogd |
+| Meta | [49046552667](https://github.com/Ronnyvdb2000/refactor/actions/runs/49046552667) | Geslaagd; waarschuwing over gedeeltelijke bronnen behouden |
+| Parameter | [49046552665](https://github.com/Ronnyvdb2000/refactor/actions/runs/49046552665) | Geslaagd; metrics voor 5/10/20/30/60d met run-datum 11 december; afzonderlijke rapportjob bevestigt bezorging |
+| Modelbeoordeling | [49048008601](https://github.com/Ronnyvdb2000/refactor/actions/runs/49048008601) | Geslaagd; geen conclusie over voorspellende meerwaarde |
+| Paperopvolging | [49048008446](https://github.com/Ronnyvdb2000/refactor/actions/runs/49048008446) | Geslaagd; geen conclusie over voldoende historie of rendement |
+| PostgreSQL 17-opslagtests na PR #94 | [49069351026](https://github.com/Ronnyvdb2000/refactor/actions/runs/49069351026) | Geslaagd; omvat runtime- en opslagcontroles |
+| Repository-CI na PR #96 | [49072822787](https://github.com/Ronnyvdb2000/refactor/actions/runs/49072822787) | Geslaagd op `1624590`; vervangt geen productierun |
 
-## Conclusie
+De precieze jobmetingen en bezorgbewijzen staan in het
+[productiemeetrapport](project_r2_production_measurements_20261213.md).
+`WAIT_DATA`, `insufficient_data`, `insufficient_history` en een geslaagde workflow
+moeten afzonderlijk worden gelezen: technisch succes bewijst geen modelkwaliteit.
 
-De repo is een goed voorbeeld van een quant research pipeline die in opbouw is naar een meer structureel en reproduceerbaar systeem. De kernidee is sterk: een wekelijkse tickerselectie op kwaliteit, gestuwd door feature-engineering en meta-modellen voor verschillende rendementshorizonten. De architectuur is functioneel begrijpelijk en logisch, maar nog niet volledig gestandaardiseerd of gedecentraliseerd.
+## Schrijfplek en herstel
 
-De belangrijkste verbetering zit in de refactor- en consolidatiewerkzaamheden: het reduceren van duplicatie, centraliseren van indicatorlogica, standaardiseren van de feature-store en verbeteren van de statistische validatie. Als die stappen worden voltooid, heeft de repo een veel grotere kans om robust, reproduceerbaar en production-vriendelijk te worden.
+Alle schrijvende projectruntimes publiceren onder de exclusieve
+`project-r2-writer`-wachtrij en een gecontroleerde R2-lease. Downloads,
+indicatorberekeningen en rapportage zijn voor verschillende routes buiten die
+schrijfplek geplaatst. Dat verwijdert de exclusieve publicatiegrens niet.
+
+| Laatst gemeten taak | Schrijflease | Herstel | Applicatie |
+| --- | ---: | ---: | ---: |
+| Featurebouw | 472,322 s | 209,921 s | 262,401 s |
+| XGBoost | 196,933 s | 162,916 s | 34,017 s |
+| Meta | 181,187 s | 149,995 s | 31,191 s |
+| Parameter | 347,638 s | 132,131 s | 215,507 s |
+
+De featurevoorbereiding duurde buiten de exclusieve publicatiejob 14m49s.
+Van de start van die featureworkflow tot bevestigde parameterbezorging verliep
+40m48s. Dit is geen totale bron-tot-paperdoorlooptijd. De meetrapporten
+onderscheiden jobduur, wachttijd en leasebezetting; verschillen in werkvolume
+staan een directe procentuele vergelijking met oudere runs in de weg.
+
+PR #92 vermijdt een extra SQL-aanroep bij iedere ingevoegde/gewijzigde herstelrij.
+PR #93 hergebruikt de geverifieerde checkpointdownload voor proefherstel.
+PR #94 onderscheidt checkpointdownload, herstel/verificatie, capture-installatie,
+journalherstel, ANALYZE en rolconfiguratie. Een volgende normale uitvoering moet
+aantonen welke fase nog de grootste kostenpost is. De productiewinst van de
+andere voorbereidings-/publicatiesplitsingen is evenmin overal afzonderlijk gemeten.
+
+## Wat nog nodig is
+
+Dit zijn de resterende acceptatiepunten; de hierboven bevestigde uitvoeringen
+worden niet opnieuw als openstaand opgenomen.
+
+| Soort | Resterend punt | Wanneer af te ronden |
+| --- | --- | --- |
+| Verificatie | Ontbrekende bronnen beoordelen en complete actuele brondekking aantonen | Manifest, peildatums en model-/paperuitvoer sluiten in één keten op elkaar aan |
+| Verificatie | Herstelfasen en effecten van de splitsingen beoordelen | Normale productie-uitvoer met PR #94, plus een gemeten checkpointpublicatie met PR #93; vergelijkbare werkvolumes gebruiken |
+| Acceptatie | Totale bron-tot-paperdoorlooptijd toetsen | Wachttijden en verwerking samen meten en beoordelen tegen een nog vast te leggen grens |
+| Verificatie | Dekking van minder gebruikte onderzoeks-/onderhoudsroutes en hun vereiste notificaties bepalen | Gericht uitvoeringsbewijs per relevante route; de inventaris van 5 december is geen actuele wachtlijst |
+| Data/onderzoek | Geschikte historie en koersen per modelhorizon en paperprotocol beoordelen | De betreffende resultaten onderbouwen geschiktheid; ontbrekende historie kan niet door een technische herstart worden opgelost |
+
+Supabase uitschakelen of wissen blijft een afzonderlijke operationele beslissing
+na controle van resterende afhankelijkheden en bewaarbehoeften. Er is in deze
+evaluatie geen uitschakeling vastgesteld of uitgevoerd.
+
+## Architectuur en bediening
+
+Tickerlijsten voeden de bronbots. Featurebouw koppelt selecties aan technicals,
+fundamentals en later beschikbare rendementen. Een bevestigd manifest bindt
+vrijgegeven invoer en peildatums aan de bronrun. Scorers bewaken datum en dekking;
+modelbeoordeling, paperopvolging en rapportage volgen hun eigen workflows.
+
+PostgreSQL 17 draait tijdelijk op de runner. Gecontroleerde checkpoints en
+transactiejournalen in R2 bewaren de duurzame stand. De legacy variabelenaam
+`SUPABASE_DB_URL` kan binnen de R2-runtime een lokale PostgreSQL-verbinding
+bevatten. De bronplanning gaat na afronding verder binnen de vastgelegde
+cyclusgrenzen; losse crontijden garanderen geen complete keten.
+
+| Onderwerp | Actuele technische documentatie |
+| --- | --- |
+| Runtime, herstel en leases | [PostgreSQL-runner](project_postgres_runner.md) |
+| Bronplanning en cyclusgrenzen | [Pipelinebediening](pipeline_control.md), [avondvoortgang](pipeline_progression_20261212.md) |
+| Dagdataketen en modelinvoer | [Featurepipeline](feature_pipeline.md), [invoercontroles](model_inputs.md) |
+| Publicatiekwaliteit en paperprotocol | [Modelpublicatie](model_publication.md), [paperproef](paper_trial.md) |
+| Verwijderde routes en behouden hulpmiddelen | [Workflowconsolidatie](workflow_consolidation.md) |
+
+Yahoo-beschikbaarheid, historische fundamentals, overlappende rendementen,
+selectie-effecten, meervoudige toetsen en aannames over kosten/liquiditeit blijven
+inhoudelijke aandachtspunten. De opslagmigratie lost deze niet op.
+
+## Historisch bewijs
+
+De [vorige evaluatie](EVALUATION_history_20261204_13.md) bewaart de controles van
+4 t/m 13 december, oude incidenten en toenmalige wachtrijen. De
+[inventaris van 5 december](project_r2_complete_inventory_20261205.md) en
+[eerdere statische routecontrole](project_r2_workflow_inventory.md) zijn eveneens
+historische rapporten. Hun oude takenlijsten worden hier niet als huidige
+planning herhaald. De historische MRA- en herstelbevindingen blijven in het
+archief beschikbaar.

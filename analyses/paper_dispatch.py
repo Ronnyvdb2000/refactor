@@ -33,18 +33,23 @@ def waiting_for_entry(conn, trial, today):
 def follow_frozen_protocol(engine, stored):
     """Changed training guards must not rewrite or strand the existing paper trial.
 
-    Only a training implementation change is allowed here. The paper execution
+    Only training/eligibility provenance changes are allowed here. The paper execution
     engine and every investment assumption must still match the frozen protocol.
     Such a trial can finish existing baskets, but never start a new basket.
     """
     current = engine.PROTOCOL
     if stored == current:
         return False
-    if {k:v for k,v in stored.items() if k != 'implementation_hash'} != {
-            k:v for k,v in current.items() if k != 'implementation_hash'}:
+    provenance_fields={'implementation_hash','corporate_event_policy_hash','entry_eligibility_hash'}
+    if {k:v for k,v in stored.items() if k not in provenance_fields} != {
+            k:v for k,v in current.items() if k not in provenance_fields}:
         raise ValueError('Paper-uitvoering gewijzigd; afzonderlijke proefversie vereist')
     if not isinstance(stored.get('implementation_hash'), str) or len(stored['implementation_hash']) != 64:
         raise ValueError('Bevroren trainingsherkomst ontbreekt')
+    for field in provenance_fields - {'implementation_hash'}:
+        if field in current or field in stored:
+            if not isinstance(stored.get(field),str) or len(stored[field])!=64:
+                raise ValueError('Bevroren paper-herkomst ontbreekt: '+field)
     engine.PROTOCOL = dict(stored)
     engine.freeze_batch = lambda *args, **kwargs: None
     print('Paperproef volgt bestaande mandjes met het bevroren protocol; nieuwe beslissingen vereisen een afzonderlijke proefversie.')
@@ -53,15 +58,17 @@ def follow_frozen_protocol(engine, stored):
 
 def main():
     import psycopg2
-    from analyses import paper_trial as engine
+    from analyses.paper_versions import engine as load_engine,register
+    engine=load_engine()
     TRIAL = engine.TRIAL
     with project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
+        register(conn)
         with conn.cursor() as cur:
             cur.execute('SELECT protocol FROM public.paper_trials WHERE id=%s', (TRIAL,))
             row = cur.fetchone()
         if not row:
             raise ValueError('Paperprotocol ontbreekt')
-        follow_frozen_protocol(engine, row[0])
+        follow_only = follow_frozen_protocol(engine, row[0])
         waiting = waiting_for_entry(conn, TRIAL, datetime.now(timezone.utc).date())
     if waiting:
         text='Paperproef wacht op een afgesloten instapsessie; nog geen uitvoeringskoersen nodig.'
@@ -71,7 +78,10 @@ def main():
             with open(summary,'a') as f:
                 f.write('## Paperproef wacht op instap\n\n'+text+'\n')
         return
-    calculate(engine)
+    from common.paper_entry_gate import guard_new_decisions
+    with guard_new_decisions(engine, enabled=not follow_only) as decision_gate:
+        calculate(engine)
+    return decision_gate
 
 
 if __name__=='__main__':

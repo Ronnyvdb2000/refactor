@@ -13,26 +13,22 @@ import sys
 import os
 import math
 from dataclasses import asdict, dataclass
-from typing import List, Dict, Optional, Tuple
+from typing import List, Dict, Optional
 
 import pandas as pd
 import numpy as np
 
 from common import (
     today_str, safe_float, yahoo_link, esc,
-    download_history, load_tickers_from_file, bouw_bestandslijst, label_voor,
+    download_history, load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     compute_rsi_series, compute_macd_series, compute_atr_series,
     send_telegram, send_email,
     bereken_positie, bereken_atr_positie, trade_cost,
     SLIPPAGE_PCT, RISICO_PCT_DEFAULT, TRADE_COST_FIXED, TRADE_COST_PCT
 )
+from common.active_tickers import historical_ticker_lists
 
-try:
-    from common.db_logger import log_selectie
-except Exception as _e:
-    print(f"[WARN] db_logger niet beschikbaar ({_e}) — DB-logging wordt overgeslagen")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 # ============================================================
 # CONFIG
@@ -41,9 +37,6 @@ except Exception as _e:
 START_CAPITAL        = 50_000.0
 MAX_POSITIONS        = 10
 RISICO_PCT_PER_TRADE = 0.05
-SLIPPAGE_PCT         = 0.001
-TRADE_COST_FIXED     = 15.0
-TRADE_COST_PCT       = 0.0035
 TAX_RATE             = 0.10
 MAX_HOLD_DAYS        = 60
 
@@ -429,6 +422,7 @@ class BTPosition:
     atr:         float
     days:        int = 0
 
+@historical_ticker_lists
 def run_backtest():
     print(f"{'='*60}")
     print(f"KRITISCHE SELECTIE BACKTEST  {BACKTEST_START} -> {BACKTEST_END}")

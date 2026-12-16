@@ -106,7 +106,7 @@ _PARAMETER_DEFAULTS = parameter_scoring_defaults()
 from common.reports import write_csv
 from common.temporal_contract import known_labels, input_fingerprint, label_column
 from common.sel_par_inputs import sel_par_query
-from common.feature_pipeline import load_feature_context, context_summary
+from common.feature_pipeline import load_feature_context, context_summary, source_coverage_notice
 
 
 # ============================================================
@@ -218,13 +218,12 @@ def _bereken_benodigde_startdatum(cfg: ModelConfig) -> pd.Timestamp:
 
 
 def _set_session_timeout(conn, timeout_ms: int) -> None:
-    """Verhoogt de statement_timeout op de actieve database-sessie."""
+    """Begrens de invoerquery binnen de huidige transactie, ook onder R2."""
     if timeout_ms <= 0:
         return
     try:
         with conn.cursor() as cur:
-            cur.execute("SET statement_timeout = %s;", (int(timeout_ms),))
-        conn.commit()
+            cur.execute("SET LOCAL statement_timeout = %s;", (int(timeout_ms),))
     except Exception as exc:
         conn.rollback()
         print(f"[DB] Waarschuwing: kon statement_timeout niet aanpassen ({exc}).")
@@ -315,7 +314,7 @@ def get_data(
     where_sel = f"WHERE {' AND '.join(filters_sel)}" if filters_sel else ""
 
     query = f"""
-    WITH tech AS (
+    WITH tech AS MATERIALIZED (
         SELECT DISTINCT ON (ticker, datum)
             ticker, datum, atr14, atr14_pct, rsi14, ibs,
             ma50, ma200, pct_from_ma50, pct_from_ma200,
@@ -328,7 +327,7 @@ def get_data(
         {where_tech}
         ORDER BY ticker, datum
     ),
-    fund AS (
+    fund AS MATERIALIZED (
         SELECT DISTINCT ON (ticker, datum)
             ticker, datum, market_cap, trailing_pe, price_to_book,
             dividend_yield, current_ratio, revenue_growth_pct, fcf_yield,
@@ -338,7 +337,7 @@ def get_data(
         {where_fund}
         ORDER BY ticker, datum DESC
     ),
-    fr AS (
+    fr AS MATERIALIZED (
         SELECT DISTINCT ON (ticker, datum)
             ticker, datum,
             fwd_ret_5d, fwd_ret_10d, fwd_ret_20d, fwd_ret_30d, fwd_ret_60d,
@@ -347,7 +346,7 @@ def get_data(
         {where_fr}
         ORDER BY ticker, datum
     ),
-    sel AS (
+    sel AS MATERIALIZED (
         SELECT DISTINCT ON (ticker, datum)
             ticker, datum, koers
         FROM selecties
@@ -1113,7 +1112,7 @@ def main(argv: list[str] | None = None) -> int:
                 score_datum,
                 horizons=cfg.horizons,
             )
-            send_telegram(bericht)
+            send_telegram(html.escape(source_coverage_notice(context)) + bericht)
 
         print("\n✅ Klaar.")
         return 0

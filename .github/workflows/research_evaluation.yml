@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Dependencies
-        run: python -m pip install pandas yfinance psycopg2-binary
+        run: python -m pip install -c requirements-runtime-constraints.txt pandas yfinance psycopg2-binary
       - name: Evalueer opgeslagen mandjes
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -78,7 +78,7 @@ jobs:
       with:
         python-version: '3.11'
     - name: Dependencies
-      run: python -m pip install pandas yfinance psycopg2-binary
+      run: python -m pip install -c requirements-runtime-constraints.txt pandas yfinance psycopg2-binary
     - name: Evalueer opgeslagen mandjes
       env:
         TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}

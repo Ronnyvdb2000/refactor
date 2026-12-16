@@ -1,10 +1,13 @@
 name: "Bot 00: FULL Scanner (041-059) xxx V2"
 
+run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '30 20 * * 1-5'
-
+    inputs:
+      pipeline_slot:
+        description: Centrale cyclus en tijdslot; normaal leeg laten
+        type: string
+        required: false
 permissions:
   contents: read
 
@@ -35,7 +38,7 @@ jobs:
 
       - name: Bibliotheken installeren
         run: |
-          pip install yfinance pandas requests python-dotenv numpy psycopg2-binary
+          pip install -c requirements-runtime-constraints.txt yfinance pandas requests python-dotenv numpy psycopg2-binary
 
       - name: Voer Triplex Bot uit
         env:
@@ -73,7 +76,7 @@ jobs:
     - id: select
       uses: ./.github/actions/project-backend
   run_global-r2:
-    timeout-minutes: 300
+    timeout-minutes: 90
     runs-on: ubuntu-24.04
     concurrency:
       group: project-r2-writer
@@ -87,7 +90,7 @@ jobs:
       with:
         python-version: '3.11'
     - name: Bibliotheken installeren
-      run: 'pip install yfinance pandas requests python-dotenv numpy psycopg2-binary
+      run: 'pip install -c requirements-runtime-constraints.txt yfinance pandas requests python-dotenv numpy psycopg2-binary
 
         '
     - name: Voer Triplex Bot uit

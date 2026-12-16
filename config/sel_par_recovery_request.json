@@ -1,8 +1,8 @@
 {
-  "request_id": "20261129-recover-stored-selections-26-27-storage-retry1",
+  "request_id": "20261203-resume-dec02-enrichment-after-ticker-limit",
   "mode": "historical_stage_only",
   "cutoffs": [
-    "2026-11-26",
-    "2026-11-27"
-  ]
+    "2026-12-02"
+  ],
+  "previous_run": "47059494382"
 }

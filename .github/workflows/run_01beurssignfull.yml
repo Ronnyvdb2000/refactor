@@ -1,10 +1,13 @@
 name: "Bot 01: BeursSignalen-methodiek nagebouwd (a-lijsten, VOLLEDIG universum) — wekelijks"
 
+run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
 on:
-  schedule:
-    - cron: "40 22 * * 5"
   workflow_dispatch:
     inputs:
+      pipeline_slot:
+        description: Centrale cyclus en tijdslot; normaal leeg laten
+        type: string
+        required: false
       cycle_id:
         description: "Bestaande cyclus hervatten; leeg maakt een nieuwe cyclus"
         type: string
@@ -75,7 +78,7 @@ jobs:
     needs: backend
     if: needs.backend.outputs.backend == 'r2'
     runs-on: ubuntu-24.04
-    timeout-minutes: 300
+    timeout-minutes: 90
     concurrency:
       group: project-r2-writer
       cancel-in-progress: false
@@ -122,7 +125,4 @@ jobs:
           retention-days: 30
       - name: Stop disposable PostgreSQL
         if: always()
-        run: |
-          if [ -n "${PROJECT_PG_DATA:-}" ] && sudo test -f "$PROJECT_PG_DATA/postmaster.pid"; then
-            sudo -u postgres /usr/lib/postgresql/17/bin/pg_ctl -D "$PROJECT_PG_DATA" -m immediate -w stop
-          fi
+        uses: ./.github/actions/project-postgres-stop

@@ -67,11 +67,47 @@ def valid_guard(guard):
             and guard.get('queue') == 'max')
 
 
+def bounded_job(root, job, seen=()):
+    """Reusable callers inherit limits from their executable jobs."""
+    uses = job.get('uses', '')
+    if uses:
+        if not uses.startswith('./.github/workflows/') or uses in seen:
+            return False
+        target = Path(root) / uses[2:]
+        if not target.is_file():
+            return False
+        called = yaml.load(target.read_text(encoding='utf-8'), Loader=yaml.BaseLoader)
+        jobs = called.get('jobs', {})
+        return bool(jobs) and all(bounded_job(root, child, (*seen, uses))
+                                  for child in jobs.values())
+    timeout = str(job.get('timeout-minutes', ''))
+    return timeout.isdigit() and 1 <= int(timeout) <= 360
+
+
+def dispatch_schema_errors(source):
+    # BaseLoader turns YAML null and quoted empty strings into the same value.
+    # Inspect node tags so GitHub-invalid workflow_dispatch: '' stays visible.
+    document = yaml.compose(source)
+    if not isinstance(document, yaml.MappingNode):
+        return []
+    events = next((value for key, value in document.value if key.value == 'on'), None)
+    if not isinstance(events, yaml.MappingNode):
+        return []
+    for key, value in events.value:
+        if key.value != 'workflow_dispatch':
+            continue
+        if isinstance(value, yaml.MappingNode) or value.tag == 'tag:yaml.org,2002:null':
+            return []
+        return ['workflow_dispatch must be null or a mapping, not a quoted string or list']
+    return []
+
+
 def audit(root):
     root = Path(root)
     workflows, errors, warnings, slots = [], [], [], {}
     for path in sorted((root / '.github/workflows').glob('*.y*ml')):
         source = path.read_text(encoding='utf-8')
+        errors.extend(f'{path.name}: {error}' for error in dispatch_schema_errors(source))
         data = yaml.load(source, Loader=yaml.BaseLoader)
         scope = 'weekly-apart' if weekly_owned(path, source) else 'repo-planning'
         triggers = data.get('on', {})
@@ -90,8 +126,7 @@ def audit(root):
             if scope == 'repo-planning':
                 if not (valid_guard(guard) or valid_guard(job_guard)):
                     errors.append(f'{path.name}/{job_id}: run guard or multi-pending queue missing')
-                timeout = job.get('timeout-minutes', '')
-                if not str(timeout).isdigit() or not 1 <= int(timeout) <= 360:
+                if not bounded_job(root, job):
                     errors.append(f'{path.name}/{job_id}: bounded job timeout missing')
             checkout_ref = None
             for step in job.get('steps', []):

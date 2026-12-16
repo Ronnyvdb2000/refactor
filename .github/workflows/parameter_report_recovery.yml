@@ -1,0 +1,85 @@
+name: Parameter-model - opgeslagen rapport herstellen
+on:
+  workflow_dispatch:
+    inputs:
+      report_run_id:
+        description: "Parameter-run met opgeslagen picks waarvan de aflevering mislukte"
+        required: true
+        type: string
+      preview_cards:
+        description: "Alleen proefkaarten opslaan, geen Telegram versturen"
+        default: false
+        type: boolean
+      send_preview:
+        description: "Proefkaarten ook eenmalig naar Telegram sturen (vereist preview_cards)"
+        default: false
+        type: boolean
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: parameter-report-recovery-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
+jobs:
+  recover-parameter-report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: source
+        uses: actions/github-script@v7
+        env:
+          REPORT_RUN_ID: ${{ github.event.inputs.report_run_id }}
+        with:
+          script: |
+            const id = process.env.REPORT_RUN_ID;
+            if (!/^\d+$/.test(id)) throw new Error('Numeric source run required');
+            const scope = {...context.repo, run_id: Number(id)};
+            const {data: run} = await github.rest.actions.getWorkflowRun(scope);
+            if (run.path !== '.github/workflows/a__parameter_model_production.yml' ||
+                run.head_branch !== 'main' || run.conclusion !== 'success' ||
+                run.head_repository.full_name !== context.payload.repository.full_name)
+              throw new Error('Trusted successful main parameter run required');
+            const name = `project-r2-parameter-${id}-${run.run_attempt}`;
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, scope);
+            if (!artifacts.some(a => a.name === name && !a.expired))
+              throw new Error('Saved parameter artifact unavailable; scoring will not be repeated');
+            core.setOutput('name', name);
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -c requirements-runtime-constraints.txt requests
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.inputs.report_run_id }}
+          name: ${{ steps.source.outputs.name }}
+          path: parameter-results
+      - name: Deliver saved parameter picks without scoring or a writer lease
+        env:
+          PREVIEW_CARDS: ${{ inputs.preview_cards }}
+          SEND_PREVIEW: ${{ inputs.send_preview }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "$SEND_PREVIEW" = 'true' ] && [ "$PREVIEW_CARDS" != 'true' ]; then
+            echo 'send_preview requires preview_cards' >&2
+            exit 1
+          fi
+          if [ "$PREVIEW_CARDS" = 'true' ]; then
+            args=(--directory parameter-results --preview-cards)
+            if [ "$SEND_PREVIEW" = 'true' ]; then args+=(--send-preview); fi
+            python -m maintenance.parameter_report "${args[@]}"
+          else
+            python -m maintenance.parameter_report --directory parameter-results
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.preview_cards
+        with:
+          name: parameter-card-preview-${{ github.run_id }}
+          path: parameter-results/parameter_cards_preview.*
+          if-no-files-found: error
+          retention-days: 30

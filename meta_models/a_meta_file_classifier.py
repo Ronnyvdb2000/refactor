@@ -59,7 +59,6 @@ import os
 import sys
 import argparse
 import uuid
-import html
 import smtplib
 from datetime import datetime, timezone
 from typing import List, Optional, Dict, Tuple

@@ -1,5 +1,4 @@
 """Offline gates: production bytes survive weak or incomparable candidates."""
-from copy import deepcopy
 import json
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -185,3 +184,16 @@ def test_actual_late_training_label_blocks_publication_even_with_old_selection_d
     decision=publication_gate(Predictor(),**dict(setup,train=train))
     assert decision['publish_advice']=='HOLD'
     assert any('onbekende labels' in issue for issue in decision['issues'])
+
+
+def test_v3_hold_report_separates_file_validation_from_model_quality(monkeypatch):
+    from models import xgboostV3 as v3
+    monkeypatch.setattr(v3, 'valideer_modelbestand', lambda *args, **kwargs: True)
+    text = v3.bouw_bericht([dict(horizon='10d', status='overgeslagen',
+                                opmerking='HOLD: AUC 0.510 < 0.550')], {}, '2026-12-16')
+    assert 'HOLD: AUC 0.510 < 0.550' in text
+    assert 'technisch gecontroleerd; kwaliteit niet bevestigd' in text
+    assert 'projectdatabase' in text
+    assert 'Supabase' not in text
+    monkeypatch.setattr(v3, 'valideer_modelbestand', lambda *args, **kwargs: False)
+    assert v3.model_status('10d') == 'geen technisch bruikbaar modelbestand'

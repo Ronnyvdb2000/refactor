@@ -8,11 +8,9 @@ Backtest traint uitsluitend op eerdere jaren; vaste afzonderlijke notional per t
 from common.exports import write_csv, csv_exports_enabled
 import sys
 import math
-import time
 import warnings
-import datetime as dt
 from dataclasses import dataclass, field
-from typing import List, Dict, Optional, Set, Tuple
+from typing import List, Dict, Optional, Set
 
 import numpy as np
 import pandas as pd
@@ -21,16 +19,12 @@ from scipy import stats
 
 from common import (
     today_str, safe_float, yahoo_link, trade_cost,
-    download_history, load_tickers_from_file, bouw_bestandslijst, label_voor,
+    download_history, load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     send_email
 )
+from common.active_tickers import historical_ticker_lists
 
-try:
-    from common.db_logger import log_selectie
-except Exception as _e:
-    print(f"[WARN] db_logger niet beschikbaar ({_e}) — DB-logging wordt overgeslagen")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -504,6 +498,7 @@ TRADE_COLUMNS = ["beurs", "ticker", "jaar", "bucket_type", "bucket_waarde",
                  "entry_price", "exit_price", "size", "pnl", "tax", "net"]
 
 
+@historical_ticker_lists
 def run_backtest():
     exchanges = {}
     for filename in bouw_bestandslijst():

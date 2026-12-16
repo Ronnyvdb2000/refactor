@@ -71,3 +71,34 @@ def test_full_test_archive_keeps_middle_zone_and_dates_without_extreme_labels():
     assert result.empty  # No conditional extreme-label test rows on this date.
     assert len(seen)==1 and len(seen[0])==4
     assert seen[0].fwd_ret.eq(0).all() and seen[0].proba.notna().all()
+
+
+def test_score_upsert_pages_are_single_guarded_statements_and_last_duplicate_wins():
+    from types import SimpleNamespace
+    from psycopg2.extensions import adapt
+    from common.project_sql_guard import validate
+    from meta_models.a_meta_label_classifier import schrijf_scores
+
+    class Cursor:
+        connection=SimpleNamespace(encoding='UTF8')
+        def __init__(self): self.statements=[]
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def mogrify(self,template,values):
+            if isinstance(template,bytes): template=template.decode()
+            return (template % tuple(adapt(value).getquoted().decode() for value in values)).encode()
+        def execute(self,statement):
+            statement=statement.decode() if isinstance(statement,bytes) else statement
+            validate(statement)  # Actual R2 statement guard; no bypass or relaxed rule.
+            self.statements.append(statement)
+
+    cursor=Cursor();conn=MagicMock();conn.cursor.return_value=cursor
+    rows=[dict(datum=pd.Timestamp('2026-11-27'),ticker=f'T{i}',strategie='strat',proba=.1)
+          for i in range(600)]
+    rows.append(dict(rows[0],proba=.9))
+    schrijf_scores(conn,pd.DataFrame(rows),'v1',10)
+    assert len(cursor.statements)==2
+    assert sum(statement.count("'T0'") for statement in cursor.statements)==1
+    assert "'T0','strat',10,'v1',0.9" in cursor.statements[0]
+    assert all('ON CONFLICT' in statement for statement in cursor.statements)
+    conn.commit.assert_called_once()

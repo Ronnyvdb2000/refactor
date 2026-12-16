@@ -39,7 +39,7 @@ jobs:
           python-version: '3.11'
 
       - name: Dependencies installeren
-        run: pip install requests python-dotenv
+        run: pip install -c requirements-runtime-constraints.txt requests python-dotenv
 
       - name: Check secrets
         run: |

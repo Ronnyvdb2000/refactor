@@ -136,9 +136,9 @@ class Backtest(unittest.TestCase):
         r,_=self.run_bt(g);self.assertIsNone(r['open_position'])
 
 class Live(unittest.TestCase):
-    def run_bot(self,g=None,email=True,db=True,selected=True,fail=False):
+    def run_bot(self,g=None,email=True,db=True,selected=True,fail=False,notify=True,configured=False):
         if g is None:g=history()
-        with tempfile.TemporaryDirectory() as path,patch.object(b.os,'getenv',return_value=None),patch.multiple(b,
+        with tempfile.TemporaryDirectory() as path,patch.object(b.os,'getenv',return_value='configured' if configured else None),patch.multiple(b,
             bouw_bestandslijst=MagicMock(return_value=['x']),load_tickers_from_file=MagicMock(return_value=['A']),
             label_voor=MagicMock(return_value='X'),download_history=MagicMock(return_value=g),
             analyse_ticker=MagicMock(return_value=signal() if selected else None,side_effect=RuntimeError('analysis') if fail else None),
@@ -147,7 +147,7 @@ class Live(unittest.TestCase):
             old=Path.cwd();b.os.chdir(path)
             try:
                 error=None
-                try:b.run_live_engine()
+                try:b.run_live_engine(notify=notify)
                 except RuntimeError as e:error=e
                 payload=json.loads(Path('vcp_signals.json').read_text())
                 csv=pd.read_csv('vcp_signalen_2026-11-13.csv') if Path('vcp_signalen_2026-11-13.csv').exists() else None
@@ -169,6 +169,17 @@ class Live(unittest.TestCase):
         g=history();g.loc[len(g)-1,'Date']=pd.Timestamp('2026-11-13')
         r=self.run_bot(g=g);self.assertIsNone(r['error'])
         self.assertLess(r['csv'].iloc[0].signal_date,'2026-11-13')
+
+    def test_explicit_no_delivery_still_executes_storage_and_never_calls_senders(self):
+        r=self.run_bot(notify=False,configured=True)
+        self.assertIsNone(r['error'])
+        self.assertIsNone(r['email'])
+        self.assertEqual(r['telegram'],0)
+        self.assertFalse(r['payload']['notifications_enabled'])
+        self.assertEqual(r['payload']['database']['saved'],1)
+
+    def test_no_delivery_mode_does_not_hide_storage_failure(self):
+        self.assertIsNotNone(self.run_bot(notify=False,db=False)['error'])
 
     def test_default_no_csv_preserves_json_database_and_email(self):
         with patch.dict(b.os.environ, {'CSV_EXPORT_ENABLED': ''}):

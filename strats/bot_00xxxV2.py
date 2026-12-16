@@ -9,14 +9,13 @@ from common.exports import write_csv, csv_exports_enabled
 import os
 import sys
 import math
-import csv
 import json
 import hashlib
 import copy
 import datetime as dt
 from dataclasses import dataclass, asdict
 from pathlib import Path
-from typing import List, Dict, Optional, Tuple
+from typing import List, Optional
 
 import numpy as np
 import pandas as pd
@@ -24,17 +23,13 @@ import yfinance as yf
 
 from common import (
     today_str, safe_float, yahoo_link,
-    download_history, load_tickers_from_file, bouw_bestandslijst, label_voor,
+    download_history, load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     compute_rsi_series, compute_atr_series, compute_ibs, compute_adx_series,
     send_telegram, send_email, trade_cost, SLIPPAGE_PCT,
 )
+from common.active_tickers import historical_ticker_lists
 
-try:
-    from common.db_logger import log_selectie
-except ImportError as exc:
-    print(f"[WARN] db_logger niet beschikbaar: {exc}")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 # ============================================================
 # CONFIG
@@ -561,6 +556,7 @@ def account_stats(bt):
         n_open=len(bt.positions),first_session=snapshots.date.iloc[0],last_session=snapshots.date.iloc[-1])
 
 
+@historical_ticker_lists
 def run_backtest():
     tickers=sorted({t for path in bouw_bestandslijst() for t in load_tickers_from_file(path)})
     if not tickers:raise RuntimeError("Geen tickerlijsten")

@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install dependencies
-        run: pip install yfinance pandas numpy requests python-dotenv
+        run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv
       - name: Verify weekly import
         run: python -c "import weekly.weekly_rep_backtest"
       - name: Run Backtest

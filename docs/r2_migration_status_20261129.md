@@ -1,5 +1,11 @@
 # R2-migratie: stand 29 november 2026
 
+Dit is een historisch incidentrapport. De beperkte batchrunner en zijn
+verzoekbestand zijn op 13 december [uit de huidige code verwijderd](workflow_consolidation.md).
+De onderstaande hervatinstructies beschrijven de toenmalige situatie; gebruik
+ze niet als actuele productiebediening.
+
+
 PR #28 is samengevoegd. Alle onderzoekslezers op main begrijpen inline gegevens
 en R2-verwijzingen. De runtime blijft standaard databaseopslag gebruiken voor
 nieuwe waarden; bestaande verwijzingen worden altijd via R2 gelezen.

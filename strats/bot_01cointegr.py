@@ -13,7 +13,6 @@ Gebruik:  python -m strats.bot_01cointegr live | backtest
 from common.exports import write_csv, csv_exports_enabled
 import os
 import argparse
-import sys
 import math
 import time
 import warnings
@@ -30,17 +29,13 @@ from statsmodels.tsa.stattools import coint
 
 from common import (
     today_str, safe_float, yahoo_link,
-    load_tickers_from_file, bouw_bestandslijst, label_voor,
+    load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     send_email, download_history as common_download_history,
     trade_cost, SLIPPAGE_PCT, TRADE_COST_FIXED, TRADE_COST_PCT
 )
+from common.active_tickers import historical_ticker_lists
 
-try:
-    from common.db_logger import log_selectie
-except Exception as _e:
-    print(f"[WARN] db_logger niet beschikbaar ({_e}) — DB-logging wordt overgeslagen")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -51,9 +46,6 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 START_CAPITAL        = 50_000.0
 MAX_PAIRS            = 5
 MAX_TOTAL_PAIRS      = 20
-SLIPPAGE_PCT         = 0.001
-TRADE_COST_FIXED     = 15.0
-TRADE_COST_PCT       = 0.0035
 TAX_RATE             = 0.0  # Geen willekeurige belastinginhouding
 
 LOOKBACK             = 60
@@ -385,6 +377,7 @@ def laad_exchange_tickers() -> Dict[str, List[str]]:
     return exchange_tickers
 
 
+@historical_ticker_lists
 def run_backtest():
     print(f"{'='*60}")
     print(f"PAIRS TRADING BACKTEST (walk-forward)  {BACKTEST_START} -> {BACKTEST_END}")

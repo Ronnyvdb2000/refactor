@@ -80,3 +80,17 @@ def test_reads_later_job_pages_instead_of_missing_the_r2_job():
                          [dict(name='paper-r2', status='completed', conclusion='success')])}
     assert collect(get, INVENTORY, repository='owner/repo', sha='current', now=NOW)['all_routes_executed']
     assert calls == [1, 2]
+
+
+def test_excessive_job_pages_stop_instead_of_claiming_complete_evidence():
+    calls = []
+    def get(path, params):
+        if path.endswith('/runs'):
+            return {'workflow_runs': [dict(id=1, head_repository={'full_name': 'owner/repo'},
+                head_branch='main', head_sha='current', status='completed', conclusion='success',
+                created_at='2026-12-02T18:00:00Z')]}
+        calls.append(params['page'])
+        return {'jobs': [dict(name='other')]*100}
+    with pytest.raises(RuntimeError, match='tien pagina'):
+        collect(get, INVENTORY, repository='owner/repo', sha='current', now=NOW)
+    assert calls == list(range(1, 11))

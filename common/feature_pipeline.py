@@ -32,6 +32,14 @@ def load_feature_context(*, now=None):
         return None
     try:
         context = json.loads(Path(path).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        raise ValueError('Feature-buildmanifest ongeldig, verouderd of niet van de verwachte bronrun') from None
+    return validate_feature_context(context, now=now)
+
+
+def validate_feature_context(context, *, now=None):
+    """Validate manifest content without files, providers or a database."""
+    try:
         if context['schema_version'] not in (1,2) or context['status'] != 'ready':
             raise ValueError()
         if context['schema_version'] == 2:
@@ -66,8 +74,19 @@ def load_feature_context(*, now=None):
     return context
 
 
+def source_coverage_notice(context):
+    coverage = (context or {}).get('readiness', {}).get('source_coverage', {})
+    if coverage.get('status') != 'partial':
+        return ''
+    missing = coverage['missing']
+    failed = [x.get('workflow', str(x)) if isinstance(x, dict) else str(x)
+              for x in coverage['failed_sources']]
+    return ('Gedeeltelijke brondekking — ontbrekend: ' + ', '.join(missing)
+            + '; mislukt: ' + ', '.join(failed) + '.\n')
+
+
 def context_summary(context):
-    return (f"Featurebron: run {context['source_run_id']} poging {context['source_run_attempt']}, commit {context['source_sha'][:12]}, "
+    return (source_coverage_notice(context) + f"Featurebron: run {context['source_run_id']} poging {context['source_run_attempt']}, commit {context['source_sha'][:12]}, "
             f"selecties t/m {context['selection_cutoff']}")
 
 
@@ -93,7 +112,11 @@ def write_feature_manifest(diagnosis, minimum_ratio, *, readiness=None):
         return
     target = Path(path)
     written = [r for r in diagnosis if r['status'] == 'geschreven']
-    if not diagnosis or not written or len(written) / len(diagnosis) < minimum_ratio:
+    # v2 validates the latest-day coverage, provenance and every day's pending
+    # rows in validate_release below. Historical gaps do not dilute today's
+    # ratio. The legacy contract retains its aggregate minimum.
+    if (not diagnosis or not written
+            or (readiness is None and len(written) / len(diagnosis) < minimum_ratio)):
         raise ValueError('Geen succesvol, voldoende gedekt featuremanifest')
     cutoff = os.environ.get('FEATURE_SELECTION_CUTOFF', date.today().isoformat())
     date.fromisoformat(cutoff)

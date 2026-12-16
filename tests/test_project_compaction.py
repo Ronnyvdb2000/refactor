@@ -40,7 +40,8 @@ def test_native_compaction_verifies_new_root_and_fresh_restart(native,monkeypatc
     assert len(registry['pinned_heads']) == 1
     clear_runner(local_dsn)
     reference = checkpoint_reference(dict(checkpoint_reference=report['manifest']),journal.read()[0])
-    with prepared(local_dsn,journal,reference,objects):
+    # Simulate the checkpoint changing while a runner was waiting for its lease.
+    with prepared(local_dsn,journal,report['manifest'],objects):
         with connect() as conn:
             with conn.cursor() as cur:
                 cur.execute('SELECT precise FROM parent WHERE id=1')
@@ -56,6 +57,37 @@ def test_native_compaction_verifies_new_root_and_fresh_restart(native,monkeypatc
                 assert cur.fetchall() == [(1,7),(3,8)]
     with checkpoint.snapshot_connection(source_dsn) as source:
         assert checkpoint.fingerprint(source,'parent') == report['tables']['parent']
+
+
+@pytest.mark.parametrize('published_volume', [False, True])
+def test_native_logical_failure_preserves_failure_and_compacts_committed_rows(native,monkeypatch,published_volume):
+    from maintenance import project_r2_run as runner
+    source_dsn,local_dsn=native
+    objects=R2Store(FilesS3(),'private-test','project/v1/manifests')
+    report=checkpoint.export_and_verify(source_dsn,local_dsn,objects=objects)
+    journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
+    journal.initialize(report['manifest'][MARKER]['sha256'],report['manifest'])
+    monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    clear_runner(local_dsn)
+    def fail_after_commit(*args):
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute('UPDATE parent SET precise=7 WHERE id=1')
+        raise ValueError('input coverage refused')
+    monkeypatch.setattr(runner,'execute',fail_after_commit)
+    with pytest.raises(ValueError,match='input coverage refused'):
+        with prepared(local_dsn,journal,report['manifest'],objects) as runtime:
+            runner.execute_with_checkpoint(runtime,'maintenance.worker',[],local_dsn,journal,
+                report['manifest'],objects,threshold=1000 if published_volume else 1,
+                recovery_limits=dict(compact_after_recovery_changes=1) if published_volume else None)
+    assert journal.read()[0]['sequence']==0
+    assert journal.read()[0]['checkpoint']!=report['manifest'][MARKER]['sha256']
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,report['manifest'],objects):
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute('SELECT precise FROM parent WHERE id=1')
+                assert cur.fetchone()[0]==7
 
 
 def test_native_failed_compaction_keeps_previous_confirmed_head(native,monkeypatch):
@@ -127,3 +159,41 @@ def test_native_failed_head_publication_keeps_recovery_roots_and_blocks_retentio
         assert registry['complete'] is False
         assert len(registry['retained_checkpoints']) == 2
         assert registry['pinned_heads'] == [expected[0]]
+
+
+def test_native_batched_savepoint_failure_and_restart_preserve_only_confirmed_rows(native,monkeypatch):
+    from maintenance.sel_par_batches import EnrichmentBatch
+    source_dsn,local_dsn=native
+    objects=R2Store(FilesS3(),'private-test','project/v1/manifests')
+    report=checkpoint.export_and_verify(source_dsn,local_dsn,objects=objects)
+    journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
+    journal.initialize(report['manifest'][MARKER]['sha256'],report['manifest'])
+    monkeypatch.setenv('PROJECT_DB_BACKEND','r2')
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,report['manifest'],objects):
+        conn=connect()
+        batch=EnrichmentBatch(conn,enabled=True,seconds=1000)
+        for ident in range(2,103):
+            batch.begin()
+            with conn.cursor() as cur:
+                cur.execute('INSERT INTO parent(id,precise) VALUES(%s,%s)',(ident,ident))
+            if ident == 51:
+                with pytest.raises(psycopg2.errors.UniqueViolation):
+                    with conn.cursor() as cur:
+                        cur.execute('INSERT INTO parent(id) VALUES(1)')
+                batch.abort()
+            else:
+                batch.finish(1)
+        batch.flush()
+        assert batch.commits == 1 and journal.read()[0]['sequence'] == 1
+        # A crash can discard only the current unacknowledged batch.
+        batch.begin()
+        with conn.cursor() as cur:
+            cur.execute('INSERT INTO parent(id) VALUES(103)')
+        conn.close()
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,report['manifest'],objects):
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute('SELECT id FROM parent ORDER BY id')
+                assert cur.fetchall() == [(ident,) for ident in range(1,103) if ident != 51]

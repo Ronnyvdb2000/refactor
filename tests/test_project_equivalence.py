@@ -79,3 +79,29 @@ def test_shared_meta_inference_uses_frozen_scaling_and_coefficients():
         predict_scores(frame,{**row,'scaler_std':[0]*7})
     with pytest.raises(InputUnavailable,match='featurevolgorde'):
         predict_scores(frame,{**row,'features':list(reversed(MODEL_FEATURES))})
+
+
+@pytest.mark.parametrize('readonly', ['on', 'off'])
+def test_readonly_observer_check_works_through_the_real_r2_sql_guard(readonly):
+    from common.project_equivalence import require_readonly_snapshot
+    from common.project_sql_guard import validate
+    calls = []
+    class GuardedCursor:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def execute(self, query):
+            validate(query)
+            calls.append(query)
+        def fetchone(self): return (readonly,)
+    class Connection:
+        def cursor(self): return GuardedCursor()
+    # Reproduce the failed live probe before validating its replacement.
+    with pytest.raises(ValueError, match='unsupported'):
+        validate('SHOW transaction_read_only')
+    if readonly == 'on':
+        require_readonly_snapshot(Connection())
+        assert len(calls) == 2
+    else:
+        with pytest.raises(ValueError, match='read-only snapshot'):
+            require_readonly_snapshot(Connection())
+        assert len(calls) == 1

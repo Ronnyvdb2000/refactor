@@ -93,3 +93,22 @@ def test_bad_configuration_and_payload_never_publish(journal):
         with pytest.raises(ValueError):
             journal.append(*initial, identity, payload)
     assert journal.read() == initial
+
+
+def test_publication_workload_counts_confirmed_changes_once(journal):
+    first = journal.initialize('a'*64)
+    identity = str(uuid4())
+    journal.objects.client.lose_head_ack = True
+    second = journal.append(*first, identity, {'changes': [1, 2]})
+    journal.append(*first, identity, {'changes': [1, 2]})
+    assert journal.publication_metrics == dict(status='confirmed', checkpoint='a'*64, changes=2)
+    journal.append(*second, str(uuid4()), {'changes': [3]})
+    assert journal.publication_metrics['changes'] == 3
+
+
+def test_failed_publication_does_not_count_workload(journal):
+    first = journal.initialize('a'*64)
+    journal.objects.client.fail_head = True
+    with pytest.raises(OSError):
+        journal.append(*first, str(uuid4()), {'changes': [1]})
+    assert journal.publication_metrics is None

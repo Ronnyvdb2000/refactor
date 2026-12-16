@@ -27,6 +27,7 @@ _EXPORTS = {
     'bereken_alle_indicatoren': ('indicators', 'bereken_alle_indicatoren'),
     'bouw_bestandslijst': ('io', 'bouw_bestandslijst'),
     'label_voor': ('io', 'label_voor'),
+    'load_active_tickers_from_file': ('io', 'load_active_tickers_from_file'),
     'load_tickers_from_file': ('io', 'load_tickers_from_file'),
     'alle_tickers': ('io', 'alle_tickers'),
     'download_history': ('io', 'download_history'),

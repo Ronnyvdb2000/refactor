@@ -9,27 +9,22 @@ zijn gecentraliseerd.
 """
 
 import argparse
-import sys
 import math
 import time
 from dataclasses import dataclass
-from typing import List, Dict, Optional
+from typing import List, Optional
 
 import pandas as pd
 import yfinance as yf
+from common.yahoo import YahooRateLimited, stop_on_throttle
 
 from common import (
     today_str, safe_float, yahoo_link,
-    load_tickers_from_file, bouw_bestandslijst, label_voor,
+    load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     send_email
 )
 
-try:
-    from common.db_logger import log_selectie
-except Exception as _e:
-    print(f"[WARN] db_logger niet beschikbaar ({_e}) — DB-logging wordt overgeslagen")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 # ============================================================
 # CONFIG
@@ -389,9 +384,14 @@ def run_live_engine():
             if ticker in cache:
                 continue
             try:
-                cache[ticker] = analyse_ticker(ticker,fx_cache=rates)
+                with stop_on_throttle():
+                    cache[ticker] = analyse_ticker(ticker,fx_cache=rates)
                 if cache[ticker].data_notes:
                     issues.append(f"{ticker}: {cache[ticker].data_notes}")
+            except YahooRateLimited:
+                # Provider refusal is not a ticker-specific data limitation.
+                # Stop before further requests or publishing this partial scan.
+                raise
             except DataUnavailable as exc:
                 cache[ticker] = None
                 issues.append(f"{ticker}: {exc}")

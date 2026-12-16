@@ -15,51 +15,71 @@ PARTS = ('selection_seed', 'source_scans', 'feature_enrichment')
 def manifest_hash(context):
     return hashlib.sha256(json.dumps(context,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
 
-
 def validate_release(context):
+    # Logica ongewijzigd. Elke weigering draagt nu een korte reden, zodat de melding zegt
+    # welke voorwaarde faalde (de generieke tekst bleef als voorvoegsel behouden).
     try:
         if context['schema_version'] != 2 or context['data_ready'] is not True:
-            raise ValueError()
+            raise ValueError('schema_version/data_ready')
         readiness = context['readiness']
         if any(readiness['required_parts'].get(k) is not True for k in PARTS):
-            raise ValueError()
+            raise ValueError('required_parts onvolledig: ' + json.dumps(readiness['required_parts'], sort_keys=True))
+        if 'source_coverage' in readiness:
+            coverage = readiness['source_coverage']
+            if coverage != source_coverage(coverage):
+                raise ValueError('source_coverage inconsistent')
         counts = readiness['coverage_by_selection_date']
         if not counts or readiness['latest_selection_date'] != max(counts):
-            raise ValueError()
+            raise ValueError('latest_selection_date ' + str(readiness['latest_selection_date'])
+                             + ' is niet de nieuwste dag in de dekking')
         latest = date.fromisoformat(readiness['latest_selection_date'])
         cutoff = date.fromisoformat(context['selection_cutoff'])
         from .source_manifest import validate_manifest
         for proof in readiness.get('source_manifests', []):
             validate_manifest(proof['manifest'], proof['manifest_hash'], cutoff)
-        from .model_inputs import technical_day
-        if not technical_day(cutoff).date() <= latest <= cutoff:
-            raise ValueError()
+        from .selection_dates import technical_date
+        if not technical_date(cutoff) <= latest <= cutoff:
+            raise ValueError('peildatum ' + str(latest) + ' valt buiten technische dag..cutoff ' + str(cutoff))
         valid_total = 0
         for day, values in counts.items():
             if not cutoff-timedelta(days=3) <= date.fromisoformat(day) <= cutoff:
-                raise ValueError()
+                raise ValueError('dag ' + str(day) + ' valt buiten cutoff-3 dagen..cutoff ' + str(cutoff))
             total, valid, excluded, pending = (values[k] for k in ('expected_tickers','valid_tickers','excluded_tickers','pending_tickers'))
             if any(type(v) is not int or v < 0 for v in (total,valid,excluded,pending)):
-                raise ValueError()
+                raise ValueError('dag ' + str(day) + ': ongeldige aantallen')
             if not total or total != valid+excluded+pending or pending:
-                raise ValueError()
+                raise ValueError('dag ' + str(day) + f': verwacht={total} geldig={valid} uitgesloten={excluded} openstaand={pending}')
             valid_total += valid
         values = counts[readiness['latest_selection_date']]
         ratio = readiness['minimum_coverage']
         if type(ratio) not in (float,int) or not MIN_COVERAGE <= ratio <= 1:
-            raise ValueError()
+            raise ValueError('minimum_coverage ' + str(ratio) + ' ongeldig')
         if values['valid_tickers']/values['expected_tickers'] < ratio:
-            raise ValueError()
+            raise ValueError('dekking nieuwste dag onder ' + str(ratio))
         if context['rows_written'] != valid_total:
-            raise ValueError()
-    except (KeyError,TypeError,ValueError,AttributeError,ZeroDivisionError):
-        raise ValueError('Supabase-vrijgave mist complete onderdelen, geldige peildatum of minimale tickerdekking') from None
+            raise ValueError(f"rows_written={context['rows_written']} wijkt af van som geldige tickers={valid_total}")
+    except (KeyError,TypeError,ValueError,AttributeError,ZeroDivisionError) as error:
+        detail = str(error) if type(error) is ValueError and str(error) else type(error).__name__ + ' ' + str(error)
+        raise ValueError('Supabase-vrijgave mist complete onderdelen, geldige peildatum of minimale tickerdekking: '
+                         + detail) from None
     return context
 
 
 def sources_ready(report):
     return isinstance(report,dict) and all(isinstance(report.get(k),list) and not report[k]
         for k in ('missing','active','failed_sources'))
+
+
+def source_coverage(report):
+    """Freeze source gaps; active or malformed input is never releasable."""
+    keys = ('missing', 'active', 'failed_sources')
+    if not isinstance(report, dict) or any(not isinstance(report.get(k), list) for k in keys):
+        raise ValueError('Bronrapport ontbreekt of is ongeldig')
+    if report['active']:
+        raise ValueError('Bronruns zijn nog bezig; geen vrijgave')
+    return dict(policy='available_valid_selections_v1',
+                status='complete' if sources_ready(report) else 'partial',
+                **{k: report[k] for k in keys})
 
 
 def assert_ready(conn, context):
@@ -76,7 +96,12 @@ def assert_ready(conn, context):
 def validate_stored(result, context):
     validate_release(context)
     sources=result.get('bronruns')
-    if (not sources_ready(sources)
+    coverage = context['readiness'].get('source_coverage')
+    try:
+        accepted = sources_ready(sources) if coverage is None else source_coverage(sources) == coverage
+    except ValueError:
+        accepted = False
+    if (not accepted
             or sources.get('source_manifests', []) != context['readiness'].get('source_manifests', [])
             or result.get('input_released') is not True or result.get('data_ready') is not True
             or result.get('enrichment',{}).get('complete_execution') is not True

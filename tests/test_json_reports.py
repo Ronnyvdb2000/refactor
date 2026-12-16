@@ -32,7 +32,7 @@ def test_ic_analysis_exports_json_and_horizon_hit_rate(tmp_path, monkeypatch, ca
     df = pd.DataFrame({'ticker': ['A'], 'datum': ['2026-11-19'], 'rsi14': [50.]})
     if empty:
         df = df.drop(columns='rsi14')
-    with patch.object(module.psycopg2, 'connect', return_value=MagicMock()), \
+    with patch.object(module, 'project_connect', return_value=MagicMock()), \
          patch.object(module, 'get_data', return_value=df), \
          patch.object(module, 'ic_voor_parameter', return_value={'ic': .1234, 'ic_ir': .5, 'hit': .875}):
         module.main()
@@ -59,7 +59,7 @@ def test_horizon_comparison_replaces_reports_even_when_empty(name, empty, tmp_pa
     args = ({'horizon': '10d', 'status': 'ok'}, [{'ic': .3}], [{'ticker': 'A', 'datum': pd.Timestamp('2026-11-19')}])
     if name.endswith('diagnose'):
         args += ({'strategies': [{'name': 'A'}], 'factors': [], 'universe': [], 'skipped': []},)
-    with patch.object(module.psycopg2, 'connect', return_value=MagicMock()), \
+    with patch.object(module, 'project_connect', return_value=MagicMock()), \
          patch.object(module, 'load', return_value=df), patch.object(module, 'run_horizon', return_value=args):
         module.main()
     assert json.loads((tmp_path / 'folds.json').read_text()) == ([] if empty else [{'ic': .3}])
@@ -79,7 +79,7 @@ def test_10d_comparison_writes_record_reports(empty, tmp_path, monkeypatch):
     df = pd.DataFrame({'datum': [pd.Timestamp('2026-11-19')]})
     rows = pd.DataFrame() if empty else pd.DataFrame({'model': ['ma50'], 'ic': [.2]})
     picks = pd.DataFrame() if empty else pd.DataFrame({'ticker': ['A']})
-    with patch.object(module.psycopg2, 'connect', return_value=MagicMock()), \
+    with patch.object(module, 'project_connect', return_value=MagicMock()), \
          patch.object(module, 'load_data', return_value=df), patch.object(module, 'normalize', return_value=df), \
          patch.object(module, 'run', return_value=(rows, picks, pd.Timestamp('2026-11-01'))), \
          patch.object(module, 'summarize', return_value={'status': 'test'}):

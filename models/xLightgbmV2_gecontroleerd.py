@@ -14,7 +14,6 @@ from common.sel_par_inputs import sel_par_query
 from common.horizons import calendar_embargo
 import argparse
 import json
-import math
 import os
 from pathlib import Path
 

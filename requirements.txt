@@ -1,7 +1,4 @@
-yfinance
-pandas
-pandas_ta
+# Default bot runtime. Model and TradingAgents profiles remain separate.
+-r requirements-source-bots.txt
 vaderSentiment
-newsapi-python
-python-telegram-bot
-psycopg2-binary
+statsmodels

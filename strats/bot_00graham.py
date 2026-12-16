@@ -18,16 +18,12 @@ import yfinance as yf
 
 from common import (
     today_str, safe_float, yahoo_link,
-    load_tickers_from_file, bouw_bestandslijst, label_voor,
+    load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     send_telegram, send_email
 )
+from common.active_tickers import historical_ticker_lists
 
-try:
-    from common.db_logger import log_selectie
-except Exception as _e:
-    print(f"[WARN] db_logger niet beschikbaar ({_e}) — DB-logging wordt overgeslagen")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 # ============================================================
 # CONFIG
@@ -423,9 +419,9 @@ def run_live_engine():
 
         bericht = format_bericht(ex_name, signalen, alle, cfg)
         if bericht:
-            send_telegram(bericht, parse_mode="Markdown")
+            delivered = send_telegram(bericht, parse_mode="Markdown")
             email_delen.append(bericht)
-            print(f"  → Telegram verstuurd")
+            print("  → Telegram verstuurd" if delivered else "  → Telegram niet verstuurd (uitgeschakeld of verzendfout)")
         else:
             print(f"  → Overgeslagen: {ex_name}")
 
@@ -437,6 +433,7 @@ def run_live_engine():
 
     print(f"\n{'='*60}\nKlaar.")
 
+@historical_ticker_lists
 def run_backtest():
     print("Backtest wordt niet ondersteund voor bot_00graham.")
 

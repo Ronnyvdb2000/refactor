@@ -1,11 +1,13 @@
 name: "Bot 01: Seizoenseffecten (x-lijsten)"
 
+run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
 on:
-  schedule:
-    # 07:15 UTC op weekdagen — vóór de Europese opening, los van het
-    # bestaande 19:30-20:10 UTC-slot van de andere bots
-    - cron: '15 7 * * 1-5'
   workflow_dispatch:
+    inputs:
+      pipeline_slot:
+        description: Centrale cyclus en tijdslot; normaal leeg laten
+        type: string
+        required: false
 
 concurrency:
   queue: max
@@ -34,7 +36,7 @@ jobs:
           python-version: '3.11'
 
       - name: Installeer dependencies
-        run: python -m pip install yfinance pandas numpy scipy requests psycopg2-binary
+        run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy scipy requests psycopg2-binary
 
       - name: Voer seizoensbot uit (live)
         env:
@@ -64,7 +66,7 @@ jobs:
       cancel-in-progress: false
       queue: max
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
@@ -75,7 +77,7 @@ jobs:
       with:
         python-version: '3.11'
     - name: Installeer dependencies
-      run: python -m pip install yfinance pandas numpy scipy requests psycopg2-binary
+      run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy scipy requests psycopg2-binary
     - name: Voer seizoensbot uit (live)
       env:
         PYTHONUNBUFFERED: '1'

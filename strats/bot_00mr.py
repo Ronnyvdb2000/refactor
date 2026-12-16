@@ -11,20 +11,16 @@ import math
 from pathlib import Path
 from dataclasses import dataclass,asdict
 from collections import Counter
-from typing import List,Dict,Tuple
+from typing import List, Tuple
 from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 import yfinance as yf
 from common import (today_str,safe_float,yahoo_link,download_history,
-    load_tickers_from_file,bouw_bestandslijst,label_voor,
+    load_active_tickers_from_file as load_tickers_from_file,bouw_bestandslijst,label_voor,
     compute_rsi_series,compute_ibs,compute_atr_series,send_email,send_telegram)
-try:
-    from common.db_logger import log_selectie
-except ImportError as exc:
-    print(f"[WARN] db_logger niet beschikbaar: {exc}")
-    def log_selectie(*args,**kwargs):return False
+from common.selection_storage import log_selectie
 
 PORTFOLIO_FILE="strats/mr_portfolio.json"
 CFG = {

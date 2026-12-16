@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 import json
@@ -13,8 +13,17 @@ DAY = date(2026, 11, 25)
 
 @pytest.fixture(autouse=True)
 def ready_context_file(tmp_path,monkeypatch):
+    # This fixture models the Nov 25 release, independent of the test run date.
+    now = datetime(2026, 11, 26, 8, 15, tzinfo=timezone.utc)
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz) if tz else now.replace(tzinfo=None)
+    monkeypatch.setattr('common.feature_pipeline.datetime', Clock)
     path=tmp_path/'feature_build.json'
-    path.write_text(json.dumps(release_context()))
+    context = release_context()
+    context['generated_at'] = now.isoformat()
+    path.write_text(json.dumps(context))
     monkeypatch.setenv('FEATURE_BUILD_MANIFEST',str(path))
     for key in ['FEATURE_EXPECTED_RUN_ID','FEATURE_EXPECTED_RUN_ATTEMPT','FEATURE_EXPECTED_SHA']:
         monkeypatch.delenv(key,raising=False)
@@ -44,6 +53,28 @@ def test_success_is_recorded_and_repeated_day_has_no_side_effects():
     assert score_once.score(conn, DAY, 'a_par', ['command'], runner) == 0
     runner.assert_not_called()
     assert not any(args[0].startswith('UPDATE') for args, _ in cur.execute.call_args_list)
+
+
+@pytest.mark.parametrize('state', [None, 'completed', 'running', 'needs_review'])
+def test_notification_skip_output_requires_confirmed_completed_scoring(state, tmp_path, monkeypatch):
+    output = tmp_path / 'github-output'
+    output.write_text('existing=value\n')
+    monkeypatch.setenv('GITHUB_OUTPUT', str(output))
+    scoring = {'a_par': {'status': state}} if state else {}
+    conn, cur = db({'input_released': True, 'scoring': scoring})
+    runner = MagicMock(return_value=SimpleNamespace(returncode=0))
+    if state in ('running', 'needs_review'):
+        with pytest.raises(RuntimeError, match='handmatig herstel'):
+            score_once.score(conn, DAY, 'a_par', ['command'], runner)
+    else:
+        assert score_once.score(conn, DAY, 'a_par', ['command'], runner) == 0
+    expected = 'existing=value\n' + ('a_par_already_scored=true\n' if state == 'completed' else '')
+    assert output.read_text() == expected
+    if state:
+        runner.assert_not_called()
+        assert not any(args[0].startswith('UPDATE') for args, _ in cur.execute.call_args_list)
+    else:
+        runner.assert_called_once()
 
 
 @pytest.mark.parametrize('state', ['running', 'needs_review'])
@@ -84,6 +115,7 @@ def test_unreleased_input_and_concurrent_consumer_cannot_run():
 def test_seed_or_enrichment_alone_is_not_success(result, ready):
     conn = MagicMock()
     conn.cursor.return_value.__enter__.return_value.fetchone.return_value = (result,)
+    conn.cursor.return_value.__enter__.return_value.fetchall.return_value = []
     assert bool(refresh.completed_refresh(conn, DAY)) is ready
 
 
@@ -92,7 +124,7 @@ def test_completed_day_only_revalidates_and_publishes_manifest(monkeypatch):
     monkeypatch.setattr('sys.argv', ['refresh', '--wait-minutes', '0', '--require-sources'])
     monkeypatch.setenv('SUPABASE_DB_URL', 'unused')
     monkeypatch.setenv('REFRESH_STARTED_AT', '2026-11-26T08:15:00Z')
-    monkeypatch.setattr(psycopg2, 'connect', MagicMock())
+    monkeypatch.setattr('common.project_db.connect', MagicMock())
     monkeypatch.setattr(refresh, 'completed_refresh', lambda *a: {'ready': True})
     release = MagicMock()
     sources = MagicMock(side_effect=AssertionError('geen bron- of providerwerk bij herhaling'))
@@ -103,7 +135,7 @@ def test_completed_day_only_revalidates_and_publishes_manifest(monkeypatch):
     sources.assert_not_called()
 
 
-def test_late_source_stops_attempt_before_transfer_and_can_recover(monkeypatch):
+def test_active_source_stops_attempt_before_transfer_and_can_recover(monkeypatch):
     import psycopg2
     monkeypatch.setattr('sys.argv', ['refresh', '--wait-minutes', '0', '--require-sources'])
     monkeypatch.setenv('SUPABASE_DB_URL', 'unused')
@@ -111,10 +143,10 @@ def test_late_source_stops_attempt_before_transfer_and_can_recover(monkeypatch):
     monkeypatch.setenv('GITHUB_REPOSITORY', 'Ronnyvdb2000/refactor')
     monkeypatch.setenv('GH_TOKEN', 'unused')
     connect = MagicMock()
-    monkeypatch.setattr(psycopg2, 'connect', connect)
+    monkeypatch.setattr('common.project_db.connect', connect)
     monkeypatch.setattr(refresh, 'completed_refresh', lambda *a: None)
-    monkeypatch.setattr(refresh, 'wait_for_sources', lambda *a: {'missing': ['scan'], 'active': [], 'failed_sources': []})
-    with pytest.raises(RuntimeError, match='Bronruns ontbreken'):
+    monkeypatch.setattr(refresh, 'wait_for_sources', lambda *a: {'missing': [], 'active': ['scan'], 'failed_sources': []})
+    with pytest.raises(ValueError, match='Bronruns zijn nog bezig'):
         refresh.main()
     assert connect.call_count == 1  # only the completion check, no transfer
 
@@ -141,6 +173,7 @@ def test_partial_enrichment_can_resume_then_release(monkeypatch, tmp_path):
     conn = MagicMock()
     conn.__enter__.return_value = conn
     cur = conn.cursor.return_value.__enter__.return_value
+    cur.fetchall.return_value = []
     def execute(sql, params=None):
         if 'SELECT resultaat' in sql:
             cur.fetchone.return_value = ({'scoring': {}},)
@@ -149,7 +182,7 @@ def test_partial_enrichment_can_resume_then_release(monkeypatch, tmp_path):
         elif 'pg_try_advisory' in sql:
             cur.fetchone.return_value = (True,)
     cur.execute.side_effect = execute
-    monkeypatch.setattr(psycopg2, 'connect', lambda *a, **kw: conn)
+    monkeypatch.setattr('common.project_db.connect', lambda *a, **kw: conn)
     monkeypatch.setattr(refresh, 'completed_refresh', lambda *a: None)
     monkeypatch.setattr(refresh, 'wait_for_sources', lambda *a: {'missing': [], 'active': [], 'failed_sources': []})
     enrich = MagicMock(side_effect=[{'complete_execution': False}, {'complete_execution': True}])
@@ -180,7 +213,7 @@ def test_ready_manual_model_run_keeps_arguments_and_uses_once_guard(monkeypatch)
     monkeypatch.setenv('SUPABASE_DB_URL','offline')
     monkeypatch.setattr('sys.argv',['score_once','a_par','--geen-notify'])
     monkeypatch.setattr(score_once,'load_feature_context',lambda:dict(selection_cutoff='2026-11-20'))
-    monkeypatch.setattr(psycopg2,'connect',MagicMock())
+    monkeypatch.setattr(score_once,'project_connect',MagicMock())
     guarded=MagicMock(return_value=0)
     monkeypatch.setattr(score_once,'score',guarded)
     assert score_once.main()==0

@@ -21,16 +21,12 @@ import pandas as pd
 
 from common import (
     today_str, safe_float, yahoo_link,
-    load_tickers_from_file, bouw_bestandslijst, label_voor,
+    load_active_tickers_from_file as load_tickers_from_file, bouw_bestandslijst, label_voor,
     send_telegram, send_email
 )
+from common.active_tickers import historical_ticker_lists
 
-try:
-    from common.db_logger import log_selectie
-except Exception as _e:
-    print(f"[WARN] db_logger niet beschikbaar ({_e}) — DB-logging wordt overgeslagen")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 # ============================================================
 # CONFIG
@@ -49,6 +45,8 @@ GREENBLATT_CFG = {
     "strategie":      "bot_00greenblatt",
     "throttle_sec":   0.15,
     "max_fiscal_age_days": 550,
+    "ttm_enabled": True,
+    "ttm_max_age_days": 200,
 }
 
 # ============================================================
@@ -85,6 +83,13 @@ class GreenblattSignaal:
     financial_currency: str = "Onbekend"
     fiscal_date:       str = ""
     market_cap_usd:    float = 0.0
+    ebit_ttm: Optional[float] = None
+    roc_ttm: Optional[float] = None
+    earnings_yield_ttm: Optional[float] = None
+    ttm_period_end: str = ""
+    ttm_balance_date: str = ""
+    ttm_status: str = "niet beschikbaar; jaarcijfers gebruikt"
+    ttm_source: str = ""
 
 
 class _SkipTicker(ValueError):
@@ -127,6 +132,59 @@ def _statement_value(frame, names, fiscal_date):
             if math.isfinite(value):
                 return value
     raise _SkipTicker(f"ontbrekende balans/resultaatpost: {' / '.join(names)}")
+
+
+def bereken_ttm(tk, cfg, enterprise_value):
+    """Aanvullende actuele meting; jaarselectie blijft leidend, geen PIT-backtest."""
+    if not cfg.get("ttm_enabled", True):
+        return {"ttm_status": "uitgeschakeld; jaarcijfers gebruikt"}
+    try:
+        inc, bs = tk.quarterly_income_stmt, tk.quarterly_balance_sheet
+        if not isinstance(inc, pd.DataFrame) or not isinstance(bs, pd.DataFrame) or inc.empty or bs.empty:
+            raise ValueError("kwartaalcijfers ontbreken")
+        inc, bs = inc.copy(), bs.copy()
+        for frame in (inc, bs):
+            frame.columns = pd.to_datetime(frame.columns, errors="coerce", utc=True).tz_convert(None)
+            if frame.columns.isna().any() or frame.columns.duplicated().any():
+                raise ValueError("ongeldige of dubbele kwartaaldata")
+        dates = sorted(inc.columns, reverse=True)[:4]
+        if len(dates) != 4:
+            raise ValueError("vier kwartalen vereist")
+        age = (pd.Timestamp(today_str()) - dates[0]).days
+        if not 0 <= age <= cfg.get("ttm_max_age_days", 200):
+            raise ValueError("kwartaalcijfers verouderd of toekomstig")
+        if any(not 70 <= (a-b).days <= 110 for a,b in zip(dates, dates[1:])):
+            raise ValueError("kwartalen sluiten niet aan")
+        if dates[0] not in bs.columns:
+            raise ValueError("balans voor laatste kwartaal ontbreekt")
+        # Gebruik één consistente resultaatpost over alle vier kwartalen.
+        values, source = None, None
+        for name in ("EBIT", "Operating Income"):
+            if name in inc.index:
+                candidate = pd.to_numeric(inc.loc[name, dates], errors="coerce")
+                if candidate.map(math.isfinite).all():
+                    values, source = candidate, name
+                    break
+        if values is None:
+            raise ValueError("EBIT over vier kwartalen onvolledig")
+        total = float(values.sum())
+        ca = _statement_value(bs, ["Current Assets", "Total Current Assets"], dates[0])
+        cl = _statement_value(bs, ["Current Liabilities", "Total Current Liabilities"], dates[0])
+        ppe = _statement_value(bs, ["Net PPE", "Property Plant And Equipment Net"], dates[0])
+        capital = ca-cl+ppe
+        if min(ca, cl, ppe) < 0 or capital <= 0 or not math.isfinite(total):
+            raise ValueError("ongeldige kwartaalbalans of EBIT")
+        roc, ey = total/capital, total/enterprise_value
+        if not all(math.isfinite(v) and abs(v) <= cfg["ratio_plafond"] for v in (roc, ey)):
+            raise ValueError("TTM-ratio buiten datakwaliteitsgrens")
+        return dict(ebit_ttm=total, roc_ttm=roc, earnings_yield_ttm=ey,
+                    ttm_period_end=dates[0].date().isoformat(),
+                    ttm_balance_date=dates[0].date().isoformat(),
+                    ttm_source=f"Yahoo quarterly income statement: {source}",
+                    ttm_status="beschikbaar" if total > 0 else "beschikbaar; EBIT niet positief")
+    except Exception as exc:
+        return {"ttm_status": f"niet beschikbaar: {type(exc).__name__}: {exc}; jaarcijfers gebruikt"}
+
 
 def analyse_ticker(ticker: str, exchange: str, cfg: dict,
                    diagnostics=None, fx_cache=None) -> Optional[GreenblattSignaal]:
@@ -219,6 +277,7 @@ def analyse_ticker(ticker: str, exchange: str, cfg: dict,
             enterprise_value=ev_financial, earnings_yield=earnings_yield,
             price_currency=quote_currency, financial_currency=financial_currency,
             fiscal_date=fiscal_date.date().isoformat(), market_cap_usd=market_cap_usd,
+            **bereken_ttm(tk, cfg, ev_financial),
         )
     except _SkipTicker as exc:
         if diagnostics is not None:
@@ -262,10 +321,12 @@ def rangschik_globaal(alle: List[GreenblattSignaal]) -> List[GreenblattSignaal]:
 # ============================================================
 
 def _sig_regel(s: GreenblattSignaal, rank: int) -> str:
+    ttm = (f"TTM ROC:{s.roc_ttm*100:.1f}% EY:{s.earnings_yield_ttm*100:.1f}% t/m {s.ttm_period_end}"
+           if s.ebit_ttm is not None else "TTM ontbreekt; jaarcijfers gebruikt")
     return (
         f"{rank}. `{s.ticker}` ({s.exchange}) | ROC:{s.roc*100:.1f}% (#{s.roc_rank}) | "
         f"EY:{s.earnings_yield*100:.1f}% (#{s.ey_rank}) | som:{s.combined_rank} | "
-        f"{s.price_currency} {s.price:.2f} | boekjaar {s.fiscal_date} | {yahoo_link(s.ticker)}"
+        f"{s.price_currency} {s.price:.2f} | boekjaar {s.fiscal_date} | {yahoo_link(s.ticker)} | {ttm}"
     )
 
 def bouw_telegram_berichten(top: List[GreenblattSignaal], universum_grootte: int, cfg: dict) -> List[str]:
@@ -290,7 +351,7 @@ def bouw_telegram_berichten(top: List[GreenblattSignaal], universum_grootte: int
                 f"marketCap < USD {cfg['marktkap_min']/1e6:.0f}M, EBIT<=0 of Invested Capital<=0, "
                 f"|ROC| of |EY| > {cfg['ratio_plafond']*100:.0f}% (databug-filter)._"
             )
-            regels.append("ROC-benadering: EBIT / (Current Assets - Current Liabilities + Net PPE). Jaarcijfers; actuele EV. Gelijke ratio's krijgen dezelfde rang. Verschillende koers-/verslagvaluta worden overgeslagen.")
+            regels.append("ROC-benadering: EBIT / (Current Assets - Current Liabilities + Net PPE). Jaarcijfers bepalen de ranking; actuele EV. TTM is aanvullend, met balans op het laatste kwartaaleinde; geen historische publicatiedata. Gelijke ratio's krijgen dezelfde rang. Verschillende koers-/verslagvaluta worden overgeslagen.")
         berichten.append("\n".join(regels))
     return berichten
 
@@ -376,6 +437,13 @@ def run_live_engine():
                 "ey_rank": s.ey_rank,
                 "combined_rank": s.combined_rank,
                 "ebit": s.ebit,
+                "ebit_ttm": s.ebit_ttm,
+                "roc_ttm": s.roc_ttm,
+                "earnings_yield_ttm": s.earnings_yield_ttm,
+                "ttm_period_end": s.ttm_period_end,
+                "ttm_balance_date": s.ttm_balance_date,
+                "ttm_status": s.ttm_status,
+                "ttm_source": s.ttm_source,
                 "invested_capital": s.invested_capital,
                 "enterprise_value": s.enterprise_value,
                 "sector": s.sector,
@@ -397,6 +465,7 @@ def run_live_engine():
     else:
         print("Telegram uitgeschakeld (geen configuratie)")
 
+    ttm_details = "\n".join(f"{s.ticker}: {s.ttm_status}" for s in gerangschikt)
     details = "\n".join(f"{ticker}: {category} — {reason}" for ticker, (category, reason) in sorted(diagnostics.items()) if category != "ok")
     partial = counts['data'] + counts['error'] > 0 or db_ok < len(top) or bool(missing_files)
     delivered = send_email(
@@ -404,6 +473,7 @@ def run_live_engine():
         dekking + f"\nDatabase: {db_ok}/{len(top)} selecties opgeslagen\n\n"
         + ("Ontbrekende/lege tickerlijsten: " + ", ".join(missing_files) + "\n\n" if missing_files else "")
         + (("=" * 40 + "\n\n").join(berichten) if berichten else "Geen gekwalificeerde kandidaten; zie datadekking.")
+        + "\n\nTTM-DEKKING (jaarranking blijft leidend):\n" + ttm_details
         + "\n\nOVERGESLAGEN TICKERS:\n" + details,
     )
     if not delivered:
@@ -415,6 +485,7 @@ def run_live_engine():
     print(f"\n{'='*60}")
     print("Klaar.")
 
+@historical_ticker_lists
 def run_backtest():
     print("Backtest wordt niet ondersteund voor bot_00greenblatt: yfinance biedt "
           "geen betrouwbare historische reeks van EBIT/balansposten per scandatum.")

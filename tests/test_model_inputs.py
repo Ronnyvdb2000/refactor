@@ -105,7 +105,7 @@ def test_training_filters_nonfinite_targets_and_unmatured_dates():
 def test_empty_retraining_exits_failed_and_never_inserts(monkeypatch):
     monkeypatch.setattr(train,'SUPABASE_DB_URL','offline')
     with patch.object(train.argparse.ArgumentParser,'parse_args',return_value=SimpleNamespace(alpha=1.,notities='')), \
-         patch.object(train.psycopg2,'connect') as connect, \
+         patch.object(train,'project_connect') as connect, \
          patch.object(train,'haal_training_data',return_value=pd.DataFrame()), \
          patch.object(train,'send_telegram',return_value=True) as telegram:
         assert train.main()==1
@@ -122,15 +122,14 @@ def test_meta_input_failure_precedes_every_score_write(monkeypatch):
     model=dict(versie='test',horizon_dagen=meta.MODEL_HORIZON,features=meta.MODEL_FEATURES,
                coefs=[1.]*7,scaler_mean=[0.]*7,scaler_std=[1.]*7)
     with patch.object(meta.argparse.ArgumentParser,'parse_args',return_value=SimpleNamespace(datum=None)), \
-         patch.object(meta.psycopg2,'connect'), \
+         patch.object(meta,'project_connect') as connect, \
          patch.object(meta,'haal_laatste_model',return_value=model), \
          patch.object(meta,'haal_selecties',return_value=(raw,'2026-11-13')), \
          patch.object(meta,'send_telegram',return_value=True) as telegram, \
-         patch.object(meta.psycopg2.extras,'execute_batch') as write, \
          pytest.raises(SystemExit) as error:
         meta.main()
     assert error.value.code==1
-    write.assert_not_called()
+    connect.return_value.cursor.return_value.__enter__.return_value.executemany.assert_not_called()
     assert 'FOUT' in telegram.call_args.args[0]
 
 
@@ -142,14 +141,14 @@ def test_meta_complete_snapshot_retains_scoring_and_notification(monkeypatch):
                coefs=[1.]*7,scaler_mean=[0.]*7,scaler_std=[1.]*7)
     original=meta.scoring_inputs
     with patch.object(meta.argparse.ArgumentParser,'parse_args',return_value=SimpleNamespace(datum=None)), \
-         patch.object(meta.psycopg2,'connect') as connect, \
+         patch.object(meta,'project_connect') as connect, \
          patch.object(meta,'haal_laatste_model',return_value=model), \
          patch.object(meta,'haal_selecties',return_value=(raw,'2026-11-13')), \
          patch.object(meta,'scoring_inputs',side_effect=lambda *a,**k: original(*a,**k,today=TODAY)), \
-         patch.object(meta,'send_telegram',return_value=True) as telegram, \
-         patch.object(meta.psycopg2.extras,'execute_batch') as write:
+         patch.object(meta,'send_telegram',return_value=True) as telegram:
         meta.main()
-    assert len(write.call_args.args[2])==20
+    write = connect.return_value.cursor.return_value.__enter__.return_value.executemany
+    assert len(write.call_args.args[1])==20
     connect.return_value.commit.assert_called_once()
     assert 'Top 10' in telegram.call_args.args[0]
 
@@ -187,7 +186,7 @@ def test_valid_training_inserts_one_finite_model_after_input_checks(monkeypatch)
     monkeypatch.setattr(train,'SUPABASE_DB_URL','offline')
     monkeypatch.setattr(train,'today_str',lambda:TODAY)
     with patch.object(train.argparse.ArgumentParser,'parse_args',return_value=SimpleNamespace(alpha=1.,notities='offline')), \
-         patch.object(train.psycopg2,'connect') as connect, \
+         patch.object(train,'project_connect') as connect, \
          patch.object(train,'haal_training_data',return_value=pd.concat(rows,ignore_index=True)), \
          patch.object(train,'send_telegram',return_value=True):
         assert train.main()==0
@@ -280,3 +279,48 @@ def test_xgboost_weekend_keeps_dates_through_prediction_to_notification():
     assert results[0]['technische_datum'] == pd.Timestamp('2026-11-13')
     message = xgb.bouw_telegram_bericht(xgb.bepaal_top_resultaten(results))
     assert 'Selectiedatum: 2026-11-14; koersdatum: 2026-11-13' in message
+
+
+@pytest.mark.parametrize('zone', ['UTC','Europe/Brussels'])
+def test_empty_dates_keep_the_naive_local_calendar_day_contract(zone):
+    from common.model_inputs import dates
+    values=pd.Series([],dtype='datetime64[ns, '+zone+']',name='datum')
+    result=dates(values)
+    assert str(result.dtype)=='datetime64[ns]'
+    assert result.index.equals(values.index)
+    assert result.name=='datum'
+
+
+def test_scoreless_sources_do_not_block_valid_meta_cohort_or_change_ranks():
+    raw=inputs(317)
+    raw['score']=np.arange(317.)
+    raw.loc[200:, 'strategie']='bot_00mr_orb'
+    raw.loc[200:, 'score']=np.nan
+    raw.loc[:1, 'y']=np.nan
+    ready,coverage=scoring_inputs(raw,['x','y','score'],date_column='datum',today=TODAY,
+                                 rank_features=True,scoreless_strategies=meta.SCORELESS_STRATEGIES)
+    assert len(ready)==198
+    assert coverage[0]['total']==317
+    assert coverage[0]['eligible']==200
+    assert coverage[0]['excluded_no_source_score']==117
+    assert coverage[0]['ratio']==.99
+    # Ranking uses the same full date cohort as training, before dropping NaNs.
+    assert ready.iloc[0]['x']==raw.x.rank(pct=True).iloc[2]
+    assert ready.iloc[0]['score']==raw.score.rank(pct=True).iloc[2]
+
+
+def test_unexpected_missing_bot_scores_still_fail_eighty_percent_guard():
+    raw=inputs(20);raw['score']=1.
+    raw.loc[:4,'score']=np.nan
+    with pytest.raises(InputUnavailable,match='15/20'):
+        scoring_inputs(raw,['x','y','score'],date_column='datum',today=TODAY,
+                       scoreless_strategies=meta.SCORELESS_STRATEGIES)
+
+
+def test_scoreless_sources_alone_cannot_produce_a_successful_empty_run():
+    raw=inputs(20);raw['score']=np.nan;raw['strategie']='bot_00mr_orb'
+    with pytest.raises(InputUnavailable,match='0/0') as error:
+        scoring_inputs(raw,['x','y','score'],date_column='datum',today=TODAY,
+                       scoreless_strategies=meta.SCORELESS_STRATEGIES)
+    assert 'aangeleverd: 20; uitgesloten zonder vereiste botscore: 20' in str(error.value)
+    assert 'bot_00mr_orb: 20' in str(error.value)
