@@ -203,6 +203,7 @@ def predict_scores(frame, model_row):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--datum", type=str, default=None)
+    parser.add_argument('--check-only', action='store_true', help='Alleen model/invoer controleren; geen opslag of berichten')
     args = parser.parse_args()
 
     if not SUPABASE_DB_URL:
@@ -214,7 +215,8 @@ def main():
         model_row = haal_laatste_model(conn)
         if model_row is None:
             print("Geen model gevonden. Draai eerst python -m meta_models.a_meta_model_train.")
-            send_telegram("⚠️ <b>Meta-model score</b>\n\nGeen model gevonden.")
+            if not args.check_only:
+                send_telegram("⚠️ <b>Meta-model score</b>\n\nGeen model gevonden.")
             sys.exit(1)
 
         versie = model_row["versie"]
@@ -228,6 +230,8 @@ def main():
         print(f"{len(df)} selecties opgehaald.")
 
         if df.empty:
+            if args.check_only:
+                raise InputUnavailable("Geen selecties voor deze datum")
             print("Geen selecties voor die datum.")
             send_telegram(f"📊 <b>Meta-model scores</b>\n\nDatum: <b>{datum}</b>\n<i>Geen selecties voor deze datum.</i>")
             return
@@ -243,6 +247,9 @@ def main():
         n_gescoord = len(df)
         # Scores berekenen
         scores = predict_scores(df, model_row)
+        if args.check_only:
+            print("Meta-invoercontrole geslaagd; geen scores opgeslagen of berichten verstuurd.", flush=True)
+            return 0
         df["score"] = scores
 
         insert = """
@@ -284,11 +291,12 @@ def main():
         import traceback
         err = traceback.format_exc()
         print(err)
-        send_telegram(f"⚠️ <b>Meta-model score FOUT</b>\n\n<code>{esc(str(e)[:400])}</code>", parse_mode="HTML")
+        if not args.check_only:
+            send_telegram(f"⚠️ <b>Meta-model score FOUT</b>\n\n<code>{esc(str(e)[:400])}</code>", parse_mode="HTML")
         sys.exit(1)
     finally:
         conn.close()
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
    

@@ -14,6 +14,12 @@ on:
         required: false
         default: "false"
 
+      recover_input_failure_run:
+        description: "Oorspronkelijke mislukte meta-run; alleen invoerfouten zonder opgeslagen scores"
+        required: false
+        default: ""
+        type: string
+
 permissions:
   contents: read
   actions: read
@@ -78,12 +84,15 @@ jobs:
       - name: Scoren
         if: github.event_name != 'schedule'
         env:
+          RECOVERY_INPUT_RUN: ${{ github.event.inputs.recover_input_failure_run }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           set -o pipefail
-          python -m maintenance.score_once a_meta 2>&1 | tee meta_model_score.log
+          args=(a_meta)
+          if [ -n "$RECOVERY_INPUT_RUN" ]; then args+=(--recover-input-failure-run "$RECOVERY_INPUT_RUN"); fi
+          python -m maintenance.score_once "${args[@]}" 2>&1 | tee meta_model_score.log
 
       - name: Logs bewaren
         if: always()
@@ -122,6 +131,7 @@ jobs:
       PYTHONUNBUFFERED: '1'
       GITHUB_TOKEN: ${{ github.token }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RECOVERY_INPUT_RUN: ${{ github.event.inputs.recover_input_failure_run }}
       INPUT_RETRAIN: ${{ github.event.inputs.retrain }}
       EVENT_SCHEDULE: ${{ github.event.schedule }}
       TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}

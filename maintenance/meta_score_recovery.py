@@ -1,0 +1,56 @@
+"""Verify a failed input-only meta attempt before permitting explicit recovery."""
+import os
+
+import requests
+
+
+def verify_input_failure(run, jobs, log, repository):
+    if (run.get('path') != '.github/workflows/a__meta_model_production.yml'
+            or run.get('head_branch') != 'main'
+            or run.get('head_repository', {}).get('full_name') != repository
+            or run.get('status') != 'completed' or run.get('conclusion') != 'failure'):
+        raise RuntimeError('Herstel vereist een afgeronde mislukte meta-run van main')
+    if (jobs.get('total_count', 101) > 100
+            or any(j.get('status') != 'completed' for j in jobs['jobs'])):
+        raise RuntimeError('Oorspronkelijke jobs zijn niet volledig controleerbaar')
+    if ('common.model_inputs.InputUnavailable:' not in log
+            or 'df, coverage = scoring_inputs(' not in log
+            or 'complete snapshots' not in log
+            or 'scores opgeslagen in meta_model_scores.' in log):
+        raise RuntimeError('Geen bewezen invoerfout vóór scoreopslag; handmatige controle vereist')
+
+
+def verify_recovery(conn, cutoff, previous, requested_run, env=None):
+    env = os.environ if env is None else env
+    if (previous.get('status') != 'needs_review'
+            or not requested_run.isdecimal()
+            or str(previous.get('run_id')) != requested_run):
+        raise RuntimeError('Herstel-run komt niet overeen met de onzekere dagregistratie')
+    repository = env['GITHUB_REPOSITORY']
+    base = f'https://api.github.com/repos/{repository}'
+    with requests.Session() as session:
+        session.headers.update(Authorization='Bearer '+env['GITHUB_TOKEN'])
+
+        def get(path):
+            response = session.get(base+path, timeout=30)
+            response.raise_for_status()
+            return response
+
+        run = get(f'/actions/runs/{requested_run}').json()
+        jobs = get(f'/actions/runs/{requested_run}/jobs?per_page=100').json()
+        failed = [j for j in jobs['jobs'] if j['name'] in ('run', 'run-r2')
+                  and j['conclusion'] == 'failure']
+        if len(failed) != 1:
+            raise RuntimeError('Oorspronkelijke mislukte scoringjob is niet eenduidig')
+        response = get(f'/actions/jobs/{int(failed[0]["id"])}/logs')
+        if len(response.content) > 5_000_000:
+            raise RuntimeError('Oorspronkelijk log overschrijdt herstelcontrole')
+        verify_input_failure(run, jobs, response.text, repository)
+    # Hold the existing exclusive scoring lock and shared feature lock throughout.
+    # Any stored result, including another model version, requires manual review.
+    with conn.cursor() as cur:
+        cur.execute('SELECT count(*) FROM public.meta_model_scores WHERE datum::date=%s::date', (cutoff,))
+        if cur.fetchone()[0] != 0:
+            raise RuntimeError('Er bestaan al meta-scores voor deze datum; herstel geweigerd')
+    return dict(previous_run_id=requested_run, previous_status=previous['status'],
+                reason='verified_input_failure_before_score_storage')
