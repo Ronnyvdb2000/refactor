@@ -29,6 +29,7 @@ from common import (
 from common.active_tickers import historical_ticker_lists
 
 from common.selection_storage import log_selectie
+from common.scan_status_report import detailed_telegram_enabled, send_scan_status
 
 # ============================================================
 # CONFIG
@@ -381,7 +382,7 @@ def run_live_engine():
         if bericht:
             if errors:
                 bericht = "[ONVOLLEDIG] " + bericht
-            delivered = send_telegram(bericht, parse_mode="Markdown")
+            delivered = send_telegram(bericht, parse_mode="Markdown") if detailed_telegram_enabled() else False
             email_delen.append(bericht)
             print(f"  → Telegram verstuurd: {ex_name}" if delivered else f"  → Telegram niet verstuurd (uitgeschakeld of verzendfout): {ex_name}")
         else:
@@ -391,6 +392,7 @@ def run_live_engine():
         body = "\n\n".join(email_delen) + "\n\nFouten:\n" + "\n".join(errors)
         if not send_email(subject=f"{'[ONVOLLEDIG] ' if errors else ''}CAN SLIM rapport {today_str()}", body=body):
             errors.append("E-mail niet verstuurd")
+    send_scan_status(f"CAN SLIM rapport {today_str()}", errors, send_telegram)
     if errors:
         raise RuntimeError("Scan onvolledig:\n" + "\n".join(errors))
 

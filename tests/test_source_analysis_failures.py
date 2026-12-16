@@ -79,6 +79,8 @@ def test_fisher_continues_after_ticker_errors_then_emails_and_fails():
                label_voor=lambda p:'Test',analyse_ticker=analyse,time=SimpleNamespace(sleep=lambda _:None),
                format_bericht=lambda *args:None,send_email=email)
     code=ast.Module(body=[ast.ImportFrom(module='__future__',names=[ast.alias(name='annotations')],level=0),live],type_ignores=[])
+    from common.scan_status_report import detailed_telegram_enabled, send_scan_status
+    scope.update(detailed_telegram_enabled=detailed_telegram_enabled, send_scan_status=send_scan_status, send_telegram=Mock(return_value=True))
     exec(compile(ast.fix_missing_locations(code),'fisher-live','exec'),scope)
     with pytest.raises(RuntimeError,match='Scan onvolledig'):
         scope['run_live_engine']()
@@ -108,6 +110,8 @@ def test_can_slim_fundamental_error_skips_only_that_ticker_and_reports():
         download_history=lambda *a,**kw:history,math=math,safe_float=float,START_CAPITAL=50000,
         get_fundamentals=fundamentals,analyse_ticker=analyse,format_bericht=lambda *a:None,send_email=email)
     code=ast.Module(body=[ast.ImportFrom(module='__future__',names=[ast.alias(name='annotations')],level=0),live],type_ignores=[])
+    from common.scan_status_report import detailed_telegram_enabled, send_scan_status
+    scope.update(detailed_telegram_enabled=detailed_telegram_enabled, send_scan_status=send_scan_status, send_telegram=Mock(return_value=True))
     exec(compile(ast.fix_missing_locations(code),'cs-live','exec'),scope)
     with pytest.raises(RuntimeError,match='Scan onvolledig'):scope['run_live_engine']()
     assert 'T8' in requested and 'T9' in requested
