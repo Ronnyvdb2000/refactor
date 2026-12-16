@@ -17,6 +17,10 @@ jobs:
   bot-00dm:
     runs-on: ubuntu-24.04
     timeout-minutes: 300
+    concurrency:
+      group: refactor-yahoo-daily
+      cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@v4
         with:
