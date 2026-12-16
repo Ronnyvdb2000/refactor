@@ -92,7 +92,7 @@ def test_native_publication_replay_is_idempotent_and_conflict_is_atomic(native,m
     source_dsn,local_dsn=native
     with psycopg2.connect(source_dsn) as source,source.cursor() as cur:
         cur.execute('CREATE TABLE public.selecties(id bigserial PRIMARY KEY,ticker text,datum text,'
-                    'strategie text,beurs text,koers real,parameters jsonb,created_at timestamptz DEFAULT now())')
+                    'strategie text,beurs text,koers real,parameters jsonb,atr_pct double precision,created_at timestamptz DEFAULT now())')
     objects=R2Store(FilesS3(),'private-test','project/v1/manifests')
     snapshot=checkpoint.export_and_verify(source_dsn,local_dsn,objects=objects)
     journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
