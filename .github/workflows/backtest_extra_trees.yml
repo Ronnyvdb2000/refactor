@@ -7,7 +7,7 @@ name: Backtest Extra Trees - gematchte regressieproef
     - models/10/extra_trees.py
     - analyses/backtest_extra_trees.py
     - requirements-extra-trees.txt
-  workflow_dispatch: ''
+  workflow_dispatch: {}
 permissions:
   contents: read
 concurrency:

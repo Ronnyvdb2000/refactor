@@ -5,7 +5,7 @@ name: OOS-factoranalyse - vaste scores en opgeslagen koersen
     - main
     paths:
     - analyses/factor_evaluation.py
-  workflow_dispatch: ''
+  workflow_dispatch: {}
 permissions:
   contents: read
 concurrency:

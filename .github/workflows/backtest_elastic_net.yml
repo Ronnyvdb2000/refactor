@@ -7,7 +7,7 @@ name: Backtest Elastic Net - gematchte regressieproef
     - models/elastic_net.py
     - analyses/backtest_elastic_net.py
     - requirements-elastic-net.txt
-  workflow_dispatch: ''
+  workflow_dispatch: {}
 permissions:
   contents: read
 concurrency:

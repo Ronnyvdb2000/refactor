@@ -5,7 +5,7 @@ name: Backtest ML-modellen - gematchte historische vergelijking
     - main
     paths:
     - analyses/backtest_ml.py
-  workflow_dispatch: ''
+  workflow_dispatch: {}
 permissions:
   contents: read
 concurrency:

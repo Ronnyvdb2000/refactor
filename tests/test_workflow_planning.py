@@ -4,9 +4,23 @@ from pathlib import Path
 import pytest
 import yaml
 
-from maintenance.audit_workflows import audit, bounded_job, entrypoints, weekly_slots
+from maintenance.audit_workflows import audit, bounded_job, dispatch_schema_errors, entrypoints, weekly_slots
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize('value', ["''", '""', 'false', '[]', 'unexpected'])
+def test_dispatch_schema_rejects_non_mapping_event_options(value):
+    assert dispatch_schema_errors('on:\n  workflow_dispatch: ' + value + '\n')
+
+
+@pytest.mark.parametrize('source', [
+    'on: workflow_dispatch\n', 'on: [push, workflow_dispatch]\n',
+    'on:\n  workflow_dispatch:\n', 'on:\n  workflow_dispatch: {}\n',
+    "'on':\n  workflow_dispatch:\n    inputs:\n      date:\n        type: string\n",
+])
+def test_dispatch_schema_accepts_supported_event_forms(source):
+    assert dispatch_schema_errors(source) == []
 
 
 def test_all_workflows_in_scope_have_existing_scripts_and_bounded_runs():
