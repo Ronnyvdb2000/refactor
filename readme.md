@@ -43,7 +43,6 @@ Alle aanvullende documentatie staat in [docs/](docs/readme.md), met een overzich
 | --- | --- |
 | [models/](models/) | XGBoost/LightGBM-training, scoring en opgeslagen modellen met metadata |
 | [common/](common/) | Gedeelde indicatoren, koersdownloads, notificaties, tekst- en positiegroottefuncties |
-| [common.py](common.py) | Compatibiliteitsbestand naast de package |
 | [tests/](tests/) | Tests voor gedeelde functies en verschillende bots |
 | [strats/](strats/README.md) | Alle `bot_00*`- en `bot_01*`-strategieën en scanners |
 | [combiners/](combiners/) | Combineerders van strategische signalen |
