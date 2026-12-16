@@ -35,3 +35,23 @@ def test_all_workflow_run_subscriptions_resolve_to_existing_names():
             if subscribed not in names:
                 missing.append((filename, subscribed))
     assert missing == [], f'Workflow-run verwijst naar onbekende namen: {missing}'
+
+
+def test_native_database_checks_use_shared_server_without_docker_hub():
+    root = Path(__file__).resolve().parents[1]/'.github/workflows'
+    for filename in ['project_r2_tests.yml', 'source_bot_tests.yml']:
+        workflow = yaml.load((root/filename).read_text(), Loader=yaml.BaseLoader)
+        job = workflow['jobs']['test']
+        assert job['runs-on'] == 'ubuntu-24.04'
+        assert 'services' not in job
+        steps = job['steps']
+        start = next(i for i, s in enumerate(steps)
+                     if s.get('uses') == './.github/actions/project-postgres')
+        tests = next(i for i, s in enumerate(steps) if 'python -m pytest ' in s.get('run', ''))
+        assert start < tests
+        stop = next(s for s in steps if s.get('uses') == './.github/actions/project-postgres-stop')
+        assert stop['if'] == 'always()'
+        assert 'PROJECT_PG_CONTAINER' not in (root/filename).read_text()
+    source = (root/'source_bot_tests.yml').read_text()
+    assert 'SOURCE_BOT_TEST_DB_URL=$LOCAL_PROJECT_VERIFY_DB_URL' in source
+    assert 'localhost:5432' not in source
