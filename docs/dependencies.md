@@ -10,6 +10,7 @@ modelversies en onnodig zware installaties.
 | `requirements-source-bots.txt` | Koersdownloads en bronbots |
 | `requirements-analysis.txt` | Statistische analyse en model-IO |
 | `requirements-paper.txt` | Paper-cyclus, beurskalenders en objectopslag |
+| `requirements-dashboard.txt` | Afzonderlijke dashboardomgeving |
 | `requirements-ci.txt` | Paper-omgeving en bestaande ML-vergelijkingsomgeving plus tests |
 | `requirements-numerical.txt` | Gedeelde numerieke versies; geen volledig taakprofiel |
 | `requirements-model-io.txt`, `requirements-object-storage.txt` | Kleine IO-profielen |
@@ -33,6 +34,14 @@ in deze repository gebruikt de bestaande HTTP-client. Requirements gebruiken LF;
 
 Dit fixeert de directe dependencies. Transitieve dependencies zijn niet volledig
 vergrendeld: dit is geen volledige lockfile voor iedere omgeving.
+
+## Omvang en scheiding
+
+Op 16 december 2026 staan 19 `requirements-*.txt` en één `requirements.txt`
+in de hoofdmap. Dat zijn niet twintig zelfstandige omgevingen: de verzameling
+bevat taakprofielen, gedeelde bouwstenen en constraints. Het aantal bestanden
+alleen toont geen overbodige dependencies aan. Controleer vóór samenvoegen de
+workflowgebruikers, geneste includes en conflicterende model-/pandas-versies.
 
 ## Versies bijwerken
 
