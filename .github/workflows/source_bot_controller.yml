@@ -4,8 +4,8 @@ on:
     - cron: '3-58/5 * * * *'
   workflow_run:
     workflows:
-      - "Bot 01: FULL scanner (041-059) GARP onderwaardering (Hoogland) — wekelijks"
-      - "Bot 01: BeursSignalen-methodiek nagebouwd (a-lijsten, VOLLEDIG universum) — wekelijks"
+      - "Bot 01: FULL scanner (041-059) quality scanner (x-lijsten) GARP onderwaardering (Hoogland) — dagelijks"
+      - "Bot 01: FULL Scanner (041-059) BeursSignalen-methodiek nagebouwd (x-lijsten) — dagelijks"
     types: [completed]
   workflow_dispatch:
 permissions:

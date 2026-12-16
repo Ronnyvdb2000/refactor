@@ -13,25 +13,11 @@ concurrency:
   queue: max
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: runner-only
-          POSTGRES_DB: project_r2_verify
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres -d project_r2_verify"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      LOCAL_PROJECT_VERIFY_DB_URL: postgresql://postgres:runner-only@127.0.0.1:5432/project_r2_verify
     steps:
       - uses: actions/checkout@v4
-      - name: Configure PostgreSQL service client
-        run: echo "PROJECT_PG_CONTAINER=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/project-postgres
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -44,6 +30,9 @@ jobs:
           name: project-r2-workflow-inventory-${{ github.run_id }}
           path: results/project_r2_workflows.json
           if-no-files-found: error
+      - name: Stop disposable PostgreSQL
+        if: always()
+        uses: ./.github/actions/project-postgres-stop
   postgres-cleanup:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
