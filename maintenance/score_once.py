@@ -20,7 +20,7 @@ MODELS = {'a_par': 'meta_models.a_par_model',
           'xgboost': 'models.score_xgboost'}
 
 
-def score(conn, cutoff, model, command, runner=run_model):
+def score(conn, cutoff, model, command, runner=run_model, recovery_run=None):
     from psycopg2.extras import Json
     context=load_feature_context()
     if context is None or context['selection_cutoff'] != str(cutoff):
@@ -45,12 +45,27 @@ def score(conn, cutoff, model, command, runner=run_model):
                 with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
                     output.write(f'{model}_already_scored=true\n')
             return 0
-        if previous:
+        recovery = None
+        if recovery_run:
+            if model != 'a_meta':
+                raise RuntimeError('Invoerherstel is alleen beschikbaar voor a_meta')
+            from maintenance.meta_score_recovery import verify_recovery
+            recovery = verify_recovery(conn, cutoff, previous, recovery_run)
+        if previous and recovery is None:
             raise RuntimeError('Vorige scoring is niet bevestigd afgerond; controleer resultaten en berichten voor handmatig herstel')
+
+        # A read-only check happens before any running marker or success report.
+        # Insufficient input must not poison the next attempt as needs_review.
+        if model == 'a_meta':
+            checked = runner([*command, '--check-only'], check=False)
+            if checked.returncode != 0:
+                raise RuntimeError('Meta-invoercontrole mislukt; geen scores opgeslagen en dagregistratie behouden')
 
         def checkpoint(status):
             payload = dict(status=status, run_id=os.getenv('GITHUB_RUN_ID'),
                            updated_at=datetime.now(timezone.utc).isoformat())
+            if recovery is not None:
+                payload['recovery'] = recovery
             with conn.cursor() as cur:
                 cur.execute("UPDATE public.sel_par_runs SET resultaat=jsonb_set(resultaat, "
                             "'{scoring}', coalesce(resultaat->'scoring','{}'::jsonb) || %s, true) "
@@ -75,14 +90,17 @@ def score(conn, cutoff, model, command, runner=run_model):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('model', choices=MODELS)
+    parser.add_argument('--recover-input-failure-run', help='Expliciete oorspronkelijke run met bewezen invoerfout')
     args, forwarded = parser.parse_known_args()
+    if args.model == 'a_meta' and '--check-only' in forwarded:
+        parser.error('--check-only is intern; een controle mag geen voltooide scoring registreren')
     command = [sys.executable, '-m', MODELS[args.model], *forwarded]
     context = load_feature_context()
     if context is None:
         raise RuntimeError('Scoring vereist een bevestigd manifest')
     import psycopg2
     with project_connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
-        return score(conn, context['selection_cutoff'], args.model, command)
+        return score(conn, context['selection_cutoff'], args.model, command, recovery_run=args.recover_input_failure_run)
 
 
 if __name__ == '__main__':

@@ -121,7 +121,7 @@ def test_meta_input_failure_precedes_every_score_write(monkeypatch):
     raw['technische_datum']='2026-11-12'
     model=dict(versie='test',horizon_dagen=meta.MODEL_HORIZON,features=meta.MODEL_FEATURES,
                coefs=[1.]*7,scaler_mean=[0.]*7,scaler_std=[1.]*7)
-    with patch.object(meta.argparse.ArgumentParser,'parse_args',return_value=SimpleNamespace(datum=None)), \
+    with patch.object(meta.argparse.ArgumentParser,'parse_args',return_value=SimpleNamespace(datum=None,check_only=False)), \
          patch.object(meta,'project_connect') as connect, \
          patch.object(meta,'haal_laatste_model',return_value=model), \
          patch.object(meta,'haal_selecties',return_value=(raw,'2026-11-13')), \
@@ -140,7 +140,7 @@ def test_meta_complete_snapshot_retains_scoring_and_notification(monkeypatch):
     model=dict(versie='test',horizon_dagen=meta.MODEL_HORIZON,features=meta.MODEL_FEATURES,
                coefs=[1.]*7,scaler_mean=[0.]*7,scaler_std=[1.]*7)
     original=meta.scoring_inputs
-    with patch.object(meta.argparse.ArgumentParser,'parse_args',return_value=SimpleNamespace(datum=None)), \
+    with patch.object(meta.argparse.ArgumentParser,'parse_args',return_value=SimpleNamespace(datum=None,check_only=False)), \
          patch.object(meta,'project_connect') as connect, \
          patch.object(meta,'haal_laatste_model',return_value=model), \
          patch.object(meta,'haal_selecties',return_value=(raw,'2026-11-13')), \

@@ -38,7 +38,10 @@ def plan(step,env):
             operations.append(('maintenance.run_ready',[
                 'meta_models.a_meta_model_train','--alpha','1.0','--notities','auto-train']))
         if env.get('GITHUB_EVENT_NAME')!='schedule':
-            operations.append(('maintenance.score_once',['a_meta']))
+            arguments = ['a_meta']
+            if env.get('RECOVERY_INPUT_RUN'):
+                arguments.extend(('--recover-input-failure-run', env['RECOVERY_INPUT_RUN']))
+            operations.append(('maintenance.score_once',arguments))
         return operations
     if step=='xgboost-score':
         return [('maintenance.resolve_feature_manifest',[]),('maintenance.score_once',['xgboost'])]
