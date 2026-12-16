@@ -8,6 +8,7 @@ from common.project_db import connect as project_connect
 import argparse
 from datetime import datetime, timezone
 import os
+import subprocess
 import sys
 
 from common.feature_pipeline import load_feature_context
