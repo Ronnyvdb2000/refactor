@@ -88,6 +88,7 @@ def test_existing_scores_and_mismatched_run_block_recovery(monkeypatch):
     responses[1].json.return_value = jobs
     responses[2].content = log.encode()
     responses[2].text = log
+    responses[2].iter_content.return_value = [log.encode()]
     session = MagicMock()
     session.get.side_effect = responses
     manager = MagicMock()

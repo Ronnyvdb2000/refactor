@@ -3,6 +3,21 @@ import os
 
 import requests
 
+from maintenance.resolve_feature_manifest import request_with_retry
+
+LOG_LIMIT = 5_000_000
+
+
+def read_recovery_log(response):
+    chunks = []
+    size = 0
+    for chunk in response.iter_content(65536):
+        size += len(chunk)
+        if size > LOG_LIMIT:
+            raise RuntimeError('Oorspronkelijk log overschrijdt herstelcontrole')
+        chunks.append(chunk)
+    return b''.join(chunks).decode('utf-8-sig')
+
 
 def verify_input_failure(run, jobs, log, repository):
     if (run.get('path') != '.github/workflows/a__meta_model_production.yml'
@@ -32,20 +47,17 @@ def verify_recovery(conn, cutoff, previous, requested_run, env=None):
         session.headers.update(Authorization='Bearer '+env['GITHUB_TOKEN'])
 
         def get(path):
-            response = session.get(base+path, timeout=30)
-            response.raise_for_status()
-            return response
+            return request_with_retry(session, base+path, consume=lambda response: response.json())
 
-        run = get(f'/actions/runs/{requested_run}').json()
-        jobs = get(f'/actions/runs/{requested_run}/jobs?per_page=100').json()
+        run = get(f'/actions/runs/{requested_run}')
+        jobs = get(f'/actions/runs/{requested_run}/jobs?per_page=100')
         failed = [j for j in jobs['jobs'] if j['name'] in ('run', 'run-r2')
                   and j['conclusion'] == 'failure']
         if len(failed) != 1:
             raise RuntimeError('Oorspronkelijke mislukte scoringjob is niet eenduidig')
-        response = get(f'/actions/jobs/{int(failed[0]["id"])}/logs')
-        if len(response.content) > 5_000_000:
-            raise RuntimeError('Oorspronkelijk log overschrijdt herstelcontrole')
-        verify_input_failure(run, jobs, response.text, repository)
+        log = request_with_retry(session, base+f'/actions/jobs/{int(failed[0]["id"])}/logs',
+                                 stream=True, consume=read_recovery_log)
+        verify_input_failure(run, jobs, log, repository)
     # Hold the existing exclusive scoring lock and shared feature lock throughout.
     # Any stored result, including another model version, requires manual review.
     with conn.cursor() as cur:

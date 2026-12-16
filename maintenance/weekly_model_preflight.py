@@ -14,6 +14,8 @@ from urllib.parse import quote
 
 import requests
 
+from maintenance.resolve_feature_manifest import request_with_retry
+
 
 def weekly_slot(now, hour):
     return model_slot(now, 'weekly', hour, 15)
@@ -37,9 +39,7 @@ def model_slot(now, cadence, hour, minute):
 def completed_week(session, repository, workflow, job_names, slot, current_run):
     base = f'https://api.github.com/repos/{repository}'
     def get(path):
-        response = session.get(base + path, timeout=30)
-        response.raise_for_status()
-        return response.json()
+        return request_with_retry(session, base + path, consume=lambda response: response.json())
     # Use created-time filtering so old reruns cannot satisfy the current week.
     since = quote(slot.isoformat(), safe='')
     for page in range(1, 6):
@@ -121,10 +121,9 @@ def consumer_ready(session, env):
     if (event['conclusion'] != 'success' or event['head_branch'] != 'main'
             or event['head_repository']['full_name'] != env['GITHUB_REPOSITORY']):
         raise ValueError('Untrusted model completion')
-    response = session.get(f"https://api.github.com/repos/{env['GITHUB_REPOSITORY']}"
-                           f"/actions/runs/{int(event['id'])}/jobs?per_page=100", timeout=30)
-    response.raise_for_status()
-    jobs = response.json()
+    jobs = request_with_retry(session, f"https://api.github.com/repos/{env['GITHUB_REPOSITORY']}"
+                              f"/actions/runs/{int(event['id'])}/jobs?per_page=100",
+                              consume=lambda response: response.json())
     if jobs['total_count'] > 100:
         raise ValueError('Model jobs exceed bounded check')
     return any(j['name'] in names[event['name']] and j['conclusion'] == 'success'
