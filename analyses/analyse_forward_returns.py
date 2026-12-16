@@ -46,7 +46,7 @@ from common.sel_par_inputs import sel_par_query
 import os
 import sys
 import argparse
-from typing import Dict, List
+from typing import List
 
 import psycopg2
 import psycopg2.extras

@@ -1,4 +1,3 @@
-import json
 from unittest.mock import Mock
 from pathlib import Path
 import pytest

@@ -19,7 +19,6 @@ import json
 import argparse
 import uuid
 from datetime import datetime, timezone
-from typing import List
 
 import psycopg2
 import psycopg2.extras

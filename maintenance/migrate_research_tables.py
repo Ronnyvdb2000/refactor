@@ -6,7 +6,6 @@ import gzip
 import hashlib
 import io
 import re
-from pathlib import Path
 import psycopg2
 from psycopg2 import sql
 from common.backtest_storage import store, hydrate_snapshot, hydrate_cache, MAX_RAW, MAX_COMPRESSED, MARKER

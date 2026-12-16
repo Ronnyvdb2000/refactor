@@ -9,7 +9,6 @@ from common.exports import write_csv
 import argparse
 import os
 import math
-import time
 from dataclasses import dataclass, replace
 from typing import Optional
 

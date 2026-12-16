@@ -46,7 +46,6 @@ import math
 import time
 import datetime as dt
 import warnings
-import traceback
 import csv
 from collections import Counter
 from pathlib import Path

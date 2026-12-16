@@ -12,7 +12,7 @@ from common.exports import write_csv, csv_exports_enabled
 import sys
 import math
 from dataclasses import dataclass
-from typing import List, Dict, Optional, Tuple
+from typing import List, Dict, Optional
 
 import numpy as np
 import pandas as pd

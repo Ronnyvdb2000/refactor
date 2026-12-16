@@ -13,7 +13,6 @@ Gebruik:  python -m strats.bot_01cointegr live | backtest
 from common.exports import write_csv, csv_exports_enabled
 import os
 import argparse
-import sys
 import math
 import time
 import warnings

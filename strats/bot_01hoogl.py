@@ -9,11 +9,10 @@ Bevat rate-limit-backoff en ondersteunt live/full modus.
 
 import argparse
 import os
-import sys
 import math
 import time
 from dataclasses import dataclass
-from typing import List, Dict, Optional, Tuple
+from typing import List, Optional, Tuple
 
 import pandas as pd
 import yfinance as yf

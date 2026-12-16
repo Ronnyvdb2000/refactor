@@ -1,7 +1,10 @@
 """Synthetic MR/ORB tests. All delivery, network and DB effects are mocked."""
-import os,sys,json,math,tempfile,unittest
+import os
+import sys
+import json
+import tempfile
+import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch,MagicMock
 import pandas as pd
 import numpy as np
