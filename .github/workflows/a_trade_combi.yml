@@ -134,6 +134,14 @@ jobs:
       with:
         module: maintenance.project_r2_combi
         argv-json: '["publish"]'
+    - name: Preserve immutable-selection conflict diagnostics
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: combi-conflict-${{ github.run_id }}-${{ github.run_attempt }}
+        path: results/combi_publication_conflict.json
+        if-no-files-found: ignore
+        retention-days: 7
     - uses: actions/upload-artifact@v4
       with:
         name: combi-published-${{ github.run_id }}-${{ github.run_attempt }}
