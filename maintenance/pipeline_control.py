@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -271,8 +272,17 @@ def dispatch(repository, token, filename, allowed, slot=None):
     if filename==FEATURE:body['inputs']=dict(force=False,source_wait_minutes=120)
     request=Request(url,data=json.dumps(body).encode(),method='POST',headers={
         'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
-    with urlopen(request,timeout=30) as response:
-        if response.status!=204:raise RuntimeError('Workflowdispatch niet bevestigd')
+    try:
+        with urlopen(request,timeout=30) as response:
+            if response.status!=204:raise RuntimeError('Workflowdispatch niet bevestigd')
+    except HTTPError as error:
+        # A rejected request must remain blocked, but expose GitHub's validation
+        # reason instead of losing it behind a generic HTTP 422 traceback.
+        try:
+            details=json.loads(error.read(4096)).get('message','Geen foutdetail')
+        except (ValueError, AttributeError):
+            details='Onleesbaar GitHub-foutdetail'
+        raise RuntimeError(f'Dispatch {filename} geweigerd (HTTP {error.code}): {details}') from error
 
 
 def summary(cutoff, result, runs):

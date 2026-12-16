@@ -214,3 +214,68 @@ def test_prepared_writer_flushes_short_batch_after_ticker_failure_and_limit(tmp_
     statements=[c.args[0] for c in conn.cursor.return_value.__enter__.return_value.execute.call_args_list]
     assert statements.count('ROLLBACK TO SAVEPOINT sel_par_ticker')==1
     assert statements.count('RELEASE SAVEPOINT sel_par_ticker')==3
+
+
+def test_incomplete_ohlc_retries_provider_repair_without_filling_close(monkeypatch):
+    from maintenance.prepare_sel_par import fetch_price_history
+    days = pd.bdate_range('2025-01-01', '2026-12-04')
+    complete = pd.DataFrame(dict(Open=99., High=101., Low=98., Close=100.,
+                                 Volume=1000.), index=days)
+    broken = complete.copy()
+    broken.loc[days[-1], 'Close'] = float('nan')
+    client = MagicMock()
+    client.history.side_effect = [broken, complete]
+    result, quality = fetch_price_history(client, '2025-01-01', '2026-12-05', DAY,
+                                          [dict(datum='2026-12-04')])
+    assert result.iloc[-1].Close == 100
+    assert quality['repair_succeeded']
+    assert client.history.call_args.kwargs['repair'] is True
+    assert client.history.call_count == 2
+
+
+def test_failed_price_repair_preserves_missing_close():
+    from maintenance.prepare_sel_par import fetch_price_history
+    history = pd.DataFrame(dict(Open=[99.], High=[101.], Low=[98.], Close=[float('nan')]),
+                           index=pd.to_datetime(['2026-12-04']))
+    client = MagicMock()
+    client.history.return_value = history
+    result, quality = fetch_price_history(client, '2025-01-01', '2026-12-05', DAY,
+                                          [dict(datum='2026-12-04')])
+    assert pd.isna(result.iloc[-1].Close)
+    assert quality['invalid_price_dates'] == ['2026-12-04']
+    assert not quality['repair_succeeded']
+
+
+def test_valid_bar_never_retries_and_short_history_is_not_invented():
+    from maintenance.prepare_sel_par import fetch_price_history
+    from maintenance.sel_par_direct import technical_values
+    history = pd.DataFrame(dict(Open=[99.], High=[101.], Low=[98.], Close=[100.]),
+                           index=pd.to_datetime(['2026-12-04']))
+    client = MagicMock()
+    client.history.return_value = history
+    result, quality = fetch_price_history(client, '2025-01-01', '2026-12-05', DAY,
+                                          [dict(datum='2026-12-04')])
+    assert client.history.call_count == 1
+    assert not quality['repair_attempted']
+    assert technical_values(result, '2026-12-04') == {}
+
+
+def test_missing_technical_diagnostics_can_be_persisted_as_json(tmp_path, monkeypatch):
+    import json
+    from psycopg2.extras import Json
+    prepare, direct = providers(monkeypatch, ['TEST'])
+    from scripts import bouw_generieke_technicals as tech
+    def incomplete(history, index):
+        return pd.DataFrame({key.upper(): float('nan') for key in direct.TECH}, index=history.index)
+    monkeypatch.setattr(tech, 'bereken_indicatoren', incomplete)
+    prepare.prepare_inputs(None, DAY, tmp_path)
+    monkeypatch.setenv('SEL_PAR_PREPARED_INPUTS', str(tmp_path))
+    captured = []
+    def persist(conn, row, values, dates, status):
+        Json(status).getquoted()  # Exercise the actual database JSON adapter.
+        captured.append(json.loads(json.dumps(status)))
+    monkeypatch.setattr(direct, 'update_row', persist)
+    report = direct.enrich(MagicMock(), DAY)
+    assert report['errors'] == []
+    assert captured[0]['technical_details']['available_sessions'] >= 252
+    assert captured[0]['technical_details']['missing_features'] == direct.REQUIRED

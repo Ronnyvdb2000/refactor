@@ -33,9 +33,8 @@ Wijziging 2026-10-12:
 Wijziging 2026-10-27:
   - Telegram en e-mail notificaties toegevoegd via common/ package.
 Wijziging 2026-11-01:
-  - De import uit common is nu veilig: bestaat het common/-pakket niet
-    (zoals op main, waar common.py enkel een lege shim is), dan worden
-    lokale notificatie-functies gebruikt. Voorheen crashte het script dan
+  - Bij een mislukte import van notificatiehelpers worden lokale
+    notificatie-functies gebruikt. Voorheen crashte het script dan
     bij de import, nog VOOR er data werd verwerkt
     (ImportError: cannot import name 'send_telegram' from 'common').
   - De lokale send_telegram toont de echte foutmelding van Telegram.
@@ -47,7 +46,6 @@ import math
 import time
 import datetime as dt
 import warnings
-import traceback
 import csv
 from collections import Counter
 from pathlib import Path
@@ -60,8 +58,6 @@ import yfinance as yf
 from common.yahoo import stop_on_throttle, YahooRateLimited
 
 # Importeer de notificatie-functies uit onze common package.
-# oud: from common import send_telegram, send_email, today_str
-#      -> crashte op main, waar common/ ontbreekt en common.py geen functies bevat.
 try:
     from common import send_telegram, send_email, today_str
 except ImportError as _import_fout:

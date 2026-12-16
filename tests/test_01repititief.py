@@ -1,7 +1,6 @@
 """Offline tests; network, email and database are mocked."""
 import contextlib
 import io
-import math
 import os
 import tempfile
 import unittest

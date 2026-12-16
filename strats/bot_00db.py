@@ -26,12 +26,7 @@ from common import (
 )
 from common.active_tickers import historical_ticker_lists
 
-try:
-    from common.db_logger import log_selectie
-except Exception as _e:
-    print(f"[WARN] db_logger niet beschikbaar ({_e}) — DB-logging wordt overgeslagen")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 # ============================================================
 # CONFIG
@@ -397,9 +392,9 @@ def run_live_engine():
 
         bericht = format_bericht(ex_name, signalen, portfolio_waarde)
         if bericht:
-            send_telegram(bericht, parse_mode="Markdown")
+            delivered = send_telegram(bericht, parse_mode="Markdown")
             email_delen.append(bericht)
-            print(f"  → Telegram verstuurd: {ex_name}")
+            print(f"  → Telegram verstuurd: {ex_name}" if delivered else f"  → Telegram niet verstuurd (uitgeschakeld of verzendfout): {ex_name}")
         else:
             print(f"  → Overgeslagen (geen signalen): {ex_name}")
 

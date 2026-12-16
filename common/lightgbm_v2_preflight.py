@@ -16,10 +16,8 @@ from common.temporal_contract import purged_training, label_column
 from common.sel_par_inputs import sel_par_query
 import argparse
 import json
-import math
 import os
 import sys
-from datetime import timedelta
 
 FEATURES = ["atr14", "atr14_pct", "rsi14", "ibs", "ma50", "ma200",
             "pct_from_ma50", "pct_from_ma200", "vol_ratio_20d", "high52w",

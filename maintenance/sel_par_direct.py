@@ -309,6 +309,15 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
                     tech = technical_values(indicators, row['datum'])
                     values.update(tech)
                     status['technicals'] = 'aangevuld' if tech else 'onvoldoende_historie_of_features'
+                    if not tech:
+                        target = pd.Timestamp(row['datum'])
+                        pos = indicators.index.searchsorted(target, side='right')-1
+                        status['technical_details'] = dict(
+                            available_sessions=int(max(0, pos+1)), required_sessions=252,
+                            missing_features=([name for name in REQUIRED
+                                if finite(indicators.iloc[pos].get(name.upper())) is None]
+                                if pos >= 0 else list(REQUIRED)),
+                            price_quality=prepared.get('price_quality', {}) if cache else {})
                     changed['technical_rows'] += bool(tech)
                 if not row.get('fundamentals_aanwezig'):
                     if fund:

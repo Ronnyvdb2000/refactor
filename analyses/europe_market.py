@@ -1,6 +1,5 @@
 """Frozen European universe rules, common sessions and historical EUR conversion."""
 from common.costs import FX_BPS_PER_SIDE
-from datetime import date
 import math
 
 import pandas as pd

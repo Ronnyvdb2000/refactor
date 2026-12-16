@@ -1,5 +1,4 @@
 from threading import Thread
-from uuid import uuid4
 
 import pytest
 from common.backtest_storage import R2Store

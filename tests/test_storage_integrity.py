@@ -5,7 +5,6 @@ Install pgserver to run the PostgreSQL tests; no external DB credentials needed.
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from unittest.mock import patch
-import math
 import pandas as pd
 import psycopg2
 import pytest

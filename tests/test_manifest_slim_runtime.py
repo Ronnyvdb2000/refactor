@@ -1,5 +1,5 @@
 """A real schema-v2 manifest must validate without model dependencies installed."""
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 import subprocess
 import sys

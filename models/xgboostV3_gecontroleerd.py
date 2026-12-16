@@ -19,7 +19,6 @@ from common.model_publication import publication_gate, check_incumbents
 from common.sel_par_inputs import sel_par_query
 from common.horizons import calendar_embargo
 import datetime as dt
-import math
 import os
 import smtplib
 from email.mime.text import MIMEText
