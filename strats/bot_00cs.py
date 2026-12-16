@@ -29,6 +29,7 @@ from common import (
 from common.active_tickers import historical_ticker_lists
 
 from common.selection_storage import log_selectie
+from common.scan_status_report import detailed_telegram_enabled, send_scan_status
 
 # ============================================================
 # CONFIG
@@ -87,13 +88,13 @@ def get_fundamentals(ticker: str) -> Dict:
                             result["eps_annual_cagr"] = round(cagr, 1)
                             grew_each_year = all(vals[i] > vals[i - 1] for i in range(1, len(vals)))
                             result["eps_annual_ok"] = (cagr >= CS_CFG["eps_annual_growth"] and grew_each_year)
-        except Exception:
-            pass
+        except Exception as exc:
+            raise RuntimeError(f"{ticker}: jaarcijfers ophalen of verwerken mislukt") from exc
         inst_pct = info.get("heldPercentInstitutions", 0.0) or 0.0
         result["institutional"] = inst_pct > 0.05
         result["inst_pct"] = round(inst_pct * 100, 1)
-    except Exception:
-        pass
+    except Exception as exc:
+        raise RuntimeError(f"{ticker}: fundamentele analyse mislukt") from exc
     return result
 
 # ============================================================
@@ -212,9 +213,8 @@ def analyse_ticker(
             stop=round(stop, 2), high52w=round(h52w, 2),
             total_score=round(total_score, 1),
         )
-    except Exception as e:
-        print(f"[WARN] {ticker}: fout — {e}")
-        return None
+    except Exception as exc:
+        raise RuntimeError(f"{ticker}: analyse mislukt ({type(exc).__name__})") from exc
 
 # ============================================================
 # OUTPUT
@@ -273,6 +273,7 @@ def format_bericht(exchange_name: str, signalen: List[CSSignaal], portfolio_waar
 # ============================================================
 
 def run_live_engine():
+    errors = []
     print(f"{'='*60}")
     print(f"CAN SLIM — LIVE  {today_str()}")
     print(f"{'='*60}")
@@ -291,15 +292,13 @@ def run_live_engine():
 
     all_tickers = sorted(set(all_tickers))
     if not all_tickers:
-        print("[ERROR] Geen ticker bestanden gevonden.")
-        return
+        raise RuntimeError("Geen tickerbestanden gevonden")
 
     print(f"\nTotaal: {len(all_tickers)} unieke tickers")
     print("Koersdata downloaden (2 jaar)...")
     df = download_history(all_tickers, period="2y")
     if df.empty:
-        print("[ERROR] Geen data.")
-        return
+        raise RuntimeError("Geen koersdata beschikbaar")
 
     print(f"Data geladen: {df['Ticker'].nunique()} tickers")
     print("RS ratings berekenen...")
@@ -330,7 +329,11 @@ def run_live_engine():
     print(f"Fundamentele data ophalen voor {len(rs_candidates)} RS-kandidaten...")
     fundamentals: Dict[str, Dict] = {}
     for i, ticker in enumerate(rs_candidates, 1):
-        fundamentals[ticker] = get_fundamentals(ticker)
+        try:
+            fundamentals[ticker] = get_fundamentals(ticker)
+        except Exception as exc:
+            errors.append(f"{ticker}: fundamentals: {exc}")
+            fundamentals[ticker] = None
         if i % 20 == 0:
             print(f"  {i}/{len(rs_candidates)} fundamentals opgehaald...")
 
@@ -344,7 +347,13 @@ def run_live_engine():
         signalen: List[CSSignaal] = []
         for ticker, group in df_ex.groupby("Ticker", sort=False):
             fund = fundamentals.get(ticker, {})
-            sig  = analyse_ticker(ticker, group, rs_ratings, fund)
+            if fund is None:
+                continue
+            try:
+                sig = analyse_ticker(ticker, group, rs_ratings, fund)
+            except Exception as exc:
+                errors.append(f"{ticker}: analyse: {exc}")
+                continue
             if sig:
                 signalen.append(sig)
                 print(f"  ✓ {ticker}: {sig.score}/7 | RS={sig.rs:.0f} | EPS+{sig.eps_q_growth:.0f}%")
@@ -353,32 +362,39 @@ def run_live_engine():
         print(f"  → {len(signalen)} CAN SLIM kandidaten")
 
         for s in signalen:
-            log_selectie(
-                ticker=s.ticker, datum=today_str(), strategie="bot_00cs",
-                beurs=ex_name, koers=s.price,
-                parameters={
-                    "score": s.score, "total_score": s.total_score,
-                    "eps_q_growth_pct": s.eps_q_growth, "eps_annual_cagr_pct": s.eps_cagr,
-                    "rs": s.rs, "pct_from_high": s.pct_from_high,
-                    "vol_ratio": s.vol_ratio, "inst_pct": s.inst_pct,
-                    "ma200": s.ma200, "high52w": s.high52w, "stop": s.stop,
-                    "grafiek": yahoo_link(s.ticker),
-                },
-            )
+            try:
+                log_selectie(
+                    ticker=s.ticker, datum=today_str(), strategie="bot_00cs",
+                    beurs=ex_name, koers=s.price,
+                    parameters={
+                        "score": s.score, "total_score": s.total_score,
+                        "eps_q_growth_pct": s.eps_q_growth, "eps_annual_cagr_pct": s.eps_cagr,
+                        "rs": s.rs, "pct_from_high": s.pct_from_high,
+                        "vol_ratio": s.vol_ratio, "inst_pct": s.inst_pct,
+                        "ma200": s.ma200, "high52w": s.high52w, "stop": s.stop,
+                        "grafiek": yahoo_link(s.ticker),
+                    },
+                )
+            except Exception as exc:
+                errors.append(f"{s.ticker}: database: {exc}")
 
         bericht = format_bericht(ex_name, signalen, portfolio_waarde)
         if bericht:
-            delivered = send_telegram(bericht, parse_mode="Markdown")
+            if errors:
+                bericht = "[ONVOLLEDIG] " + bericht
+            delivered = send_telegram(bericht, parse_mode="Markdown") if detailed_telegram_enabled() else False
             email_delen.append(bericht)
             print(f"  → Telegram verstuurd: {ex_name}" if delivered else f"  → Telegram niet verstuurd (uitgeschakeld of verzendfout): {ex_name}")
         else:
             print(f"  → Overgeslagen (geen signalen): {ex_name}")
 
-    if email_delen:
-        send_email(
-            subject=f"CAN SLIM rapport {today_str()}",
-            body="\n\n" + ("=" * 40 + "\n\n").join(email_delen),
-        )
+    if errors or email_delen:
+        body = "\n\n".join(email_delen) + "\n\nFouten:\n" + "\n".join(errors)
+        if not send_email(subject=f"{'[ONVOLLEDIG] ' if errors else ''}CAN SLIM rapport {today_str()}", body=body):
+            errors.append("E-mail niet verstuurd")
+    send_scan_status(f"CAN SLIM rapport {today_str()}", errors, send_telegram)
+    if errors:
+        raise RuntimeError("Scan onvolledig:\n" + "\n".join(errors))
 
     print(f"\n{'='*60}")
     print("Klaar.")

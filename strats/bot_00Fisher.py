@@ -23,6 +23,7 @@ from common import (
 from common.active_tickers import historical_ticker_lists
 
 from common.selection_storage import log_selectie
+from common.scan_status_report import detailed_telegram_enabled, send_scan_status
 
 # ============================================================
 # CONFIG
@@ -103,8 +104,8 @@ def analyse_ticker(ticker: str, cfg: dict) -> Optional[FisherSignaal]:
 
         try:
             inc = tk.financials
-        except Exception:
-            inc = None
+        except Exception as exc:
+            raise RuntimeError(f"{ticker}: jaarcijfers ophalen mislukt") from exc
         rev_row = _row(inc, ["Total Revenue"]) if inc is not None else None
         if rev_row is not None and len(rev_row.dropna()) >= 2:
             # Yahoo levert verslagjaren niet altijd in dezelfde volgorde.
@@ -149,9 +150,8 @@ def analyse_ticker(ticker: str, cfg: dict) -> Optional[FisherSignaal]:
             groei_label=groei_label, schuld_label=schuld_label,
             current_ratio_label=current_ratio_label,
         )
-    except Exception as e:
-        print(f"[WARN] {ticker}: fout — {e}")
-        return None
+    except Exception as exc:
+        raise RuntimeError(f"{ticker}: analyse mislukt ({type(exc).__name__})") from exc
 
 # ============================================================
 # OUTPUT
@@ -207,6 +207,7 @@ def format_bericht(exchange_name: str, signalen: List[FisherSignaal], alle: List
 # ============================================================
 
 def run_live_engine():
+    errors = []
     cfg = FISHER_CFG
     print(f"{'='*60}\nFISHER PRICE-TO-SALES — LIVE  {today_str()}\n{'='*60}")
 
@@ -220,8 +221,7 @@ def run_live_engine():
         print(f"  {ex_name}: {len(tlist)} tickers")
 
     if not exchange_tickers:
-        print("[ERROR] Geen ticker bestanden gevonden.")
-        return
+        raise RuntimeError("Geen tickerbestanden gevonden")
 
     email_delen: List[str] = []
     analyse_cache: Dict[str, Optional[FisherSignaal]] = {}
@@ -232,7 +232,11 @@ def run_live_engine():
         alle: List[FisherSignaal] = []
         for ticker in tlist:
             if ticker not in analyse_cache:
-                analyse_cache[ticker] = analyse_ticker(ticker, cfg)
+                try:
+                    analyse_cache[ticker] = analyse_ticker(ticker, cfg)
+                except Exception as exc:
+                    errors.append(f"{ticker}: analyse: {exc}")
+                    analyse_cache[ticker] = None
                 time.sleep(cfg["throttle_sec"])
             sig = analyse_cache[ticker]
             if sig is not None:
@@ -245,27 +249,37 @@ def run_live_engine():
         print(f"  → top {len(signalen)} van {len(kandidaten)} kandidaten (score >= {cfg['min_score']}) uit {len(alle)} geanalyseerd")
 
         for rank, s in enumerate(signalen, start=1):
-            log_selectie(
-                ticker=s.ticker, datum=today_str(), strategie=cfg["strategie"], beurs=ex_name, koers=s.price,
-                parameters={
-                    "score": s.score, "rank": rank, "sector": s.sector,
-                    "ps_ratio": s.ps_ratio, "market_cap": s.market_cap,
-                    "revenue_growth_pct": s.revenue_growth_pct,
-                    "debt_to_equity": s.debt_to_equity, "current_ratio": s.current_ratio,
-                    "grafiek": yahoo_link(s.ticker),
-                },
-            )
+            try:
+                log_selectie(
+                    ticker=s.ticker, datum=today_str(), strategie=cfg["strategie"], beurs=ex_name, koers=s.price,
+                    parameters={
+                        "score": s.score, "rank": rank, "sector": s.sector,
+                        "ps_ratio": s.ps_ratio, "market_cap": s.market_cap,
+                        "revenue_growth_pct": s.revenue_growth_pct,
+                        "debt_to_equity": s.debt_to_equity, "current_ratio": s.current_ratio,
+                        "grafiek": yahoo_link(s.ticker),
+                    },
+                )
+            except Exception as exc:
+                errors.append(f"{s.ticker}: database: {exc}")
 
         bericht = format_bericht(ex_name, signalen, alle, cfg)
         if bericht:
-            delivered = send_telegram(bericht, parse_mode="Markdown")
+            if errors:
+                bericht = "[ONVOLLEDIG] " + bericht
+            delivered = send_telegram(bericht, parse_mode="Markdown") if detailed_telegram_enabled() else False
             email_delen.append(bericht)
             print("  → Telegram verstuurd" if delivered else "  → Telegram niet verstuurd (uitgeschakeld of verzendfout)")
         else:
             print(f"  → Overgeslagen: {ex_name}")
 
-    if email_delen:
-        send_email(f"Fisher Price-to-Sales rapport {today_str()}", "\n\n" + ("=" * 40 + "\n\n").join(email_delen))
+    if errors or email_delen:
+        body = "\n\n".join(email_delen) + "\n\nFouten:\n" + "\n".join(errors)
+        if not send_email(f"{'[ONVOLLEDIG] ' if errors else ''}Fisher Price-to-Sales rapport {today_str()}", body):
+            errors.append("E-mail niet verstuurd")
+    send_scan_status(f"Fisher rapport {today_str()}", errors, send_telegram)
+    if errors:
+        raise RuntimeError("Scan onvolledig:\n" + "\n".join(errors))
 
     print(f"\n{'='*60}\nKlaar.")
 
