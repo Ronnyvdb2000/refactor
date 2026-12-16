@@ -15,12 +15,7 @@ from common import (today_str, yahoo_link, load_active_tickers_from_file as load
                     compute_rsi_series, compute_atr_series, compute_ibs, send_email)
 from common.yahoo import stop_on_throttle, YahooRateLimited
 
-try:
-    from common.db_logger import log_selectie
-except Exception as exc:
-    print(f"[WARN] db_logger niet beschikbaar ({type(exc).__name__})")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 MIN_ATR_PCT = float(os.getenv("MIN_ATR_PCT", "6.0"))
 MAX_ATR_PCT = float(os.getenv("MAX_ATR_PCT", "60.0"))
