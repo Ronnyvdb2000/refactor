@@ -103,15 +103,26 @@ def test_native_publication_replay_is_idempotent_and_conflict_is_atomic(native,m
     monkeypatch.setattr(combi,'PATH',tmp_path/'prepared.json')
     monkeypatch.setattr(combi,'RECEIPT',tmp_path/'receipt.json')
     row=dict(ticker='SAFE',datum='2026-12-10',strategie='bot_combi_volatiel',beurs='US',
-             koers=12.345678901,parameters={})
+             koers=12.345678901,parameters={'atr_pct':4.693478451388964,
+                 'research_signal':{'atr_pct':4.693478451388964,'score':1.55}})
     data=envelope(monkeypatch,engine,rows=[row])
     combi.PATH.write_text(json.dumps(data))
     clear_runner(local_dsn)
-    with prepared(local_dsn,journal,snapshot['manifest'],objects):
+    with prepared(local_dsn,journal,snapshot['manifest'],objects) as runtime:
         combi.publish()
         assert json.loads(combi.RECEIPT.read_text())['rows_written']==1
         combi.publish()
         assert json.loads(combi.RECEIPT.read_text())['rows_written']==0
+        data['payload']['rows'][0]['parameters'] = {'atr_pct':4.693478451388975,
+            'research_signal':{'atr_pct':4.693478451388975,'score':1.55}}
+        data['sha256']=combi.digest(data['payload'])
+        combi.PATH.write_text(json.dumps(data))
+        combi.publish()
+        receipt=json.loads(combi.RECEIPT.read_text())
+        assert receipt['rows_written']==0 and receipt['rows_retained']==1
+        with runtime.connect() as conn,conn.cursor() as cur:
+            cur.execute('SELECT parameters FROM public.selecties')
+            assert cur.fetchone()[0]['atr_pct']==4.693478451388964
     clear_runner(local_dsn)
     with prepared(local_dsn,journal,snapshot['manifest'],objects) as runtime:
         with runtime.connect() as conn,conn.cursor() as cur:
