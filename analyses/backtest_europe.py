@@ -2,7 +2,7 @@
 from common.research_r2 import connect as research_connect
 from common.backtest_storage import copy_cache, hydrate_cache, snapshot_json, cache_json
 from common.costs import execution_defaults, execution_rates, FX_BPS_PER_SIDE
-from datetime import date,datetime,timedelta,timezone
+from datetime import date, timedelta
 import hashlib
 from importlib.metadata import version
 import json

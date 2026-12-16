@@ -490,3 +490,14 @@ def test_morning_market_scan_still_waits_for_its_data_moment():
     now=datetime(2026,12,4,6,0,tzinfo=timezone.utc)
     result=control.automatic_plan(cfg,[],now)
     assert result['dispatch']==[] and result['waiting_for']=='run_00supervar.yml'
+
+
+def test_rejected_dispatch_exposes_workflow_and_github_validation_reason(monkeypatch):
+    from io import BytesIO
+    from urllib.error import HTTPError
+    def reject(*args, **kwargs):
+        raise HTTPError('https://api.github.com/dispatches',422,'Invalid',{},
+                        BytesIO(b'{"message":"Unexpected inputs provided"}'))
+    monkeypatch.setattr(control, 'urlopen', reject)
+    with pytest.raises(RuntimeError, match='Dispatch refresh_sel_par.yml geweigerd.*422.*Unexpected inputs'):
+        control.dispatch('owner/repo','unused',control.FEATURE,{control.FEATURE})

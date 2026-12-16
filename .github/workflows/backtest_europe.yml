@@ -7,7 +7,7 @@ name: Backtest A Parameter Europa - EUR en Europese kalender
     - analyses/backtest_europe.py
     - analyses/europe_market.py
     - analyses/europe_execution.py
-  workflow_dispatch: ''
+  workflow_dispatch: {}
 permissions:
   contents: read
 concurrency:

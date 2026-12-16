@@ -6,7 +6,7 @@ name: Backtest ML Europa - gematchte EUR-vergelijking
     paths:
     - analyses/backtest_europe_ml.py
     - requirements-europe-ml.txt
-  workflow_dispatch: ''
+  workflow_dispatch: {}
 permissions:
   contents: read
 concurrency:

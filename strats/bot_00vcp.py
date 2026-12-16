@@ -25,7 +25,7 @@ import os
 import math
 import json
 from dataclasses import dataclass
-from typing import List, Dict, Optional, Tuple
+from typing import List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -40,12 +40,7 @@ from common import (
 )
 from common.active_tickers import historical_ticker_lists
 
-try:
-    from common.db_logger import log_selectie
-except Exception as _e:
-    print(f"[WARN] db_logger niet beschikbaar ({_e}) — DB-logging wordt overgeslagen")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 # ============================================================
 # CONFIG

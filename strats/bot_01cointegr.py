@@ -13,7 +13,6 @@ Gebruik:  python -m strats.bot_01cointegr live | backtest
 from common.exports import write_csv, csv_exports_enabled
 import os
 import argparse
-import sys
 import math
 import time
 import warnings
@@ -36,12 +35,7 @@ from common import (
 )
 from common.active_tickers import historical_ticker_lists
 
-try:
-    from common.db_logger import log_selectie
-except Exception as _e:
-    print(f"[WARN] db_logger niet beschikbaar ({_e}) — DB-logging wordt overgeslagen")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 

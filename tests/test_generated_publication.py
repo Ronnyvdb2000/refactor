@@ -1,6 +1,5 @@
 """Exercise publication against isolated bare Git repositories, never GitHub."""
 import subprocess
-from pathlib import Path
 
 import pytest
 

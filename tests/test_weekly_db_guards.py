@@ -1,6 +1,5 @@
 from datetime import date
 from decimal import Decimal
-from pathlib import Path
 import subprocess
 import pytest
 from psycopg2.extensions import adapt

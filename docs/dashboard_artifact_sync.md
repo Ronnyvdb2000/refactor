@@ -1,10 +1,18 @@
-# Dashboard report synchronization
+# Dashboardrapporten ophalen
 
-The hourly Dashboard reports workflow collects existing main-branch artifacts with actions: read and contents: read permissions. No R2 credentials, database restoration, or model runs. It searches up to 300 recent artifacts and limits downloads per artifact family. Only known JSON report filenames are extracted; missing reports are not invented. The manifest records sources and errors. A failed source run may contain useful diagnostics; report status remains authoritative.
+De workflow `Dashboard reports (read only)` verzamelt ieder uur om minuut 17 en op handmatige start bestaande rapporten uit Actions-artifacts. Hij gebruikt alleen `actions: read` en `contents: read`; er zijn geen R2-credentials, databaseherstel, modelruns of notificaties.
 
-For local use, authenticate GitHub CLI (gh) with Actions read access, then run:
+De verzameling doorzoekt maximaal 300 recente artifacts. Alleen niet-verlopen artifacts uit de eigen repository op `main` komen in aanmerking. Per rapportfamilie worden maximaal twee pipeline-artifacts of acht andere artifacts bekeken, elk maximaal 20 MiB volgens de metadata. Na download gelden ook limieten voor archiefomvang, uitgepakte omvang en aantallen bestanden. Alleen bekende JSON-rapportnamen worden overgenomen.
+
+Het resultaat is een downloadbaar `dashboard-reports`-artifact, zeven dagen bewaard. `dashboard_sync.json` bevat het ophaaltijdstip, bronrun, oorspronkelijke artifactdatum, broncommit en fouten per artifact. Status `collected` betekent dat rapporten zijn opgehaald; `partial` en `no_reports` geven beperkingen aan. Geen van deze statussen bewijst dat de bronpipeline of modellen succesvol zijn. Ook een mislukte bronrun kan een bruikbaar foutdiagnoserapport bevatten.
+
+Voor lokaal gebruik, met GitHub CLI en Actions-leestoegang:
+
 ```sh
 python -m dashboard.artifact_sync --output results
 python -m streamlit run dashboard/app.py --server.address 127.0.0.1
 ```
-Alternatively download the dashboard-reports artifact from the workflow and point the dashboard at the extracted directory. This is not a hosted dashboard. Paper and model-specific report schemas are not yet integrated. Do not publish private report contents.
+
+Of download het workflow-artifact en selecteer de uitgepakte map bij Rapportmap. Het dashboard toont oorspronkelijke brongegevens in plaats van alleen lokale bestandsdatums. Bestaande lokale bestanden blijven behouden; als zij niet in de laatste verzameling voorkomen, worden ze als onbevestigd gemarkeerd.
+
+Dit is geen gehost dashboard en het browserdashboard haalt zelf niets op. De eerste versie ondersteunt pipeline-, gezondheids- en bestaande backtestrapporten. Selectiebots, afzonderlijke modelbeoordeling en paperposities zijn nog niet aangesloten. Publiceer interne rapportinhoud niet publiek.

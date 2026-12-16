@@ -135,6 +135,13 @@ def scoring_inputs(frame, features, *, date_column, min_rows=1, min_coverage=.8,
                                 excluded_no_source_score=len(group)-eligible_count)
         if len(usable) < min_rows or ratio < min_coverage:
             message = f'{day.date()}: {len(usable)}/{eligible_count} complete snapshots voor koersdatum {feature_day} ({ratio:.1%}); vereist {min_coverage:.0%} en {min_rows} rij(en)'
+            if scoreless_strategies:
+                excluded = group.loc[~eligible.loc[group.index]]
+                message += (f'; aangeleverd: {len(group)}; uitgesloten zonder vereiste '
+                            f'botscore: {len(excluded)}')
+                if not excluded.empty:
+                    counts = excluded['strategie'].value_counts().sort_index()
+                    message += ' (' + ', '.join(f'{name}: {count}' for name, count in counts.items()) + ')'
             if day == latest:
                 raise InputUnavailable(message)
             print('[invoer] oudere datum overgeslagen: ' + message, flush=True)

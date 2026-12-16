@@ -9,6 +9,7 @@ permissions:
 concurrency:
   group: dashboard-reports
   cancel-in-progress: false
+  queue: max
 jobs:
   reports:
     runs-on: ubuntu-24.04

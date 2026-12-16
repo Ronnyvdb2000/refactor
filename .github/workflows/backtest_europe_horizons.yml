@@ -1,6 +1,6 @@
 name: Backtest Europa - overige horizons en ML
 'on':
-  workflow_dispatch: ''
+  workflow_dispatch: {}
 permissions:
   contents: read
 concurrency:

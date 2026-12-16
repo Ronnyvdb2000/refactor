@@ -1,6 +1,4 @@
 """Offline tests voor ULT-uitvoering, datadekking en verzending."""
-import contextlib
-import io
 import unittest
 from unittest.mock import patch
 

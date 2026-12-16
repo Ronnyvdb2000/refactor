@@ -6,6 +6,7 @@ import re
 import subprocess
 import tempfile
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = "Ronnyvdb2000/refactor"
@@ -47,6 +48,20 @@ def extract(payload):
 def gh(*args):
     return subprocess.check_output(["gh", "api", *args], timeout=60)
 
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+            temporary = stream.name
+            json.dump(data, stream, ensure_ascii=False)
+        os.replace(temporary, path)
+    finally:
+        if temporary and os.path.exists(temporary):
+            os.unlink(temporary)
+
+
 def sync(root):
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
@@ -61,7 +76,10 @@ def sync(root):
     counts = {}
     for item in sorted(artifacts, key=lambda a: a["created_at"], reverse=True):
         run = item.get("workflow_run") or {}
-        if item.get("expired") or run.get("head_branch") != "main" or run.get("head_repository_id") != run.get("repository_id"):
+        repository_id = run.get("repository_id")
+        if (item.get("expired") or run.get("head_branch") != "main"
+                or type(repository_id) is not int or repository_id <= 0
+                or run.get("head_repository_id") != repository_id):
             continue
         group = next((p for p in PATTERNS if fnmatch(item["name"], p)), None)
         if not group or counts.get(group, 0) >= (2 if group == PATTERNS[0] else 8):
@@ -79,19 +97,17 @@ def sync(root):
             for name, data in reports.items():
                 if name in seen:
                     continue
-                path = root / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as f:
-                    json.dump(data, f)
-                    tmp = f.name
-                os.replace(tmp, path)
+                write_json(root / name, data)
                 seen.add(name)
                 sources[name] = {"artifact": item["name"], "created_at": item["created_at"],
-                                 "run_id": item["workflow_run"]["id"]}
+                                 "run_id": item["workflow_run"]["id"],
+                                 "source_sha": item["workflow_run"]["head_sha"]}
         except (ValueError, OSError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
             errors.append({"artifact": item["name"], "error": type(exc).__name__})
-    manifest = {"sources": sources, "errors": errors, "searched_artifacts": len(artifacts)}
-    (root / "dashboard_sync.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    manifest = {"sources": sources, "errors": errors, "searched_artifacts": len(artifacts),
+                "collected_at": datetime.now(timezone.utc).isoformat(),
+                "status": "partial" if errors else ("collected" if sources else "no_reports")}
+    write_json(root / "dashboard_sync.json", manifest)
     return manifest
 
 if __name__ == "__main__":
@@ -99,4 +115,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default="results")
     args = parser.parse_args()
-    print(json.dumps(sync(args.output), indent=2))
+    report = sync(args.output)
+    print(json.dumps(report, indent=2))
+    if report['status'] != 'collected':
+        print('::warning::Dashboardverzameling '+report['status']+'; zie dashboard_sync.json')

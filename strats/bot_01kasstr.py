@@ -9,11 +9,10 @@ zijn gecentraliseerd.
 """
 
 import argparse
-import sys
 import math
 import time
 from dataclasses import dataclass
-from typing import List, Dict, Optional
+from typing import List, Optional
 
 import pandas as pd
 import yfinance as yf
@@ -25,12 +24,7 @@ from common import (
     send_email
 )
 
-try:
-    from common.db_logger import log_selectie
-except Exception as _e:
-    print(f"[WARN] db_logger niet beschikbaar ({_e}) — DB-logging wordt overgeslagen")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 # ============================================================
 # CONFIG

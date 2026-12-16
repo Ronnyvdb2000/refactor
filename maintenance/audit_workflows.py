@@ -24,7 +24,7 @@ def weekly_owned(path, source):
 def entrypoints(source):
     result = []
     for module, script in PYTHON_COMMAND.findall(source.replace('\\\n', ' ')):
-        if module in {'pip', 'pytest'}:
+        if module in {'pip', 'pytest', 'unittest'}:
             continue
         value = module.replace('.', '/') + '.py' if module else script
         if value not in result:
@@ -84,11 +84,30 @@ def bounded_job(root, job, seen=()):
     return timeout.isdigit() and 1 <= int(timeout) <= 360
 
 
+def dispatch_schema_errors(source):
+    # BaseLoader turns YAML null and quoted empty strings into the same value.
+    # Inspect node tags so GitHub-invalid workflow_dispatch: '' stays visible.
+    document = yaml.compose(source)
+    if not isinstance(document, yaml.MappingNode):
+        return []
+    events = next((value for key, value in document.value if key.value == 'on'), None)
+    if not isinstance(events, yaml.MappingNode):
+        return []
+    for key, value in events.value:
+        if key.value != 'workflow_dispatch':
+            continue
+        if isinstance(value, yaml.MappingNode) or value.tag == 'tag:yaml.org,2002:null':
+            return []
+        return ['workflow_dispatch must be null or a mapping, not a quoted string or list']
+    return []
+
+
 def audit(root):
     root = Path(root)
     workflows, errors, warnings, slots = [], [], [], {}
     for path in sorted((root / '.github/workflows').glob('*.y*ml')):
         source = path.read_text(encoding='utf-8')
+        errors.extend(f'{path.name}: {error}' for error in dispatch_schema_errors(source))
         data = yaml.load(source, Loader=yaml.BaseLoader)
         scope = 'weekly-apart' if weekly_owned(path, source) else 'repo-planning'
         triggers = data.get('on', {})
