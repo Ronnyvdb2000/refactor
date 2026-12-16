@@ -4,12 +4,14 @@ from contextlib import closing
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import time
 
 PATH = Path('prepared-combi/result.json')
 RECEIPT = Path('results/combi_published.json')
+CONFLICT_REPORT = Path('results/combi_publication_conflict.json')
 MAX_AGE_SECONDS = 6 * 3600
 
 
@@ -99,6 +101,42 @@ def validate(envelope, engine, now=None):
     return payload
 
 
+def same_selection(old_price, new_price, old_parameters, new_parameters):
+    """Allow only negligible ATR arithmetic drift; retain the stored row."""
+    if old_price != new_price:
+        return False
+
+    def equal(old, new, path=()):
+        if isinstance(old, dict) and isinstance(new, dict):
+            return old.keys() == new.keys() and all(
+                equal(old[key], new[key], path+(key,)) for key in old)
+        if path in (('atr_pct',), ('research_signal', 'atr_pct')):
+            if (type(old) in (int, float) and type(new) in (int, float)
+                    and math.isfinite(old) and math.isfinite(new)):
+                return math.isclose(old, new, rel_tol=0, abs_tol=1e-12)
+        return old == new
+
+    return equal(old_parameters, new_parameters)
+
+
+def conflict_report(row, comparisons):
+    """Describe the rejected key without exposing full parameter payloads."""
+    conflicts = []
+    for different, old_price, new_price, old_parameters, new_parameters in comparisons:
+        if not different or same_selection(old_price, new_price, old_parameters, new_parameters):
+            continue
+        if isinstance(old_parameters, dict) and isinstance(new_parameters, dict):
+            keys = sorted(key for key in old_parameters.keys() | new_parameters.keys()
+                          if (key in old_parameters) != (key in new_parameters)
+                          or old_parameters.get(key) != new_parameters.get(key))
+        else:
+            keys = ['<parameters>'] if old_parameters != new_parameters else []
+        conflicts.append(dict(existing_price=str(old_price), prepared_price=str(new_price),
+                              changed_parameter_keys=keys))
+    return dict(status='blocked_immutable_selection', ticker=row['ticker'], datum=row['datum'],
+                strategie=row['strategie'], beurs=row.get('beurs'), conflicts=conflicts)
+
+
 def publish():
     from combiners import a_trade_combi as engine
     from common.project_db import connect, current_runtime
@@ -124,17 +162,29 @@ def publish():
         if len(rows) > 500:
             raise ValueError('Prepared selection exceeds bounded publication size')
         written = 0
+        retained = 0
         for row in rows:
-            cur.execute('SELECT (s.koers,s.parameters) IS DISTINCT FROM (r.koers,r.parameters) '
+            cur.execute('SELECT (s.koers,s.parameters) IS DISTINCT FROM (r.koers,r.parameters), '
+                        's.koers,r.koers,s.parameters,r.parameters '
                         'FROM public.selecties s CROSS JOIN LATERAL '
                         'jsonb_populate_record(NULL::public.selecties,%s) r WHERE s.ticker=%s '
                         'AND s.datum=%s AND s.strategie=%s AND s.beurs IS NOT DISTINCT FROM %s',
                         (Json(row), row['ticker'], row['datum'], row['strategie'], row.get('beurs')))
-            if any(conflict for (conflict,) in cur.fetchall()):
-                raise ValueError('Existing immutable selection conflicts with prepared result')
+            comparisons = cur.fetchall()
+            report = conflict_report(row, comparisons)
+            if report['conflicts']:
+                CONFLICT_REPORT.parent.mkdir(parents=True, exist_ok=True)
+                CONFLICT_REPORT.write_text(json.dumps(report, indent=2, allow_nan=False)+'\n')
+                print('Combi publication blocked: '+json.dumps(report), flush=True)
+                raise ValueError('Existing immutable selection conflicts with prepared result: '
+                                 + row['ticker']+'@'+str(row['datum'])+'; see '+str(CONFLICT_REPORT))
+            if comparisons:
+                # Identical/reproducibly equivalent rows remain immutable.
+                retained += 1
+                continue
             written += int(_write_selectie(cur, row))
     receipt = dict(status='published', sha256=envelope['sha256'], identity=identity(),
-                   rows=len(rows), rows_written=written,
+                   rows=len(rows), rows_written=written, rows_retained=retained,
                    publication_seconds=round(time.monotonic()-started, 3))
     RECEIPT.parent.mkdir(exist_ok=True)
     RECEIPT.write_text(json.dumps(receipt)+'\n')  # Written only after durable commit acknowledgement.
