@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date
 from copy import deepcopy
 import pytest
 

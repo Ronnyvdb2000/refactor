@@ -20,7 +20,8 @@ uitvoeringsbewijzen en resterende verificatie- en datapunten. Deze handleiding
 vat die status samen. Succesvolle uitvoering bewijst geen voorspellende meerwaarde.
 
 De [workflowconsolidatie](docs/workflow_consolidation.md) verwijderde vijf oude
-routes: er zijn 109 workflowbestanden over. De [inventaris van 5 december](docs/project_r2_complete_inventory_20261205.md)
+routes. De inventaris van 16 december 2026 telt 111 workflowbestanden; dit aantal
+zegt niets over de ingeschakelde status of recente uitvoer. De [inventaris van 5 december](docs/project_r2_complete_inventory_20261205.md)
 is historisch en bepaalt niet de huidige planning. Schrijfplek en herstel zijn
 verbeterd; de productiewinst moet nog met vergelijkbare werkvolumes worden gemeten.
 
@@ -43,7 +44,6 @@ Alle aanvullende documentatie staat in [docs/](docs/readme.md), met een overzich
 | --- | --- |
 | [models/](models/) | XGBoost/LightGBM-training, scoring en opgeslagen modellen met metadata |
 | [common/](common/) | Gedeelde indicatoren, koersdownloads, notificaties, tekst- en positiegroottefuncties |
-| [common.py](common.py) | Compatibiliteitsbestand naast de package |
 | [tests/](tests/) | Tests voor gedeelde functies en verschillende bots |
 | [strats/](strats/README.md) | Alle `bot_00*`- en `bot_01*`-strategieën en scanners |
 | [combiners/](combiners/) | Combineerders van strategische signalen |

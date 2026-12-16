@@ -1,6 +1,5 @@
 """Offline regression tests; all delivery and database calls are mocked."""
 import sys
-import math
 import unittest
 from unittest.mock import MagicMock, patch
 from pathlib import Path

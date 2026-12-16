@@ -9,14 +9,13 @@ from common.exports import write_csv, csv_exports_enabled
 import os
 import sys
 import math
-import csv
 import json
 import hashlib
 import copy
 import datetime as dt
 from dataclasses import dataclass, asdict
 from pathlib import Path
-from typing import List, Dict, Optional, Tuple
+from typing import List, Optional
 
 import numpy as np
 import pandas as pd
@@ -30,12 +29,7 @@ from common import (
 )
 from common.active_tickers import historical_ticker_lists
 
-try:
-    from common.db_logger import log_selectie
-except ImportError as exc:
-    print(f"[WARN] db_logger niet beschikbaar: {exc}")
-    def log_selectie(*args, **kwargs):
-        return False
+from common.selection_storage import log_selectie
 
 # ============================================================
 # CONFIG

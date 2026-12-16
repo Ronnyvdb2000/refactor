@@ -1,8 +1,6 @@
-from copy import deepcopy
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timezone
 import json
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
