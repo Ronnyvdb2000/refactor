@@ -48,3 +48,39 @@ def test_authorization_failure_does_not_retry(monkeypatch):
         gate.completed_week(session, 'o/r', 'x.yml', ['train'], gate.weekly_slot(NOW, 2), 8)
     session.get.assert_called_once()
     pause.assert_not_called()
+
+
+def test_recovery_log_retry_discards_partial_attempt(monkeypatch):
+    from maintenance.meta_score_recovery import read_recovery_log
+    from maintenance.resolve_feature_manifest import request_with_retry
+    monkeypatch.setattr('maintenance.resolve_feature_manifest.time.sleep', Mock())
+    first, second = Mock(), Mock()
+    def broken_chunks(*args):
+        yield b'partial '
+        raise requests.exceptions.ChunkedEncodingError('interrupted')
+    first.iter_content.side_effect = broken_chunks
+    second.iter_content.return_value = [b'\xef\xbb\xbfcomplete ', b'evidence']
+    session = Mock()
+    session.get.side_effect = [first, second]
+    assert request_with_retry(session, 'https://api.github.com/logs', stream=True,
+                              consume=read_recovery_log) == 'complete evidence'
+    first.close.assert_called_once()
+    second.close.assert_called_once()
+
+
+def test_oversized_recovery_log_is_not_retried(monkeypatch):
+    from maintenance import meta_score_recovery as recovery
+    from maintenance.resolve_feature_manifest import request_with_retry
+    pause = Mock()
+    monkeypatch.setattr('maintenance.resolve_feature_manifest.time.sleep', pause)
+    monkeypatch.setattr(recovery, 'LOG_LIMIT', 8)
+    result = Mock()
+    result.iter_content.return_value = [b'12345678', b'9']
+    session = Mock()
+    session.get.return_value = result
+    with pytest.raises(RuntimeError, match='overschrijdt'):
+        request_with_retry(session, 'https://api.github.com/logs', stream=True,
+                           consume=recovery.read_recovery_log)
+    session.get.assert_called_once()
+    pause.assert_not_called()
+    result.close.assert_called_once()
