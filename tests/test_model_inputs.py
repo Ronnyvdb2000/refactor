@@ -319,6 +319,8 @@ def test_unexpected_missing_bot_scores_still_fail_eighty_percent_guard():
 
 def test_scoreless_sources_alone_cannot_produce_a_successful_empty_run():
     raw=inputs(20);raw['score']=np.nan;raw['strategie']='bot_00mr_orb'
-    with pytest.raises(InputUnavailable,match='0/0'):
+    with pytest.raises(InputUnavailable,match='0/0') as error:
         scoring_inputs(raw,['x','y','score'],date_column='datum',today=TODAY,
                        scoreless_strategies=meta.SCORELESS_STRATEGIES)
+    assert 'aangeleverd: 20; uitgesloten zonder vereiste botscore: 20' in str(error.value)
+    assert 'bot_00mr_orb: 20' in str(error.value)
