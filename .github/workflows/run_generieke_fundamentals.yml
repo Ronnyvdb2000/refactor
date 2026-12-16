@@ -1,32 +1,22 @@
-name: "Feature Store: Generieke Fundamentals — vult FCF/P.E/Piotroski/PEG voor nieuwe selecties — dagelijks"
-
+name: "Uitgefaseerd: Generieke fundamentals — gebruik refresh_sel_par"
 on:
   workflow_dispatch:
-
+permissions:
+  contents: read
 concurrency:
   group: workflow-run_generieke_fundamentals-${{ github.ref }}
   cancel-in-progress: false
   queue: max
-
 jobs:
-  bouw-generieke-fundamentals:
-    concurrency:
-      group: "refactor-yahoo-features"
-      queue: max
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    permissions:
-      contents: read
+  retired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - run: pip install -c requirements-runtime-constraints.txt yfinance pandas requests psycopg2-binary
-      - name: Run bouw_generieke_fundamentals
-        env:
-          PYTHONUNBUFFERED: "1"
-          MAX_TICKERS_PER_RUN: "200"
-          RECENTE_DAGEN_LIMIET: "5"
-        run: python -m maintenance.retired_feature_builder build
+          python-version: '3.11'
+      - name: Verwijs naar de actieve sel_par-keten
+        run: python -m maintenance.retired_feature_builder

@@ -1,42 +1,22 @@
-name: "Feature Store: Forward Returns — koppelt selecties aan latere rendementen — dagelijks"
-
+name: "Uitgefaseerd: Forward returns — gebruik refresh_sel_par"
 on:
   workflow_dispatch:
-
+permissions:
+  contents: read
 concurrency:
-  queue: max
   group: forward-returns-${{ github.ref }}
   cancel-in-progress: false
-
-env:
-  PYTHONUNBUFFERED: "1"
-
+  queue: max
 jobs:
-  bouw-forward-returns:
-    concurrency:
-      group: "refactor-yahoo-features"
-      queue: max
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 340
-    permissions:
-      contents: read
+  retired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary
-      - name: Run bouw_forward_returns
-        env:
-          HORIZONS: "5,10,20,30,60"
-          MAX_TICKERS_PER_RUN: "2000"
+          python-version: '3.11'
+      - name: Verwijs naar de actieve sel_par-keten
         run: python -m maintenance.retired_feature_builder
-
-      - name: Bewaar forward-returndiagnose
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: forward-returns-diagnose
-          path: results/forward_returns_diagnose.csv
-          if-no-files-found: warn

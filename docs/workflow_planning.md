@@ -1,5 +1,7 @@
 # Workflowplanning refactor
 
+Deze tabel bevat een historische planninginventaris; de overige regels zijn niet opnieuw volledig tegen de huidige YAML gegenereerd. Raadpleeg de workflowbestanden voor actuele triggers. De drie uitgefaseerde featurebuilders zijn hieronder gecorrigeerd (17 december 2026).
+
 Alle tijden zijn UTC. Dit is broncode-inventarisatie; een cron bewijst geen ingeschakelde workflow of succesvolle live run.
 Workflowguards begrenzen herstarts; de afzonderlijke Yahoo-jobgroepen delen dagelijkse, lange, feature- en tijdgebonden taken. Weekly valt buiten deze herstelronde.
 
@@ -58,9 +60,9 @@ Workflowguards begrenzen herstarts; de afzonderlijke Yahoo-jobgroepen delen dage
 | [run_02xgboostV4.yml](../.github/workflows/run_02xgboostV4.yml) | `0 4 * * 0` | `models/xgboostV4.py` | 45 | workflow-run_02xgboostv4-${{ github.ref }} | Niet toegewezen | repo-planning |
 | [run__filtertickersmungerV2.yml](../.github/workflows/run__filtertickersmungerV2.yml) | `0 2 * * 0` | `scripts/bot_041mV2.py`, `maintenance/push_generated_commit.py` | 300 | workflow-run__filtertickersmungerv2-${{ github.ref }} | refactor-yahoo-full | repo-planning |
 | [run_analyse_selecties.yml](../.github/workflows/run_analyse_selecties.yml) | `0 8 * * 6` | `analyses/analyse_selecties.py` | 30 | workflow-run_analyse_selecties-${{ github.ref }} | refactor-yahoo-features | repo-planning |
-| [run_forward_returns.yml](../.github/workflows/run_forward_returns.yml) | `0 22 * * *` | `scripts/bouw_forward_returns.py` | 340 | forward-returns-${{ github.ref }} | refactor-yahoo-features | repo-planning |
-| [run_generieke_fundamentals.yml](../.github/workflows/run_generieke_fundamentals.yml) | `30 21 * * *` | `scripts/bouw_generieke_fundamentals.py` | 90 | workflow-run_generieke_fundamentals-${{ github.ref }} | refactor-yahoo-features | repo-planning |
-| [run_generieke_technicals.yml](../.github/workflows/run_generieke_technicals.yml) | `15 22 * * *` | `scripts/bouw_generieke_technicals.py` | 180 | workflow-run_generieke_technicals-${{ github.ref }} | refactor-yahoo-features | repo-planning |
+| [run_forward_returns.yml](../.github/workflows/run_forward_returns.yml) | Geen; alleen handmatige stopmelding | `maintenance/retired_feature_builder.py` | 5 | forward-returns-${{ github.ref }} | Niet toegewezen | uitgefaseerd; gebruik refresh_sel_par.yml |
+| [run_generieke_fundamentals.yml](../.github/workflows/run_generieke_fundamentals.yml) | Geen; alleen handmatige stopmelding | `maintenance/retired_feature_builder.py` | 5 | workflow-run_generieke_fundamentals-${{ github.ref }} | Niet toegewezen | uitgefaseerd; gebruik refresh_sel_par.yml |
+| [run_generieke_technicals.yml](../.github/workflows/run_generieke_technicals.yml) | Geen; alleen handmatige stopmelding | `maintenance/retired_feature_builder.py` | 5 | workflow-run_generieke_technicals-${{ github.ref }} | Niet toegewezen | uitgefaseerd; gebruik refresh_sel_par.yml |
 | [run_top_dist_sma50.yml](../.github/workflows/run_top_dist_sma50.yml) | Handmatig/event | `analyses/a_top_dist_sma50.py` | 15 | workflow-run_top_dist_sma50-${{ github.ref }} | Niet toegewezen | repo-planning |
 | [score_xgboost.yml](../.github/workflows/score_xgboost.yml) | Handmatig/event | `models/score_xgboost.py` | 30 | workflow-score_xgboost-${{ github.ref }} | Niet toegewezen | repo-planning |
 | [test_telegram.yml](../.github/workflows/test_telegram.yml) | Handmatig/event | `maintenance/check_telegram.py` | 5 | workflow-test_telegram-${{ github.ref }} | Niet toegewezen | repo-planning |
@@ -97,9 +99,9 @@ Dit zijn mogelijke pieken, geen bewijs dat runs werkelijk tegelijk zijn gestart.
 | ma, di, wo, do, vr | 19:55 | run_00db.yml, run_01hoogl.yml |
 | ma, di, wo, do, vr | 20:00 | run_00cs.yml, run_00graham.yml |
 | ma, di, wo, do, vr | 20:05 | run_00vcp.yml, run_01beurssign.yml |
-| zo | 22:00 | a__meta_model_production.yml, run_forward_returns.yml |
-| vr | 22:00 | analyse_correlatie_parameters.yml, run_00fisher.yml, run_forward_returns.yml |
-| ma, di, wo, do | 22:00 | analyse_correlatie_parameters.yml, run_forward_returns.yml |
+| zo | 22:00 | a__meta_model_production.yml |
+| vr | 22:00 | analyse_correlatie_parameters.yml, run_00fisher.yml |
+| ma, di, wo, do | 22:00 | analyse_correlatie_parameters.yml |
 | vr | 23:00 | run_01hoogl_full.yml, run_02xgboostV3.yml, tradingagentsbridge.yml, weekly_run.yml |
 | zo, ma, di, wo, do, za | 23:00 | run_02xgboostV3.yml, tradingagentsbridge.yml |
 

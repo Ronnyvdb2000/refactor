@@ -29,8 +29,8 @@ verbeterd; de productiewinst moet nog met vergelijkbare werkvolumes worden gemet
 
 1. Tickerlijsten (`data/tickers_*.txt`) vormen het universum voor de scanners.
 2. Strategieën (`strats/bot_*.py`) produceren selecties en rapporten.
-3. Feature-builders vullen technische en fundamentele gegevens in de voorbereide PostgreSQL-runtime; productieopslag loopt via R2.
-4. `scripts/bouw_forward_returns.py` koppelt selecties aan latere rendementen.
+3. `refresh_sel_par.yml` bereidt de invoer voor en verrijkt `sel_par` via `maintenance/sel_par_direct.py`; productieopslag loopt via de voorbereide PostgreSQL-runtime en R2.
+4. `sel_par_direct.labels()` berekent gerijpte rendementlabels binnen dezelfde keten. De drie losse feature-storeworkflows zijn uitgefaseerd en hebben geen cron.
 5. Analyse- en modelscripts gebruiken deze gegevens voor evaluatie, training en scoring.
 6. Workflows bewaren, afhankelijk van het script, CSV-bestanden, modelresultaten of andere rapporten en sturen notificaties.
 
@@ -102,9 +102,11 @@ De handmatige technische opzoektool [A Top tickers](analyses/a_top_dist_sma50.py
 
 ### Feature-stores
 
-- [bouw_generieke_technicals.py](scripts/bouw_generieke_technicals.py): technische features in `generieke_technicals`.
-- [bouw_generieke_fundamentals.py](scripts/bouw_generieke_fundamentals.py): fundamentele gegevens in `generieke_fundamentals`.
-- [bouw_forward_returns.py](scripts/bouw_forward_returns.py): labels in `forward_returns`; de workflow vraagt horizons 5, 10, 20, 30 en 60 handelsdagen aan. Alleen afgeronde koersdagen tellen mee; bestaande labels worden bij aanvulling behouden. Zie de [controle van forward returns en modelhorizons](docs/controles/controle_forward_modellen_20261115.md).
+De actieve route is [refresh_sel_par.yml](.github/workflows/refresh_sel_par.yml), met voorbereiding in [prepare_sel_par.py](maintenance/prepare_sel_par.py) en verrijking/labelbouw in [sel_par_direct.py](maintenance/sel_par_direct.py). Modellen lezen deze invoer uit `sel_par` via [sel_par_inputs.py](common/sel_par_inputs.py).
+
+De losse workflows `run_generieke_technicals.yml`, `run_generieke_fundamentals.yml` en `run_forward_returns.yml` hebben alleen `workflow_dispatch`. Ze voeren [retired_feature_builder.py](maintenance/retired_feature_builder.py) uit, stoppen bewust met een foutmelding en verwijzen naar de dagelijkse keten. Ze vullen de oude featuretabellen niet meer aan.
+
+De modules [bouw_generieke_technicals.py](scripts/bouw_generieke_technicals.py) en [bouw_generieke_fundamentals.py](scripts/bouw_generieke_fundamentals.py) bevatten nog rekenfuncties die de actieve keten importeert. Hun zelfstandige bouwroutes zijn uitgefaseerd. [bouw_forward_returns.py](scripts/bouw_forward_returns.py) behoort tot de oude route; de actuele labels komen uit `sel_par_direct.labels()`.
 
 Forward returns zijn pas beschikbaar nadat de betreffende horizon verstreken is. Veel tickers op weinig datums vervangen geen langere historie. Controleer ook dat koersaanpassingen, peildatums en rendementseenheden overeenkomen tussen builders en modellen.
 
@@ -217,8 +219,8 @@ Voorbeelden van de huidige YAML-configuratie:
 | Taak | Planning / uitvoering |
 | --- | --- |
 | Dagelijkse featurebouw (`refresh_sel_par`) | Dagelijks 02:45 UTC; herstelpogingen 08:15, 12:15 en 16:15 UTC; handmatig startbaar |
-| Generieke technicals | Dagelijks 22:15 UTC en handmatig; legt een feature-peildatum en bronmanifest vast |
-| Forward returns | Dagelijks 22:00 UTC en handmatig; commando `python -m scripts.bouw_forward_returns build` |
+| Losse generieke technicals/fundamentals | Uitgefaseerd; geen cron. Handmatige start stopt met uitleg over `refresh_sel_par.yml` |
+| Losse forward returns | Uitgefaseerd; geen cron. Labelbouw gebeurt binnen de `sel_par`-keten |
 | Kritische selectie | Maandag–vrijdag 19:45 UTC en handmatig; commando `python -m strats.bot_00kr live` |
 | LightGBM V2 | Zondag 02:15 UTC en handmatig |
 | CatBoost V1 kandidaat-evaluatie | Zondag 03:15 UTC en handmatig; Telegram-rapport |
