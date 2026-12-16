@@ -66,6 +66,20 @@ def completed_week(session, repository, workflow, job_names, slot, current_run):
     raise ValueError('Weekly run history exceeds bounded check')
 
 
+def skipped(reason):
+    # A green preflight only means the decision succeeded, not that training ran.
+    print('Modelwerk overgeslagen: '+reason, flush=True)
+    summary = os.getenv('GITHUB_STEP_SUMMARY')
+    if summary:
+        try:
+            with Path(summary).open('a', encoding='utf-8') as output:
+                output.write('\nModelwerk: **overgeslagen** — '+reason+
+                             '. Geen training of nieuw modelrapport uitgevoerd.\n')
+        except OSError:
+            print('::warning::Reden voor overslaan kon niet aan de jobsummary worden toegevoegd', flush=True)
+    return dict(due='false')
+
+
 def prepare(session, env, now):
     cadence = env.get('MODEL_CADENCE', 'weekly')
     hour = int(env.get('MODEL_HOUR', env.get('WEEKLY_HOUR', '0')))
@@ -73,11 +87,11 @@ def prepare(session, env, now):
     slot = model_slot(now, cadence, hour, minute)
     explicit = env.get('GITHUB_EVENT_NAME') in ('workflow_dispatch', 'push')
     if not explicit and now < slot:
-        return dict(due='false')
+        return skipped('gepland uitvoermoment nog niet bereikt')
     if not explicit and completed_week(
             session, env['GITHUB_REPOSITORY'], env['WEEKLY_WORKFLOW'],
             env['WEEKLY_JOB_NAMES'].split(','), slot, env['GITHUB_RUN_ID']):
-        return dict(due='false')
+        return skipped('modelwerk voor deze periode is al voltooid')
     # Same provenance/content guards as the durable consumer, without SQL/R2.
     from maintenance.resolve_feature_manifest import resolve
     from common.feature_pipeline import validate_feature_context
@@ -90,7 +104,7 @@ def prepare(session, env, now):
             raise ValueError('Featurebouw is ouder dan de geplande modeldag')
         if source_day > slot.date():
             # Never consume tomorrow's data as catch-up for a missed older slot.
-            return dict(due='false')
+            return skipped('feature-invoer hoort bij een latere modeldag')
     return dict(due='true', **expected)
 
 
