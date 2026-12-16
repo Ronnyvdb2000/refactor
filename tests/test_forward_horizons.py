@@ -1,5 +1,4 @@
 """Offline label maturity and model-horizon regressions; no network or DB writes."""
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import numpy as np

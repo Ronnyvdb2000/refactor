@@ -9,14 +9,13 @@ from common.exports import write_csv, csv_exports_enabled
 import os
 import sys
 import math
-import csv
 import json
 import hashlib
 import copy
 import datetime as dt
 from dataclasses import dataclass, asdict
 from pathlib import Path
-from typing import List, Dict, Optional, Tuple
+from typing import List, Optional
 
 import numpy as np
 import pandas as pd

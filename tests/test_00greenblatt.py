@@ -1,6 +1,5 @@
 """Offline regressietests voor data, ranking en rapportage van Greenblatt."""
 import contextlib
-from copy import deepcopy
 import io
 import os
 import sys

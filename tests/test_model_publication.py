@@ -1,5 +1,4 @@
 """Offline gates: production bytes survive weak or incomparable candidates."""
-from copy import deepcopy
 import json
 from pathlib import Path
 from unittest.mock import MagicMock

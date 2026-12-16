@@ -9,11 +9,10 @@ zijn gecentraliseerd.
 """
 
 import argparse
-import sys
 import math
 import time
 from dataclasses import dataclass
-from typing import List, Dict, Optional
+from typing import List, Optional
 
 import pandas as pd
 import yfinance as yf

@@ -8,12 +8,11 @@ Combineert VWAP-trend, Overhead Supply en Insider-transacties.
 """
 
 import argparse
-import sys
 import math
 import time
 import warnings
 from dataclasses import dataclass
-from typing import List, Dict, Optional
+from typing import List, Optional
 
 import numpy as np
 import pandas as pd

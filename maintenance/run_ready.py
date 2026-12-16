@@ -2,7 +2,6 @@
 from common.project_db import connect as project_connect
 import argparse
 import os
-import subprocess
 import sys
 
 from common.feature_pipeline import load_feature_context

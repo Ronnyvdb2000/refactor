@@ -55,7 +55,7 @@ import argparse
 import os
 import smtplib
 import sys
-from datetime import date, datetime
+from datetime import date
 from email.mime.text import MIMEText
 
 import pandas as pd
