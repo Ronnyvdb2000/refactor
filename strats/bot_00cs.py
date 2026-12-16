@@ -87,13 +87,13 @@ def get_fundamentals(ticker: str) -> Dict:
                             result["eps_annual_cagr"] = round(cagr, 1)
                             grew_each_year = all(vals[i] > vals[i - 1] for i in range(1, len(vals)))
                             result["eps_annual_ok"] = (cagr >= CS_CFG["eps_annual_growth"] and grew_each_year)
-        except Exception:
-            pass
+        except Exception as exc:
+            raise RuntimeError(f"{ticker}: jaarcijfers ophalen of verwerken mislukt") from exc
         inst_pct = info.get("heldPercentInstitutions", 0.0) or 0.0
         result["institutional"] = inst_pct > 0.05
         result["inst_pct"] = round(inst_pct * 100, 1)
-    except Exception:
-        pass
+    except Exception as exc:
+        raise RuntimeError(f"{ticker}: fundamentele analyse mislukt") from exc
     return result
 
 # ============================================================
@@ -212,9 +212,8 @@ def analyse_ticker(
             stop=round(stop, 2), high52w=round(h52w, 2),
             total_score=round(total_score, 1),
         )
-    except Exception as e:
-        print(f"[WARN] {ticker}: fout — {e}")
-        return None
+    except Exception as exc:
+        raise RuntimeError(f"{ticker}: analyse mislukt ({type(exc).__name__})") from exc
 
 # ============================================================
 # OUTPUT

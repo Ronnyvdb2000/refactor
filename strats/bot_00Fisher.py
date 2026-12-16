@@ -103,8 +103,8 @@ def analyse_ticker(ticker: str, cfg: dict) -> Optional[FisherSignaal]:
 
         try:
             inc = tk.financials
-        except Exception:
-            inc = None
+        except Exception as exc:
+            raise RuntimeError(f"{ticker}: jaarcijfers ophalen mislukt") from exc
         rev_row = _row(inc, ["Total Revenue"]) if inc is not None else None
         if rev_row is not None and len(rev_row.dropna()) >= 2:
             # Yahoo levert verslagjaren niet altijd in dezelfde volgorde.
@@ -149,9 +149,8 @@ def analyse_ticker(ticker: str, cfg: dict) -> Optional[FisherSignaal]:
             groei_label=groei_label, schuld_label=schuld_label,
             current_ratio_label=current_ratio_label,
         )
-    except Exception as e:
-        print(f"[WARN] {ticker}: fout — {e}")
-        return None
+    except Exception as exc:
+        raise RuntimeError(f"{ticker}: analyse mislukt ({type(exc).__name__})") from exc
 
 # ============================================================
 # OUTPUT
