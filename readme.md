@@ -114,7 +114,26 @@ De module opent een read-only verbinding en schrijft alleen JSON naar stdout. Er
 
 De proef gebruikt werkelijke kalenderafstanden en labeleinddatums voor een experimentele Bartlett-HAC-variantie. Zonder voldoende datumcohorten, minimaal drie niet-overlappende houdintervallen of geldige einddatums is de toets niet beschikbaar. Onbekende rendementen blijven onbekend en tellen mee in de dekkingscijfers; kalendergaten worden niet als nulrendement ingevuld. Conflicterende kopieën worden zichtbaar afgewezen.
 
-BY-correctie geldt in deze proef gezamenlijk voor alle waargenomen strategieën en de vooraf vastgelegde horizons 5/10/20 dagen. Dit valideert de onderliggende p-waarden niet. Simulatiekalibratie, gevoeligheid voor bandbreedte/korte historie en vergelijking op echte gegevens zijn nog vereist vóór eventuele invoering. De bestaande analyse blijft de huidige route; ontbrekende uitkomsten en benchmarkmeerwaarde zijn hiermee niet opgelost.
+BY-correctie geldt in deze proef gezamenlijk voor alle waargenomen strategieën en de vooraf vastgelegde horizons 5/10/20 dagen. Dit valideert de onderliggende p-waarden niet. De eerste simulatiekalibratie hieronder wijst invoering voor beslissingen af. De bestaande analyse blijft de huidige route; ontbrekende uitkomsten en benchmarkmeerwaarde zijn hiermee niet opgelost.
+
+Offline herhalen zonder database of Telegram:
+
+```bash
+python -m analyses.calibrate_forward_cohorts --replicates 500 --seed 1729
+```
+
+**Eerste kalibratie: onvoldoende betrouwbaar voor beslissingen.** Zeven vooraf vastgelegde synthetische scenario's gebruiken twee strategieën met elk tien aandelen en horizons 5/10/20. Onderstaande cijfers gelden voor strategie 0, horizon 20, 240 selectiedagen en 500 herhalingen onder de nulhypothese. Het bedoelde ongecorrigeerde foutniveau is 5%; de intervallen zijn 95%-Wilsonintervallen voor de simulatiefrequentie.
+
+| Scenario | Gewone rij-t-toets | Datumcohortprototype | 95%-interval prototype |
+| --- | ---: | ---: | ---: |
+| Onafhankelijke datumcohorten | 39,8% | 6,8% | 4,9–9,4% |
+| Overlap en gedeelde marktschokken | 87,4% | 13,2% | 10,5–16,4% |
+| Overlap en aanhoudende marktschokken | 88,0% | 15,0% | 12,1–18,4% |
+| Willekeurig ontbrekende selectiedatums | 82,2% | 15,2% | 12,3–18,6% |
+
+Bij aanhoudende marktschokken geeft ook gezamenlijke BY over de zes toetsen in 8,4% van de herhalingen minstens één valse melding (95%-interval 6,3–11,2%). Onder deze gezamenlijke nulhypothese is dat tevens de geschatte FDR. BY herstelt ongeldige p-waarden dus niet. Het scenario met echte effecten rapporteert de gemiddelde false discovery proportion apart; dit is niet hetzelfde als de kans op minstens één fout.
+
+Met twintig selectiedagen is de kandidaat in alle herhalingen niet beschikbaar; dat wordt niet als geslaagde foutcontrole geteld. Verliesafhankelijke ontbrekende datums zijn een afzonderlijke selectiebiasproef, geen nulhypothesetoets op de resterende steekproef. De simulatie gebruikt Gaussische, opgetelde dagincrementen en bewijst niets over werkelijk aandelenrendement. Een andere onzekerheidsmethode, onafhankelijke vervolgkalibratie en vergelijking op echte gegevens zijn nog nodig. De prototypeformule is na deze uitkomst niet bijgesteld.
 
 ### Feature-stores
 

@@ -4,7 +4,8 @@ Each ticker has one vote within a strategy/date; each observed date then has
 one vote. The HAC prototype uses actual calendar distances between cohorts.
 Missing dates contribute zero estimating-score, NOT a zero investment return.
 Bandwidth is the largest observed label span (at least the horizon in days).
-Its p-values are approximate and require simulation validation before adoption.
+Its p-values are approximate. Initial simulation shows inflated rejection rates;
+this prototype is not approved for decisions.
 The prespecified family is every observed strategy x {5,10,20}; BY is applied
 jointly, retaining unavailable tests conservatively as p=1 inside correction.
 """
@@ -143,7 +144,7 @@ def compare(frame, as_of, min_dates=30, alpha=.05):
                 as_of=as_of.date().isoformat(), min_dates=min_dates, min_nonoverlapping_blocks=3,
                 alpha=alpha, multiplicity='BY jointly over every strategy x {5,10,20}',
                 weighting='one ticker per strategy/date; equal weight per observed cohort date',
-                limitations=['Experimental p-values; simulation calibration pending.',
+                limitations=['Initial simulation shows inflated rejection rates; not approved for decisions.',
                              'Calendar-score HAC bandwidth is data-dependent and finite-sample inference approximate.',
                              'Unknown outcomes include unavailable and not-yet-mature labels; absence alone cannot distinguish them.',
                              'Unknown outcomes remain missing; survivorship/selection bias is unresolved.',
