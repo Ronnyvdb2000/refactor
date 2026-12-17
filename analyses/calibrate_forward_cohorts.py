@@ -1,7 +1,8 @@
 """Seeded offline calibration, not evidence for a production strategy.
 
-Synthetic returns are sums of Gaussian daily increments, not compounded stock
-prices. Two disjoint ticker groups share a market shock. Strategy/horizon tests
+Synthetic returns are sums of daily increments, not compounded stock prices.
+Baseline shocks are Gaussian; the stress suite specifies alternatives explicitly.
+Two disjoint ticker groups share a market shock. Strategy/horizon tests
 are dependent; joint BY is evaluated as a six-test family in every replication.
 Missing-date selection stress uses future outcomes deliberately and is NOT a
 null-size experiment. No database, network, files or notifications are used.
@@ -27,6 +28,15 @@ SCENARIOS = (
     dict(name='loss_dependent_missing', kind='selection_stress', overlap=True, phi=0., keep=1., days=240),
 )
 
+# Fixed stress suite; estimator settings do not change between scenarios.
+STRESS_SCENARIOS = (
+    dict(name='student_t3_shocks', kind='global_null', overlap=True, phi=0., keep=1., days=240, shocks='student_t3'),
+    dict(name='long_market_memory', kind='global_null', overlap=True, phi=.98, keep=1., days=240),
+    dict(name='volatility_regime_shift', kind='global_null', overlap=True, phi=.6, keep=1., days=240, volatility_shift=True),
+    dict(name='random_drift_regimes', kind='global_null', overlap=True, phi=0., keep=1., days=240, drift_regimes=True),
+    dict(name='long_history_market_memory', kind='global_null', overlap=True, phi=.98, keep=1., days=1260),
+)
+
 
 def rate_summary(successes, trials):
     if not trials:
@@ -42,17 +52,31 @@ def future_sums(increments, horizon, n):
 
 
 def simulate(rng, scenario, estimator=calendar_hac):
+    if scenario.get('shocks', 'gaussian') not in ('gaussian', 'student_t3'):
+        raise ValueError('Unsupported shock distribution')
     stocks = 20
     n = scenario['days']
     length = n+max(HORIZONS)+1
-    noise = rng.normal(size=length)
+    heavy = scenario.get('shocks') == 'student_t3'
+    noise = rng.standard_t(3, size=length)/np.sqrt(3) if heavy else rng.normal(size=length)
     market = np.empty(length)
     previous = rng.normal()
     phi = scenario['phi']
     for i, innovation in enumerate(noise):
         previous = phi*previous+np.sqrt(1-phi**2)*innovation
         market[i] = previous
-    increments = market[:, None]+rng.normal(size=(length, stocks))
+    idiosyncratic = (rng.standard_t(3, size=(length, stocks))/np.sqrt(3) if heavy
+                     else rng.normal(size=(length, stocks)))
+    increments = market[:, None]+idiosyncratic
+    if scenario.get('volatility_shift'):
+        # Both regimes have zero conditional mean; variance changes sharply.
+        scale = np.where(np.arange(length) < n//2, .3, 3.)
+        increments *= scale[:, None]
+    if scenario.get('drift_regimes'):
+        # Random zero-mean latent drift, constant for 60 sessions. The ensemble
+        # null is zero, but individual histories can have prolonged local drift.
+        drift = np.repeat(rng.normal(scale=.5, size=(length+59)//60), 60)[:length]
+        increments += drift[:, None]
     dates = pd.bdate_range('2020-01-02', periods=length)
     keep = rng.random(n) < scenario['keep']
     # A deliberately informative disappearance mechanism, reported separately.
@@ -91,10 +115,10 @@ def calibrate(replicates=500, seed=1729, scenarios=SCENARIOS, progress=False,
                   seed=seed, replicates=replicates, nominal_alpha=.05,
                   horizons=list(HORIZONS), strategies=2, stocks_per_strategy=10,
                   family='joint BY over 2 strategies x 3 horizons; unavailable p=1 for correction only',
-                  model='Gaussian additive future-increment sums; units are synthetic percentage points',
+                  model='Additive future-increment sums; scenario fields define shocks, persistence and regimes; units are synthetic percentage points',
                   scenarios=[], limitations=[
                       'Monte Carlo intervals quantify simulation noise, not validity on real market data.',
-                      'Bandwidth, heavy tails, structural changes and missing-outcome mechanisms need further stress tests.',
+                      'Finite scenario coverage does not establish robustness to other tails, dependence or structural changes.',
                       'An unavailable test is not a correct null acceptance.',
                       'Selection-stress rejection rates are not conditional null-size estimates.',
                       'No production or strategy profitability validation.'])
@@ -178,12 +202,14 @@ def main():
     parser.add_argument('--replicates', type=int, default=500)
     parser.add_argument('--seed', type=int, default=1729)
     parser.add_argument('--estimator', choices=('hac', 'calendar-blocks'), default='hac')
+    parser.add_argument('--suite', choices=('baseline', 'stress'), default='baseline')
     args = parser.parse_args()
     kwargs = {}
     if args.estimator == 'calendar-blocks':
         from analyses.forward_calendar_blocks import calendar_blocks, METHOD as block_method
         kwargs = dict(estimator=calendar_blocks, method=block_method)
-    print(json.dumps(calibrate(args.replicates, args.seed, progress=True, **kwargs), allow_nan=False, indent=2))
+    scenarios = STRESS_SCENARIOS if args.suite == 'stress' else SCENARIOS
+    print(json.dumps(calibrate(args.replicates, args.seed, scenarios, progress=True, **kwargs), allow_nan=False, indent=2))
 
 
 if __name__ == '__main__':

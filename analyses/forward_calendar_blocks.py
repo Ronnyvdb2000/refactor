@@ -4,6 +4,8 @@ Calendar blocks use a fixed epoch and a prespecified width per horizon. Labels
 crossing a block boundary are excluded from inference and counted explicitly.
 This changes the estimand to equal-weight observed block means. Sparse blocks,
 informative missingness and dependence across adjacent blocks remain limitations.
+Initial stress calibration fails under long dependence and random drift regimes;
+this estimator is not approved for decision making.
 """
 import numpy as np
 import pandas as pd
@@ -21,6 +23,7 @@ def calendar_blocks(cohorts, horizon, min_dates=30):
     result = dict(status='unavailable', reason='', mean_pct=None, se=None, p_value=None,
                   block_calendar_days=width, observed_blocks=0, retained_dates=0,
                   excluded_crossing_labels=0,
+                  calibration_status='stress_tests_failed',
                   validated_for_decisions=False)
     if cohorts.empty:
         return dict(result, reason='no_observed_cohorts')

@@ -156,7 +156,29 @@ Deze tweede vaste seed verschilt van de eerste HAC-proef; dit is geen gepaarde m
 
 Zonder ontbrekende datums blijven bij 20 dagen 160 van de 240 selectiedatums over, verdeeld over slechts vijf waargenomen blokken. Dat beperkte aantal blokken vraagt extra voorzichtigheid. Voor deze vier scenario's is iedere toets beschikbaar; de korte-historieproef blijft volledig onbeschikbaar. Gezamenlijke BY geeft bij aanhoudende marktschokken in 2,4% van de herhalingen minstens één valse melding (95%-interval 1,4–4,1%). Dit is bemoedigend, geen certificering van het foutniveau. Bij het vooraf vastgelegde synthetische effect van 3 procentpunt over 20 dagen detecteert de ongecorrigeerde toets slechts 34,6%: de robuustere onzekerheid heeft een duidelijke gevoeligheidskost. Verliesafhankelijke uitval blijft ook hier veel meldingen opleveren en wordt niet opgelost door de onzekerheidstoets.
 
-De instellingen zijn na deze proef niet aangepast. Beide kandidaten blijven `validated_for_decisions=false`; er is geen wijziging aan de databasevergelijking of productieanalyse. Verdere vooraf vastgelegde proeven met zware staarten, langdurige afhankelijkheid, regimewissels en echte data zijn nodig.
+De instellingen zijn na deze proef niet aangepast. Beide kandidaten blijven `validated_for_decisions=false`; er is geen wijziging aan de databasevergelijking of productieanalyse. De volgende stresstest onderzoekt extra staarten, afhankelijkheid en regimes; vergelijking op echte gegevens blijft nodig.
+
+#### Stresstest: ook de vaste blokken zijn niet voldoende betrouwbaar
+
+De derde vaste seed (`32452843`) onderzoekt vijf extra scenario's, elk 500 keer. De blokbreedtes, uitsluiting van grensoverschrijdende labels en minimumaantallen zijn niet gewijzigd.
+
+```bash
+python -m analyses.calibrate_forward_cohorts --estimator calendar-blocks --suite stress --replicates 500 --seed 32452843
+```
+
+| Scenario | Valse meldingen strategie 0 / 20d | 95%-Wilsoninterval | Minstens één valse BY-melding in zes toetsen |
+| --- | ---: | ---: | ---: |
+| Student-t(3)-schokken, gestandaardiseerd | 3,8% | 2,4–5,9% | 0,4% |
+| Langdurige marktafhankelijkheid, AR(1) φ=0,98 | 15,0% | 12,1–18,4% | 20,8% |
+| Volatiliteitssprong van schaal 0,3 naar 3 | 0,6% | 0,2–1,7% | 0,0% |
+| Willekeurige driftregimes van 60 sessies | 13,8% | 11,1–17,1% | 15,8% |
+| Dezelfde langdurige afhankelijkheid, 1.260 selectiedagen | 18,4% | 15,2–22,0% | 23,2% |
+
+Het bedoelde ongecorrigeerde foutniveau blijft 5%. Over alle zes toetsen bereikt het scenario met langdurige afhankelijkheid 41,2% bij strategie 0 / 5d; uitsluitend de 20d-kolom bekijken zou die zwakte verhullen. Bij 1.260 selectiedagen blijven voor 20d 820 datums en 23 blokken over, maar het foutniveau blijft te hoog. Meer historie alleen repareert de afhankelijkheidsaanname niet. Ook gezamenlijke BY biedt hier geen oplossing.
+
+De driftregimes hebben nul verwachte drift over de gesimuleerde ensembleverdeling, maar individuele histories kunnen lang een lokale drift houden. De volatiliteitsproef heeft nul conditioneel gemiddelde in beide regimes. De zeer lage meldingsfrequentie bij de volatiliteitssprong bewijst geen bruikbare detectiekracht; nul meldingen in 500 herhalingen bewijst evenmin een werkelijk foutniveau van nul.
+
+**Conclusie: beide kandidaten zijn ongeschikt voor beslissingen op basis van deze kalibratie.** De blokkenmodule vermeldt daarom ook `calibration_status=stress_tests_failed`. Ze blijft een geïsoleerd onderzoeksexperiment. Een vervangende methode vereist expliciete aannames over afhankelijkheid en stationariteit, nieuwe vooraf vastgelegde kalibratie en onderzoek van echte data; blokbreedtes bijstellen op deze uitkomsten zou geen onafhankelijke validatie zijn.
 
 ### Feature-stores
 
