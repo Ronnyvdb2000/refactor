@@ -15,8 +15,8 @@ Voor elke strategie x horizon wordt berekend:
   - mediaan        mediaan rendement (%) -- robuuster tegen outliers
   - getrimd_gem    10%-getrimd gemiddelde (zelfde conventie als eerdere
                     Selecties-analyses in dit project)
-  - p_waarde       one-sample t-test tegen gemiddelde=0 (H0: geen edge)
-  - significant    of deze strategie de Benjamini-Hochberg FDR-correctie
+  - p_waarde       naïeve rijgewijze t-test tegen gemiddelde=0; geen bewijs van edge
+  - significant    indicatieve markering uit de Benjamini-Hochberg FDR-correctie
                     doorstaat, GEPOOLD over alle strategieën op DEZE
                     horizon (zelfde bh_correctie()-implementatie als
                     bot_01repititief.py, hier toegepast op strategieën
@@ -62,6 +62,13 @@ FDR_ALPHA = float(os.environ.get("FDR_ALPHA", "0.05"))
 
 HORIZONS = [5, 10, 20]
 TRIM_PCT = 0.10  # 10%-getrimd gemiddelde, zelfde conventie als eerdere analyses
+INFERENCE_WARNING = (
+    'VERKENNEND: rijgewijze t-toets veronderstelt onafhankelijke selecties; '
+    'overlappende rendementen en gelijktijdige aandelen schenden die aanname mogelijk. '
+    'P-waarden en BH-markeringen zijn naïef en geen bevestigde significantie of benchmarkmeerwaarde. '
+    'BH geldt per horizon, niet gezamenlijk over strategieën en horizons. '
+    'Afhankelijkheidsbewuste toetsing is nog niet ingevoerd.'
+)
 
 
 def send_telegram(tekst: str) -> None:
@@ -129,7 +136,7 @@ def bereken_statistieken(df: pd.DataFrame, min_n: int) -> pd.DataFrame:
     resultaten = []
     for horizon in HORIZONS:
         kolom = f"fwd_ret_{horizon}d"
-        sub = df[["strategie", kolom]].dropna()
+        sub = df[["strategie", "datum", kolom]].dropna()
 
         per_strategie = []
         for strategie, groep in sub.groupby("strategie"):
@@ -143,6 +150,7 @@ def bereken_statistieken(df: pd.DataFrame, min_n: int) -> pd.DataFrame:
                 p_waarde = 1.0
             per_strategie.append({
                 "horizon": horizon, "strategie": strategie, "n": n,
+                "n_datums": int(groep['datum'].nunique()),
                 "winrate_pct": round((waarden > 0).mean() * 100, 1),
                 "gemiddelde_pct": round(waarden.mean(), 2),
                 "mediaan_pct": round(waarden.median(), 2),
@@ -167,12 +175,12 @@ def bereken_statistieken(df: pd.DataFrame, min_n: int) -> pd.DataFrame:
 # --------------------------------------------------------------------------
 def print_rapport(stats_df: pd.DataFrame, horizon: int) -> str:
     sub = stats_df[stats_df["horizon"] == horizon].sort_values("getrimd_gem_pct", ascending=False)
-    regels = [f"\n{'=' * 90}", f"HORIZON: {horizon} handelsdagen  (FDR alpha={FDR_ALPHA}, min_n toegepast)", "=" * 90]
-    regels.append(f"{'strategie':<24}{'n':>7}{'winrate%':>10}{'gem%':>8}{'mediaan%':>10}{'getrimd%':>10}{'p-waarde':>10}  significant?")
+    regels = [INFERENCE_WARNING, f"\n{'=' * 90}", f"HORIZON: {horizon} handelsdagen  (BH binnen deze horizon, alpha={FDR_ALPHA}, min_n toegepast)", "=" * 90]
+    regels.append(f"{'strategie':<24}{'n':>7}{'#datums':>8}{'winrate%':>10}{'gem%':>8}{'mediaan%':>10}{'getrimd%':>10}{'naïeve p':>10}  naïef BH?")
     for _, r in sub.iterrows():
-        vlag = "✓ JA" if r["significant_fdr"] else "  nee"
+        vlag = "indicatief" if r["significant_fdr"] else "  nee"
         regels.append(
-            f"{r['strategie']:<24}{r['n']:>7}{r['winrate_pct']:>9.1f}%{r['gemiddelde_pct']:>7.2f}%"
+            f"{r['strategie']:<24}{r['n']:>7}{int(r['n_datums']):>8}{r['winrate_pct']:>9.1f}%{r['gemiddelde_pct']:>7.2f}%"
             f"{r['mediaan_pct']:>9.2f}%{r['getrimd_gem_pct']:>9.2f}%{r['p_waarde']:>10.4f}  {vlag}"
         )
     tekst = "\n".join(regels)
@@ -211,8 +219,9 @@ def main():
         totaal_20d = stats_df[stats_df["horizon"] == 20].shape[0]
         samenvatting = (
             f"📊 *Forward-Returns analyse*\n\n"
-            f"Op 20d-horizon: {aantal_sig_20d}/{totaal_20d} strategieën significant "
-            f"na BH-correctie (alpha={FDR_ALPHA})\n\n"
+            f"Op 20d-horizon: {aantal_sig_20d}/{totaal_20d} naïeve BH-markeringen "
+            f"(alpha={FDR_ALPHA}); geen bevestigde significantie.\n\n"
+            f"{INFERENCE_WARNING}\n\n"
             "Volledige tabel: zie workflow-log."
         )
         send_telegram(samenvatting)
