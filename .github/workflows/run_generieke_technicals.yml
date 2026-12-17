@@ -1,67 +1,22 @@
-name: "Feature Store: Generieke Technicals (ATR/RSI/MA/volume, strategie-onafhankelijk) — dagelijks"
-
+name: "Uitgefaseerd: Generieke technicals — gebruik refresh_sel_par"
 on:
   workflow_dispatch:
-
+permissions:
+  contents: read
 concurrency:
   group: workflow-run_generieke_technicals-${{ github.ref }}
   cancel-in-progress: false
   queue: max
-
 jobs:
-  bouw-generieke-technicals:
-    concurrency:
-      group: "refactor-yahoo-features"
-      queue: max
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    permissions:
-      contents: read
+  retired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-
-      - name: Installeer dependencies
-        run: pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv psycopg2-binary scikit-learn
-
-      - name: Controleer Yahoo-repair dependency
-        run: python -c "from sklearn.cluster import DBSCAN"
-
-      - name: Freeze selection cutoff before building features
-        run: |
-          python - <<'PYCODE'
-          import os
-          from common.feature_pipeline import latest_closed_feature_day
-          with open(os.environ['GITHUB_ENV'], 'a') as env:
-              env.write(f"FEATURE_SELECTION_CUTOFF={latest_closed_feature_day().isoformat()}\n")
-          PYCODE
-
-      - name: Run bouw_generieke_technicals
-        env:
-          PYTHONUNBUFFERED: "1"
-          BACKFILL_DATUM: ${{ env.FEATURE_SELECTION_CUTOFF }}
-          FEATURE_SELECTION_CUTOFF: ${{ env.FEATURE_SELECTION_CUTOFF }}
-          FEATURE_BUILD_MANIFEST: results/feature_build.json
+          python-version: '3.11'
+      - name: Verwijs naar de actieve sel_par-keten
         run: python -m maintenance.retired_feature_builder
-
-      - name: Bewaar dekkingsdiagnose
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: generieke-technicals-dekking
-          overwrite: true
-          path: results/generieke_technicals_dekking.csv
-          if-no-files-found: warn
-
-      - name: Publish successful feature build manifest
-        uses: actions/upload-artifact@v4
-        with:
-          name: feature-build-manifest
-          overwrite: true
-          path: results/feature_build.json
-          if-no-files-found: error
-          retention-days: 7

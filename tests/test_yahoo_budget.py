@@ -111,7 +111,8 @@ def test_long_jobs_cannot_take_daily_or_timed_lane():
     assert 'backfill.yml' not in JOB_LANES  # Covered by the exclusive R2 writer budget.
     assert JOB_LANES['run_00mrORB.yml']['bot-00mr-orb'] == 'timed'
     assert set(JOB_LANES['run_00supervar.yml'].values()) == {'timed'}
-    assert set(JOB_LANES['run_forward_returns.yml'].values()) == {'features'}
+    for filename in ['run_forward_returns.yml', 'run_generieke_technicals.yml', 'run_generieke_fundamentals.yml']:
+        assert filename not in JOB_LANES  # Retired stop workflows perform no provider work.
 
 
 def test_cointegration_backtest_is_routed_away_from_daily_queue():
