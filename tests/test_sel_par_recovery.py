@@ -125,13 +125,14 @@ def test_completed_day_only_revalidates_and_publishes_manifest(monkeypatch):
     monkeypatch.setenv('SUPABASE_DB_URL', 'unused')
     monkeypatch.setenv('REFRESH_STARTED_AT', '2026-11-26T08:15:00Z')
     monkeypatch.setattr('common.project_db.connect', MagicMock())
-    monkeypatch.setattr(refresh, 'completed_refresh', lambda *a: {'ready': True})
+    monkeypatch.setattr(refresh, 'completed_refresh', lambda *a: {'ready': True, 'bronruns': {'missing': [], 'active': [], 'failed_sources': []}})
     release = MagicMock()
     sources = MagicMock(side_effect=AssertionError('geen bron- of providerwerk bij herhaling'))
     monkeypatch.setattr(refresh, 'release_input', release)
     monkeypatch.setattr(refresh, 'wait_for_sources', sources)
     refresh.main()
     assert release.call_args.args[1] == DAY
+    assert release.call_args.kwargs == {'require_sources': True}
     sources.assert_not_called()
 
 
@@ -194,7 +195,7 @@ def test_partial_enrichment_can_resume_then_release(monkeypatch, tmp_path):
     release.assert_not_called()
     refresh.main()
     assert enrich.call_count == 2
-    release.assert_called_once_with(conn.__enter__.return_value, DAY)
+    release.assert_called_once_with(conn.__enter__.return_value, DAY, require_sources=True)
 
 
 def test_refresh_and_scoring_cannot_overlap():

@@ -143,3 +143,50 @@ def test_early_source_requires_exact_pipeline_identity_and_cycle_readiness(title
     row=run('scan.yml',created,event=event)
     row['display_title']=title
     assert bool(readiness({'scan.yml':['0 22 * * *']},[row],date(2026,11,20))['missing']) is missing
+
+
+def test_later_success_recovers_only_same_source_slot():
+    config = {'scan.yml': ['0 10 * * *', '0 20 * * *']}
+    failed = run('scan.yml', '2026-11-20T10:05:00Z', conclusion='failure', ident=11)
+    evening = run('scan.yml', '2026-11-20T20:05:00Z', ident=22)
+    assert readiness(config, [failed, evening], date(2026,11,20))['failed_sources']
+    retry = run('scan.yml', '2026-11-20T11:05:00Z', ident=12)
+    report = readiness(config, [evening, retry, failed], date(2026,11,20))
+    assert not report['failed_sources']
+    assert report['recovered_sources'] == [dict(workflow='scan.yml',id=11,conclusion='failure',recovered_by=12)]
+    later_failure = run('scan.yml', '2026-11-20T12:05:00Z', conclusion='failure', ident=13)
+    assert readiness(config, [retry, failed, later_failure], date(2026,11,20))['failed_sources'][0]['id'] == 13
+
+
+@pytest.mark.parametrize('field', ['missing','active','failed_sources'])
+def test_required_source_coverage_blocks_each_incomplete_condition(field):
+    from maintenance.refresh_sel_par import require_source_coverage
+    report = dict(missing=[],active=[],failed_sources=[])
+    require_source_coverage(report, True)
+    report[field] = ['incomplete']
+    with pytest.raises(RuntimeError, match='Onvolledige brondekking'):
+        require_source_coverage(report, True)
+    require_source_coverage(report, False)
+
+
+@pytest.mark.parametrize('previous', [None, dict(bronruns=dict(missing=['old'],active=[],failed_sources=[]))])
+def test_required_sources_rechecks_partial_previous_release_and_stops_before_seed(monkeypatch,tmp_path,previous):
+    from unittest.mock import MagicMock
+    from maintenance import refresh_sel_par as module
+    from common import project_db
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr('sys.argv',['refresh','--require-sources','--wait-minutes','0'])
+    monkeypatch.setenv('REFRESH_STARTED_AT','2026-11-21T08:00:00Z')
+    monkeypatch.setenv('GITHUB_REPOSITORY','owner/repo')
+    monkeypatch.setenv('GH_TOKEN','unused')
+    connect=MagicMock();monkeypatch.setattr(project_db,'connect',connect)
+    monkeypatch.setattr(module,'completed_refresh',lambda *a:previous)
+    report=dict(missing=['source'],active=[],failed_sources=[])
+    check=MagicMock(return_value=report);monkeypatch.setattr(module,'wait_for_sources',check)
+    seed=MagicMock();monkeypatch.setattr('maintenance.sel_par_seed.seed_selections',seed)
+    release=MagicMock();monkeypatch.setattr(module,'release_input',release)
+    with pytest.raises(RuntimeError,match='Onvolledige brondekking'):
+        module._run()
+    check.assert_called_once()
+    seed.assert_not_called();release.assert_not_called()
+    assert connect.call_count==1

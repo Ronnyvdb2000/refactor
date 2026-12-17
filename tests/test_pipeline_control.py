@@ -501,3 +501,12 @@ def test_rejected_dispatch_exposes_workflow_and_github_validation_reason(monkeyp
     monkeypatch.setattr(control, 'urlopen', reject)
     with pytest.raises(RuntimeError, match='Dispatch refresh_sel_par.yml geweigerd.*422.*Unexpected inputs'):
         control.dispatch('owner/repo','unused',control.FEATURE,{control.FEATURE})
+
+
+@pytest.mark.parametrize('rows', [[], [run('a.yml','2026-12-04T20:01:00Z',conclusion='failure')]])
+def test_strict_preflight_rejects_missing_or_failed_sources_before_writer(monkeypatch, rows):
+    monkeypatch.setattr(preflight,'sources',lambda:{'a.yml':['0 20 * * *']})
+    monkeypatch.setattr(preflight,'get_runs',lambda *a:rows)
+    with pytest.raises(RuntimeError,match='Onvolledige brondekking'):
+        preflight.wait('repo','unused',DAY,0)
+    assert preflight.wait('repo','unused',DAY,0,require_all=False)

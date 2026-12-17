@@ -48,12 +48,13 @@ def expected_starts(crons, cutoff):
 
 def readiness(config, runs, cutoff):
     from common.pipeline_cycle import matches
-    missing, active, failures = [], [], []
+    missing, active, failures, recovered = [], [], [], []
     day_start = datetime(cutoff.year, cutoff.month, cutoff.day, tzinfo=timezone.utc)
     day_end = day_start + timedelta(days=1)
     for name, crons in config.items():
         rows = [r for r in runs if r.get('path', '').split('/')[-1] == name
                 and r.get('head_branch') == 'main']
+        slots = []
         for due in expected_starts(crons, cutoff):
             # A late schedule can start after midnight. Do not mistake a morning run
             # for the later scheduled run of a workflow with multiple daily schedules.
@@ -61,6 +62,7 @@ def readiness(config, runs, cutoff):
             next_day_starts = expected_starts(crons, cutoff + timedelta(days=1))
             until = min(following) if following else (
                 min(next_day_starts) if next_day_starts else day_end + timedelta(days=1))
+            slots.append((due, until))
             candidates = [r for r in rows if matches(r, due, until)]
             if not candidates:
                 missing.append(f'{name}@{due.isoformat()}')
@@ -77,8 +79,20 @@ def readiness(config, runs, cutoff):
             if run['status'] != 'completed':
                 active.append({'workflow': name, 'id': run['id'], 'status': run['status']})
             elif day_start <= created and run.get('conclusion') != 'success':
-                failures.append({'workflow': name, 'id': run['id'], 'conclusion': run.get('conclusion')})
+                failure = {'workflow': name, 'id': run['id'], 'conclusion': run.get('conclusion')}
+                replacements = [other for other in rows
+                    if other['status'] == 'completed' and other.get('conclusion') == 'success'
+                    and datetime.fromisoformat(other['created_at'].replace('Z', '+00:00')) > created
+                    and any(matches(run, due, until) and matches(other, due, until)
+                            for due, until in slots)]
+                if replacements:
+                    failure['recovered_by'] = min(replacements, key=lambda r: (r['created_at'], r['id']))['id']
+                    recovered.append(failure)
+                else:
+                    failures.append(failure)
     report = {'missing': missing, 'active': active, 'failed_sources': failures}
+    if recovered:
+        report['recovered_sources'] = sorted(recovered, key=lambda r: (r['workflow'], r['id']))
     proofs = {row['source_cycle_id']: row['source_manifest'] for row in runs if 'source_manifest' in row}
     if proofs:
         report['source_manifests'] = [proofs[key] for key in sorted(proofs)]
@@ -159,7 +173,7 @@ def completed_refresh(conn, cutoff):
         return None
 
 
-def release_input(conn, cutoff):
+def release_input(conn, cutoff, *, require_sources=False):
     """Publish the central release atomically, after all checks and row updates."""
     from maintenance.sel_par_direct import publish_input_manifest
     from common.run_manifest import manifest_hash, sources_ready, source_coverage
@@ -176,6 +190,7 @@ def release_input(conn, cutoff):
         coverage=source_coverage(sources)
     except ValueError as exc:
         raise RuntimeError('Brononderdelen zijn nog niet volledig bevestigd; geen vrijgave') from exc
+    require_source_coverage(sources, require_sources)
     parts=dict(selection_seed=bool(row),
                source_scans=True,
                feature_enrichment=result.get('enrichment',{}).get('complete_execution') is True)
@@ -196,6 +211,12 @@ def release_input(conn, cutoff):
                                   manifest_hash=manifest_hash(context))),cutoff))
         if cursor.rowcount != 1:
             raise RuntimeError('Dagregistratie ontbreekt; vrijgave teruggedraaid')
+
+
+def require_source_coverage(report, required):
+    from common.run_manifest import sources_ready
+    if required and not sources_ready(report):
+        raise RuntimeError('Onvolledige brondekking; geen verwerking of vrijgave')
 
 
 def write_report(payload):
@@ -238,9 +259,11 @@ def _run():
     from common.project_db import connect
     if not args.force:
         with closing(connect(connect_timeout=30)) as conn, conn:
-            if completed_refresh(conn, cutoff):
+            completed = completed_refresh(conn, cutoff)
+            from common.run_manifest import sources_ready
+            if completed and (not args.require_sources or sources_ready(completed['bronruns'])):
                 if not args.stage_only:
-                    release_input(conn, cutoff)
+                    release_input(conn, cutoff, require_sources=args.require_sources)
                 output = Path('results/sel_par_refresh.json')
                 output.parent.mkdir(exist_ok=True)
                 output.write_text(json.dumps({'status': 'already_completed', 'selecties_tot': cutoff.isoformat()}) + '\n')
@@ -251,6 +274,7 @@ def _run():
     write_report(dict(status='checking_sources',selecties_tot=cutoff,stage_only=args.stage_only,bronruns=report))
     from common.run_manifest import source_coverage
     coverage = source_coverage(report)
+    require_source_coverage(report, args.require_sources)
     if coverage['status'] == 'partial':
         print('::warning::Gedeeltelijke brondekking; alleen beschikbare gecontroleerde selecties worden vrijgegeven', flush=True)
     # A completed but failed strategy can have stored partial selections. Preserve
@@ -322,7 +346,7 @@ def _run():
         print('Historische invoer bijgewerkt; geen manifest of live-scoring vrijgegeven',flush=True)
         return
     with closing(connect(connect_timeout=30)) as conn, conn:
-        release_input(conn, cutoff)
+        release_input(conn, cutoff, require_sources=args.require_sources)
 
 
 def main():

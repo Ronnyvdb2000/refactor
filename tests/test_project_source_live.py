@@ -172,3 +172,29 @@ def test_original_nonfatal_data_limitations_are_marked_without_inventing_scan_su
     payload=json.loads(source.PATH.read_text())['payload']
     assert payload['scan_complete'] is False
     assert payload['scan_error'] is None  # Preserve the engine's nonfatal-warning behavior.
+
+
+def test_immutable_conflict_reports_selection_and_rolls_back(monkeypatch,tmp_path):
+    from unittest.mock import MagicMock
+    from common import project_db, db_logger
+    engine=fake_engine()
+    install(monkeypatch,tmp_path,engine)
+    data=envelope(monkeypatch,engine)
+    source.PATH.write_text(json.dumps(data))
+    monkeypatch.setattr(source,'CONFLICT',tmp_path/'conflict.json')
+    monkeypatch.setattr(project_db,'current_runtime',lambda:object())
+    conn=MagicMock()
+    conn.__enter__.return_value=conn
+    cursor=conn.cursor.return_value.__enter__.return_value
+    cursor.fetchall.return_value=[(True,)]
+    monkeypatch.setattr(project_db,'connect',lambda **kw:conn)
+    write=MagicMock();monkeypatch.setattr(db_logger,'_write_selectie',write)
+    with pytest.raises(ValueError,match='SAFE'):
+        source.publish('hoogl')
+    write.assert_not_called()
+    assert conn.__exit__.call_args.args[0] is ValueError
+    assert not source.RECEIPT.exists()
+    report=json.loads(source.CONFLICT.read_text())
+    assert report['selection']['ticker']=='SAFE'
+    assert report['existing_snapshot_preserved'] is True
+    assert report['prepared_sha256']==data['sha256']

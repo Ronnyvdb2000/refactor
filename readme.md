@@ -262,3 +262,24 @@ De centrale bronplanning gebruikt nu een vaste volgorde (`config/pipeline_policy
 De centrale sturing meldt langdurige bronblokkades, overgeslagen mislukte runs en stuurfouten via Telegram. Verzendbewijzen in een Actions-cache beperken herhaalde meldingen; `pipeline_alerts.json` bewaart de bezorgstatus. Een Telegram-storing blokkeert geen bronstarts.
 
 De centrale workflow heeft nu `restart_day` met een verplichte UTC-`selection_date`: behoud van geslaagde slots, opnieuw starten van geannuleerde/ontbrekende slots en automatische voortzetting via expliciete GitHub-slotlabels. Bestaande mislukte slots vragen gericht herstel; de herstart vervalst geen historische beschikbaarheid. GARP/Hoogland dagelijks (`run_01hoogl.yml`) blijft de eerste avondbron.
+
+### Controle op bronvolledigheid
+
+`maintenance.refresh_sel_par --require-sources` weigert verwerking en vrijgave
+zolang bronmomenten ontbreken, actief zijn of mislukt zijn. Een eerder gedeeltelijk
+vrijgegeven dag omzeilt deze controle niet. De geplande refresh gebruikt deze
+optie; handmatig herstel behoudt de bestaande mogelijkheid om uitsluitend
+beschikbare, gecontroleerde selecties te verwerken, met expliciete gedeeltelijke
+brondekking in het manifest. De R2-preflight weigert bij verplichte bronnen ook
+ontbrekende of mislukte scans voordat een schrijfplek wordt aangevraagd.
+
+Een latere geslaagde poging herstelt alleen een mislukking binnen hetzelfde
+bronmoment. Het rapport bewaart deze pogingen als `recovered_sources`; andere
+mislukkingen en actieve runs blijven zichtbaar. Dit vult geen historische
+bronmomenten met actuele data.
+
+Hoogland- en Beurssign-publicaties blijven bestaande snapshots beschermen.
+Bij een conflict bevat `source_publication_conflict.json` de natuurlijke
+selectiesleutel, runidentiteit en hash van de voorbereide batch. Dit rapport
+wordt ook bij een mislukte R2-publicatie als artifact bewaard; de transactie
+wordt teruggedraaid. Onderzoek dit bewijs vóór gericht herstel van de bron.
