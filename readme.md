@@ -100,6 +100,22 @@ De meta-modellen en hun vergelijkingsscripts staan in [meta_models/](meta_models
 
 De handmatige technische opzoektool [A Top tickers](analyses/a_top_dist_sma50.py) staat in [analyses/](analyses/README.md). De workflow `run_top_dist_sma50.yml` start deze met `python -m analyses.a_top_dist_sma50`.
 
+### Experimentele vergelijking van forward-returntoetsing
+
+[forward_cohort_shadow.py](analyses/forward_cohort_shadow.py) vergelijkt de naïeve rijgewogen analyse met een proef op datumcohorten. Iedere unieke ticker krijgt één stem binnen een strategie/selectiedatum; daarna krijgt iedere waargenomen selectiedatum hetzelfde gewicht. Dit is een andere weging en kan dus een ander gemiddelde geven.
+
+Handmatig binnen een geconfigureerde projectdatabase-runtime:
+
+```bash
+python -m analyses.forward_cohort_shadow --min-dates 30
+```
+
+De module opent een read-only verbinding en schrijft alleen JSON naar stdout. Er is geen nieuwe automatische workflow, Telegramverzending of koppeling aan scoring, modelpublicatie of selecties. De uitvoer vermeldt `shadow_only` en `validated_for_decisions=false`.
+
+De proef gebruikt werkelijke kalenderafstanden en labeleinddatums voor een experimentele Bartlett-HAC-variantie. Zonder voldoende datumcohorten, minimaal drie niet-overlappende houdintervallen of geldige einddatums is de toets niet beschikbaar. Onbekende rendementen blijven onbekend en tellen mee in de dekkingscijfers; kalendergaten worden niet als nulrendement ingevuld. Conflicterende kopieën worden zichtbaar afgewezen.
+
+BY-correctie geldt in deze proef gezamenlijk voor alle waargenomen strategieën en de vooraf vastgelegde horizons 5/10/20 dagen. Dit valideert de onderliggende p-waarden niet. Simulatiekalibratie, gevoeligheid voor bandbreedte/korte historie en vergelijking op echte gegevens zijn nog vereist vóór eventuele invoering. De bestaande analyse blijft de huidige route; ontbrekende uitkomsten en benchmarkmeerwaarde zijn hiermee niet opgelost.
+
 ### Feature-stores
 
 De actieve route is [refresh_sel_par.yml](.github/workflows/refresh_sel_par.yml), met voorbereiding in [prepare_sel_par.py](maintenance/prepare_sel_par.py) en verrijking/labelbouw in [sel_par_direct.py](maintenance/sel_par_direct.py). Modellen lezen deze invoer uit `sel_par` via [sel_par_inputs.py](common/sel_par_inputs.py).
