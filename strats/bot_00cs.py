@@ -450,27 +450,26 @@ def run_backtest():
 
     for scan_date in scan_dates:
         df_hist = df[df["Date"] <= pd.Timestamp(scan_date)].copy()
-    # RS ratings uitsluitend met koershistoriek tot dit scanmoment
-    rs_ratings = {}
-    perf = {}
-    for ticker, group in df_hist.groupby("Ticker", sort=False):
-        g = group.sort_values("Date")
-        if len(g) < 252:
-            continue
-        c_now = safe_float(g["Close"].iloc[-1])
-        c_3m  = safe_float(g["Close"].iloc[-63])
-        c_12m = safe_float(g["Close"].iloc[-252])
-        if math.isnan(c_now) or math.isnan(c_12m) or c_12m <= 0 or c_3m <= 0:
-            continue
-        perf[ticker] = 0.4 * (c_now - c_3m) / c_3m + 0.6 * (c_now - c_12m) / c_12m
+        # RS ratings uitsluitend met koershistoriek tot dit scanmoment
+        rs_ratings = {}
+        perf = {}
+        for ticker, group in df_hist.groupby("Ticker", sort=False):
+            g = group.sort_values("Date")
+            if len(g) < 252:
+                continue
+            c_now = safe_float(g["Close"].iloc[-1])
+            c_3m  = safe_float(g["Close"].iloc[-63])
+            c_12m = safe_float(g["Close"].iloc[-252])
+            if math.isnan(c_now) or math.isnan(c_12m) or c_12m <= 0 or c_3m <= 0:
+                continue
+            perf[ticker] = 0.4 * (c_now - c_3m) / c_3m + 0.6 * (c_now - c_12m) / c_12m
 
-    if perf:
-        values = sorted(perf.values())
-        n = len(values)
-        for ticker, p in perf.items():
-            rank = sum(1 for v in values if v < p)
-            rs_ratings[ticker] = round((rank / n) * 99, 1)
-
+        if perf:
+            values = sorted(perf.values())
+            n = len(values)
+            for ticker, p in perf.items():
+                rank = sum(1 for v in values if v < p)
+                rs_ratings[ticker] = round((rank / n) * 99, 1)
 
         day_df  = df[df["Date"] == pd.Timestamp(scan_date)].copy()
 
