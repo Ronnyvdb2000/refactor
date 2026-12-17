@@ -267,3 +267,15 @@ def test_partial_source_notice_names_missing_and_failed_bots():
     notice=source_coverage_notice(ctx)
     assert 'missing.yml' in notice and 'failed.yml' in notice
     assert source_coverage_notice(context())==''
+
+
+@pytest.mark.parametrize('gap',['missing','failed_sources'])
+def test_strict_release_blocks_partial_sources_without_writes(monkeypatch,gap):
+    value=released();value['bronruns'][gap]=['bot']
+    conn,cur=connection(value)
+    publisher=MagicMock()
+    monkeypatch.setattr('maintenance.sel_par_direct.publish_input_manifest',publisher)
+    with pytest.raises(RuntimeError,match='Onvolledige brondekking'):
+        refresh.release_input(conn,date.fromisoformat(DAY),require_sources=True)
+    publisher.assert_not_called()
+    assert not any(call.args[0].startswith('UPDATE') for call in cur.execute.call_args_list)

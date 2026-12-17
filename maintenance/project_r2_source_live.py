@@ -12,6 +12,7 @@ from maintenance.project_r2_combi import digest, identity, MAX_AGE_SECONDS
 BOTS = {'hoogl': 'strats.bot_01hoogl', 'beurssign': 'strats.bot_01beurssign'}
 PATH = Path('prepared-source/result.json')
 RECEIPT = Path('results/source_published.json')
+CONFLICT = Path('results/source_publication_conflict.json')
 
 
 def engine_for(bot):
@@ -129,6 +130,8 @@ def publish(bot):
         raise RuntimeError('Source publication requires the prepared R2 writer')
     envelope = json.loads(PATH.read_text())
     payload = validate(envelope, bot, engine_for(bot))
+    CONFLICT.unlink(missing_ok=True)
+    RECEIPT.unlink(missing_ok=True)
     rows = [_prepare_row(row) for row in payload['rows']]
     started = time.monotonic()
     written = 0
@@ -140,7 +143,14 @@ def publish(bot):
                         'AND s.datum=%s AND s.strategie=%s AND s.beurs IS NOT DISTINCT FROM %s',
                         (Json(row), row['ticker'], row['datum'], row['strategie'], row.get('beurs')))
             if any(conflict for (conflict,) in cur.fetchall()):
-                raise ValueError('Existing immutable source selection conflicts with prepared result')
+                report = dict(status='blocked_immutable_conflict', bot=bot, identity=identity(),
+                              prepared_sha256=envelope['sha256'],
+                              selection={key: row.get(key) for key in ('ticker','datum','strategie','beurs')},
+                              existing_snapshot_preserved=True)
+                CONFLICT.parent.mkdir(parents=True, exist_ok=True)
+                CONFLICT.write_text(json.dumps(report, default=str, indent=2)+'\n')
+                raise ValueError('Existing immutable source selection conflicts with prepared result: '
+                                 +json.dumps(report['selection'], default=str))
             written += int(_write_selectie(cur, row))
     receipt = dict(status='published', identity=identity(), sha256=envelope['sha256'],
                    bot=bot, rows=len(rows), rows_written=written,

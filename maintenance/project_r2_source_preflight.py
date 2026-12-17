@@ -19,21 +19,19 @@ def wait(repository, token, cutoff, minutes, *, require_all=True, clock=time.mon
     config=sources()
     while True:
         report=readiness(config,get_runs(repository,token,cutoff),cutoff)
-        waiting=bool(report['active'] or (require_all and report['missing']))
-        status='waiting_for_sources' if waiting else ('sources_drained' if report['missing'] else 'ready')
+        waiting=bool(report['active'] or (require_all and (report['missing'] or report['failed_sources'])))
+        status='waiting_for_sources' if waiting else ('sources_drained' if report['missing'] or report['failed_sources'] else 'ready')
         print(json.dumps(dict(status=status,
                               selection_cutoff=str(cutoff),
                               remaining_seconds=max(0,round(deadline-clock())),
                               r2_writer_requested=False, **report)),flush=True)
-        if not report['active'] and (not require_all or not report['missing']):
+        if not report['active'] and (not require_all or not (report['missing'] or report['failed_sources'])):
             return report
         remaining=deadline-clock()
         if remaining <= 0:
             if report['active']:
                 raise RuntimeError('Bronruns nog actief; R2-schrijfplek niet aangevraagd')
-            # Missing/failed scans are still assessed and reported by the real
-            # worker. Preflight cannot validate registered durable snapshots.
-            return report
+            raise RuntimeError('Onvolledige brondekking; R2-schrijfplek niet aangevraagd')
         pause(min(30,remaining))
 
 

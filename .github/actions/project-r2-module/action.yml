@@ -33,6 +33,7 @@ runs:
           results/project_r2_compaction.json
           results/project_r2_writer_timing.json
           results/project_r2_health.json
+          results/source_publication_conflict.json
           results/project_r2_commit_failure.json
           results/project_r2_daily_*.json
         if-no-files-found: warn
