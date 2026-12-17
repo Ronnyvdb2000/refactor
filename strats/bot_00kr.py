@@ -5,7 +5,7 @@ bot_00kr.py — KRITISCHE SELECTIE ENGINE v2.0
 
 Refactor: gebruikt nu common/ voor alle gedeelde bouwstenen.
 Alle indicatoren (RSI, MACD, ATR) komen uit common.indicators.
-Backtest-functionaliteit is volledig behouden.
+Backtest: afzonderlijke rekeningen per ticker in oorspronkelijke koerseenheden.
 """
 
 from common.exports import write_csv, csv_exports_enabled
@@ -27,6 +27,7 @@ from common import (
     SLIPPAGE_PCT, RISICO_PCT_DEFAULT, TRADE_COST_FIXED, TRADE_COST_PCT
 )
 from common.active_tickers import historical_ticker_lists
+from common.native_accounts import report_accounts
 
 from common.selection_storage import log_selectie
 
@@ -251,16 +252,12 @@ def format_bericht(
 
     def sig_regel(s: KSSignaal) -> str:
         entry = s.price * (1 + SLIPPAGE_PCT)
-        aandelen, stop, max_loss = bereken_atr_positie(
-            portfolio_waarde, entry, s.atr, KS_CFG["atr_stop_mult"]
-        )
-        investering = round(entry * aandelen, 2)
-        kosten = round(trade_cost(investering), 2)
+        stop = entry - KS_CFG["atr_stop_mult"] * s.atr
         return (
-            f"• `{s.ticker}` {_score_bar(s.score)} | EUR{s.price:.2f} | "
+            f"• `{s.ticker}` {_score_bar(s.score)} | {s.price:.4f} | "
             f"RR:{s.rr_pct:.1f}% | {yahoo_link(s.ticker)}\n"
-            f"  Entry: EUR{entry:.2f} | Stop: EUR{stop:.2f} | {aandelen} stuks\n"
-            f"  Investering: EUR{investering:,.2f} | Max verlies: EUR{max_loss:,.2f} | Kosten: EUR{kosten:.2f}"
+            f"  Referentie-entry: {entry:.4f} | Stop: {stop:.4f}\n"
+            "  Oorspronkelijke koerseenheden; geen valutaomrekening of positiegrootte."
         )
 
     delen = [
@@ -275,14 +272,14 @@ def format_bericht(
         delen += ["─────────────────────────────", f"*{lbl}:*"]
         for s in [x for x in toon if x not in top2]:
             delen.append(
-                f"• `{s.ticker}` {_score_bar(s.score)} | EUR{s.price:.2f} | "
+                f"• `{s.ticker}` {_score_bar(s.score)} | {s.price:.4f} | "
                 f"RR:{s.rr_pct:.1f}% | RSI:{s.rsi_monthly:.1f}\n"
                 f"  {s.rsi_label} | {s.macd_label}"
             )
 
     delen.append(
         f"⚙️ _Stop 2×ATR | RR>={KS_CFG['min_rr_pct']:.0f}% | "
-        f"RSI maandelijks | Risico {RISICO_PCT_PER_TRADE*100:.0f}% portfolio_"
+        f"RSI maandelijks_"
     )
     return "\n\n".join(delen)
 
@@ -444,7 +441,7 @@ def run_backtest():
         return
 
     all_dates  = sorted(df["Date"].dt.date.unique())
-    cash       = START_CAPITAL
+    cash = {ticker: START_CAPITAL for ticker in all_tickers}
     positions: Dict[str, BTPosition] = {}
     trades:    List[Dict]      = []
     
@@ -461,11 +458,11 @@ def run_backtest():
         for _, row in day_df.iterrows():
             t = row.get("Ticker")
             c = safe_float(row.get("Close"))
-            if t and not math.isnan(c):
+            if t and math.isfinite(c) and c > 0:
                 price_map[t] = c
 
         for ticker, pos in list(positions.items()):
-            pos.days = (pd.Timestamp(scan_date) - pos.entry_date).days
+            pos.days = (pd.Timestamp(scan_date) - pd.Timestamp(pos.entry_date)).days
             if ticker not in price_map:
                 continue
             close  = price_map[ticker]
@@ -483,7 +480,7 @@ def run_backtest():
                 cost      = trade_cost(gross)
                 pnl       = gross - cost - (pos.entry_price * pos.size + pos.cost)
                 tax       = pnl * TAX_RATE if pnl > 0 else 0.0
-                cash     += gross - cost - tax
+                cash[ticker] += gross - cost - tax
                 trades.append({
                     "entry_date":  pos.entry_date.isoformat(),
                     "exit_date":   scan_date.isoformat(),
@@ -501,7 +498,7 @@ def run_backtest():
                 del positions[ticker]
 
         for ticker, group in df_hist.groupby("Ticker", sort=False):
-            if ticker in positions or len(positions) >= MAX_POSITIONS:
+            if ticker in positions or ticker not in price_map:
                 continue
             # Never use today's Yahoo dividend yield in a historical scan.
             sig = analyse_ticker(ticker, group, include_current_dividend=False)
@@ -509,7 +506,7 @@ def run_backtest():
                 continue
             
             entry = sig.price * (1 + SLIPPAGE_PCT)
-            total_waarde = cash + sum(price_map.get(t, p.entry_price) * p.size for t, p in positions.items())
+            total_waarde = cash[ticker]
             
             # Gebruik de ATR sizing methode
             aandelen, stop_loss, _ = bereken_atr_positie(total_waarde, entry, sig.atr, KS_CFG["atr_stop_mult"])
@@ -519,41 +516,27 @@ def run_backtest():
             notional = entry * aandelen
             entry_fee = trade_cost(notional)
             investering = notional + entry_fee
-            if investering > cash:
+            if investering > cash[ticker]:
                 continue
-            cash -= investering
+            cash[ticker] -= investering
             
             # Bepaal target price (bijv. resistance of entry + tp_pct)
             tp_price = entry * (1 + sig.tp_pct) if sig.tp_pct > 0 else sig.resistance
             
             positions[ticker] = BTPosition(
                 ticker=ticker, strategy=str(sig.score),
-                entry_date=scan_date, entry_price=round(entry, 4),
+                entry_date=scan_date, entry_price=entry,
                 size=aandelen, cost=entry_fee,
                 sl=stop_loss, tp=tp_price,
                 atr=sig.atr, days=0
             )
 
     if trades:
-        tdf  = pd.DataFrame(trades)
-        write_csv(tdf, "kr_backtest_trades.csv", index=False)
-        n    = len(tdf)
-        nwin = (tdf["net"] > 0).sum()
-        pf   = abs(tdf.loc[tdf["net"] > 0, "net"].sum()) / max(abs(tdf.loc[tdf["net"] <= 0, "net"].sum()), 1e-9)
-        final_val = cash + sum(price_map.get(t, p.entry_price) * p.size for t, p in positions.items())
-        print(f"\n{'='*60}")
-        print(f"Startkapitaal    : EUR{START_CAPITAL:>12,.2f}")
-        print(f"Eindkapitaal     : EUR{final_val:>12,.2f}")
-        print(f"Totaal rendement : {(final_val-START_CAPITAL)/START_CAPITAL*100:>+.1f}%")
-        print(f"Trades           : {n} | Winnaars: {nwin} ({nwin/n*100:.1f}%)")
-        print(f"Profit Factor    : {pf:.2f}")
-        print(f"Belasting betaald: EUR{tdf['tax'].sum():,.2f}")
-        print(f"Gem. houdduur    : {tdf['days'].mean():.1f} dagen")
-        print(f"{'='*60}")
-        if csv_exports_enabled():
-            print("Opgeslagen: kr_backtest_trades.csv")
+        write_csv(pd.DataFrame(trades), "kr_backtest_trades.csv", index=False)
     else:
         print("Geen trades gegenereerd.")
+    return report_accounts(cash, positions, trades, df, initial_cash=START_CAPITAL,
+                           start=BACKTEST_START, end=BACKTEST_END, strategy="kr", tax_rate=TAX_RATE)
 
 
 # ============================================================

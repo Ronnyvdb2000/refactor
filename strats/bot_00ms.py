@@ -5,7 +5,7 @@ bot_00ms.py — MINERVINI SEPA ENGINE v2.1
 
 Refactor: gebruikt nu common/ voor alle gedeelde bouwstenen.
 Alle indicatoren (ATR, MA's) komen uit common.indicators.
-Backtest-functionaliteit is volledig behouden.
+Backtest: afzonderlijke rekeningen per ticker in oorspronkelijke koerseenheden.
 
 v2.1 — wijzigingen t.o.v. v2.0
   1. RS point-in-time in de backtest (geen look-ahead meer): compute_rs_timeseries().
@@ -44,6 +44,7 @@ from common import (
     SLIPPAGE_PCT, RISICO_PCT_DEFAULT, TRADE_COST_FIXED, TRADE_COST_PCT
 )
 from common.active_tickers import historical_ticker_lists
+from common.native_accounts import report_accounts
 
 from common.selection_storage import log_selectie
 
@@ -582,21 +583,19 @@ def format_bericht(exchange_name: str, signalen: List[SEPASignaal], portfolio_wa
     for s in top2:
         # OUD (v2.0): rr = (s.pivot - s.price) / (s.price - s.stop)  -> pivot was de 60d-hoogste slotkoers (vaak ~0 R/R)
         entry = s.price * (1 + SLIPPAGE_PCT)
-        aandelen, max_loss = bereken_positie(portfolio_waarde, entry, s.stop)
-        investering = round(entry * aandelen, 2)
 
         delen.append(
             f"• `{s.ticker}` VCP:{_vcp_bar(s.vcp_score)} RS:{s.rs:.0f} "
-            f"EUR{s.price:.2f} {yahoo_link(s.ticker)}\n"
-            f"  {s.pct_from_high:.1f}% onder high | R/R:{s.rr:.1f}:1 | Pivot: EUR{s.pivot:.2f}\n"
-            f"  Entry: EUR{entry:.2f} | Stop: EUR{s.stop:.2f} | Doel: EUR{s.target:.2f} | {aandelen} stuks\n"
-            f"  Investering: EUR{investering:,.2f} | Max verlies: EUR{max_loss:,.2f}"
+            f"{s.price:.4f} {yahoo_link(s.ticker)}\n"
+            f"  {s.pct_from_high:.1f}% onder high | R/R:{s.rr:.1f}:1 | Pivot: {s.pivot:.4f}\n"
+            f"  Referentie-entry: {entry:.4f} | Stop: {s.stop:.4f} | Doel: {s.target:.4f}\n"
+            "  Oorspronkelijke koerseenheden; geen valutaomrekening of positiegrootte."
         )
 
     delen += ["─────────────────────────────", f"*{lbl}:*"]
     for s in [x for x in toon if x not in top2]:
-        delen.append(f"• `{s.ticker}` VCP:{_vcp_bar(s.vcp_score)} RS:{s.rs:.0f} EUR{s.price:.2f} | {s.pct_from_high:.1f}% onder high")
-    delen.append(f"⚙️ _Stop max {MS_CFG['stop_pct']:.0f}% | RS>={MS_CFG['rs_min']} | Doel +{MS_CFG['target_pct']:.0f}% | R/R>={MS_CFG['min_rr']:.0f} | Risico 5% portfolio_")
+        delen.append(f"• `{s.ticker}` VCP:{_vcp_bar(s.vcp_score)} RS:{s.rs:.0f} {s.price:.4f} | {s.pct_from_high:.1f}% onder high")
+    delen.append(f"⚙️ _Stop max {MS_CFG['stop_pct']:.0f}% | RS>={MS_CFG['rs_min']} | Doel +{MS_CFG['target_pct']:.0f}% | R/R>={MS_CFG['min_rr']:.0f}_")
 
     return "\n\n".join(delen)
 
@@ -797,21 +796,21 @@ def run_backtest():
     blocked_scans: Dict[str, int] = {}
     print(f"Handelsdagen: {len(close_wide)} | entries wekelijks (maandag), exits dagelijks")
 
-    cash      = START_CAPITAL
+    cash = {ticker: START_CAPITAL for ticker in all_tickers}
     positions: Dict[str, BTPosition] = {}
     trades:    List[Dict] = []
 
     for ts, closes in close_wide.iterrows():
-        if ts < start_ts:
+        if ts < start_ts or ts > pd.Timestamp(BACKTEST_END):
             continue
         d = ts.date()
 
         # ---- 1) exits, dagelijks (v2.1). Posities van vandaag bestaan nog niet. ----
         for ticker, pos in list(positions.items()):
-            pos.days += 1                                  # handelsdag sinds instap
             c = closes.get(ticker, np.nan)
-            if c is None or pd.isna(c):
+            if c is None or pd.isna(c) or not math.isfinite(float(c)) or float(c) <= 0:
                 continue
+            pos.days += 1                                  # geobserveerde handelssessie sinds instap
             close = float(c)
             pos.last_close = close
             reason = None
@@ -828,7 +827,7 @@ def run_backtest():
                 cost      = trade_cost(gross)
                 pnl       = gross - cost - (pos.entry_price * pos.size + pos.cost)
                 tax       = pnl * TAX_RATE if pnl > 0 else 0.0
-                cash     += gross - cost - tax
+                cash[ticker] += gross - cost - tax
                 trades.append({
                     "entry_date": pos.entry_date.isoformat(),
                     "exit_date":  d.isoformat(),
@@ -845,8 +844,6 @@ def run_backtest():
         if ts.weekday() != 0:
             continue
         n_scans += 1
-        if len(positions) >= MAX_POSITIONS:
-            continue
 
         regimes: Dict[str, Regime] = {}
         candidates: List[Tuple[SEPASignaal, str]] = []
@@ -872,56 +869,38 @@ def run_backtest():
             if sig:
                 candidates.append((sig, ex))
 
-        # v2.1: beste signalen eerst (v2.0: alfabetisch, dus de eerste tickers pakten de vrije slots)
+        # Deterministische signaalvolgorde; iedere ticker heeft eigen kapitaal.
         candidates.sort(key=lambda x: x[0].total_score, reverse=True)
         for sig, ex in candidates:
-            if len(positions) >= MAX_POSITIONS:
-                break
             entry        = sig.price * (1 + SLIPPAGE_PCT)
-            total_waarde = cash + sum(p.last_close * p.size for p in positions.values())
+            total_waarde = cash[sig.ticker]
             aandelen, _  = bereken_positie(total_waarde, entry, sig.stop)
             if aandelen <= 0:
                 continue
             koopsom     = entry * aandelen
             cost_in     = trade_cost(koopsom)              # v2.1: dezelfde kost voor cash én cost-basis
             investering = koopsom + cost_in                # OUD (v2.0): cost = trade_cost(investering)
-            if investering > cash:
+            if investering > cash[sig.ticker]:
                 continue
-            cash -= investering
+            cash[sig.ticker] -= investering
             positions[sig.ticker] = BTPosition(
-                ticker=sig.ticker, entry_date=d, entry_price=round(entry, 4),
+                ticker=sig.ticker, entry_date=d, entry_price=entry,
                 size=aandelen, cost=cost_in,
                 sl=sig.stop, tp=sig.target,                # v2.1: TP = koers * (1 + target_pct) (v2.0: 60d-high)
                 atr=sig.atr, vcp_score=sig.vcp_score, rs=sig.rs, rr=sig.rr,
                 exchange=ex, last_close=sig.price, days=0,
             )
 
-    final_val = cash + sum(p.last_close * p.size for p in positions.values())
-
     if blocked_scans:
         print("Scans zonder koopsignalen door marktregime: " +
               ", ".join(f"{ex or '?'} {n}/{n_scans}" for ex, n in sorted(blocked_scans.items())))
 
     if trades:
-        tdf  = pd.DataFrame(trades)
-        write_csv(tdf, "ms_backtest_trades.csv", index=False)
-        n    = len(tdf)
-        nwin = (tdf["net"] > 0).sum()
-        pf   = abs(tdf.loc[tdf["net"] > 0, "net"].sum()) / max(abs(tdf.loc[tdf["net"] <= 0, "net"].sum()), 1e-9)
-        print(f"\n{'='*60}")
-        print(f"Startkapitaal    : EUR{START_CAPITAL:>12,.2f}")
-        print(f"Eindkapitaal     : EUR{final_val:>12,.2f}")
-        print(f"Totaal rendement : {(final_val-START_CAPITAL)/START_CAPITAL*100:>+.1f}%")
-        print(f"Trades           : {n} | Winnaars: {nwin} ({nwin/n*100:.1f}%)")
-        print(f"Profit Factor    : {pf:.2f}")
-        print(f"Belasting betaald: EUR{tdf['tax'].sum():,.2f}")
-        print(f"Gem. houdduur    : {tdf['days'].mean():.1f} handelsdagen")
-        print(f"Open posities    : {len(positions)}")
-        print(f"{'='*60}")
-        if csv_exports_enabled():
-            print(f"Opgeslagen: ms_backtest_trades.csv")
+        write_csv(pd.DataFrame(trades), "ms_backtest_trades.csv", index=False)
     else:
         print("Geen trades gegenereerd.")
+    return report_accounts(cash, positions, trades, df, initial_cash=START_CAPITAL,
+                           start=BACKTEST_START, end=BACKTEST_END, strategy="ms", tax_rate=TAX_RATE)
 
 # ============================================================
 # ENTRYPOINT

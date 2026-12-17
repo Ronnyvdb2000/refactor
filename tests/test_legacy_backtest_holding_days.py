@@ -8,8 +8,9 @@ from strats import bot_00db, bot_00dm
 
 
 @pytest.fixture(params=[bot_00db, bot_00dm], ids=['darvas', 'dual-momentum'])
-def backtest(request, monkeypatch):
+def backtest(request, monkeypatch, tmp_path):
     bot = request.param
+    monkeypatch.chdir(tmp_path)
     days = pd.bdate_range('2020-01-01', '2022-01-31')
     history = pd.DataFrame(dict(Date=days, Ticker='TEST', Close=100.0))
     positions, analysed, trades = [], [], []
@@ -40,11 +41,6 @@ def backtest(request, monkeypatch):
     monkeypatch.setattr(bot, 'BTPosition', position)
     monkeypatch.setattr(bot, 'analyse_ticker', analyse)
 
-    def trade_frame(rows):
-        trades.extend(rows)
-        return pd.DataFrame(rows)
-
-    monkeypatch.setattr(bot, 'pd', SimpleNamespace(Timestamp=pd.Timestamp, DataFrame=trade_frame))
     if bot is bot_00dm:
         monkeypatch.setattr(bot, 'compute_rs_ratings', lambda frame: {'TEST': 99.0})
         monkeypatch.setattr(bot, 'top_pct_filter', lambda *args: ['TEST'])
@@ -67,7 +63,7 @@ def test_time_exit_counts_actual_symbol_sessions(backtest, missing_close):
                                (run.history.Date > '2021-01-04') &
                                (run.history.Close > 0) &
                                (run.history.Close < float('inf')), 'Date'].iloc[run.bot.MAX_HOLD_DAYS - 1]
-    run.bot.run_backtest()
+    run.trades[:] = run.bot.run_backtest()['trades']
     assert len(run.positions) == 1
     assert run.positions[0].days == run.bot.MAX_HOLD_DAYS
     assert all(day.weekday() == 0 for day in run.analysed)
@@ -81,7 +77,7 @@ def test_stop_exit_between_entry_mondays(backtest, monkeypatch):
     monkeypatch.setattr(run.bot, 'BACKTEST_END', '2021-01-08')
     # Finish before the next Monday, so a weekly-only exit loop cannot pass.
     run.history.loc[run.history.Date == '2021-01-06', 'Close'] = 80.0
-    run.bot.run_backtest()
+    run.trades[:] = run.bot.run_backtest()['trades']
     assert len(run.positions) == 1
     assert run.positions[0].days == 2
     assert len(run.trades) == 1
@@ -93,6 +89,6 @@ def test_no_entry_on_another_venues_monday(backtest, monkeypatch):
     monkeypatch.setattr(run.bot, 'BACKTEST_END', '2021-01-04')
     run.history.drop(run.history.index[run.history.Date == '2021-01-04'], inplace=True)
     run.history.loc[len(run.history) + 10] = [pd.Timestamp('2021-01-04'), 'OTHER', 100.0]
-    run.bot.run_backtest()
+    run.trades[:] = run.bot.run_backtest()['trades']
     assert run.positions == []
     assert pd.Timestamp('2021-01-01') not in run.analysed

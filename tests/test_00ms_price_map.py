@@ -1,7 +1,6 @@
-"""Regressie: run_backtest van bot_00ms waardeert posities met de koersen van de vorige scandag.
+"""Regressie: Minervini gebruikt expliciete koerswaarden en eigen kas per ticker.
 
-Vroeger stond hier `'price_map' in locals()`, wat ruff als ongedefinieerde naam (F821) meldde.
-Het gedrag is bewust ongewijzigd: vóór de eerste scandag telt alleen cash.
+De oude ongedefinieerde price_map/locals()-route mag niet terugkeren.
 """
 import ast
 import types
@@ -38,7 +37,8 @@ def _signal(ticker, group):
     return None
 
 
-def test_backtest_runs_and_sizes_positions_without_price_map_hack(monkeypatch, capsys):
+def test_backtest_runs_and_sizes_positions_without_price_map_hack(monkeypatch, capsys, tmp_path):
+    monkeypatch.chdir(tmp_path)
     frame = _market()
     captured = {}
     monkeypatch.setattr(ms, 'bouw_bestandslijst', lambda: ['x'])
@@ -50,10 +50,13 @@ def test_backtest_runs_and_sizes_positions_without_price_map_hack(monkeypatch, c
     monkeypatch.setattr(ms, 'analyse_ticker', _signal)
     monkeypatch.setattr(ms, 'write_csv', lambda tdf, name, **kwargs: captured.setdefault('trades', tdf.copy()))
     monkeypatch.setattr(ms, 'csv_exports_enabled', lambda: False)
-    ms.run_backtest()
+    report = ms.run_backtest()
     assert len(captured['trades']) > 0
     assert (captured['trades']['size'] > 0).all()
-    assert 'Eindkapitaal' in capsys.readouterr().out
+    assert len(report['accounts']) == frame.Ticker.nunique()
+    assert all(account['initial_cash'] == ms.START_CAPITAL for account in report['accounts'])
+    assert 'ending_equity' not in report
+    assert 'Afzonderlijke rekeningen per ticker' in capsys.readouterr().out
 
 
 def test_backtest_source_does_not_probe_locals():

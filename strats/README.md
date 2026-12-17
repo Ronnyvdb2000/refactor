@@ -88,3 +88,44 @@ koers kan wel voor portefeuillewaardering worden behouden. Geobserveerde sessies
 zijn geen controle op volledigheid van een beurskalender. Verkoopregels gebruiken
 dagelijkse slotkoersen met het bestaande kostenmodel; intraday stopuitvoering wordt
 hiermee niet gesimuleerd.
+
+## Oudere backtests: afzonderlijke rekeningen in oorspronkelijke koerseenheden
+
+CAN SLIM, Darvas, Dual Momentum, Minervini en Kritische Selectie gebruiken voortaan één onafhankelijke
+rekening per ticker, zoals de VCP-backtest. Elke rekening begint met 50.000
+**oorspronkelijke koerseenheden** en heeft maximaal één positie. De oude gedeelde
+kas en limiet van tien posities over alle tickers gelden hier niet meer: een
+transactie of winst in de ene ticker financiert nooit een andere ticker.
+De relatieve-sterkterangschikkingen en marktregimefilters blijven signalen over
+het bestaande universum berekenen; onafhankelijke kasrekeningen betekenen niet
+dat de selecties statistisch onafhankelijk zijn.
+
+Dit is een andere onderzoeksopzet dan één portefeuille met eurostartkapitaal.
+Valuta en eventuele noteringssubeenheden worden niet afgeleid uit de ticker of
+de beurs en niet stilzwijgend omgerekend. Er is geen totaal kassaldo,
+portefeuillerendement of Profit Factor over gemengde koerseenheden. Bestaande
+gezamenlijke backtestuitkomsten zijn niet rechtstreeks met deze resultaten
+vergelijkbaar.
+
+De bestaande commissieformule (maximaal van 15 en 0,35% per transactie), slippage
+en 10%-inhouding op positieve transactiewinst blijven rekenscenario’s **binnen
+elke afzonderlijke koerseenheid**. Dit zijn geen geverifieerde brokerkosten of
+vastgestelde belastingen. De CAN SLIM-instapkosten gebruiken nu hetzelfde bedrag
+voor kasafboeking en kostprijs; interne instapprijzen worden niet tussentijds
+afgerond. De kassluiting wordt met winst- en verliestransacties gecontroleerd.
+
+`results/cs_backtest_accounts.json`, `db_backtest_accounts.json`,
+`dm_backtest_accounts.json`, `ms_backtest_accounts.json` en `kr_backtest_accounts.json` bevatten per ticker
+kas, positieomvang, laatste waarderingskoers en -datum, eindwaarde, rendement,
+gesloten transacties en lokale nettoresultaten. De laatste waargenomen geldige
+slotkoers binnen het ingestelde testbereik waardeert open posities zonder
+fictieve verkoop. Ontbrekende waarderingen blijven onbekend; een ticker zonder
+waargenomen koersen krijgt geen verzonnen nulrendement. CSV-export blijft
+standaard uitgeschakeld. De modules retourneren hetzelfde rapport als dict voor
+offline controles.
+
+Ook de live rapporten van deze vijf bots tonen koers-, stop- en doelniveaus in
+de oorspronkelijke noteringseenheid. De vaste EUR-labels en de ononderbouwde
+berekening van aantallen, euro-inzet en maximaal euroverlies zijn verwijderd.
+De selectie- en opslagsregels veranderen hierdoor niet; er worden geen orders
+uitgevoerd.
