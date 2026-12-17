@@ -35,7 +35,7 @@ START_CAPITAL        = 50_000.0
 MAX_POSITIONS        = 10
 RISICO_PCT_PER_TRADE = 0.05
 TAX_RATE             = 0.10
-MAX_HOLD_DAYS        = 120
+MAX_HOLD_DAYS        = 120  # Geobserveerde handelssessies na instap; instapdag telt niet mee.
 
 DM_CFG = {
     "top_pct":              20.0,
@@ -425,44 +425,30 @@ def run_backtest():
 
     scan_dates = [
         d for d in all_dates
-        if d.weekday() == 0
-        and pd.Timestamp(BACKTEST_START).date() <= d <= pd.Timestamp(BACKTEST_END).date()
+        if pd.Timestamp(BACKTEST_START).date() <= d <= pd.Timestamp(BACKTEST_END).date()
     ]
-    print(f"Scanmomenten: {len(scan_dates)} (wekelijks maandag)")
+    print(f"Koersdatums: {len(scan_dates)} | entries maandag, exits dagelijks | houdduur in handelssessies")
 
     for scan_date in scan_dates:
         df_hist = df[df["Date"] <= pd.Timestamp(scan_date)].copy()
-        # Bereken de rangschikking opnieuw per scan: nooit toekomstige
-        # koersen gebruiken voor historische momentumselectie.
-        rs_ratings = compute_rs_ratings(df_hist)
-        rs_top20 = top_pct_filter(rs_ratings, DM_CFG["top_pct"])
-        perf_proxy: Dict[str, float] = {}
-        for ticker, group in df_hist.groupby("Ticker", sort=False):
-            g = group.sort_values("Date")
-            if len(g) < 252:
-                continue
-            c_now = safe_float(g["Close"].iloc[-1])
-            c_12m = safe_float(g["Close"].iloc[-252])
-            if math.isfinite(c_now) and math.isfinite(c_12m) and c_12m > 0:
-                perf_proxy[ticker] = (c_now - c_12m) / c_12m * 100
-        rev_top20_proxy = top_pct_filter(perf_proxy, DM_CFG["top_pct"])
         day_df  = df[df["Date"] == pd.Timestamp(scan_date)].copy()
 
-        price_map = {}
+        day_prices = {}
         for _, row in day_df.iterrows():
             t = row.get("Ticker")
             c = safe_float(row.get("Close"))
-            if t and not math.isnan(c):
-                price_map[t] = c
+            if t and math.isfinite(c) and c > 0:
+                day_prices[t] = c
+        price_map.update(day_prices)
 
         for ticker, pos in list(positions.items()):
-            pos.days += 1
-            if ticker not in price_map:
+            if ticker not in day_prices:
                 continue
+            pos.days += 1
             g     = df_hist[df_hist["Ticker"] == ticker].sort_values("Date")
             close = g["Close"]
             ma50  = safe_float(close.rolling(DM_CFG["ma_exit"]).mean().iloc[-1])
-            c_now = price_map[ticker]
+            c_now = day_prices[ticker]
             reason = None
 
             if not math.isnan(ma50) and c_now < ma50:
@@ -470,7 +456,7 @@ def run_backtest():
             elif c_now <= pos.sl:
                 reason = f"Hard SL ({pos.sl:.2f})"
             elif pos.days >= MAX_HOLD_DAYS:
-                reason = f"Time ({pos.days}d)"
+                reason = f"Time ({pos.days} handelssessies)"
 
             if reason:
                 exit_slip = c_now * (1 - SLIPPAGE_PCT)
@@ -494,7 +480,27 @@ def run_backtest():
                 })
                 del positions[ticker]
 
+        if scan_date.weekday() != 0:
+            continue
+
+        # Bereken de rangschikking opnieuw per instapscan: nooit toekomstige
+        # koersen gebruiken voor historische momentumselectie.
+        rs_ratings = compute_rs_ratings(df_hist)
+        rs_top20 = top_pct_filter(rs_ratings, DM_CFG["top_pct"])
+        perf_proxy: Dict[str, float] = {}
         for ticker, group in df_hist.groupby("Ticker", sort=False):
+            g = group.sort_values("Date")
+            if len(g) < 252:
+                continue
+            c_now = safe_float(g["Close"].iloc[-1])
+            c_12m = safe_float(g["Close"].iloc[-252])
+            if math.isfinite(c_now) and math.isfinite(c_12m) and c_12m > 0:
+                perf_proxy[ticker] = (c_now - c_12m) / c_12m * 100
+        rev_top20_proxy = top_pct_filter(perf_proxy, DM_CFG["top_pct"])
+
+        for ticker, group in df_hist.groupby("Ticker", sort=False):
+            if ticker not in day_prices:
+                continue
             if ticker in positions or len(positions) >= MAX_POSITIONS:
                 continue
             if ticker not in rs_top20 or ticker not in rev_top20_proxy:
@@ -539,7 +545,7 @@ def run_backtest():
         print(f"Trades           : {n} | Winnaars: {nwin} ({nwin/n*100:.1f}%)")
         print(f"Profit Factor    : {pf:.2f}")
         print(f"Belasting betaald: EUR{tdf['tax'].sum():,.2f}")
-        print(f"Gem. houdduur    : {tdf['days'].mean():.1f} dagen")
+        print(f"Gem. houdduur    : {tdf['days'].mean():.1f} handelssessies")
         if csv_exports_enabled():
             print(f"Opgeslagen       : dm_backtest_trades.csv")
         print(f"{'='*60}")

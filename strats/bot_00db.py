@@ -36,7 +36,7 @@ START_CAPITAL        = 50_000.0
 MAX_POSITIONS        = 10
 RISICO_PCT_PER_TRADE = 0.05
 TAX_RATE             = 0.10
-MAX_HOLD_DAYS        = 60
+MAX_HOLD_DAYS        = 60  # Geobserveerde handelssessies na instap; instapdag telt niet mee.
 
 DB_CFG = {
     "min_box_days":          3,
@@ -450,36 +450,38 @@ def run_backtest():
     cash       = START_CAPITAL
     positions: Dict[str, BTPosition] = {}
     trades:    List[Dict]      = []
+    price_map: Dict[str, float] = {}
     
     scan_dates = [
         d for d in all_dates
-        if d.weekday() == 0 and pd.Timestamp(BACKTEST_START).date() <= d <= pd.Timestamp(BACKTEST_END).date()
+        if pd.Timestamp(BACKTEST_START).date() <= d <= pd.Timestamp(BACKTEST_END).date()
     ]
-    print(f"Scanmomenten: {len(scan_dates)} (wekelijks maandag)")
+    print(f"Koersdatums: {len(scan_dates)} | entries maandag, exits dagelijks | houdduur in handelssessies")
 
     for scan_date in scan_dates:
         df_hist = df[df["Date"] <= pd.Timestamp(scan_date)].copy()
         day_df  = df[df["Date"] == pd.Timestamp(scan_date)].copy()
 
-        price_map = {}
+        day_prices = {}
         for _, row in day_df.iterrows():
             t = row.get("Ticker")
             c = safe_float(row.get("Close"))
-            if t and not math.isnan(c):
-                price_map[t] = c
+            if t and math.isfinite(c) and c > 0:
+                day_prices[t] = c
+        price_map.update(day_prices)
 
         for ticker, pos in list(positions.items()):
-            pos.days += 1
-            if ticker not in price_map:
+            if ticker not in day_prices:
                 continue
-            close  = price_map[ticker]
+            pos.days += 1
+            close  = day_prices[ticker]
             reason = None
             if pos.sl is not None and close <= pos.sl:
                 reason = f"SL ({pos.sl:.2f})"
             elif pos.tp is not None and close >= pos.tp:
                 reason = f"TP ({pos.tp:.2f})"
             elif pos.days >= MAX_HOLD_DAYS:
-                reason = f"Time ({pos.days}d)"
+                reason = f"Time ({pos.days} handelssessies)"
             
             if reason:
                 exit_slip = close * (1 - SLIPPAGE_PCT)
@@ -505,7 +507,12 @@ def run_backtest():
                 })
                 del positions[ticker]
 
+        if scan_date.weekday() != 0:
+            continue
+
         for ticker, group in df_hist.groupby("Ticker", sort=False):
+            if ticker not in day_prices:
+                continue
             if ticker in positions or len(positions) >= MAX_POSITIONS:
                 continue
             sig = analyse_ticker(ticker, group)
@@ -546,7 +553,7 @@ def run_backtest():
         print(f"Trades           : {n} | Winnaars: {nwin} ({nwin/n*100:.1f}%)")
         print(f"Profit Factor    : {pf:.2f}")
         print(f"Belasting betaald: EUR{tdf['tax'].sum():,.2f}")
-        print(f"Gem. houdduur    : {tdf['days'].mean():.1f} dagen")
+        print(f"Gem. houdduur    : {tdf['days'].mean():.1f} handelssessies")
         print(f"{'='*60}")
     else:
         print("Geen trades gegenereerd.")
