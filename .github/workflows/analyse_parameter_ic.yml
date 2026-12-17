@@ -6,6 +6,7 @@ on:
     # Wekelijks op zondag om 05:00 UTC
     - cron: "0 5 * * 0"
   push:
+    branches: [main]
     paths:
       - "analyses/analyse_parameter_ic.py"
       - ".github/workflows/analyse_parameter_ic.yml"
@@ -100,6 +101,7 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
   backend:
+    if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -150,8 +152,6 @@ jobs:
         python -c "import psycopg2; print(''psycopg2 OK'')"
 
         '
-    - name: Check secret
-      run: "if [ -z \"$SUPABASE_DB_URL\" ]; then\n  echo \"FOUT: SUPABASE_DB_URL secret ontbreekt\"\n  exit 1\nfi\n"
     - name: Run IC analysis
       uses: ./.github/actions/project-r2-module
       with:
