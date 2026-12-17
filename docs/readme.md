@@ -15,6 +15,7 @@ Zie de [hoofdhandleiding](../readme.md) voor installatie en dataflow.
 - [Kwaliteitscontrole vóór modelpublicatie](model_publication.md)
 - [Paperproeven](paper_trial.md)
 - [Centraal dashboard](central_dashboard.md)
+- [Samenhangende stabiliteitscontrole en vaste bevindingenlijst](stability_audit_20261217.md)
 - [Dashboardrapporten ophalen](dashboard_artifact_sync.md)
 
 ## Handleidingen en technische referenties
