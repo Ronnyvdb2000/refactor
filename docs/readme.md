@@ -15,6 +15,7 @@ Zie de [hoofdhandleiding](../readme.md) voor installatie en dataflow.
 - [Kwaliteitscontrole vóór modelpublicatie](model_publication.md)
 - [Paperproeven](paper_trial.md)
 - [Centraal dashboard](central_dashboard.md)
+- [Dashboardrapporten ophalen](dashboard_artifact_sync.md)
 
 ## Handleidingen en technische referenties
 
@@ -96,6 +97,6 @@ De [controlerapporten](controles/) beschrijven bevindingen op hun eigen controle
 
 ## Omvang en onderhoud
 
-Inventaris van 16 december 2026: 76 bestanden direct onder `docs/`, 110 inclusief submappen. Dit omvat naast Markdown ook JSON-inventarissen en routegegevens. Er zijn 111 workflowbestanden en 20 requirementsbestanden in de hoofdmap: 19 `requirements-*.txt` plus `requirements.txt`.
+Inventaris van 16 december 2026: 77 bestanden direct onder `docs/`, 111 inclusief submappen. Dit omvat naast Markdown ook JSON-inventarissen en routegegevens. Er zijn 112 workflowbestanden en 20 requirementsbestanden in de hoofdmap: 19 `requirements-*.txt` plus `requirements.txt`.
 
 Aantallen zijn een momentopname. Tel bij een volgende controle de bestanden opnieuw; behandel een historische inventaris niet als actuele waarheid. Verwijder technische referenties of rapporten pas na controle van inkomende links en gebruik door scripts/tests. Dependencyprofielen zijn toegelicht in [dependencybeheer](dependencies.md).

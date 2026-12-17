@@ -22,8 +22,25 @@ def read(path):
         st.warning(f"{path.name}: niet beschikbaar of ongeldig ({type(exc).__name__})")
         return None
 
+sync_path = root / 'dashboard_sync.json'
+sync_manifest = read(sync_path) if sync_path.exists() else None
+if sync_manifest:
+    st.caption('Rapporten opgehaald: '+str(sync_manifest.get('collected_at', 'onbekend')))
+    if sync_manifest.get('status') != 'collected':
+        st.warning('Rapportverzameling: '+str(sync_manifest.get('status', 'onbekend'))+
+                   '. Raadpleeg dashboard_sync.json voor ontbrekende bronnen of fouten.')
+
+
 def provenance(path):
     from datetime import datetime, timezone
+    if sync_manifest:
+        source = sync_manifest.get('sources', {}).get(path.relative_to(root).as_posix())
+        if source:
+            st.caption(f"Bronrun: {source['run_id']} | artifact gemaakt: {source['created_at']} | "
+                       f"broncommit: {source.get('source_sha', 'onbekend')} (geen bewijs van actuele productiegegevens)")
+        else:
+            st.warning('Dit lokale bestand is niet bevestigd door de laatste rapportverzameling.')
+        return
     st.caption(f"Bron: {path.name} | lokaal bestand gewijzigd: "
                f"{datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat()} "
                "(geen bewijs van actuele productiegegevens)")

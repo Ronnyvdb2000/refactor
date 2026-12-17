@@ -1,0 +1,33 @@
+name: Dashboard reports (read only)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: dashboard-reports
+  cancel-in-progress: false
+  queue: max
+jobs:
+  reports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s tests -p test_dashboard_artifact_sync.py
+      - run: python -m dashboard.artifact_sync --output dashboard-export
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-reports
+          path: dashboard-export/
+          retention-days: 7
+          if-no-files-found: error
