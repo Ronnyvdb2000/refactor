@@ -2,7 +2,7 @@ name: Paperproef 10d - vaste virtuele portefeuille
 on:
   push:
     branches: [main]
-    paths: ['analyses/paper_trial.py', 'analyses/paper_telegram.py', 'analyses/paper_dispatch.py', 'analyses/paper_versions.py', 'common/paper_entry_gate.py', '.github/workflows/paper_trial.yml', 'requirements-paper.txt', 'config/project_runtime.json', 'maintenance/project_r2_paper_cycle.py', '.github/actions/project-postgres/action.yml']
+    paths: ['analyses/paper_trial.py', 'analyses/paper_telegram.py', 'analyses/paper_dispatch.py', 'analyses/paper_versions.py', 'analyses/paper_legacy_follow.py', 'common/paper_entry_gate.py', '.github/workflows/paper_trial.yml', 'requirements-paper.txt', 'config/project_runtime.json', 'maintenance/project_r2_paper_cycle.py', '.github/actions/project-postgres/action.yml']
   schedule:
     - cron: '30 1 * * *'
   workflow_run:
@@ -69,6 +69,14 @@ jobs:
               with conn.cursor() as cur:
                   cur.execute(Path('maintenance/sql/paper_trial_v2.sql').read_text())
           PYTHON
+      - name: Volg bestaande v2-mandjes zonder nieuwe beslissingen
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python -m analyses.paper_legacy_follow --version 2
+      - name: Volg bestaande v3-mandjes met hun bevroren protocol
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python -m analyses.paper_legacy_follow --version 3
       - name: Leg beslissing vast en volg virtuele portefeuilles
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}

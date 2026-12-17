@@ -118,7 +118,7 @@ def blocker_events(trial, batches):
     return events
 
 
-def notify(conn, token, chat_id, sender=deliver, *, trial_id=TRIAL, blockers_only=False):
+def notify(conn, token, chat_id, sender=deliver, *, trial_id=TRIAL, blockers_only=False, missing_ok=False):
     if not token or not chat_id:
         raise ValueError('Telegraminstellingen ontbreken; geen bericht geclaimd')
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -129,7 +129,12 @@ def notify(conn, token, chat_id, sender=deliver, *, trial_id=TRIAL, blockers_onl
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute('SELECT protocol FROM public.paper_trials WHERE id=%s', (trial_id,))
-            protocol = cur.fetchone()['protocol']
+            row = cur.fetchone()
+            if row is None:
+                if missing_ok:
+                    return 0
+                raise ValueError('Paperprotocol ontbreekt: '+trial_id)
+            protocol = row['protocol']
             cur.execute('SELECT id,snapshot,status,result FROM public.paper_batches WHERE trial_id=%s ORDER BY created_at,id', (trial_id,))
             batches = [dict(r) for r in cur.fetchall()]
             cur.execute('SELECT n.book,n.day,n.equity FROM public.paper_nav n JOIN public.paper_batches b ON b.id=n.batch_id WHERE b.trial_id=%s ORDER BY n.day,n.book', (trial_id,))
@@ -181,6 +186,7 @@ def main():
     with project_connect(os.environ['SUPABASE_DB_URL'],connect_timeout=20) as conn:
         count = notify(conn,token,chat,trial_id='paper_10d_usd_v1',blockers_only=True)
         count += notify(conn,token,chat)
+        count += notify(conn,token,chat,trial_id='paper_10d_usd_v3',missing_ok=True)
         from analyses.paper_versions import ACTIVE_TRIAL
         count += notify(conn,token,chat,trial_id=ACTIVE_TRIAL)
     print(f'Paperproef: {count} nieuwe Telegramberichten bevestigd.')
