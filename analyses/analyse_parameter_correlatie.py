@@ -5,8 +5,9 @@ analyse_parameter_correlatie.py — WELKE PARAMETER ZEGT IETS? v3.0
 
 Refactor: gebruikt nu common/ voor alle gedeelde bouwstenen.
 Belangrijkste wijziging t.o.v. v2.3: Newey-West HAC-correctie op de
-t-toets van de IC-reeks. Dit corrigeert voor de overlappende forward
-returns (autocorrelatie), die de p-waarden anders te optimistisch maakt.
+t-toets van de IC-reeks. Dit is een benadering voor autocorrelatie door
+overlappende forward returns, geen garantie bij korte of onregelmatige reeksen.
+Een mislukte HAC-berekening geeft geen vervangende gewone standaardfout.
 """
 from common.project_db import connect as project_connect
 from common.horizons import SUPPORTED_HORIZONS
@@ -107,6 +108,10 @@ def haal_gelabelde_data(conn, kolommen: List[str]) -> pd.DataFrame:
         rows = cur.fetchall()
     return pd.DataFrame(rows)
 
+class HACUnavailable(RuntimeError):
+    """Robust inference failed; ordinary OLS is not a substitute."""
+
+
 def _t_toets_newey_west(waarden: np.ndarray, min_dagen: int, horizon: int) -> Optional[Tuple[float, float, float]]:
     """
     Voert een t-toets uit op de reeks IC's, maar gebruikt de Newey-West
@@ -126,23 +131,42 @@ def _t_toets_newey_west(waarden: np.ndarray, min_dagen: int, horizon: int) -> Op
     X = np.ones(n)
     y = waarden
     
-    model = sm.OLS(y, X).fit()
+    if not np.isfinite(y).all():
+        raise HACUnavailable('Niet-eindige waarden in de HAC-invoer')
     try:
+        model = sm.OLS(y, X).fit()
         # HAC-covariantie met Bartlett-kernel (Newey-West)
         hac_cov = sm.stats.sandwich_covariance.cov_hac(model, nlags=maxlags)
-        se = np.sqrt(np.diag(hac_cov))[0]
-    except Exception:
-        # Fallback naar de gewone standaardfout als HAC faalt (bv. te weinig data)
-        se = model.bse[0]
+        variance = float(np.diag(hac_cov)[0])
+        mean_ic = float(model.params[0])
+    except Exception as error:
+        raise HACUnavailable('HAC-berekening mislukt ('+type(error).__name__+')') from error
         
-    mean_ic = model.params[0]
-    if se == 0 or np.isnan(se):
-        return None
+    if not np.isfinite(variance) or variance <= 0 or not np.isfinite(mean_ic):
+        raise HACUnavailable('HAC-variantie of gemiddelde is ongeldig')
+    se = np.sqrt(variance)
         
     t_stat = mean_ic / se
     p_val = 2 * stats.t.sf(abs(t_stat), df=n - 1)
+    if not np.isfinite(t_stat) or not np.isfinite(p_val):
+        raise HACUnavailable('HAC-toets gaf geen eindige toetsuitkomst')
     
     return float(mean_ic), float(t_stat), float(p_val)
+
+
+def _series_result(values, n_obs, min_dagen, horizon):
+    try:
+        toets = _t_toets_newey_west(np.array(values), min_dagen, horizon)
+    except HACUnavailable as error:
+        print('WAARSCHUWING: '+str(error)+'; geen significantieclaim', flush=True)
+        return dict(coefficient=float(np.mean(values)), t_stat=float('nan'),
+                    p_waarde=float('nan'), n_dagen=len(values), n_obs=n_obs,
+                    toets_status='niet_beschikbaar', toets_fout=str(error))
+    if toets is None:
+        return None
+    gem, t, p = toets
+    return dict(coefficient=gem, t_stat=t, p_waarde=p, n_dagen=len(values),
+                n_obs=n_obs, toets_status='HAC', toets_fout='')
 
 def cross_sectionele_ic(df: pd.DataFrame, kolom: str, ret_kolom: str, horizon: int,
                         min_per_datum: int, min_dagen: int) -> Optional[dict]:
@@ -160,13 +184,7 @@ def cross_sectionele_ic(df: pd.DataFrame, kolom: str, ret_kolom: str, horizon: i
     if len(ics) < min_dagen:
         return None
         
-    toets = _t_toets_newey_west(np.array(ics), min_dagen, horizon)
-    if toets is None:
-        return None
-        
-    gem, t, p = toets
-    return {"coefficient": gem, "t_stat": t, "p_waarde": p,
-            "n_dagen": len(ics), "n_obs": n_obs}
+    return _series_result(ics, n_obs, min_dagen, horizon)
 
 def cross_sectioneel_boolean_verschil(df: pd.DataFrame, kolom: str, ret_kolom: str, horizon: int,
                                       min_per_datum: int, min_dagen: int) -> Optional[dict]:
@@ -185,13 +203,7 @@ def cross_sectioneel_boolean_verschil(df: pd.DataFrame, kolom: str, ret_kolom: s
     if len(diffs) < min_dagen:
         return None
         
-    toets = _t_toets_newey_west(np.array(diffs), min_dagen, horizon)
-    if toets is None:
-        return None
-        
-    gem, t, p = toets
-    return {"coefficient": gem, "t_stat": t, "p_waarde": p,
-            "n_dagen": len(diffs), "n_obs": n_obs}
+    return _series_result(diffs, n_obs, min_dagen, horizon)
 
 def bereken_correlaties(df: pd.DataFrame, numeriek: List[str], boolean: List[str],
                         min_n: int, min_per_datum: int, min_dagen: int,
@@ -246,10 +258,12 @@ def bereken_correlaties(df: pd.DataFrame, numeriek: List[str], boolean: List[str
             overgeslagen.append(horizon)
             continue
 
-        p_waarden = [r["p_waarde"] for r in per_horizon]
+        # Keep unavailable tests in the declared family conservatively as p=1;
+        # the report retains their missing p-value and explicit failure reason.
+        p_waarden = [r["p_waarde"] if np.isfinite(r["p_waarde"]) else 1.0 for r in per_horizon]
         significant_mask = bh_correctie(p_waarden, FDR_ALPHA)
         for r, sig in zip(per_horizon, significant_mask):
-            r["significant_fdr"] = sig
+            r["significant_fdr"] = bool(sig and np.isfinite(r["p_waarde"]))
         resultaten.extend(per_horizon)
 
     if genegeerd_weinig_strat:
@@ -278,19 +292,22 @@ def print_rapport(stats_df: pd.DataFrame, horizon: int,
         f"\n{'=' * 118}",
         f"HORIZON: {horizon} handelsdagen{markering}  --  cross-sectionele IC per datum"
         f" (Newey-West HAC, FDR alpha={FDR_ALPHA}, min_dagen={min_dagen}, min_strat={min_strategieen},"
-        f" {len(sub)} parameters getest){waarschuw}",
+        f" {len(sub)} parameters, {int(np.isfinite(sub['p_waarde']).sum())} geldige HAC-toetsen){waarschuw}",
         "=" * 118,
         f"{'parameter':<26}{'type':<10}{'#dagen':>8}{'#obs':>8}{'#strat':>8}"
         f"{'IC / dmediaan':>16}{'t-stat':>9}{'p':>10}  sig?",
     ]
     for _, r in sub.iterrows():
-        vlag = "JA" if r["significant_fdr"] else "  "
+        vlag = "N/B" if not np.isfinite(r["p_waarde"]) else ("JA" if r["significant_fdr"] else "  ")
         label = "rho" if r["type"] == "numeriek" else "d%"
         regels.append(
             f"{r['parameter']:<26}{r['type']:<10}{int(r['n_dagen']):>8}{int(r['n_obs']):>8}"
             f"{int(r['n_strategieen']):>8}{r['coefficient']:>13.4f} {label:>2}"
             f"{r['t_stat']:>9.2f}{r['p_waarde']:>10.4f}  {vlag}"
         )
+    for _, row in sub.loc[~np.isfinite(sub['p_waarde'])].iterrows():
+        regels.append(f"Niet beschikbaar: {row['parameter']} — {row.get('toets_fout', 'HAC ongeldig')}")
+    regels.append('BH geldt per horizon, niet gezamenlijk over alle horizons. HAC is benaderend; datums/gaten en korte historie blijven beperkingen.')
     tekst = "\n".join(regels)
     print(tekst)
     return tekst
@@ -321,7 +338,7 @@ def print_decay_curve(stats_df: pd.DataFrame) -> str:
                 ster = "*" if match["significant_fdr"].iloc[0] else " "
                 row.append(f"{c:>+10.4f}{ster}")
         regels.append("".join(row))
-    regels.append("(* = significant na BH-correctie op die horizon; t-toets met Newey-West HAC)")
+    regels.append("(* = BH-markering binnen die horizon; geen gezamenlijke correctie over alle horizons)")
     tekst = "\n".join(regels)
     print(tekst)
     return tekst
@@ -398,6 +415,7 @@ def main():
         if args.min_dagen < DEFAULT_MIN_DAGEN:
             waarschuwing += f"\n!! min_dagen={args.min_dagen} < {DEFAULT_MIN_DAGEN} -- indicatief\n"
 
+        n_unavailable = int((~np.isfinite(stats_df['p_waarde'])).sum())
         samenvatting = (
             f"Parameter-correlatie analyse (Newey-West HAC)\n"
             f"min_strategieen={args.min_strategieen}, min_dagen={args.min_dagen}\n"
@@ -406,6 +424,8 @@ def main():
             f"Primair ({PRIMAIRE_HORIZON}d): {aantal_sig}/{totaal} significant na BH (alpha={FDR_ALPHA})\n"
             f"Sterkste: {top_namen}\n\n"
             f"Andere horizonten: {extra_txt}\n\n"
+            f"HAC-toets niet beschikbaar: {n_unavailable} parameter/horizon-combinaties; geen gewone standaardfout als vervanging.\n"
+            "BH geldt per horizon; andere horizons zijn verkennend. Geen bewijs van benchmarkmeerwaarde.\n"
             "Volledige tabellen + decay-curve: zie workflow-log."
         )
         send_telegram(samenvatting)
