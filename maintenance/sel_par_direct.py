@@ -80,8 +80,10 @@ def closed_history(history, cutoff):
     return out.loc[out.index <= pd.Timestamp(cutoff)]
 
 
-def labels(history, row, cutoff):
+def labels(history, row, cutoff, diagnostics=None):
     """Count observed sessions, preserve split basis, record actual target dates."""
+    diagnostics = {} if diagnostics is None else diagnostics
+    diagnostics.update({str(h): 'unresolved_input' for h in HORIZONS})
     hist = closed_history(history, cutoff)
     target = pd.Timestamp(row['datum'])
     pos = hist.index.searchsorted(target, side='right') - 1
@@ -98,6 +100,8 @@ def labels(history, row, cutoff):
     if not math.isfinite(factor) or factor <= 0:
         return {}, {}
     basis = entry / factor
+    if not math.isfinite(basis) or basis <= 0:
+        return {}, {}
     existing_basis = finite(row.get('rendement_basis_koers'))
     if existing_basis is None and factor != 1 and any(row.get(f'koers_{h}d') is not None for h in HORIZONS):
         raise LabelReview('Gekopieerde labels met onbekende splitbasis vereisen controle')
@@ -109,33 +113,44 @@ def labels(history, row, cutoff):
     for h in HORIZONS:
         complete = row.get(f'koers_{h}d') is not None and row.get(f'rendement_{h}d_pct') is not None
         if complete and (row.get('koersdatums') or {}).get(str(h)):
+            diagnostics[str(h)] = 'stored_label_preserved'
             continue
         end = pos+h
         if end >= len(hist):
+            diagnostics[str(h)] = 'insufficient_observed_sessions'
             continue
         window = pd.to_numeric(hist.Close.iloc[pos:end+1], errors='coerce')
         if (not window.map(lambda x: math.isfinite(x) and x > 0).all()
                 or window.index.to_series().diff().dt.days.gt(7).any()):
+            diagnostics[str(h)] = 'invalid_price_or_history_gap'
             continue
         close = float(window.iloc[-1])
         ratio = close/basis
-        if not .02 < ratio < 50:
+        if not math.isfinite(ratio) or not math.isfinite((ratio-1)*100):
+            diagnostics[str(h)] = 'nonfinite_return'
             continue
+        # A finite observed crash or large gain is an outcome, not a data error.
+        # Split/unit checks remain independent of return magnitude.
         # Existing copied values are retained. Do not fill a missing return from
         # a different freshly downloaded close without checking consistency.
         stored = finite(row.get(f'koers_{h}d'))
         if complete and stored is None:
+            diagnostics[str(h)] = 'invalid_stored_label'
             continue
         if stored is not None and not math.isclose(stored, close, rel_tol=1e-6):
+            diagnostics[str(h)] = 'stored_price_conflict'
             continue
         if complete:
             stored_return = finite(row.get(f'rendement_{h}d_pct'))
+            diagnostics[str(h)] = 'stored_return_conflict'
             if stored_return is not None and math.isclose(stored_return, (ratio-1)*100, rel_tol=1e-6, abs_tol=1e-6):
                 dates[str(h)] = hist.index[end].date().isoformat()
+                diagnostics[str(h)] = 'stored_label_verified'
             continue  # Preserve both original values, including conflicting labels.
         values.update({f'koers_{h}d': close, f'rendement_{h}d_pct': (ratio-1)*100,
                        f'status_{h}d': 'rechtstreeks_berekend'})
         dates[str(h)] = hist.index[end].date().isoformat()
+        diagnostics[str(h)] = 'computed'
     if values or dates:
         values['rendement_basis_koers'] = basis
         values['forward_bron_aanwezig'] = True
@@ -326,12 +341,15 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
                         changed['fundamental_rows'] += 1
                     status['fundamentals'] = fund_status
                 try:
-                    newlabels, dates = labels(hist, row, cutoff)
+                    label_diagnostics = {}
+                    newlabels, dates = labels(hist, row, cutoff, diagnostics=label_diagnostics)
+                    status['label_horizons'] = label_diagnostics
                 except LabelReview as exc:
                     # A historical target requiring review must not roll back valid
                     # technical/fundamental snapshots or unrelated stocks.
                     newlabels, dates = {}, {}
                     status['labels_review'] = str(exc)
+                    status['label_horizons'] = {str(h): 'basis_requires_review' for h in HORIZONS}
                     report['review'].append({'ticker':ticker,'datum':row['datum'],'reason':str(exc)})
                 values.update(newlabels)
                 changed['label_rows'] += bool(newlabels)
@@ -353,6 +371,7 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
             try:
                 for row in selections:
                     update_row(conn,row,{},status={'data_review':str(exc),
+                               'label_horizons':{str(h): 'history_or_input_unavailable' for h in HORIZONS},
                                'geprobeerd_op':datetime.now(timezone.utc).isoformat()})
             except Exception as review_error:
                 batch.abort()

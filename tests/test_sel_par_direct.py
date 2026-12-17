@@ -164,7 +164,7 @@ def test_direct_pipeline_reuses_one_history_and_fund_snapshot_per_ticker(monkeyp
     monkeypatch.setattr(direct,'update_row',lambda conn,row,values,dates,status:writes.append(values))
     monkeypatch.setattr(direct.time,'sleep',lambda _:None)
     if label_review:
-        def needs_review(*args): raise direct.LabelReview('splitbasis')
+        def needs_review(*args, **kwargs): raise direct.LabelReview('splitbasis')
         monkeypatch.setattr(direct,'labels',needs_review)
     report=direct.enrich(Conn(),date(2026,11,20))
     assert report['complete_execution'] is True
@@ -209,7 +209,7 @@ def test_ticker_limit_preserves_first_commit_and_reports_unattempted_work(monkey
         return MagicMock(history=lambda **kw:history())
     monkeypatch.setattr(yfinance,'Ticker',provider)
     monkeypatch.setattr(technicals,'bereken_indicatoren',lambda *a:pd.DataFrame())
-    monkeypatch.setattr(direct,'labels',lambda *a:({},{}))
+    monkeypatch.setattr(direct,'labels',lambda *a, **kw:({},{}))
     monkeypatch.setattr(direct,'update_row',lambda *a:None)
     monkeypatch.setattr(direct.time,'sleep',lambda _:None)
     report=direct.enrich(conn,date(2026,1,30),max_tickers=1)

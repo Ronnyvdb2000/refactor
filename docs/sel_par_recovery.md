@@ -83,3 +83,14 @@ oudere runs zonder marker worden niet achteraf als voltooid aangenomen.
 Dit is beperkt herstel via bestaande workflows. Het biedt geen onafhankelijke
 scheduler, onbeperkte retries of automatische herhaling van een onzekere
 modeluitvoering. De overige modelworkflows worden niet gewijzigd.
+
+
+## Extreme rendementen en ontbrekende uitkomsten
+
+`maintenance.sel_par_direct.labels()` bewaart eindige rendementen uit geldige positieve koershistorie, ook bij een verlies van 98% of meer en bij een koersverhouding van 50 of hoger. Rendementsomvang is geen datakwaliteitsfilter. Splitbasis, bestaande labels, koersconflicten, ongeldige koersen en grote gaten in de historie blijven afzonderlijk gecontroleerd.
+
+`verrijking_status.label_horizons` vermeldt per horizon of een label berekend of behouden is, nog onvoldoende waargenomen sessies heeft, of ontbreekt door onbruikbare invoer of een conflict. Bij ontbrekende providerhistorie blijft de selectie bewaard met `history_or_input_unavailable`; er wordt geen nulrendement of totaalverlies geïmputeerd. Een ontbrekende Yahoo-koers bewijst geen faillissement of waarde van nul. Een echte eindafwikkeling vereist een controleerbare bron en passende corporate-actionverwerking.
+
+De correctie herschrijft geen bestaande labels en voert geen productieherstel uit. Nog ontbrekende labels kunnen via de normale verrijkingsketen worden aangevuld waar geschikte historie beschikbaar is. Historische uitkomsten die nooit in het universum zijn opgenomen, worden hiermee niet teruggebracht.
+
+Dit verwijdert de oude omvangscensuur, maar lost ontbrekende delisting-/afwikkelingsdata niet op. Bij model- en prestatiebeoordeling moeten bekende en onbekende uitkomsten per horizon zichtbaar blijven; een resultaat op uitsluitend beschikbare labels is geen bewijs dat selectie- of survivorshipbias verdwenen is.
