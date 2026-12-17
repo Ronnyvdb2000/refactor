@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-17T20:32:20.161642+00:00",
+  "updated_at_utc": "2026-12-17T21:25:08.253195+00:00",
   "reviewed_sha": "35973564b87485f9682fbba4d1ffd0c1946914f0",
   "overall": "not_accepted",
   "findings": [
@@ -34,7 +34,7 @@
     },
     {
       "id": "STAB-003",
-      "status": "open",
+      "status": "implemented_pending_production",
       "priority": "P1",
       "category": "input_lineage",
       "title": "Dagmarker hergebruikt score na een nieuwe featurevrijgave",
@@ -44,8 +44,19 @@
         "https://github.com/Ronnyvdb2000/refactor/actions/runs/50087462356/job/154424433475",
         "../maintenance/score_once.py"
       ],
-      "next_action": "Maak scoreherkomst expliciet per invoergeneratie en onderscheid dezelfde invoer van gewijzigde vrijgave bij overslaan. Oude markers behouden; geen automatische herscoring of notificatieherhaling.",
-      "close_when": "Elke completed/skip-uitkomst verwijst naar haar oorspronkelijke featuremanifest; een gewijzigde generatie wordt expliciet gemeld. Een scorefout is hiermee niet bewezen."
+      "next_action": "Na samenvoegen bewijs verzamelen voor een nieuwe gemarkeerde scoring en een herhaling met dezelfde of gewijzigde invoerversie. Legacy-markers blijven behouden; geen automatische herscoring.",
+      "close_when": "Elke completed/skip-uitkomst verwijst naar haar oorspronkelijke featuremanifest; een gewijzigde generatie wordt expliciet gemeld. Een scorefout is hiermee niet bewezen.",
+      "implementation": {
+        "module": "maintenance/score_once.py",
+        "documentation": "docs/score_input_lineage.md",
+        "tests": "tests/test_score_input_lineage.py",
+        "production_verified": false,
+        "local_validation": {
+          "full_suite_passed": 2365,
+          "skipped": 88,
+          "focused_passed": 46
+        }
+      }
     },
     {
       "id": "STAB-004",

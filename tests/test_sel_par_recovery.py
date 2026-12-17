@@ -48,7 +48,8 @@ def test_success_is_recorded_and_repeated_day_has_no_side_effects():
     assert all(params[1] == DAY for _, params in updates)
     assert 'pg_advisory_unlock' in cur.execute.call_args.args[0]
 
-    conn, cur = db({'input_released': True, 'scoring': {'a_par': {'status': 'completed'}}})
+    completed=updates[-1][1][0].adapted['a_par']
+    conn, cur = db({'input_released': True, 'scoring': {'a_par': completed}})
     runner.reset_mock()
     assert score_once.score(conn, DAY, 'a_par', ['command'], runner) == 0
     runner.assert_not_called()
@@ -61,6 +62,8 @@ def test_notification_skip_output_requires_confirmed_completed_scoring(state, tm
     output.write_text('existing=value\n')
     monkeypatch.setenv('GITHUB_OUTPUT', str(output))
     scoring = {'a_par': {'status': state}} if state else {}
+    if state=='completed':
+        scoring['a_par']['feature_input']=score_once.feature_input(score_once.load_feature_context())
     conn, cur = db({'input_released': True, 'scoring': scoring})
     runner = MagicMock(return_value=SimpleNamespace(returncode=0))
     if state in ('running', 'needs_review'):

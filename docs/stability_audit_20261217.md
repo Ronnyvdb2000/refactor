@@ -97,10 +97,11 @@ de onderzochte commit is na afronding afzonderlijk opgehaald. GitHub-logs en
 producer-/consumer-artifacts zijn gelezen. Er zijn geen productie-workflows,
 scans, scores, registraties, retries of berichten handmatig gestart.
 
-Deze wijziging bewaart uitsluitend auditdocumentatie. JSON-consistentie,
-manifestvergelijking, V3-protocolhash en V4-registratie zijn gecontroleerd. De
-ongewijzigde productietestsuite is niet opnieuw uitgevoerd als bewijs voor deze
-documentatiemutatie.
+De oorspronkelijke nulmeting is read-only. De eerste vervolgcorrectie op
+STAB-003 staat beschreven in [Scoring koppelen aan de invoerversie](score_input_lineage.md).
+De productiewaarnemingen hierboven blijven bij de oorspronkelijke commit horen;
+ze worden niet als productieacceptatie van deze nieuwe correctie voorgesteld.
+De bevindingenlijst vermeldt implementatie en productiebevestiging afzonderlijk.
 
 ## Primaire uitvoeringsbronnen
 
