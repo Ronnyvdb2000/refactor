@@ -165,3 +165,31 @@ Statische controle; dit rapport geeft geen productieacceptatie.
 | xgboostV3_gecontroleerd.yml | proefrun-r2 | prepared_r2_route_requires_runtime_proof | common.project_checkpoint, common.project_compaction, common.project_runtime, common.research_r2 |
 
 Dynamische imports en shell-wrappers vereisen uitvoeringsbewijs. Ook een voorbereide R2-route moet nog een volledige cyclus doorlopen.
+
+## Handmatige controle van werkelijk uitgevoerde jobs
+
+De statische inventaris bewijst geen uitvoering. Met GitHub Actions-leestoegang
+kan de afzonderlijke controle bestaande runs ophalen:
+
+```sh
+GH_TOKEN=... python -m maintenance.project_r2_workflow_acceptance
+```
+
+Gebruik voor de token een bestaande omgevingsvariabele; bewaar geen waarde in
+broncode of rapporten. De controle start geen workflows, modellen, notificaties
+of databaseherstel. Zij schrijft alleen het lokale JSON-rapport
+`results/project_r2_workflow_acceptance.json`, ook bij een fout.
+
+De scope is uitsluitend de gekoppelde productieroutes uit de statische audit.
+Per workflow telt alleen de nieuwste run op de actuele `main`-commit, uit de eigen
+repository, standaard maximaal 48 uur oud. De R2-job zelf moet geslaagd zijn:
+een groene workflow met een overgeslagen R2-job telt niet. Oudere geslaagde runs
+worden niet als vervanging gebruikt. Na een nieuwe commit kan bestaande uitvoering
+terecht `different_revision` krijgen; dat bewijst geen defect in die oudere run.
+Andere intervallen zijn expliciet instelbaar met `--max-age-hours` (1 t/m 168).
+
+Exitcode 1 betekent dat het gevraagde bewijs niet volledig is; het JSON-rapport
+onderscheidt ontbrekende, oude, mislukte en nog lopende uitvoering. Zelfs volledig
+jobbewijs geeft geen productieacceptatie of bewijs van modelrendement. Daarvoor
+blijven resultaatinhoud, invoervrijgave, herstel en bezorging apart te controleren.
+Dit is een handmatige diagnose; er is geen extra dagelijkse auditworkflow.
