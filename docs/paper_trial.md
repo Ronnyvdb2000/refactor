@@ -1,8 +1,42 @@
-# Vaste prospectieve paperproef: paper_10d_usd_v1
+# Vaste prospectieve paperproeven
 
 Deze proef is een virtuele portefeuillevergelijking, geen handelsbot en geen
 bewijs van rendement. Er worden geen orders of e-mails verstuurd. Telegram meldt uitsluitend
-de start en afgeronde meetperioden; de berekening verandert daardoor niet. Alleen refactor en zijn bestaande Supabase-database worden gebruikt.
+de start en afgeronde meetperioden; de berekening verandert daardoor niet. De workflow kiest de geconfigureerde backend; de R2-route gebruikt een lokale PostgreSQL-runner met duurzame opslag.
+
+## Afzonderlijke proefversie voor de gewijzigde modeldefinitie
+
+Na invoering van deze wijziging is `paper_10d_usd_v4` de actieve versie voor
+nieuwe beslissingen. De productie-uitvoer van 17 december 2026 bevestigde een
+open v3-mandje en `follow_only` door afwijkende modelherkomst. Meer kandidaten
+heffen die protocolblokkade niet op.
+
+V4 krijgt bij de eerste registratie een eigen database-starttijd, een eigen
+protocol en een verwijzing naar voorganger `paper_10d_usd_v3`. Het protocol legt
+de huidige modelimplementatie, modelinstellingen, corporate-eventregels en
+instapbewaking vast. Herhaalde registratie verandert protocol of starttijd niet.
+De bewaarde uitvoeringsengine en de hieronder beschreven meetregels blijven
+behouden; V4 begint zelfstandig met het vastgelegde virtuele startkapitaal.
+
+V1, V2 en V3 starten geen nieuwe mandjes. Het bestaande v3-mandje wordt onder
+zijn eigen opgeslagen protocol verder gewaardeerd en afgesloten. Bestaande
+beslissingen, koersen, NAV, resultaten en bezorgregistraties worden niet naar
+V4 gekopieerd, aangepast of als V4-historie meegeteld. De overgang is op zowel
+de R2-route als de Supabase-route aangesloten.
+
+V4 gebruikt uitsluitend prospectief gearchiveerde voorspellingen die ná zijn
+eigen start zijn geregistreerd en bij zijn vastgelegde modeldefinitie passen.
+Daarom kan V4 eerst `waiting_for_current_scores` of
+`insufficient_common_candidates` melden: registratie garandeert geen nieuw
+mandje. Model- en scoringmarkers worden niet gewist om oude scores opnieuw
+te laten meetellen. De normale selectie- en invoercontroles blijven actief.
+
+`project_r2_paper_cycle.json` vermeldt de actieve registratie en, onder
+`new_decision_gate`, de proefidentiteit, protocolhash en `follow_only`-status.
+Een bestaande prijsblokkade in V1 blijft apart zichtbaar en wordt niet door de
+nieuwe proef weggewerkt. Opvolging en mijlpaalmeldingen van V3 blijven aan V3
+gekoppeld. Een later gewijzigde V4-definitie vereist opnieuw een expliciete
+versieovergang; bestaande protocollen worden nooit stilzwijgend vervangen.
 
 ## Vooraf vastgelegde regels
 

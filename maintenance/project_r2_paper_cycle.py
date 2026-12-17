@@ -57,6 +57,7 @@ def main():
     # failure stops the cycle; durable confirmed progress survives a restart.
     paper_legacy_follow.main()
     paper_legacy_follow.follow_v2()
+    paper_legacy_follow.follow_v3()
     decision_gate=paper_dispatch.main()
     conn=connect(connect_timeout=20)
     try:

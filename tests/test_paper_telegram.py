@@ -152,3 +152,13 @@ def test_legacy_blocker_uses_durable_claim_and_confirmed_notices_are_not_resent(
         claim=next(c for c in cur.execute.call_args_list if c.args[0].startswith('INSERT'))
         assert claim.args[1][0]=='v1'
         assert claim.args[1][1].startswith('blocked:old-basket:')
+
+
+def test_absent_optional_historical_trial_sends_nothing_and_releases_lock():
+    conn=MagicMock();cur=conn.cursor.return_value.__enter__.return_value
+    cur.fetchone.side_effect=[{'locked':True},None]
+    sender=MagicMock()
+    assert notify(conn,'token','chat',sender,trial_id='paper_10d_usd_v3',missing_ok=True)==0
+    sender.assert_not_called()
+    assert 'pg_advisory_unlock' in cur.execute.call_args.args[0]
+    assert not any(c.args[0].startswith('INSERT') for c in cur.execute.call_args_list)
