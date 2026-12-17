@@ -9,7 +9,8 @@ import time
 
 from maintenance.project_r2_combi import digest, identity, MAX_AGE_SECONDS
 
-BOTS = {'hoogl': 'strats.bot_01hoogl', 'beurssign': 'strats.bot_01beurssign'}
+BOTS = {'hoogl': 'strats.bot_01hoogl', 'beurssign': 'strats.bot_01beurssign',
+        'mr-orb': 'maintenance.project_r2_mr_orb_source'}
 PATH = Path('prepared-source/result.json')
 RECEIPT = Path('results/source_published.json')
 CONFLICT = Path('results/source_publication_conflict.json')
@@ -75,6 +76,8 @@ def prepare(bot):
                    inputs=captured, rows=rows, telegram=telegram, email=email,
                    scan_error=scan_error, scan_complete=scan_error is None and bool((outcome or {}).get('scan_complete')),
                    prepare_seconds=round(time.monotonic()-timer,3))
+    if hasattr(engine, 'prepared_report'):
+        payload['scan_report'] = engine.prepared_report()
     envelope = dict(payload=payload, sha256=digest(payload))
     validate(envelope, bot, engine, now=completed)
     PATH.parent.mkdir(exist_ok=True)
@@ -92,17 +95,18 @@ def validate(envelope, bot, engine, now=None):
         raise ValueError('Prepared source digest mismatch')
     if payload['version'] != 1 or payload['bot'] != bot or payload['identity'] != identity():
         raise ValueError('Prepared source belongs to another code/run/attempt/bot')
+    current = inputs(engine)
+    max_age = min(MAX_AGE_SECONDS, current['config'].get('max_prepared_age_seconds', MAX_AGE_SECONDS))
     started = datetime.fromisoformat(payload['started_at'])
     completed = datetime.fromisoformat(payload['completed_at'])
     if (payload['day'] != str(now.date()) or started.date() != now.date()
             or not started <= completed <= now
-            or not 0 <= (now-started).total_seconds() <= MAX_AGE_SECONDS):
+            or not 0 <= (now-started).total_seconds() <= max_age):
         raise ValueError('Prepared source expired; prepare again')
-    current = inputs(engine)
     if payload['inputs'] != current:
         raise ValueError('Current source configuration, universe or exclusions changed')
     config = current['config']
-    maximum = min(500, len(current['universe'])*config['top_n'])
+    maximum = min(config.get('max_prepared_rows', 500), len(current['universe'])*config['top_n'])
     if len(payload['rows']) > maximum:
         raise ValueError('Prepared source exceeds bounded publication size')
     by_exchange = {u['exchange']: set(u['tickers']) for u in current['universe']}
@@ -180,6 +184,8 @@ def notify(bot):
             errors.append('Email delivery not confirmed')
     if payload['scan_error']:
         errors.append('Source scan incomplete: '+payload['scan_error'])
+    if hasattr(engine, 'write_publication_report'):
+        engine.write_publication_report(payload, receipt)
     if errors:
         raise RuntimeError('; '.join(errors))
     print('Source reporting completed outside writer')
