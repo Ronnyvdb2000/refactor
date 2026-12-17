@@ -108,6 +108,8 @@ De losse workflows `run_generieke_technicals.yml`, `run_generieke_fundamentals.y
 
 De modules [bouw_generieke_technicals.py](scripts/bouw_generieke_technicals.py) en [bouw_generieke_fundamentals.py](scripts/bouw_generieke_fundamentals.py) bevatten nog rekenfuncties die de actieve keten importeert. Hun zelfstandige bouwroutes zijn uitgefaseerd. [bouw_forward_returns.py](scripts/bouw_forward_returns.py) behoort tot de oude route; de actuele labels komen uit `sel_par_direct.labels()`.
 
+De [vastgelegde keuze over rendementsinferentie](docs/research_inference_decision.md) behoudt de huidige productieanalyse en pauzeert de experimentele vervangers. P-waarden blijven verkennend; technische stabiliteit is geen statistische validatie.
+
 Forward returns zijn pas beschikbaar nadat de betreffende horizon verstreken is. Veel tickers op weinig datums vervangen geen langere historie. Controleer ook dat koersaanpassingen, peildatums en rendementseenheden overeenkomen tussen builders en modellen.
 
 V3- en V4-training gebruiken een [kwaliteitsblokkade vóór modelpublicatie](docs/model_publication.md). Een zwakke of niet eerlijk vergelijkbare kandidaat krijgt `HOLD`; het bestaande model blijft behouden.
