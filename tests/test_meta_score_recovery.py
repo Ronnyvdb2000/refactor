@@ -36,7 +36,8 @@ def scoring_db(monkeypatch, previous=None):
     cur = conn.cursor.return_value.__enter__.return_value
     cur.fetchone.side_effect = [(True,), (True,)]
     cur.rowcount = 1
-    monkeypatch.setattr(score_once, 'load_feature_context', lambda: {'selection_cutoff': '2026-12-15'})
+    monkeypatch.setattr(score_once, 'load_feature_context', lambda: {'selection_cutoff': '2026-12-15', 'source_run_id':'123',
+                                                               'source_run_attempt':'1', 'source_sha':'a'*40})
     released = {'scoring': {'a_meta': previous}} if previous else {}
     monkeypatch.setattr(score_once, 'assert_ready', lambda *args: released)
     return conn, cur

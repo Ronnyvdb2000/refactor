@@ -8,16 +8,36 @@ from common.project_db import connect as project_connect
 import argparse
 from datetime import datetime, timezone
 import os
+import json
+from pathlib import Path
 import subprocess
 import sys
 
 from common.feature_pipeline import load_feature_context
-from common.run_manifest import assert_ready
+from common.run_manifest import assert_ready, manifest_hash
 from common.project_process import run as run_model
 
 MODELS = {'a_par': 'meta_models.a_par_model',
           'a_meta': 'meta_models.a_meta_model_score',
           'xgboost': 'models.score_xgboost'}
+
+
+def feature_input(context):
+    """Identity of the exact validated release, not a claim about value equality."""
+    return dict(schema_version=1, manifest_hash=manifest_hash(context),
+                selection_cutoff=context['selection_cutoff'],
+                source_run_id=str(context['source_run_id']),
+                source_run_attempt=str(context['source_run_attempt']),
+                source_sha=context['source_sha'])
+
+
+def write_lineage_report(model, report):
+    path=Path(f'results/project_r2_daily_scoring_{model}.json')
+    path.parent.mkdir(parents=True,exist_ok=True)
+    temporary=path.with_suffix('.tmp')
+    temporary.write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
+    temporary.replace(path)
+    print('Score input lineage: '+json.dumps(report,sort_keys=True),flush=True)
 
 
 def score(conn, cutoff, model, command, runner=run_model, recovery_run=None):
@@ -38,8 +58,26 @@ def score(conn, cutoff, model, command, runner=run_model, recovery_run=None):
             if not shared:
                 raise RuntimeError('sel_par wordt nog bijgewerkt; probeer later opnieuw')
         released=assert_ready(conn,context)
+        lineage = feature_input(context)
         previous = released.get('scoring', {}).get(model, {})
+        report=dict(model=model,selection_cutoff=str(cutoff),
+                    checked_at=datetime.now(timezone.utc).isoformat(),
+                    feature_input=lineage,previous_run_id=previous.get('run_id'),
+                    previous_feature_input=previous.get('feature_input'))
+        def record(status):
+            report['status']=status
+            write_lineage_report(model,report)
         if previous.get('status') == 'completed':
+            prior_input=previous.get('feature_input')
+            if not isinstance(prior_input,dict) or not lineage.keys() <= prior_input.keys():
+                record('blocked_input_unverified')
+                raise RuntimeError('Herkomst vorige scoring ontbreekt of is onvolledig; '
+                                   'dagregistratie behouden, geen automatische herscoring of berichten')
+            if prior_input != lineage:
+                record('blocked_input_changed')
+                raise RuntimeError('Vorige scoring hoort bij een andere featurevrijgave; '
+                                   'dagregistratie behouden, geen automatische herscoring of berichten')
+            record('skipped_same_input')
             print(f'{model}: {cutoff} al gescoord; geen nieuwe scores of berichten', flush=True)
             if os.getenv('GITHUB_OUTPUT'):
                 with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
@@ -52,6 +90,7 @@ def score(conn, cutoff, model, command, runner=run_model, recovery_run=None):
             from maintenance.meta_score_recovery import verify_recovery
             recovery = verify_recovery(conn, cutoff, previous, recovery_run)
         if previous and recovery is None:
+            record('blocked_previous_attempt')
             raise RuntimeError('Vorige scoring is niet bevestigd afgerond; controleer resultaten en berichten voor handmatig herstel')
 
         # A read-only check happens before any running marker or success report.
@@ -59,11 +98,13 @@ def score(conn, cutoff, model, command, runner=run_model, recovery_run=None):
         if model == 'a_meta':
             checked = runner([*command, '--check-only'], check=False)
             if checked.returncode != 0:
+                record('blocked_preflight')
                 raise RuntimeError('Meta-invoercontrole mislukt; geen scores opgeslagen en dagregistratie behouden')
 
         def checkpoint(status):
             payload = dict(status=status, run_id=os.getenv('GITHUB_RUN_ID'),
-                           updated_at=datetime.now(timezone.utc).isoformat())
+                           updated_at=datetime.now(timezone.utc).isoformat(),
+                           feature_input=dict(lineage))
             if recovery is not None:
                 payload['recovery'] = recovery
             with conn.cursor() as cur:
@@ -75,8 +116,10 @@ def score(conn, cutoff, model, command, runner=run_model, recovery_run=None):
             conn.commit()
 
         checkpoint('running')
+        record('running')
         result = runner(command, check=False)
         checkpoint('completed' if result.returncode == 0 else 'needs_review')
+        record('completed' if result.returncode == 0 else 'needs_review')
         return result.returncode
     finally:
         conn.rollback()

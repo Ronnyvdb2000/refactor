@@ -1,0 +1,437 @@
+{
+  "schema_version": 1,
+  "observed_at_utc": "2026-12-17T20:32:20.161642+00:00",
+  "repository": "Ronnyvdb2000/refactor",
+  "reviewed_sha": "35973564b87485f9682fbba4d1ffd0c1946914f0",
+  "scope": "source → feature release → parameter scoring → prospective paper decision → follow-up → reporting",
+  "acceptance": "not_established",
+  "production_mutations_performed": false,
+  "limitations": [
+    "Read-only GitHub job logs and artifacts; no direct current database query.",
+    "Historical runs are retained with their actual revision; older successes do not prove the current revision.",
+    "GitHub readiness is advisory and does not replace durable source manifests.",
+    "Paper notifications reported zero newly sent; no new delivery was exercised.",
+    "Other model routes and hosted Cloudflare deployment are outside this first chain slice."
+  ],
+  "source_coverage": {
+    "cutoff": "2026-12-16",
+    "github_runs_inspected": 300,
+    "earliest_run": "2026-12-14T10:42:28Z",
+    "report": {
+      "missing": [
+        "a_trade.yml@2026-12-16T19:15:00+00:00",
+        "a_trade_q.yml@2026-12-16T19:20:00+00:00",
+        "run_00cs.yml@2026-12-16T20:00:00+00:00",
+        "run_00db.yml@2026-12-16T19:55:00+00:00",
+        "run_00dm.yml@2026-12-16T19:40:00+00:00",
+        "run_00graham.yml@2026-12-16T20:00:00+00:00",
+        "run_00kr.yml@2026-12-16T19:45:00+00:00",
+        "run_00mail.yml@2026-12-16T19:30:00+00:00",
+        "run_00mrEOD.yml@2026-12-16T19:30:00+00:00",
+        "run_00mrORB.yml@2026-12-16T10:00:00+00:00",
+        "run_00supervar.yml@2026-12-16T06:30:00+00:00",
+        "run_00ultmail.yml@2026-12-16T19:45:00+00:00",
+        "run_00ultxxxV2.yml@2026-12-16T20:30:00+00:00",
+        "run_01cointr.yml@2026-12-16T19:50:00+00:00",
+        "run_01kasstr.yml@2026-12-16T19:50:00+00:00",
+        "run_01marktsent.yml@2026-12-16T19:50:00+00:00"
+      ],
+      "active": [],
+      "failed_sources": [
+        {
+          "workflow": "run_01hoogl.yml",
+          "id": 49922569361,
+          "conclusion": "failure"
+        },
+        {
+          "workflow": "run_01hoogl.yml",
+          "id": 49729344205,
+          "conclusion": "failure"
+        }
+      ]
+    }
+  },
+  "latest_hoogland": {
+    "run_id": 50145440434,
+    "sha": "19a222d1964393368c92054a8427fe978c02c2d7",
+    "publish_job": 154633876524,
+    "report_job": 154636725630,
+    "rows": 74,
+    "rows_written": 74,
+    "scan_complete": false,
+    "error": "FMX: Yahoo-limiet blijft na één pauze/herpoging; verdere aanvragen gestopt",
+    "publication_seconds": 5.656,
+    "lease_seconds": 163.541,
+    "interpretation": "Durable partial publication, incomplete source scan. No immutable conflict occurred in this run."
+  },
+  "feature_lineage": {
+    "producer_run": 50084248198,
+    "producer_artifact": 17133585067,
+    "consumer_run": 50087462356,
+    "consumer_artifact": 17132636393,
+    "producer_consumer_manifests_equal": true,
+    "original_scoring_run": 50018942163,
+    "original_scoring_artifact": 17100782131,
+    "original_scoring_manifest": {
+      "schema_version": 2,
+      "status": "ready",
+      "selection_cutoff": "2026-12-16",
+      "generated_at": "2026-12-17T09:17:20.249190+00:00",
+      "source_run_id": "50014549218",
+      "source_run_attempt": "1",
+      "source_sha": "13e3f2cad4b39aaa021cdcc494ca8cef3e7f53a0",
+      "rows_written": 176,
+      "rows_by_date": {
+        "2026-12-14": 42,
+        "2026-12-15": 31,
+        "2026-12-16": 103
+      },
+      "data_ready": true,
+      "readiness": {
+        "latest_selection_date": "2026-12-16",
+        "minimum_coverage": 0.8,
+        "coverage_by_selection_date": {
+          "2026-12-14": {
+            "expected_tickers": 43,
+            "valid_tickers": 42,
+            "excluded_tickers": 1,
+            "pending_tickers": 0
+          },
+          "2026-12-16": {
+            "expected_tickers": 103,
+            "valid_tickers": 103,
+            "excluded_tickers": 0,
+            "pending_tickers": 0
+          },
+          "2026-12-15": {
+            "expected_tickers": 31,
+            "valid_tickers": 31,
+            "excluded_tickers": 0,
+            "pending_tickers": 0
+          }
+        },
+        "required_parts": {
+          "selection_seed": true,
+          "source_scans": true,
+          "feature_enrichment": true
+        },
+        "source_manifests": [
+          {
+            "manifest": {
+              "bot": "beurssign",
+              "total": 14074,
+              "usable": 11350,
+              "cycle_id": "beurssign:46309507256",
+              "processed": 14074,
+              "config_hash": "ae7625f2fe33deb6f8485473ec66da1f184e1773653bb88e65a950af0a61b1ca",
+              "available_at": "2026-11-30T09:16:16.892133+00:00",
+              "decision_date": "2026-11-30",
+              "origin_run_id": "46309507256",
+              "universe_hash": "7a3a73397da7a516262224bb4ea52e63673ecc661c42a0b5f685335450ba16a4",
+              "schema_version": 1,
+              "publication_sha": "894e4f835d4a5dc2936c6453c88bc0878eab01ea",
+              "last_observed_at": "2026-11-30T09:16:14.717649+00:00",
+              "first_observed_at": "2026-11-29T20:59:15.291299+00:00",
+              "observations_hash": "0d2a40c34f2314a6abed5c49a54b68a5b5e57e29a82537a80beb56397693446b",
+              "publication_run_id": "46388565545",
+              "collection_complete": true
+            },
+            "manifest_hash": "35984377fd38dd4ac3bae9c121a85ff0ee9e0f51013148b06a643fa37beb802a"
+          },
+          {
+            "manifest": {
+              "bot": "hoogl",
+              "total": 13956,
+              "usable": 11158,
+              "cycle_id": "hoogl:46308875756",
+              "processed": 13956,
+              "config_hash": "7220567ab553dbbf8006e2e06be201df147f381bf7bd833818f433001f6b9683",
+              "available_at": "2026-11-30T14:40:52.209644+00:00",
+              "decision_date": "2026-11-30",
+              "origin_run_id": "46308875756",
+              "universe_hash": "7a3a73397da7a516262224bb4ea52e63673ecc661c42a0b5f685335450ba16a4",
+              "schema_version": 1,
+              "publication_sha": "894e4f835d4a5dc2936c6453c88bc0878eab01ea",
+              "last_observed_at": "2026-11-30T14:40:49.261793+00:00",
+              "first_observed_at": "2026-11-29T20:52:11.790211+00:00",
+              "observations_hash": "25ea559ec00930f489ab8d4d5318911a76212a2600a9cb87a434cc8d4fc487ed",
+              "publication_run_id": "46440679068",
+              "collection_complete": true
+            },
+            "manifest_hash": "a5ecefac2762a85a487deef3d23e46945c263c6ddfa54ec4968ede7f5c77b025"
+          }
+        ],
+        "source_coverage": {
+          "policy": "available_valid_selections_v1",
+          "status": "partial",
+          "missing": [
+            "a_trade.yml@2026-12-16T19:15:00+00:00",
+            "a_trade_q.yml@2026-12-16T19:20:00+00:00",
+            "run_00cs.yml@2026-12-16T20:00:00+00:00",
+            "run_00db.yml@2026-12-16T19:55:00+00:00",
+            "run_00dm.yml@2026-12-16T19:40:00+00:00",
+            "run_00graham.yml@2026-12-16T20:00:00+00:00",
+            "run_00kr.yml@2026-12-16T19:45:00+00:00",
+            "run_00mail.yml@2026-12-16T19:30:00+00:00",
+            "run_00mrEOD.yml@2026-12-16T19:30:00+00:00",
+            "run_00mrORB.yml@2026-12-16T10:00:00+00:00",
+            "run_00supervar.yml@2026-12-16T06:30:00+00:00",
+            "run_00ultmail.yml@2026-12-16T19:45:00+00:00",
+            "run_00ultxxxV2.yml@2026-12-16T20:30:00+00:00",
+            "run_01cointr.yml@2026-12-16T19:50:00+00:00",
+            "run_01kasstr.yml@2026-12-16T19:50:00+00:00",
+            "run_01marktsent.yml@2026-12-16T19:50:00+00:00"
+          ],
+          "active": [],
+          "failed_sources": [
+            {
+              "id": 49922569361,
+              "workflow": "run_01hoogl.yml",
+              "conclusion": "failure"
+            },
+            {
+              "id": 49729344205,
+              "workflow": "run_01hoogl.yml",
+              "conclusion": "failure"
+            }
+          ]
+        }
+      }
+    },
+    "latest_manifest": {
+      "schema_version": 2,
+      "status": "ready",
+      "selection_cutoff": "2026-12-16",
+      "generated_at": "2026-12-17T15:22:16.154830+00:00",
+      "source_run_id": "50084248198",
+      "source_run_attempt": "1",
+      "source_sha": "13e3f2cad4b39aaa021cdcc494ca8cef3e7f53a0",
+      "rows_written": 176,
+      "rows_by_date": {
+        "2026-12-14": 42,
+        "2026-12-15": 31,
+        "2026-12-16": 103
+      },
+      "data_ready": true,
+      "readiness": {
+        "latest_selection_date": "2026-12-16",
+        "minimum_coverage": 0.8,
+        "coverage_by_selection_date": {
+          "2026-12-14": {
+            "expected_tickers": 43,
+            "valid_tickers": 42,
+            "excluded_tickers": 1,
+            "pending_tickers": 0
+          },
+          "2026-12-16": {
+            "expected_tickers": 109,
+            "valid_tickers": 103,
+            "excluded_tickers": 6,
+            "pending_tickers": 0
+          },
+          "2026-12-15": {
+            "expected_tickers": 31,
+            "valid_tickers": 31,
+            "excluded_tickers": 0,
+            "pending_tickers": 0
+          }
+        },
+        "required_parts": {
+          "selection_seed": true,
+          "source_scans": true,
+          "feature_enrichment": true
+        },
+        "source_manifests": [
+          {
+            "manifest": {
+              "bot": "beurssign",
+              "total": 14074,
+              "usable": 11350,
+              "cycle_id": "beurssign:46309507256",
+              "processed": 14074,
+              "config_hash": "ae7625f2fe33deb6f8485473ec66da1f184e1773653bb88e65a950af0a61b1ca",
+              "available_at": "2026-11-30T09:16:16.892133+00:00",
+              "decision_date": "2026-11-30",
+              "origin_run_id": "46309507256",
+              "universe_hash": "7a3a73397da7a516262224bb4ea52e63673ecc661c42a0b5f685335450ba16a4",
+              "schema_version": 1,
+              "publication_sha": "894e4f835d4a5dc2936c6453c88bc0878eab01ea",
+              "last_observed_at": "2026-11-30T09:16:14.717649+00:00",
+              "first_observed_at": "2026-11-29T20:59:15.291299+00:00",
+              "observations_hash": "0d2a40c34f2314a6abed5c49a54b68a5b5e57e29a82537a80beb56397693446b",
+              "publication_run_id": "46388565545",
+              "collection_complete": true
+            },
+            "manifest_hash": "35984377fd38dd4ac3bae9c121a85ff0ee9e0f51013148b06a643fa37beb802a"
+          },
+          {
+            "manifest": {
+              "bot": "hoogl",
+              "total": 13956,
+              "usable": 11158,
+              "cycle_id": "hoogl:46308875756",
+              "processed": 13956,
+              "config_hash": "7220567ab553dbbf8006e2e06be201df147f381bf7bd833818f433001f6b9683",
+              "available_at": "2026-11-30T14:40:52.209644+00:00",
+              "decision_date": "2026-11-30",
+              "origin_run_id": "46308875756",
+              "universe_hash": "7a3a73397da7a516262224bb4ea52e63673ecc661c42a0b5f685335450ba16a4",
+              "schema_version": 1,
+              "publication_sha": "894e4f835d4a5dc2936c6453c88bc0878eab01ea",
+              "last_observed_at": "2026-11-30T14:40:49.261793+00:00",
+              "first_observed_at": "2026-11-29T20:52:11.790211+00:00",
+              "observations_hash": "25ea559ec00930f489ab8d4d5318911a76212a2600a9cb87a434cc8d4fc487ed",
+              "publication_run_id": "46440679068",
+              "collection_complete": true
+            },
+            "manifest_hash": "a5ecefac2762a85a487deef3d23e46945c263c6ddfa54ec4968ede7f5c77b025"
+          }
+        ],
+        "source_coverage": {
+          "policy": "available_valid_selections_v1",
+          "status": "partial",
+          "missing": [
+            "a_trade.yml@2026-12-16T19:15:00+00:00",
+            "a_trade_q.yml@2026-12-16T19:20:00+00:00",
+            "run_00cs.yml@2026-12-16T20:00:00+00:00",
+            "run_00db.yml@2026-12-16T19:55:00+00:00",
+            "run_00dm.yml@2026-12-16T19:40:00+00:00",
+            "run_00graham.yml@2026-12-16T20:00:00+00:00",
+            "run_00kr.yml@2026-12-16T19:45:00+00:00",
+            "run_00mail.yml@2026-12-16T19:30:00+00:00",
+            "run_00mrEOD.yml@2026-12-16T19:30:00+00:00",
+            "run_00mrORB.yml@2026-12-16T10:00:00+00:00",
+            "run_00supervar.yml@2026-12-16T06:30:00+00:00",
+            "run_00ultmail.yml@2026-12-16T19:45:00+00:00",
+            "run_00ultxxxV2.yml@2026-12-16T20:30:00+00:00",
+            "run_01cointr.yml@2026-12-16T19:50:00+00:00",
+            "run_01kasstr.yml@2026-12-16T19:50:00+00:00",
+            "run_01marktsent.yml@2026-12-16T19:50:00+00:00"
+          ],
+          "active": [],
+          "failed_sources": [
+            {
+              "id": 49922569361,
+              "workflow": "run_01hoogl.yml",
+              "conclusion": "failure"
+            },
+            {
+              "id": 49729344205,
+              "workflow": "run_01hoogl.yml",
+              "conclusion": "failure"
+            }
+          ]
+        }
+      }
+    },
+    "different_input_generation": true,
+    "input_values_proven_different": false,
+    "score_reuse": "2026-12-16 already scored; no new scores or messages"
+  },
+  "evaluation": {
+    "run_id": 50089447674,
+    "job_id": 154446356621,
+    "sha": "13e3f2cad4b39aaa021cdcc494ca8cef3e7f53a0",
+    "scores": 100108,
+    "cohorts": 980,
+    "complete": 674,
+    "comparisons": 160,
+    "cost_bps": 20.0,
+    "corporate_event_excluded": 20,
+    "interpretation": "Stored historical model evaluation; no proof of a new prospective v4 decision or completed v4 outcome."
+  },
+  "paper": {
+    "run_id": 50149506454,
+    "job_id": 154643214213,
+    "sha": "35973564b87485f9682fbba4d1ffd0c1946914f0",
+    "activation": {
+      "trial": "paper_10d_usd_v4",
+      "registered_now": true,
+      "protocol_hash": "f6381854f39d922c23858a5900188a757b42827b0df965fd593f6fd2db4a93a4",
+      "requested_protocol_hash": "f6381854f39d922c23858a5900188a757b42827b0df965fd593f6fd2db4a93a4",
+      "definition_matches": true
+    },
+    "new_decision_gate": {
+      "policy_hash": "f6e404b79a2822961e94d97c86dd889505491f1172a82ca14c5a7c626df6f80a",
+      "exclusions": [],
+      "follow_only": false,
+      "trial": "paper_10d_usd_v4",
+      "protocol_hash": "f6381854f39d922c23858a5900188a757b42827b0df965fd593f6fd2db4a93a4",
+      "requested_protocol_hash": "f6381854f39d922c23858a5900188a757b42827b0df965fd593f6fd2db4a93a4",
+      "required_candidates": 10,
+      "common_candidates": 0,
+      "candidate_counts": {},
+      "status": "waiting_for_current_scores"
+    },
+    "execution_status": "completed",
+    "measurement_status": "blocked",
+    "blockers": [
+      {
+        "batch_id": "0b9289f8-2236-405b-8e95-8e82467ee171",
+        "trial": "paper_10d_usd_v1",
+        "status": "missing_prices",
+        "ticker": "DV",
+        "day": "2026-11-30"
+      }
+    ],
+    "notification_status": "completed",
+    "notifications_sent": 0,
+    "trials": [
+      {
+        "trial": "paper_10d_usd_v1",
+        "status": "insufficient_history",
+        "active_status": "missing_prices",
+        "new_batch": null,
+        "protocol_hash": "ad74ef8dbf09c3f3b132a1aee39ad860b4188dba63cc0bff9f771956543a472c"
+      },
+      {
+        "trial": "paper_10d_usd_v2",
+        "status": "insufficient_history",
+        "active_status": null,
+        "new_batch": null,
+        "protocol_hash": "e70a7eb666f655a603a34ab906e315db44a9aab91c83b2b1df99e1d4f1a98e8c"
+      },
+      {
+        "trial": "paper_10d_usd_v3",
+        "status": "insufficient_history",
+        "active_status": "open",
+        "new_batch": null,
+        "protocol_hash": "dad0ccfa7d424648fe2a2e978d629a1a9dbf52d85f2d73b1114ec7309030cdcf"
+      },
+      {
+        "trial": "paper_10d_usd_v4",
+        "status": "insufficient_history",
+        "active_status": null,
+        "new_batch": null,
+        "protocol_hash": "f6381854f39d922c23858a5900188a757b42827b0df965fd593f6fd2db4a93a4"
+      }
+    ]
+  },
+  "previous_paper": {
+    "run_id": 50088538758,
+    "job_id": 154428299594,
+    "new_decision_gate": {
+      "policy_hash": "f6e404b79a2822961e94d97c86dd889505491f1172a82ca14c5a7c626df6f80a",
+      "exclusions": [],
+      "follow_only": true
+    },
+    "v3_protocol_hash": "dad0ccfa7d424648fe2a2e978d629a1a9dbf52d85f2d73b1114ec7309030cdcf"
+  },
+  "scoring_markers": {
+    "a_par": {
+      "run_id": "50018942163",
+      "status": "completed",
+      "updated_at": "2026-12-17T09:36:35.532510+00:00"
+    },
+    "a_meta": {
+      "run_id": "50018942379",
+      "status": "completed",
+      "updated_at": "2026-12-17T09:27:31.397599+00:00"
+    },
+    "xgboost": {
+      "run_id": "50018942441",
+      "status": "completed",
+      "updated_at": "2026-12-17T09:22:34.264394+00:00"
+    }
+  }
+}
