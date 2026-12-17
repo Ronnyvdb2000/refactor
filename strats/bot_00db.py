@@ -5,7 +5,7 @@ bot_00db.py — DARVAS BOX ENGINE v2.0
 
 Refactor: gebruikt nu common/ voor alle gedeelde bouwstenen.
 Alle indicatoren (ATR, MA's) komen uit common.indicators.
-Backtest-functionaliteit is volledig behouden.
+Backtest: afzonderlijke rekeningen per ticker in oorspronkelijke koerseenheden.
 """
 
 import sys
@@ -25,6 +25,7 @@ from common import (
     SLIPPAGE_PCT, TRADE_COST_FIXED, TRADE_COST_PCT, RISICO_PCT_DEFAULT
 )
 from common.active_tickers import historical_ticker_lists
+from common.native_accounts import report_accounts
 
 from common.selection_storage import log_selectie
 
@@ -302,26 +303,25 @@ def format_bericht(exchange_name: str, signalen: List[DarvasSignaal], portfolio_
     ]
     for s in top2:
         entry = s.price * (1 + SLIPPAGE_PCT)
-        aandelen, max_loss = bereken_positie(portfolio_waarde, entry, s.stop)
-        investering = round(entry * aandelen, 2)
         rr = ((s.db.huidige_box.top - entry) / (entry - s.stop)) if (entry - s.stop) > 0 else 0
         delen.append(
-            f"• `{s.ticker}` {_score_bar(s.score)} EUR{s.price:.2f} {yahoo_link(s.ticker)}\n"
+            f"• `{s.ticker}` {_score_bar(s.score)} {s.price:.4f} {yahoo_link(s.ticker)}\n"
             f"  {s.db.n_boxes} doos/dozen | box {s.db.huidige_box.pct:.1f}% breed | "
             f"{'BREAKOUT' if s.db.breakout else 'setup'}\n"
-            f"  Entry: EUR{entry:.2f} | Stop: EUR{s.stop:.2f} | Box top: EUR{s.db.huidige_box.top:.2f}\n"
-            f"  R/R: {rr:.1f}:1 | {aandelen} stuks | EUR{investering:,.2f} | Max verlies: EUR{max_loss:,.2f}"
+            f"  Referentie-entry: {entry:.4f} | Stop: {s.stop:.4f} | Box top: {s.db.huidige_box.top:.4f}\n"
+            f"  R/R: {rr:.1f}:1\n"
+            "  Oorspronkelijke koerseenheden; geen valutaomrekening of positiegrootte."
         )
 
     delen += ["─────────────────────────────", f"*{lbl}:*"]
     extra = [s for s in toon if s not in top2]
     if extra:
         for s in extra:
-            delen.append(f"• `{s.ticker}` {_score_bar(s.score)} EUR{s.price:.2f} | {s.db.n_boxes} doos/dozen | {'BREAKOUT' if s.db.breakout else 'setup'}")
+            delen.append(f"• `{s.ticker}` {_score_bar(s.score)} {s.price:.4f} | {s.db.n_boxes} doos/dozen | {'BREAKOUT' if s.db.breakout else 'setup'}")
     else:
         delen.append("_Zie top 2 hierboven_")
 
-    delen.append(f"⚙️ _Min {DB_CFG['min_boxes']} dozen | Breakout {DB_CFG['breakout_vol_mult']}x vol | Risico {RISICO_PCT_PER_TRADE*100:.0f}%_")
+    delen.append(f"⚙️ _Min {DB_CFG['min_boxes']} dozen | Breakout {DB_CFG['breakout_vol_mult']}x vol_")
     return "\n\n".join(delen)
 
 
@@ -447,7 +447,7 @@ def run_backtest():
         return
 
     all_dates  = sorted(df["Date"].dt.date.unique())
-    cash       = START_CAPITAL
+    cash = {ticker: START_CAPITAL for ticker in all_tickers}
     positions: Dict[str, BTPosition] = {}
     trades:    List[Dict]      = []
     price_map: Dict[str, float] = {}
@@ -489,7 +489,7 @@ def run_backtest():
                 cost      = trade_cost(gross)
                 pnl       = gross - cost - (pos.entry_price * pos.size + pos.cost)
                 tax       = pnl * TAX_RATE if pnl > 0 else 0.0
-                cash     += gross - cost - tax
+                cash[ticker] += gross - cost - tax
                 trades.append({
                     "entry_date":  pos.entry_date.isoformat(),
                     "exit_date":   scan_date.isoformat(),
@@ -513,7 +513,7 @@ def run_backtest():
         for ticker, group in df_hist.groupby("Ticker", sort=False):
             if ticker not in day_prices:
                 continue
-            if ticker in positions or len(positions) >= MAX_POSITIONS:
+            if ticker in positions:
                 continue
             sig = analyse_ticker(ticker, group)
             if not sig or not sig.db.breakout:
@@ -521,7 +521,7 @@ def run_backtest():
             
             entry = sig.price * (1 + SLIPPAGE_PCT)
             # Bereken positie op basis van cash
-            total_waarde = cash + sum(price_map.get(t, p.entry_price) * p.size for t, p in positions.items())
+            total_waarde = cash[ticker]
             aandelen, _ = bereken_positie(total_waarde, entry, sig.stop)
             
             if aandelen <= 0:
@@ -529,34 +529,21 @@ def run_backtest():
             entry_notional = entry * aandelen
             entry_fee = trade_cost(entry_notional)
             investering = entry_notional + entry_fee
-            if investering > cash:
+            if investering > cash[ticker]:
                 continue
-            cash -= investering
+            cash[ticker] -= investering
             positions[ticker] = BTPosition(
                 ticker=ticker, strategy=str(sig.score),
-                entry_date=scan_date, entry_price=round(entry, 4),
+                entry_date=scan_date, entry_price=entry,
                 size=aandelen, cost=entry_fee,
                 sl=sig.stop, tp=sig.db.huidige_box.top * 1.20,
                 atr=sig.atr, days=0
             )
 
-    if trades:
-        tdf  = pd.DataFrame(trades)
-        n    = len(tdf)
-        nwin = (tdf["net"] > 0).sum()
-        pf   = abs(tdf.loc[tdf["net"] > 0, "net"].sum()) / max(abs(tdf.loc[tdf["net"] <= 0, "net"].sum()), 1e-9)
-        final_val = cash + sum(price_map.get(t, p.entry_price) * p.size for t, p in positions.items())
-        print(f"\n{'='*60}")
-        print(f"Startkapitaal    : EUR{START_CAPITAL:>12,.2f}")
-        print(f"Eindkapitaal     : EUR{final_val:>12,.2f}")
-        print(f"Totaal rendement : {(final_val-START_CAPITAL)/START_CAPITAL*100:>+.1f}%")
-        print(f"Trades           : {n} | Winnaars: {nwin} ({nwin/n*100:.1f}%)")
-        print(f"Profit Factor    : {pf:.2f}")
-        print(f"Belasting betaald: EUR{tdf['tax'].sum():,.2f}")
-        print(f"Gem. houdduur    : {tdf['days'].mean():.1f} handelssessies")
-        print(f"{'='*60}")
-    else:
+    if not trades:
         print("Geen trades gegenereerd.")
+    return report_accounts(cash, positions, trades, df, initial_cash=START_CAPITAL,
+                           start=BACKTEST_START, end=BACKTEST_END, strategy="db", tax_rate=TAX_RATE)
 
 
 # ============================================================

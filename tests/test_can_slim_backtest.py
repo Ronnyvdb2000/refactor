@@ -8,7 +8,8 @@ from strats import bot_00cs as bot
 
 
 @pytest.fixture
-def history(monkeypatch):
+def history(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
     days = pd.bdate_range('2020-01-01', '2021-01-18')
     frame = pd.DataFrame(dict(Date=days, Ticker='TEST', Close=100.0))
     monkeypatch.setattr(bot, 'bouw_bestandslijst', lambda: ['synthetic'])
