@@ -100,86 +100,6 @@ De meta-modellen en hun vergelijkingsscripts staan in [meta_models/](meta_models
 
 De handmatige technische opzoektool [A Top tickers](analyses/a_top_dist_sma50.py) staat in [analyses/](analyses/README.md). De workflow `run_top_dist_sma50.yml` start deze met `python -m analyses.a_top_dist_sma50`.
 
-### Experimentele vergelijking van forward-returntoetsing
-
-[forward_cohort_shadow.py](analyses/forward_cohort_shadow.py) vergelijkt de naïeve rijgewogen analyse met een proef op datumcohorten. Iedere unieke ticker krijgt één stem binnen een strategie/selectiedatum; daarna krijgt iedere waargenomen selectiedatum hetzelfde gewicht. Dit is een andere weging en kan dus een ander gemiddelde geven.
-
-Handmatig binnen een geconfigureerde projectdatabase-runtime:
-
-```bash
-python -m analyses.forward_cohort_shadow --min-dates 30
-```
-
-De module opent een read-only verbinding en schrijft alleen JSON naar stdout. Er is geen nieuwe automatische workflow, Telegramverzending of koppeling aan scoring, modelpublicatie of selecties. De uitvoer vermeldt `shadow_only` en `validated_for_decisions=false`.
-
-De proef gebruikt werkelijke kalenderafstanden en labeleinddatums voor een experimentele Bartlett-HAC-variantie. Zonder voldoende datumcohorten, minimaal drie niet-overlappende houdintervallen of geldige einddatums is de toets niet beschikbaar. Onbekende rendementen blijven onbekend en tellen mee in de dekkingscijfers; kalendergaten worden niet als nulrendement ingevuld. Conflicterende kopieën worden zichtbaar afgewezen.
-
-BY-correctie geldt in deze proef gezamenlijk voor alle waargenomen strategieën en de vooraf vastgelegde horizons 5/10/20 dagen. Dit valideert de onderliggende p-waarden niet. De eerste simulatiekalibratie hieronder wijst invoering voor beslissingen af. De bestaande analyse blijft de huidige route; ontbrekende uitkomsten en benchmarkmeerwaarde zijn hiermee niet opgelost.
-
-Offline herhalen zonder database of Telegram:
-
-```bash
-python -m analyses.calibrate_forward_cohorts --replicates 500 --seed 1729
-```
-
-**Eerste kalibratie: onvoldoende betrouwbaar voor beslissingen.** Zeven vooraf vastgelegde synthetische scenario's gebruiken twee strategieën met elk tien aandelen en horizons 5/10/20. Onderstaande cijfers gelden voor strategie 0, horizon 20, 240 selectiedagen en 500 herhalingen onder de nulhypothese. Het bedoelde ongecorrigeerde foutniveau is 5%; de intervallen zijn 95%-Wilsonintervallen voor de simulatiefrequentie.
-
-| Scenario | Gewone rij-t-toets | Datumcohortprototype | 95%-interval prototype |
-| --- | ---: | ---: | ---: |
-| Onafhankelijke datumcohorten | 39,8% | 6,8% | 4,9–9,4% |
-| Overlap en gedeelde marktschokken | 87,4% | 13,2% | 10,5–16,4% |
-| Overlap en aanhoudende marktschokken | 88,0% | 15,0% | 12,1–18,4% |
-| Willekeurig ontbrekende selectiedatums | 82,2% | 15,2% | 12,3–18,6% |
-
-Bij aanhoudende marktschokken geeft ook gezamenlijke BY over de zes toetsen in 8,4% van de herhalingen minstens één valse melding (95%-interval 6,3–11,2%). Onder deze gezamenlijke nulhypothese is dat tevens de geschatte FDR. BY herstelt ongeldige p-waarden dus niet. Het scenario met echte effecten rapporteert de gemiddelde false discovery proportion apart; dit is niet hetzelfde als de kans op minstens één fout.
-
-Met twintig selectiedagen is de kandidaat in alle herhalingen niet beschikbaar; dat wordt niet als geslaagde foutcontrole geteld. Verliesafhankelijke ontbrekende datums zijn een afzonderlijke selectiebiasproef, geen nulhypothesetoets op de resterende steekproef. De simulatie gebruikt Gaussische, opgetelde dagincrementen en bewijst niets over werkelijk aandelenrendement. Een andere onzekerheidsmethode, onafhankelijke vervolgkalibratie en vergelijking op echte gegevens zijn nog nodig. De prototypeformule is na deze uitkomst niet bijgesteld.
-
-#### Tweede proef: vaste kalenderblokken
-
-[forward_calendar_blocks.py](analyses/forward_calendar_blocks.py) is een afzonderlijke, uitsluitend via de simulatie onderzochte kandidaat. De blokken zijn verankerd op 1970-01-01 en hebben vooraf vastgelegde breedte `max(28, 4 × horizon)` kalenderdagen (28/40/80 dagen). Alleen labels waarvan selectie- en einddatum in hetzelfde blok liggen tellen mee. De uitvoer telt verwijderde grensoverschrijdende labels, behouden datums en waargenomen blokken. Er zijn minstens 30 behouden datums en vier waargenomen blokken vereist.
-
-De toets gebruikt het gemiddelde van de blokgemiddelden en een t-verdeling met aantal blokken minus één vrijheidsgraden. Dit verandert de weging opnieuw: ieder waargenomen blok weegt even zwaar. Er is geen bewijs dat blokken bij werkelijke marktdata onafhankelijk zijn; ontbrekende uitkomsten, dun bezette blokken en regimeveranderingen blijven beperkingen.
-
-```bash
-python -m analyses.calibrate_forward_cohorts --estimator calendar-blocks --replicates 500 --seed 982451653
-```
-
-Deze tweede vaste seed verschilt van de eerste HAC-proef; dit is geen gepaarde methodevergelijking. Bij strategie 0 / 20 dagen zijn de ongecorrigeerde foutfrequenties:
-
-| Nulscenario | Vaste blokken | 95%-Wilsoninterval |
-| --- | ---: | ---: |
-| Onafhankelijke datumcohorten | 4,2% | 2,8–6,3% |
-| Overlap en gedeelde marktschokken | 4,2% | 2,8–6,3% |
-| Overlap en aanhoudende marktschokken | 5,4% | 3,7–7,7% |
-| Willekeurig ontbrekende selectiedatums | 4,4% | 2,9–6,6% |
-
-Zonder ontbrekende datums blijven bij 20 dagen 160 van de 240 selectiedatums over, verdeeld over slechts vijf waargenomen blokken. Dat beperkte aantal blokken vraagt extra voorzichtigheid. Voor deze vier scenario's is iedere toets beschikbaar; de korte-historieproef blijft volledig onbeschikbaar. Gezamenlijke BY geeft bij aanhoudende marktschokken in 2,4% van de herhalingen minstens één valse melding (95%-interval 1,4–4,1%). Dit is bemoedigend, geen certificering van het foutniveau. Bij het vooraf vastgelegde synthetische effect van 3 procentpunt over 20 dagen detecteert de ongecorrigeerde toets slechts 34,6%: de robuustere onzekerheid heeft een duidelijke gevoeligheidskost. Verliesafhankelijke uitval blijft ook hier veel meldingen opleveren en wordt niet opgelost door de onzekerheidstoets.
-
-De instellingen zijn na deze proef niet aangepast. Beide kandidaten blijven `validated_for_decisions=false`; er is geen wijziging aan de databasevergelijking of productieanalyse. De volgende stresstest onderzoekt extra staarten, afhankelijkheid en regimes; vergelijking op echte gegevens blijft nodig.
-
-#### Stresstest: ook de vaste blokken zijn niet voldoende betrouwbaar
-
-De derde vaste seed (`32452843`) onderzoekt vijf extra scenario's, elk 500 keer. De blokbreedtes, uitsluiting van grensoverschrijdende labels en minimumaantallen zijn niet gewijzigd.
-
-```bash
-python -m analyses.calibrate_forward_cohorts --estimator calendar-blocks --suite stress --replicates 500 --seed 32452843
-```
-
-| Scenario | Valse meldingen strategie 0 / 20d | 95%-Wilsoninterval | Minstens één valse BY-melding in zes toetsen |
-| --- | ---: | ---: | ---: |
-| Student-t(3)-schokken, gestandaardiseerd | 3,8% | 2,4–5,9% | 0,4% |
-| Langdurige marktafhankelijkheid, AR(1) φ=0,98 | 15,0% | 12,1–18,4% | 20,8% |
-| Volatiliteitssprong van schaal 0,3 naar 3 | 0,6% | 0,2–1,7% | 0,0% |
-| Willekeurige driftregimes van 60 sessies | 13,8% | 11,1–17,1% | 15,8% |
-| Dezelfde langdurige afhankelijkheid, 1.260 selectiedagen | 18,4% | 15,2–22,0% | 23,2% |
-
-Het bedoelde ongecorrigeerde foutniveau blijft 5%. Over alle zes toetsen bereikt het scenario met langdurige afhankelijkheid 41,2% bij strategie 0 / 5d; uitsluitend de 20d-kolom bekijken zou die zwakte verhullen. Bij 1.260 selectiedagen blijven voor 20d 820 datums en 23 blokken over, maar het foutniveau blijft te hoog. Meer historie alleen repareert de afhankelijkheidsaanname niet. Ook gezamenlijke BY biedt hier geen oplossing.
-
-De driftregimes hebben nul verwachte drift over de gesimuleerde ensembleverdeling, maar individuele histories kunnen lang een lokale drift houden. De volatiliteitsproef heeft nul conditioneel gemiddelde in beide regimes. De zeer lage meldingsfrequentie bij de volatiliteitssprong bewijst geen bruikbare detectiekracht; nul meldingen in 500 herhalingen bewijst evenmin een werkelijk foutniveau van nul.
-
-**Conclusie: beide kandidaten zijn ongeschikt voor beslissingen op basis van deze kalibratie.** De blokkenmodule vermeldt daarom ook `calibration_status=stress_tests_failed`. Ze blijft een geïsoleerd onderzoeksexperiment. Een vervangende methode vereist expliciete aannames over afhankelijkheid en stationariteit, nieuwe vooraf vastgelegde kalibratie en onderzoek van echte data; blokbreedtes bijstellen op deze uitkomsten zou geen onafhankelijke validatie zijn.
-
 ### Feature-stores
 
 De actieve route is [refresh_sel_par.yml](.github/workflows/refresh_sel_par.yml), met voorbereiding in [prepare_sel_par.py](maintenance/prepare_sel_par.py) en verrijking/labelbouw in [sel_par_direct.py](maintenance/sel_par_direct.py). Modellen lezen deze invoer uit `sel_par` via [sel_par_inputs.py](common/sel_par_inputs.py).
@@ -187,6 +107,8 @@ De actieve route is [refresh_sel_par.yml](.github/workflows/refresh_sel_par.yml)
 De losse workflows `run_generieke_technicals.yml`, `run_generieke_fundamentals.yml` en `run_forward_returns.yml` hebben alleen `workflow_dispatch`. Ze voeren [retired_feature_builder.py](maintenance/retired_feature_builder.py) uit, stoppen bewust met een foutmelding en verwijzen naar de dagelijkse keten. Ze vullen de oude featuretabellen niet meer aan.
 
 De modules [bouw_generieke_technicals.py](scripts/bouw_generieke_technicals.py) en [bouw_generieke_fundamentals.py](scripts/bouw_generieke_fundamentals.py) bevatten nog rekenfuncties die de actieve keten importeert. Hun zelfstandige bouwroutes zijn uitgefaseerd. [bouw_forward_returns.py](scripts/bouw_forward_returns.py) behoort tot de oude route; de actuele labels komen uit `sel_par_direct.labels()`.
+
+De [vastgelegde keuze over rendementsinferentie](docs/research_inference_decision.md) behoudt de huidige productieanalyse en pauzeert de experimentele vervangers. P-waarden blijven verkennend; technische stabiliteit is geen statistische validatie.
 
 Forward returns zijn pas beschikbaar nadat de betreffende horizon verstreken is. Veel tickers op weinig datums vervangen geen langere historie. Controleer ook dat koersaanpassingen, peildatums en rendementseenheden overeenkomen tussen builders en modellen.
 
