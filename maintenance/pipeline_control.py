@@ -13,7 +13,7 @@ from common.pipeline_cycle import ready_at, matches, EVENING_CYCLE_START
 FEATURE='refresh_sel_par.yml'
 # Failed-jobs retries reuse successful preparation/publication jobs from an old
 # attempt. They cannot safely replay attempt-bound artifacts or notifications.
-PREPARED_SOURCE_WORKFLOWS=frozenset(('run_01hoogl.yml','run_01beurssign.yml'))
+PREPARED_SOURCE_WORKFLOWS=frozenset(('run_01hoogl.yml','run_01beurssign.yml','run_00mrORB.yml'))
 FOLLOWUPS={
     'Parametermodel':'a__parameter_model_production.yml',
     'Meta-model':'a__meta_model_production.yml',

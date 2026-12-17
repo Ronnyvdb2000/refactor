@@ -263,11 +263,14 @@ def atomic_json(path,payload):
     os.replace(temp,path)
 
 
-def deliver(mode,rows,reports,diagnostics,missing,errors):
+def deliver(mode,rows,reports,diagnostics,missing,errors, *, store_selection=None, telegram=None, email=None):
+    storage = store_selection or log_selectie
+    telegram = telegram or send_telegram
+    email = email or send_email
     counts=Counter(category for category,_ in diagnostics.values())
     selected=len(rows);saved=0
     for row in rows:
-        saved+=bool(log_selectie(ticker=row["ticker"],datum=today_str(),
+        saved+=bool(storage(ticker=row["ticker"],datum=today_str(),
             strategie="bot_00mr_ibsrsi" if mode=="eod" else "bot_00mr_orb",
             beurs=row["exchange"],koers=row.get("price",row.get("current")),parameters=row))
     partial=bool(missing or errors or counts["data"] or counts["error"] or saved<selected)
@@ -279,9 +282,12 @@ def deliver(mode,rows,reports,diagnostics,missing,errors):
         if category!="ok":print(f"[{category.upper()}] {ticker}: {reason}")
     columns=list(MRSignaal.__dataclass_fields__) if mode=="eod" else list(ORBSignaal.__dataclass_fields__)
     write_csv(pd.DataFrame(rows,columns=columns), f"mr_{mode}_signalen_{today_str()}.csv", index=False)
-    atomic_json(f"mr_{mode}_scan.json",dict(mode=mode,date=today_str(),complete=not partial,
+    scan_report = dict(mode=mode,date=today_str(),complete=not partial,
         coverage=dict(counts),diagnostics=diagnostics,missing_files=missing,errors=errors,
-        database=dict(saved=saved,requested=selected),signals=rows))
+        database=dict(saved=saved,requested=selected),signals=rows)
+    if store_selection is not None:
+        scan_report.update(publication_status="prepared_not_published",database=dict(saved=0,prepared=saved,requested=selected))
+    atomic_json(f"mr_{mode}_scan.json",scan_report)
     body=coverage+f"\nDatabase: {saved}/{selected} adviezen opgeslagen\n\n"+"\n\n".join(reports)
     body+="\n\nKoersen in oorspronkelijke koerseenheden; geen valutaomrekening, europortefeuille, positieomvang of uitvoeringsgarantie. Geen transacties geboekt; bestaande portefeuillestate blijft intact."
     body+="\nOntbrekende/lege lijsten: "+(", ".join(missing) or "geen")
@@ -289,14 +295,16 @@ def deliver(mode,rows,reports,diagnostics,missing,errors):
     body+="\nOverige fouten: "+("; ".join(errors) or "geen")
     if os.getenv("TELEGRAM_TOKEN") and os.getenv("TELEGRAM_CHAT_ID"):
         for report in reports:
-            if not send_telegram(report,parse_mode=None):print("[WARN] Telegram niet verstuurd")
+            if not telegram(report,parse_mode=None):print("[WARN] Telegram niet verstuurd")
     else:print("Telegram uitgeschakeld (geen configuratie)")
-    print(f"Database: {saved}/{selected} adviezen opgeslagen")
-    if not send_email(f"{'[ONVOLLEDIG] ' if partial else ''}MR {mode.upper()} rapport {today_str()}",body):raise RuntimeError("E-mail niet verstuurd")
-    print("E-mail verstuurd")
+    print(f"Voorbereid: {saved}/{selected} adviezen; nog niet duurzaam opgeslagen" if store_selection is not None
+          else f"Database: {saved}/{selected} adviezen opgeslagen")
+    if not email(f"{'[ONVOLLEDIG] ' if partial else ''}MR {mode.upper()} rapport {today_str()}",body):raise RuntimeError("E-mail niet verstuurd")
+    print("E-mail voorbereid; bezorging volgt na publicatie" if store_selection is not None else "E-mail verstuurd")
     normal=counts["ok"]+counts["closed"]+counts["waiting"]
     if not normal or counts["error"] or errors or saved<selected:raise RuntimeError("Scan/opslag onvolledig; zie rapport")
     print("Klaar met gemelde databeperkingen." if partial else "Klaar.")
+    return dict(scan_complete=not partial, scan_report=scan_report)
 
 
 def run_eod():
@@ -354,7 +362,7 @@ ORB_EXCHANGES={"048 Nasdaq/NYSE":"data/tickers_048x.txt","047 Toronto":"data/tic
     "045 Londen":"data/tickers_045x.txt","041 Benelux Ierland":"data/tickers_041x.txt"}
 
 
-def run_orb():
+def run_orb(*, store_selection=None, telegram=None, email=None):
     print(f"MR ORB — ADVIES {utc_now().isoformat()}")
     diagnostics,cache,rows,reports,missing={},{},[],[],[]
     asof=utc_now()
@@ -369,7 +377,8 @@ def run_orb():
         reports.append("\n".join(lines))
     if not diagnostics:raise RuntimeError("Geen ORB-tickerlijsten")
     reports.append("ORB: 15-minutenrange vanaf bevestigde reguliere sessieopening, alleen afgeronde candles. Volume vergeleken met eerdere candles van dezelfde sessie, zonder de signaalcandle. Dit is vertraagde signalering, geen realtime orderbewaking of intraday exitservice.")
-    deliver("orb",rows,reports,diagnostics,missing,[])
+    return deliver("orb",rows,reports,diagnostics,missing,[],
+                   store_selection=store_selection,telegram=telegram,email=email)
 
 
 if __name__=="__main__":
