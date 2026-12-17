@@ -70,3 +70,21 @@ hervatcache vallen buiten de CSV-rapportexport van de strategiebots.
 
 
 De bestaande MR-portefeuilletoestand staat in `strats/mr_portfolio.json`. De MR-bot leest dit bestand voor de bestaande uitstapsignalen; de verplaatsing voegt geen portefeuillewijzigingen of orderuitvoering toe.
+
+## Houdduur in Darvas- en Dual Momentum-backtests
+
+`bot_00db.run_backtest()` en `bot_00dm.run_backtest()` controleren bestaande
+posities op iedere beschikbare koersdatum. Nieuwe instappen blijven beperkt tot
+maandag en vereisen een geldige slotkoers van de ticker op die datum.
+De tijdslimieten zijn respectievelijk 60 en 120 geobserveerde handelssessies
+**na** instap; de instapdag telt niet mee. De rapportkolom `days` gebruikt diezelfde
+eenheid. Voorheen telde de teller alleen maandagscans, waardoor weken als dagen
+werden gerapporteerd. Oude resultaten moeten met de gecorrigeerde code opnieuw
+worden berekend om deze wijziging te beoordelen.
+
+Een ontbrekende, niet-eindige of niet-positieve slotkoers verhoogt de tickergebonden
+teller niet en veroorzaakt geen verkoop tegen een oudere koers. Een laatst bekende
+koers kan wel voor portefeuillewaardering worden behouden. Geobserveerde sessies
+zijn geen controle op volledigheid van een beurskalender. Verkoopregels gebruiken
+dagelijkse slotkoersen met het bestaande kostenmodel; intraday stopuitvoering wordt
+hiermee niet gesimuleerd.
