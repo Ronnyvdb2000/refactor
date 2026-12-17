@@ -41,7 +41,7 @@ def future_sums(increments, horizon, n):
     return prefix[horizon+1:horizon+1+n]-prefix[1:1+n]
 
 
-def simulate(rng, scenario):
+def simulate(rng, scenario, estimator=calendar_hac):
     stocks = 20
     n = scenario['days']
     length = n+max(HORIZONS)+1
@@ -77,16 +77,17 @@ def simulate(rng, scenario):
                                     'end': dates[horizon:horizon+n][keep]}, index=dates[:n][keep])
             naive_p = (float(stats.ttest_1samp(selected.ravel(), 0).pvalue)
                        if selected.size >= 3 else None)
-            candidate = calendar_hac(cohorts, horizon)
+            candidate = estimator(cohorts, horizon)
             outputs.append(dict(strategy=strategy, horizon=horizon, is_null=is_null,
                                 observed_dates=len(cohorts), naive_p=naive_p, candidate=candidate))
     return outputs
 
 
-def calibrate(replicates=500, seed=1729, scenarios=SCENARIOS, progress=False):
+def calibrate(replicates=500, seed=1729, scenarios=SCENARIOS, progress=False,
+              estimator=calendar_hac, method=METHOD):
     if replicates < 1:
         raise ValueError('replicates must be positive')
-    report = dict(method=METHOD, mode='simulation_only', validated_for_decisions=False,
+    report = dict(method=method, mode='simulation_only', validated_for_decisions=False,
                   seed=seed, replicates=replicates, nominal_alpha=.05,
                   horizons=list(HORIZONS), strategies=2, stocks_per_strategy=10,
                   family='joint BY over 2 strategies x 3 horizons; unavailable p=1 for correction only',
@@ -104,13 +105,14 @@ def calibrate(replicates=500, seed=1729, scenarios=SCENARIOS, progress=False):
         key = int.from_bytes(hashlib.sha256(scenario['name'].encode()).digest()[:8], 'big')
         rng = np.random.default_rng(np.random.SeedSequence([seed, key]))
         counters = {(s, h): dict(valid=0, naive_valid=0, candidate_reject=0, naive_reject=0,
-                                  by_reject=0, unavailable={}, dates=0)
+                                  by_reject=0, unavailable={}, dates=0,
+                                  retained_dates=0, crossing_labels=0, blocks=0)
                     for s in range(2) for h in HORIZONS}
         any_false, any_naive_false, any_naive_by_false = 0, 0, 0
         fdp_sum, naive_fdp_sum = 0., 0.
         any_unavailable = 0
         for _ in range(replicates):
-            outcomes = simulate(rng, scenario)
+            outcomes = simulate(rng, scenario, estimator)
             p_values = [o['candidate']['p_value'] if o['candidate']['p_value'] is not None else 1.
                         for o in outcomes]
             rejected = multipletests(p_values, alpha=.05, method='fdr_by')[0]
@@ -128,6 +130,9 @@ def calibrate(replicates=500, seed=1729, scenarios=SCENARIOS, progress=False):
             for o, marked in zip(outcomes, rejected):
                 counter = counters[o['strategy'], o['horizon']]
                 counter['dates'] += o['observed_dates']
+                counter['retained_dates'] += o['candidate'].get('retained_dates', o['observed_dates'])
+                counter['crossing_labels'] += o['candidate'].get('excluded_crossing_labels', 0)
+                counter['blocks'] += o['candidate'].get('observed_blocks', 0)
                 if o['naive_p'] is not None:
                     counter['naive_valid'] += 1
                     counter['naive_reject'] += o['naive_p'] < .05
@@ -144,6 +149,9 @@ def calibrate(replicates=500, seed=1729, scenarios=SCENARIOS, progress=False):
                              is_null=(None if scenario['kind'] == 'selection_stress' else
                                       not (scenario['kind'] == 'mixed_alternative' and strategy == 1)),
                              average_observed_dates=counter['dates']/replicates,
+                             average_retained_dates=counter['retained_dates']/replicates,
+                             average_excluded_crossing_labels=counter['crossing_labels']/replicates,
+                             average_calendar_blocks=counter['blocks']/replicates,
                              candidate_availability=rate_summary(counter['valid'], replicates),
                              unavailable_reasons=counter['unavailable'],
                              naive_uncorrected=rate_summary(counter['naive_reject'], counter['naive_valid']),
@@ -169,8 +177,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--replicates', type=int, default=500)
     parser.add_argument('--seed', type=int, default=1729)
+    parser.add_argument('--estimator', choices=('hac', 'calendar-blocks'), default='hac')
     args = parser.parse_args()
-    print(json.dumps(calibrate(args.replicates, args.seed, progress=True), allow_nan=False, indent=2))
+    kwargs = {}
+    if args.estimator == 'calendar-blocks':
+        from analyses.forward_calendar_blocks import calendar_blocks, METHOD as block_method
+        kwargs = dict(estimator=calendar_blocks, method=block_method)
+    print(json.dumps(calibrate(args.replicates, args.seed, progress=True, **kwargs), allow_nan=False, indent=2))
 
 
 if __name__ == '__main__':

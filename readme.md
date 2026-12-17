@@ -135,6 +135,29 @@ Bij aanhoudende marktschokken geeft ook gezamenlijke BY over de zes toetsen in 8
 
 Met twintig selectiedagen is de kandidaat in alle herhalingen niet beschikbaar; dat wordt niet als geslaagde foutcontrole geteld. Verliesafhankelijke ontbrekende datums zijn een afzonderlijke selectiebiasproef, geen nulhypothesetoets op de resterende steekproef. De simulatie gebruikt Gaussische, opgetelde dagincrementen en bewijst niets over werkelijk aandelenrendement. Een andere onzekerheidsmethode, onafhankelijke vervolgkalibratie en vergelijking op echte gegevens zijn nog nodig. De prototypeformule is na deze uitkomst niet bijgesteld.
 
+#### Tweede proef: vaste kalenderblokken
+
+[forward_calendar_blocks.py](analyses/forward_calendar_blocks.py) is een afzonderlijke, uitsluitend via de simulatie onderzochte kandidaat. De blokken zijn verankerd op 1970-01-01 en hebben vooraf vastgelegde breedte `max(28, 4 × horizon)` kalenderdagen (28/40/80 dagen). Alleen labels waarvan selectie- en einddatum in hetzelfde blok liggen tellen mee. De uitvoer telt verwijderde grensoverschrijdende labels, behouden datums en waargenomen blokken. Er zijn minstens 30 behouden datums en vier waargenomen blokken vereist.
+
+De toets gebruikt het gemiddelde van de blokgemiddelden en een t-verdeling met aantal blokken minus één vrijheidsgraden. Dit verandert de weging opnieuw: ieder waargenomen blok weegt even zwaar. Er is geen bewijs dat blokken bij werkelijke marktdata onafhankelijk zijn; ontbrekende uitkomsten, dun bezette blokken en regimeveranderingen blijven beperkingen.
+
+```bash
+python -m analyses.calibrate_forward_cohorts --estimator calendar-blocks --replicates 500 --seed 982451653
+```
+
+Deze tweede vaste seed verschilt van de eerste HAC-proef; dit is geen gepaarde methodevergelijking. Bij strategie 0 / 20 dagen zijn de ongecorrigeerde foutfrequenties:
+
+| Nulscenario | Vaste blokken | 95%-Wilsoninterval |
+| --- | ---: | ---: |
+| Onafhankelijke datumcohorten | 4,2% | 2,8–6,3% |
+| Overlap en gedeelde marktschokken | 4,2% | 2,8–6,3% |
+| Overlap en aanhoudende marktschokken | 5,4% | 3,7–7,7% |
+| Willekeurig ontbrekende selectiedatums | 4,4% | 2,9–6,6% |
+
+Zonder ontbrekende datums blijven bij 20 dagen 160 van de 240 selectiedatums over, verdeeld over slechts vijf waargenomen blokken. Dat beperkte aantal blokken vraagt extra voorzichtigheid. Voor deze vier scenario's is iedere toets beschikbaar; de korte-historieproef blijft volledig onbeschikbaar. Gezamenlijke BY geeft bij aanhoudende marktschokken in 2,4% van de herhalingen minstens één valse melding (95%-interval 1,4–4,1%). Dit is bemoedigend, geen certificering van het foutniveau. Bij het vooraf vastgelegde synthetische effect van 3 procentpunt over 20 dagen detecteert de ongecorrigeerde toets slechts 34,6%: de robuustere onzekerheid heeft een duidelijke gevoeligheidskost. Verliesafhankelijke uitval blijft ook hier veel meldingen opleveren en wordt niet opgelost door de onzekerheidstoets.
+
+De instellingen zijn na deze proef niet aangepast. Beide kandidaten blijven `validated_for_decisions=false`; er is geen wijziging aan de databasevergelijking of productieanalyse. Verdere vooraf vastgelegde proeven met zware staarten, langdurige afhankelijkheid, regimewissels en echte data zijn nodig.
+
 ### Feature-stores
 
 De actieve route is [refresh_sel_par.yml](.github/workflows/refresh_sel_par.yml), met voorbereiding in [prepare_sel_par.py](maintenance/prepare_sel_par.py) en verrijking/labelbouw in [sel_par_direct.py](maintenance/sel_par_direct.py). Modellen lezen deze invoer uit `sel_par` via [sel_par_inputs.py](common/sel_par_inputs.py).
