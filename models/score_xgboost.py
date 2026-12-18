@@ -68,6 +68,8 @@ Wijzigingen v1.3 (2026-10-06):
   hulpfunctie bouw_telegram_bericht() zodat de opmaak los staat
   van het verzenden.
 """
+from models import xgboost_score_storage as _xgboost_score_storage
+from models import xgboost_score_reporting as _xgboost_score_reporting
 from common.project_db import connect as project_connect
 from common.model_definitions import (ML_FEATURES, RELATIVE_ML_FEATURES, ML_HORIZONS, TOP_SCORE_FRACTION, BASELINE_FEATURE)
 
@@ -371,50 +373,12 @@ def controleer_configuratie() -> None:
 
 def open_database():
 
-    try:
-
-        conn = project_connect(
-            SUPABASE_DB_URL,
-            connect_timeout=20,
-        )
-
-        conn.autocommit = False
-
-        print(
-            "[DB] Verbinding met database geopend."
-        )
-
-        return conn
-
-    except Exception as exc:
-
-        print_header(
-            "DATABASEVERBINDING MISLUKT"
-        )
-
-        print(
-            f"Type fout : {type(exc).__name__}"
-        )
-
-        print(
-            f"Fout      : {exc}"
-        )
-
-        if getattr(exc, "pgcode", None):
-
-            print(
-                f"pgcode    : {exc.pgcode}"
-            )
-
-        if getattr(exc, "pgerror", None):
-
-            print(
-                f"pgerror   : {exc.pgerror}"
-            )
-
-        raise RuntimeError(
-            f"Databaseverbinding mislukt: {exc}"
-        ) from exc
+    """Delegate to :mod:`models.xgboost_score_storage` with current runtime settings."""
+    return _xgboost_score_storage.open_database(
+        SUPABASE_DB_URL=SUPABASE_DB_URL,
+        print_header=print_header,
+        project_connect=project_connect,
+    )
 
 
 # ============================================================
@@ -426,117 +390,27 @@ def haal_kolommen_op(
     tabel: str,
 ) -> List[str]:
 
-    try:
-
-        with conn.cursor() as cur:
-
-            cur.execute(
-                sel_par_query("""
-                SELECT
-                    column_name
-                FROM information_schema.columns
-                WHERE table_schema = 'public'
-                  AND table_name = %s
-                ORDER BY ordinal_position
-                """),
-                (tabel,),
-            )
-
-            return [
-                row[0]
-                for row in cur.fetchall()
-            ]
-
-    except Exception as exc:
-
-        try:
-            conn.rollback()
-        except Exception:
-            pass
-
-        raise RuntimeError(
-            f"Kolommen van {tabel} konden "
-            f"niet worden gelezen: {exc}"
-        ) from exc
+    """Delegate to :mod:`models.xgboost_score_storage` with current runtime settings."""
+    return _xgboost_score_storage.haal_kolommen_op(
+        conn,
+        tabel,
+        sel_par_query=sel_par_query,
+    )
 
 
 def controleer_database_schema(
     conn,
 ) -> Dict[str, List[str]]:
 
-    vereiste_tabellen = [
-        "sel_par",
-        "xgboost_scores",
-        "xgboost_runs",
-    ]
-
-    print_header(
-        "DATABASE SCHEMA CONTROLEREN"
+    """Delegate to :mod:`models.xgboost_score_storage` with current runtime settings."""
+    return _xgboost_score_storage.controleer_database_schema(
+        conn,
+        VERWACHTE_FEATURES=VERWACHTE_FEATURES,
+        haal_kolommen_op=haal_kolommen_op,
+        input_columns=input_columns,
+        print_header=print_header,
+        sel_par_query=sel_par_query,
     )
-
-    with conn.cursor() as cur:
-
-        cur.execute(
-            sel_par_query("""
-            SELECT
-                table_name
-            FROM information_schema.tables
-            WHERE table_schema = 'public'
-              AND table_name = ANY(%s)
-            ORDER BY table_name
-            """),
-            (vereiste_tabellen,),
-        )
-
-        gevonden = {
-            row[0]
-            for row in cur.fetchall()
-        }
-
-    ontbrekend = [
-        tabel
-        for tabel in vereiste_tabellen
-        if tabel not in gevonden
-    ]
-
-    for tabel in vereiste_tabellen:
-
-        if tabel in gevonden:
-
-            print(
-                f"  ✅ {tabel}"
-            )
-
-        else:
-
-            print(
-                f"  ❌ {tabel} ONTBREEKT"
-            )
-
-    if ontbrekend:
-
-        raise RuntimeError(
-            "Ontbrekende databasetabellen: "
-            + ", ".join(ontbrekend)
-        )
-
-    schema = {}
-
-    for tabel in vereiste_tabellen:
-
-        schema[tabel] = haal_kolommen_op(
-            conn,
-            tabel,
-        )
-
-    required = {'ticker', 'datum', 'strategie_details',
-                *('tech_' + name for name in VERWACHTE_FEATURES)}
-    missing = required - set(schema['sel_par'])
-    if missing:
-        raise RuntimeError('sel_par mist invoerkolommen: ' + ', '.join(sorted(missing)))
-    schema['selecties'] = input_columns('selecties')
-    schema['generieke_technicals'] = input_columns('generieke_technicals')
-    return schema
 
 
 # ============================================================
@@ -547,147 +421,12 @@ def controleer_belangrijke_kolommen(
     schema: Dict[str, List[str]],
 ) -> None:
 
-    print_header(
-        "BELANGRIJKE DATABASEKOLOMMEN"
+    """Delegate to :mod:`models.xgboost_score_storage` with current runtime settings."""
+    return _xgboost_score_storage.controleer_belangrijke_kolommen(
+        schema,
+        VERWACHTE_FEATURES=VERWACHTE_FEATURES,
+        print_header=print_header,
     )
-
-    vereisten_verplicht = {
-
-        "generieke_technicals": [
-            "ticker",
-            "datum",
-            *VERWACHTE_FEATURES,
-        ],
-
-        "selecties": [
-            "ticker",
-            "datum",
-            "strategie",
-            "koers",
-            "beurs",
-        ],
-
-        "xgboost_scores": [
-            "ticker",
-            "datum",
-            "model_versie",
-            "horizon",
-            "score",
-            "rang",
-            "n_gescoord",
-            "strategieen",
-        ],
-    }
-
-    fouten = []
-
-    for tabel, vereist in vereisten_verplicht.items():
-
-        werkelijk = schema.get(
-            tabel,
-            [],
-        )
-
-        print("")
-        print(
-            f"[{tabel}]"
-        )
-
-        ontbrekend = [
-            kolom
-            for kolom in vereist
-            if kolom not in werkelijk
-        ]
-
-        if ontbrekend:
-
-            print(
-                "  ❌ Ontbrekend:"
-            )
-
-            for kolom in ontbrekend:
-
-                print(
-                    f"     - {kolom}"
-                )
-
-            fouten.append(
-                f"{tabel}: "
-                + ", ".join(ontbrekend)
-            )
-
-        else:
-
-            print(
-                "  ✅ Verplichte kolommen aanwezig."
-            )
-
-        if tabel == "xgboost_scores":
-
-            for optioneel in [
-                "koers",
-                "beurs",
-            ]:
-
-                if optioneel in werkelijk:
-
-                    print(
-                        f"  ℹ️ Optioneel aanwezig: "
-                        f"{optioneel}"
-                    )
-
-                else:
-
-                    print(
-                        f"  ℹ️ Optioneel ontbreekt: "
-                        f"{optioneel} "
-                        f"(geen probleem)"
-                    )
-
-    runs_kolommen = schema.get(
-        "xgboost_runs",
-        [],
-    )
-
-    print("")
-    print(
-        "[xgboost_runs]"
-    )
-
-    if runs_kolommen:
-
-        print(
-            "  ✅ Tabel aanwezig."
-        )
-
-        print(
-            "  Kolommen: "
-            + ", ".join(runs_kolommen)
-        )
-
-        if "horizon" in runs_kolommen:
-
-            print(
-                "  ℹ️ horizon aanwezig — "
-                "wordt verplicht gevuld."
-            )
-
-    if fouten:
-
-        print_header(
-            "DATABASESCHEMA PAST NIET BIJ SCORE SCRIPT"
-        )
-
-        for fout in fouten:
-
-            print(
-                f"  - {fout}"
-            )
-
-        raise RuntimeError(
-            "De database bevat niet alle "
-            "vereiste kolommen."
-        )
 
 
 # ============================================================
@@ -846,41 +585,19 @@ def laad_modellen() -> Dict[str, object]:
 # ============================================================
 
 def haal_nieuwe_selecties_op(conn) -> pd.DataFrame:
-    print_header("NIEUWE SELECTIES OPHALEN")
-    context = load_feature_context()
-    grensdatum = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=LOOKBACK_DAGEN)
-    columns = ", ".join(f't.{sql_ident(name)}' for name in VERWACHTE_FEATURES)
-    query = f"""
-        SELECT s.ticker, s.datum AS selectie_datum, s.strategie,
-               s.koers AS selectie_koers, s.beurs,
-               t.datum AS technische_datum, {columns}
-        FROM public.selecties s
-        LEFT JOIN public.generieke_technicals t
-          ON t.ticker = s.ticker AND t.datum::date = {technical_day_sql()}
-        WHERE s.datum::timestamptz >= %s
-        ORDER BY s.datum::timestamptz DESC, s.ticker, s.created_at ASC NULLS LAST, s.id
-    """
-    try:
-        raw = pd.read_sql_query(sel_par_query(query), conn, params=(grensdatum,))
-    except Exception as exc:
-        conn.rollback()
-        raise RuntimeError("Ophalen van nieuwe selecties mislukt") from exc
-    raw = restrict_to_feature_cutoff(raw, "selectie_datum", context)
-    if raw.empty:
-        return raw
-    ready, coverage = scoring_inputs(
-        raw, VERWACHTE_FEATURES, date_column="selectie_datum",
-        min_coverage=float(os.getenv("MODEL_MIN_FEATURE_COVERAGE", "0.8")),
-        max_age=int(os.getenv("MODEL_MAX_INPUT_AGE_DAYS", "7")),
+    """Delegate to :mod:`models.xgboost_score_storage` with current runtime settings."""
+    return _xgboost_score_storage.haal_nieuwe_selecties_op(
+        conn,
+        LOOKBACK_DAGEN=LOOKBACK_DAGEN,
+        VERWACHTE_FEATURES=VERWACHTE_FEATURES,
+        load_feature_context=load_feature_context,
+        print_header=print_header,
+        restrict_to_feature_cutoff=restrict_to_feature_cutoff,
+        scoring_inputs=scoring_inputs,
+        sel_par_query=sel_par_query,
+        sql_ident=sql_ident,
+        technical_day_sql=technical_day_sql,
     )
-    print(f"[invoer] {coverage}", flush=True)
-    def combine_strategies(series):
-        return "; ".join(sorted({str(value).strip() for value in series if pd.notna(value) and str(value).strip()}))
-    aggregation = dict(strategie=combine_strategies, selectie_koers="first", beurs="first", technische_datum="first")
-    aggregation.update({name:"first" for name in VERWACHTE_FEATURES})
-    grouped = ready.groupby(["ticker", "selectie_datum"], as_index=False).agg(aggregation)
-    grouped.attrs["feature_context"] = context
-    return grouped
 
 
 def haal_bestaande_scores_op(
@@ -888,92 +605,13 @@ def haal_bestaande_scores_op(
     df_selecties: pd.DataFrame,
 ) -> set:
 
-    if df_selecties.empty:
-
-        return set()
-
-    min_datum = (
-        df_selecties[
-            "selectie_datum"
-        ].min()
+    """Delegate to :mod:`models.xgboost_score_storage` with current runtime settings."""
+    return _xgboost_score_storage.haal_bestaande_scores_op(
+        conn,
+        df_selecties,
+        normaliseer_datum=normaliseer_datum,
+        sel_par_query=sel_par_query,
     )
-
-    query = """
-        SELECT
-            ticker,
-            datum,
-            model_versie,
-            horizon
-        FROM public.xgboost_scores
-        WHERE datum::timestamptz >= %s
-    """
-
-    try:
-
-        with conn.cursor() as cur:
-
-            cur.execute(
-                sel_par_query(query),
-                (min_datum,),
-            )
-
-            rows = cur.fetchall()
-
-    except Exception as exc:
-
-        try:
-            conn.rollback()
-        except Exception:
-            pass
-
-        raise RuntimeError(
-            "Bestaande XGBoost-scores "
-            "konden niet worden gelezen: "
-            f"{exc}"
-        ) from exc
-
-    bestaande = set()
-
-    for (
-        ticker,
-        datum,
-        model_versie,
-        horizon,
-    ) in rows:
-
-        datum_norm = (
-            normaliseer_datum(
-                datum
-            )
-        )
-
-        if datum_norm is not None:
-
-            datum_key = (
-                pd.Timestamp(
-                    datum_norm
-                ).date()
-            )
-
-        else:
-
-            datum_key = datum
-
-        bestaande.add(
-            (
-                str(ticker).strip(),
-                datum_key,
-                str(model_versie).strip(),
-                str(horizon).strip(),
-            )
-        )
-
-    print(
-        f"[DB] Bestaande scorecombinaties: "
-        f"{len(bestaande)}"
-    )
-
-    return bestaande
 
 
 # ============================================================
@@ -1226,158 +864,17 @@ def sla_scores_op(
     schema: Dict[str, List[str]],
 ) -> int:
 
-    print_header(
-        "SCORES OPSLAAN"
+    """Delegate to :mod:`models.xgboost_score_storage` with current runtime settings."""
+    return _xgboost_score_storage.sla_scores_op(
+        conn,
+        resultaten,
+        schema,
+        MODEL_FILES=MODEL_FILES,
+        print_header=print_header,
+        sel_par_query=sel_par_query,
+        sql_ident=sql_ident,
+        voeg_rang_toe=voeg_rang_toe,
     )
-
-    if not resultaten:
-
-        print(
-            "Geen nieuwe scores om op te slaan."
-        )
-
-        return 0
-
-    # v1.2: rang en n_gescoord toevoegen vóór de INSERT.
-    # Zonder deze stap faalt de INSERT met NotNullViolation.
-    resultaten = voeg_rang_toe(resultaten)
-
-    beschikbare_kolommen = schema.get(
-        "xgboost_scores",
-        [],
-    )
-
-    # v1.2: rang en n_gescoord staan nu in de verplichte lijst,
-    # want de database-kolommen zijn NOT NULL.
-    verplichte_kolommen = [
-        "ticker",
-        "datum",
-        "model_versie",
-        "horizon",
-        "score",
-        "rang",
-        "n_gescoord",
-        "strategieen",
-    ]
-
-    ontbrekend = [
-        kolom
-        for kolom in verplichte_kolommen
-        if kolom not in beschikbare_kolommen
-    ]
-
-    if ontbrekend:
-
-        raise RuntimeError(
-            "xgboost_scores mist verplichte "
-            "kolommen: "
-            + ", ".join(ontbrekend)
-        )
-
-    optionele_kolommen = [
-        "koers",
-        "beurs",
-    ]
-
-    insert_kolommen = list(
-        verplichte_kolommen
-    )
-
-    for kolom in optionele_kolommen:
-
-        if kolom in beschikbare_kolommen:
-
-            insert_kolommen.append(
-                kolom
-            )
-
-            print(
-                f"[DB] xgboost_scores.{kolom}: "
-                "aanwezig — wordt opgeslagen."
-            )
-
-        else:
-
-            print(
-                f"[DB] xgboost_scores.{kolom}: "
-                "niet aanwezig — wordt overgeslagen."
-            )
-
-    kolommen_sql = ",\n            ".join(
-        sql_ident(kolom)
-        for kolom in insert_kolommen
-    )
-
-    placeholders = ",\n            ".join(
-        f"%({kolom})s"
-        for kolom in insert_kolommen
-    )
-
-    query = f"""
-        INSERT INTO public.xgboost_scores (
-            {kolommen_sql}
-        )
-        VALUES (
-            {placeholders}
-        )
-        ON CONFLICT DO NOTHING
-        RETURNING 1
-    """
-
-    insert_resultaten = []
-
-    for resultaat in resultaten:
-
-        record = {
-            kolom:
-                resultaat.get(kolom)
-            for kolom in insert_kolommen
-        }
-
-        insert_resultaten.append(
-            record
-        )
-
-    try:
-
-        # RETURNING maakt het aantal daadwerkelijk ingevoegde rijen betrouwbaar.
-        # Bij ON CONFLICT DO NOTHING kan een rij immers worden overgeslagen.
-        from common.xgboost_evaluation import ensure_journal, prepare_journal, journal_record
-        journal = prepare_journal({h: MODEL_FILES[h] for h in {r['horizon'] for r in resultaten}})
-        werkelijk_opgeslagen = 0
-        with conn.cursor() as cur:
-            ensure_journal(cur)
-            for record in insert_resultaten:
-                cur.execute(sel_par_query(query), record)
-                if cur.fetchone() is not None:
-                    journal_record(cur, record, journal)
-                    werkelijk_opgeslagen += 1
-
-        if os.getenv('ML_ARCHIVE_REQUIRED') == '1':
-            from common.model_archive import archive_xgboost
-            archive_xgboost(conn, resultaten, MODEL_FILES)
-        conn.commit()
-
-        print(
-            f"✅ {werkelijk_opgeslagen} score(s) werkelijk opgeslagen "
-            f"({len(resultaten) - werkelijk_opgeslagen} conflict(en) overgeslagen)."
-        )
-
-        return werkelijk_opgeslagen
-
-    except Exception as exc:
-
-        try:
-            conn.rollback()
-        except Exception:
-            pass
-
-        print(
-            f"❌ Opslaan scores mislukt: "
-            f"{type(exc).__name__}: {exc}"
-        )
-
-        raise
 
 
 # ============================================================
@@ -1388,18 +885,10 @@ def bepaal_run_horizon(
     modellen: Dict[str, object],
 ) -> str:
 
-    beschikbare = [
-        horizon
-        for horizon in HORIZONS
-        if horizon in modellen
-    ]
-
-    if not beschikbare:
-
-        return HORIZONS[0]
-
-    return ",".join(
-        beschikbare
+    """Delegate to :mod:`models.xgboost_score_storage` with current runtime settings."""
+    return _xgboost_score_storage.bepaal_run_horizon(
+        modellen,
+        HORIZONS=HORIZONS,
     )
 
 
@@ -1413,147 +902,21 @@ def registreer_run(
     modellen: Optional[Dict[str, object]] = None,
 ) -> None:
 
-    kolommen = schema.get(
-        "xgboost_runs",
-        [],
+    """Delegate to :mod:`models.xgboost_score_storage` with current runtime settings."""
+    return _xgboost_score_storage.registreer_run(
+        conn,
+        schema,
+        status,
+        aantal_selecties,
+        aantal_scores,
+        foutmelding,
+        modellen,
+        HORIZONS=HORIZONS,
+        MODEL_VERSIE=MODEL_VERSIE,
+        bepaal_run_horizon=bepaal_run_horizon,
+        sel_par_query=sel_par_query,
+        sql_ident=sql_ident,
     )
-
-    if not kolommen:
-
-        print(
-            "[RUN] Geen kolommen beschikbaar."
-        )
-
-        return
-
-    if modellen:
-
-        run_horizon = (
-            bepaal_run_horizon(
-                modellen
-            )
-        )
-
-    else:
-
-        run_horizon = HORIZONS[0]
-
-    mogelijke_waarden = {
-
-        "model_versie":
-            MODEL_VERSIE,
-
-        "horizon":
-            run_horizon,
-
-        "status":
-            status,
-
-        "aantal_selecties":
-            int(aantal_selecties),
-
-        "aantal_scores":
-            int(aantal_scores),
-
-        "foutmelding":
-            (
-                str(foutmelding)[:2000]
-                if foutmelding
-                else None
-            ),
-
-        "gestart_op":
-            dt.datetime.now(
-                dt.timezone.utc
-            ),
-
-        "voltooid_op":
-            dt.datetime.now(
-                dt.timezone.utc
-            ),
-
-        "datum":
-            dt.datetime.now(
-                dt.timezone.utc
-            ),
-    }
-
-    bruikbaar = [
-        kolom
-        for kolom in mogelijke_waarden
-        if kolom in kolommen
-    ]
-
-    if "horizon" in kolommen:
-
-        if "horizon" not in bruikbaar:
-
-            bruikbaar.append(
-                "horizon"
-            )
-
-    if not bruikbaar:
-
-        print(
-            "[RUN] Geen herkenbare kolommen "
-            "om run te registreren."
-        )
-
-        return
-
-    kolommen_sql = ", ".join(
-        sql_ident(kolom)
-        for kolom in bruikbaar
-    )
-
-    placeholders = ", ".join(
-        f"%({kolom})s"
-        for kolom in bruikbaar
-    )
-
-    query = f"""
-        INSERT INTO public.xgboost_runs (
-            {kolommen_sql}
-        )
-        VALUES (
-            {placeholders}
-        )
-    """
-
-    waarden = {
-        kolom:
-            mogelijke_waarden[kolom]
-        for kolom in bruikbaar
-    }
-
-    try:
-
-        with conn.cursor() as cur:
-
-            cur.execute(
-                sel_par_query(query),
-                waarden,
-            )
-
-        conn.commit()
-
-        print(
-            f"[RUN] Run geregistreerd: "
-            f"{status} | "
-            f"horizon={run_horizon}"
-        )
-
-    except Exception as exc:
-
-        try:
-            conn.rollback()
-        except Exception:
-            pass
-
-        print(
-            f"⚠️ Runregistratie mislukt: "
-            f"{type(exc).__name__}: {exc}"
-        )
 
 
 # ============================================================
@@ -1564,46 +927,10 @@ def bepaal_top_resultaten(
     resultaten: List[Dict],
 ) -> pd.DataFrame:
 
-    if not resultaten:
-
-        return pd.DataFrame()
-
-    df = pd.DataFrame(
-        resultaten
-    )
-
-    if df.empty:
-
-        return df
-
-    df["score"] = pd.to_numeric(
-        df["score"],
-        errors="coerce",
-    )
-
-    df = df.dropna(
-        subset=["score"]
-    ).copy()
-
-    if df.empty:
-
-        return df
-
-    df = df.sort_values(
-        by=[
-            "score",
-            "ticker",
-        ],
-        ascending=[
-            False,
-            True,
-        ],
-    )
-
-    return (
-        df
-        .head(TOP_N)
-        .reset_index(drop=True)
+    """Delegate to :mod:`models.xgboost_score_reporting` with current runtime settings."""
+    return _xgboost_score_reporting.bepaal_top_resultaten(
+        resultaten,
+        TOP_N=TOP_N,
     )
 
 
@@ -1618,69 +945,12 @@ def bouw_telegram_bericht(
     Bouwt het Telegram-bericht in HTML-modus, met per ticker een
     klikbare link naar de Yahoo Finance-grafiek.
     """
-    regels = [
-        "📊 <b>XGBoostV3 — TOP nieuwe selecties</b>",
-        "",
-        "Modellen: "
-        + ", ".join(
-            sorted(df_top["horizon"].unique())
-        ),
-        f"TOP_N: {TOP_N}",
-        "",
-    ]
-
-    if df_top.attrs.get("feature_context"):
-        regels.append(html.escape(context_summary(df_top.attrs["feature_context"])))
-
-    for index, rij in df_top.iterrows():
-
-        ticker = str(rij["ticker"])
-        horizon = str(rij["horizon"])
-        score = float(rij["score"])
-
-        koers = rij.get("koers")
-        beurs = str(rij.get("beurs", "") or "")
-        strategieen = str(rij.get("strategieen", "") or "")
-
-        if pd.notna(koers):
-            koers_txt = f"{float(koers):.2f}"
-        else:
-            koers_txt = "-"
-
-        # Yahoo Finance link (URL-safe maken)
-        ticker_url = quote(ticker.replace(" ", ""), safe=".-^=")
-        yahoo_url = f"https://finance.yahoo.com/quote/{ticker_url}"
-
-        regel = (
-            f"{index + 1}. "
-            f"<b>{html.escape(ticker)}</b> | "
-            f"{horizon} | "
-            f"score <b>{score:.4f}</b> | "
-            f"koers {koers_txt} | "
-            f'<a href="{yahoo_url}">📈 Grafiek</a>'
-        )
-
-        regels.append(regel)
-
-        selection_day = normaliseer_datum(rij.get("datum"))
-        feature_day = normaliseer_datum(rij.get("technische_datum"))
-        if selection_day is not None and feature_day is not None:
-            regels.append(f"   Selectiedatum: {selection_day:%Y-%m-%d}; koersdatum: {feature_day:%Y-%m-%d}")
-
-        if beurs:
-            regels.append(f"   Beurs: {html.escape(beurs)}")
-
-        if strategieen:
-            regels.append(f"   Strategie: {html.escape(strategieen)}")
-
-        regels.append("")
-
-    bericht = "\n".join(regels)
-
-    if len(bericht) > 3900:
-        bericht = bericht[:3900] + "\n…"
-
-    return bericht
+    return _xgboost_score_reporting.bouw_telegram_bericht(
+        df_top,
+        TOP_N=TOP_N,
+        context_summary=context_summary,
+        normaliseer_datum=normaliseer_datum,
+    )
 
 
 # ============================================================
@@ -1688,19 +958,12 @@ def bouw_telegram_bericht(
 # ============================================================
 
 def meld_input_status(message):
-    if not (TELEGRAM_TOKEN and TELEGRAM_CHAT_ID):
-        return False
-    try:
-        response = requests.post(
-            f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage",
-            json={"chat_id": TELEGRAM_CHAT_ID, "text": message}, timeout=20,
-        )
-        ok = response.status_code == 200 and bool(response.json().get("ok"))
-        print(f"[Telegram] Statusmelding: {'verzonden' if ok else 'niet verzonden'}", flush=True)
-        return ok
-    except Exception:
-        print("[Telegram] Statusmelding niet verzonden", flush=True)
-        return False
+    """Delegate to :mod:`models.xgboost_score_reporting` with current runtime settings."""
+    return _xgboost_score_reporting.meld_input_status(
+        message,
+        TELEGRAM_CHAT_ID=TELEGRAM_CHAT_ID,
+        TELEGRAM_TOKEN=TELEGRAM_TOKEN,
+    )
 
 
 def stuur_telegram(
@@ -1710,56 +973,12 @@ def stuur_telegram(
     Verstuurt het TOP-resultaten bericht via Telegram met HTML-opmaak
     (klikbare links, vetgedrukte tickers en scores).
     """
-
-    if not (TELEGRAM_TOKEN and TELEGRAM_CHAT_ID):
-        print("[Telegram] Niet geconfigureerd — overgeslagen.")
-        return False
-
-    if df_top.empty:
-        print("[Telegram] Geen TOP-resultaten.")
-        return False
-
-    bericht = bouw_telegram_bericht(df_top)
-
-    url = (
-        "https://api.telegram.org/bot"
-        f"{TELEGRAM_TOKEN}"
-        "/sendMessage"
+    return _xgboost_score_reporting.stuur_telegram(
+        df_top,
+        TELEGRAM_CHAT_ID=TELEGRAM_CHAT_ID,
+        TELEGRAM_TOKEN=TELEGRAM_TOKEN,
+        bouw_telegram_bericht=bouw_telegram_bericht,
     )
-
-    try:
-
-        response = requests.post(
-            url,
-            data={
-                "chat_id": TELEGRAM_CHAT_ID,
-                "text": bericht,
-                "parse_mode": "HTML",
-                "disable_web_page_preview": "true",
-            },
-            timeout=20,
-        )
-
-        response.raise_for_status()
-
-        data = response.json()
-
-        if not data.get("ok"):
-            raise RuntimeError(
-                f"Telegram antwoordde met fout: {data}"
-            )
-
-        print("✅ Telegrambericht verzonden.")
-        return True
-
-    except Exception as exc:
-
-        print(
-            f"❌ Telegram verzenden mislukt: "
-            f"{type(exc).__name__}: {exc}"
-        )
-
-        return False
 
 
 # ============================================================
@@ -1770,149 +989,14 @@ def stuur_email(
     df_top: pd.DataFrame,
 ) -> bool:
 
-    if not (
-        EMAIL_USER
-        and EMAIL_PASS
-        and EMAIL_RECEIVER
-    ):
-
-        print(
-            "[E-mail] Niet geconfigureerd "
-            "— overgeslagen."
-        )
-
-        return False
-
-    if df_top.empty:
-
-        print(
-            "[E-mail] Geen TOP-resultaten."
-        )
-
-        return False
-
-    onderwerp = (
-        f"XGBoostV3 TOP "
-        f"{len(df_top)} nieuwe selecties"
+    """Delegate to :mod:`models.xgboost_score_reporting` with current runtime settings."""
+    return _xgboost_score_reporting.stuur_email(
+        df_top,
+        EMAIL_PASS=EMAIL_PASS,
+        EMAIL_RECEIVER=EMAIL_RECEIVER,
+        EMAIL_USER=EMAIL_USER,
+        MODEL_VERSIE=MODEL_VERSIE,
     )
-
-    regels = [
-
-        "XGBoostV3 — TOP nieuwe selecties",
-
-        "",
-
-        f"Modelversie: {MODEL_VERSIE}",
-
-        (
-            "Datum: "
-            f"{dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
-        ),
-
-        "",
-    ]
-
-    for index, rij in df_top.iterrows():
-
-        koers = rij.get(
-            "koers"
-        )
-
-        if pd.notna(koers):
-
-            koers_txt = (
-                f"{float(koers):.2f}"
-            )
-
-        else:
-
-            koers_txt = "-"
-
-        ticker = str(rij["ticker"])
-        ticker_url = quote(ticker.replace(" ", ""), safe=".-^=")
-        yahoo_url = f"https://finance.yahoo.com/quote/{ticker_url}"
-
-        regels.extend([
-
-            f"{index + 1}. "
-            f"{ticker}",
-
-            f"   Horizon: "
-            f"{rij['horizon']}",
-
-            f"   Score: "
-            f"{float(rij['score']):.4f}",
-
-            f"   Koers: "
-            f"{koers_txt}",
-
-            f"   Beurs: "
-            f"{rij.get('beurs', '') or '-'}",
-
-            f"   Strategie: "
-            f"{rij.get('strategieen', '') or '-'}",
-
-            f"   Grafiek: "
-            f"{yahoo_url}",
-
-            "",
-        ])
-
-    body = "\n".join(
-        regels
-    )
-
-    message = MIMEMultipart()
-
-    message["From"] = EMAIL_USER
-    message["To"] = EMAIL_RECEIVER
-    message["Subject"] = onderwerp
-
-    message.attach(
-        MIMEText(
-            body,
-            "plain",
-            "utf-8",
-        )
-    )
-
-    try:
-
-        with smtplib.SMTP(
-            "smtp.gmail.com",
-            587,
-            timeout=20,
-        ) as server:
-
-            server.ehlo()
-
-            server.starttls()
-
-            server.ehlo()
-
-            server.login(
-                EMAIL_USER,
-                EMAIL_PASS,
-            )
-
-            server.send_message(
-                message
-            )
-
-        print(
-            "✅ E-mail verzonden."
-        )
-
-        return True
-
-    except Exception as exc:
-
-        print(
-            f"❌ E-mail verzenden mislukt: "
-            f"{type(exc).__name__}: {exc}"
-        )
-
-        return False
 
 
 # ============================================================
@@ -1927,60 +1011,15 @@ def toon_samenvatting(
     df_top: pd.DataFrame,
 ) -> None:
 
-    print_header(
-        "EINDRESULTAAT"
+    """Delegate to :mod:`models.xgboost_score_reporting` with current runtime settings."""
+    return _xgboost_score_reporting.toon_samenvatting(
+        modellen,
+        df_selecties,
+        resultaten,
+        opgeslagen,
+        df_top,
+        print_header=print_header,
     )
-
-    print(
-        "Beschikbare modellen : "
-        + ", ".join(
-            modellen.keys()
-        )
-    )
-
-    print(
-        f"Selecties gevonden   : "
-        f"{len(df_selecties)}"
-    )
-
-    print(
-        f"Nieuwe scores        : "
-        f"{len(resultaten)}"
-    )
-
-    print(
-        f"Scores opgeslagen    : "
-        f"{opgeslagen}"
-    )
-
-    print(
-        f"TOP_N                : "
-        f"{len(df_top)}"
-    )
-
-    if not df_top.empty:
-
-        print("")
-        print(
-            "TOP RESULTATEN:"
-        )
-
-        for index, rij in df_top.iterrows():
-
-            print(
-                f"  {index + 1:2d}. "
-                f"{str(rij['ticker']):12s} "
-                f"{str(rij['horizon']):4s} "
-                f"score="
-                f"{float(rij['score']):.4f}"
-            )
-
-    else:
-
-        print("")
-        print(
-            "Geen TOP-resultaten beschikbaar."
-        )
 
 
 # ============================================================
