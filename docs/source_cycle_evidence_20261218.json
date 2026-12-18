@@ -1,0 +1,205 @@
+{
+  "base_sha": "6134302b9e498d4ba4e963e89f4b55285d3536df",
+  "inventory": {
+    "branch": "main",
+    "created_since": "2026-12-17",
+    "page_counts": [
+      100,
+      45,
+      0
+    ]
+  },
+  "planner_reproduction": {
+    "at_utc": "2026-12-18T11:17:30+00:00",
+    "selection_cutoff": "2026-12-17",
+    "expired_slots": [
+      {
+        "workflow": "run_00mrORB.yml",
+        "slot": "2026-12-17T10:00:00+00:00",
+        "deadline": "2026-12-17T22:00:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      },
+      {
+        "workflow": "a_trade.yml",
+        "slot": "2026-12-17T19:15:00+00:00",
+        "deadline": "2026-12-18T07:15:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      },
+      {
+        "workflow": "a_trade_q.yml",
+        "slot": "2026-12-17T19:20:00+00:00",
+        "deadline": "2026-12-18T07:20:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      },
+      {
+        "workflow": "run_00mail.yml",
+        "slot": "2026-12-17T19:30:00+00:00",
+        "deadline": "2026-12-18T07:30:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      },
+      {
+        "workflow": "run_00mrEOD.yml",
+        "slot": "2026-12-17T19:30:00+00:00",
+        "deadline": "2026-12-18T07:30:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      },
+      {
+        "workflow": "run_00dm.yml",
+        "slot": "2026-12-17T19:40:00+00:00",
+        "deadline": "2026-12-18T07:40:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      },
+      {
+        "workflow": "run_00kr.yml",
+        "slot": "2026-12-17T19:45:00+00:00",
+        "deadline": "2026-12-18T07:45:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      },
+      {
+        "workflow": "run_00ultmail.yml",
+        "slot": "2026-12-17T19:45:00+00:00",
+        "deadline": "2026-12-18T07:45:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      },
+      {
+        "workflow": "run_01cointr.yml",
+        "slot": "2026-12-17T19:50:00+00:00",
+        "deadline": "2026-12-18T07:50:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      },
+      {
+        "workflow": "run_01kasstr.yml",
+        "slot": "2026-12-17T19:50:00+00:00",
+        "deadline": "2026-12-18T07:50:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      },
+      {
+        "workflow": "run_01marktsent.yml",
+        "slot": "2026-12-17T19:50:00+00:00",
+        "deadline": "2026-12-18T07:50:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      },
+      {
+        "workflow": "run_00db.yml",
+        "slot": "2026-12-17T19:55:00+00:00",
+        "deadline": "2026-12-18T07:55:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      },
+      {
+        "workflow": "run_01hoogl.yml",
+        "slot": "2026-12-17T19:55:00+00:00",
+        "deadline": "2026-12-18T07:55:00+00:00",
+        "status": "failed",
+        "release_verified": false,
+        "run_id": 50145440434,
+        "conclusion": "failure"
+      },
+      {
+        "workflow": "run_00graham.yml",
+        "slot": "2026-12-17T20:00:00+00:00",
+        "deadline": "2026-12-18T08:00:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      },
+      {
+        "workflow": "run_00ultxxxV2.yml",
+        "slot": "2026-12-17T20:30:00+00:00",
+        "deadline": "2026-12-18T08:30:00+00:00",
+        "status": "not_started",
+        "release_verified": false
+      }
+    ],
+    "closed_cycle_status": {
+      "selection_cutoff": "2026-12-17",
+      "missing": [
+        "a_trade.yml@2026-12-17T19:15:00+00:00",
+        "a_trade_q.yml@2026-12-17T19:20:00+00:00",
+        "run_00db.yml@2026-12-17T19:55:00+00:00",
+        "run_00dm.yml@2026-12-17T19:40:00+00:00",
+        "run_00graham.yml@2026-12-17T20:00:00+00:00",
+        "run_00kr.yml@2026-12-17T19:45:00+00:00",
+        "run_00mail.yml@2026-12-17T19:30:00+00:00",
+        "run_00mrEOD.yml@2026-12-17T19:30:00+00:00",
+        "run_00mrORB.yml@2026-12-17T10:00:00+00:00",
+        "run_00ultmail.yml@2026-12-17T19:45:00+00:00",
+        "run_00ultxxxV2.yml@2026-12-17T20:30:00+00:00",
+        "run_01cointr.yml@2026-12-17T19:50:00+00:00",
+        "run_01kasstr.yml@2026-12-17T19:50:00+00:00",
+        "run_01marktsent.yml@2026-12-17T19:50:00+00:00"
+      ],
+      "active": [],
+      "failed_sources": [
+        {
+          "workflow": "run_01hoogl.yml",
+          "id": 50145440434,
+          "conclusion": "failure"
+        }
+      ]
+    },
+    "dispatch": [
+      "run_01repititief.yml"
+    ],
+    "dispatch_slot": "2026-12-18T07:15:00+00:00",
+    "note": "Reproduction from fetched metadata, not a modified historical production report."
+  },
+  "can_slim": {
+    "run_id": 50211625581,
+    "job_id": 154916827107,
+    "attempt": 2,
+    "conclusion": "success",
+    "lease_seconds": 2449.122,
+    "restore_seconds": 114.207,
+    "application_seconds": 2334.915,
+    "application_includes_storage": true,
+    "observed_code": "de67750"
+  },
+  "hoogland": {
+    "run_id": 50145440434,
+    "report_job_id": 154636725630,
+    "conclusion": "failure",
+    "reason": "FMX: Yahoo-limiet blijft na één pauze/herpoging; verdere aanvragen gestopt",
+    "publication_job_conclusion": "success",
+    "provider_issue_resolved": false
+  },
+  "preflight": {
+    "run_id": 50259928455,
+    "job_id": 155015838760,
+    "selection_cutoff": "2026-12-17",
+    "missing_slots": 14,
+    "failed_sources": 1,
+    "active_sources": 0,
+    "r2_writer_requested": false
+  },
+  "new_changes": {
+    "expired_slot_reporting": true,
+    "can_slim_preparation_outside_writer": true,
+    "production_verified": false,
+    "production_scans_started": false,
+    "external_notifications_sent": false
+  },
+  "remaining": [
+    "Hoogland provider availability and safe resumable collection",
+    "A complete current source-to-feature-to-new-score-to-V4 chain",
+    "CAN SLIM timing after the workflow change"
+  ],
+  "local_validation": {
+    "passed": 2468,
+    "skipped": 89,
+    "python": "3.12",
+    "workflow_audit_errors": 0,
+    "workflow_audit_warnings": 0,
+    "native_postgresql_17_available": false
+  }
+}

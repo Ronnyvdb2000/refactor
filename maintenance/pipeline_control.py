@@ -13,7 +13,7 @@ from common.pipeline_cycle import ready_at, matches, EVENING_CYCLE_START
 FEATURE='refresh_sel_par.yml'
 # Failed-jobs retries reuse successful preparation/publication jobs from an old
 # attempt. They cannot safely replay attempt-bound artifacts or notifications.
-PREPARED_SOURCE_WORKFLOWS=frozenset(('run_01hoogl.yml','run_01beurssign.yml','run_00mrORB.yml'))
+PREPARED_SOURCE_WORKFLOWS=frozenset(('run_01hoogl.yml','run_01beurssign.yml','run_00mrORB.yml','run_00cs.yml'))
 FOLLOWUPS={
     'Parametermodel':'a__parameter_model_production.yml',
     'Meta-model':'a__meta_model_production.yml',
@@ -124,10 +124,35 @@ def feature_handoff(config, runs, cutoff, now):
                 reason='Afgesloten broncyclus gereed; featurebouw met duurzame broncontrole starten')
 
 
+def expired_source_slots(config, runs, now, rules):
+    """Keep missed deadlines visible without starting or backdating old scans."""
+    expired=[]
+    for name,crons in config.items():
+        slots=expected_starts(crons,now.date()-timedelta(days=1))+expected_starts(crons,now.date())
+        for slot in slots:
+            deadline=slot+timedelta(hours=rules['slot_deadline_hours'])
+            if now<=deadline:continue
+            until=min((t for t in slots if t>slot),default=slot+timedelta(days=1))
+            candidates=[r for r in runs if r.get('head_branch')=='main'
+                and r.get('path','').split('/')[-1]==name and matches(r,slot,until)]
+            row=max(candidates,key=lambda r:r['created_at']) if candidates else None
+            if row and (row['status']!='completed' or row.get('conclusion')=='success'):
+                continue
+            item=dict(workflow=name,slot=slot.isoformat(),deadline=deadline.isoformat(),
+                      status='failed' if row else 'not_started',release_verified=False)
+            if row:item.update(run_id=row['id'],conclusion=row.get('conclusion'))
+            expired.append(item)
+    return sorted(expired,key=lambda item:(item['slot'],item['workflow']))
+
+
 def automatic_plan(config, runs, now):
     rules=policy()
     result=plan(config,runs,now.date(),now)
     result.update(dispatch=[],retry=None,skipped=[],waiting_for=None,dispatch_slot=None)
+    result['expired_slots']=expired_source_slots(config,runs,now,rules)
+    closed_day=now.date()-timedelta(days=1)
+    result['closed_cycle_status']=dict(selection_cutoff=str(closed_day),
+        **readiness(config,runs,closed_day))
     active=result['source_status']['active']
     previous=latest([r for r in runs if r['status']=='completed'], 'pipeline_control.yml', now-timedelta(days=2))
     if previous and previous.get('conclusion') not in ('success','skipped'):
@@ -308,6 +333,17 @@ def summary(cutoff, result, runs):
     text+=['','## Bronblokkades','']
     for row in report['active']:text.append(f'- {row["workflow"]}: {row["status"]}, run {row["id"]}')
     for row in report['failed_sources']:text.append(f'- {row["workflow"]}: {row["conclusion"]}, run {row["id"]}')
+    if result.get('closed_cycle_status'):
+        closed_report=result['closed_cycle_status']
+        text+=['', 'Gesloten cyclus '+closed_report['selection_cutoff']+': '
+               +str(len(closed_report['missing']))+' ontbrekend, '
+               +str(len(closed_report['failed_sources']))+' mislukt. Geen vrijgavebewijs.']
+    if result.get('expired_slots'):
+        text+=['','## Verlopen bronstarts','',
+               'Deze tijdslots worden niet automatisch gestart. Latere waarnemingen herstellen hun historische brondekking niet.','']
+        for item in result['expired_slots']:
+            text.append('- '+item['workflow']+' @ '+item['slot']+': '+item['status']
+                        +' (deadline '+item['deadline']+').')
     text+=['','Herpoging: '+str(result.get('retry') or 'geen'), 'Langdurige blokkade (run IDs): '+str(result.get('queue_warning',[])), 'Overgeslagen na blokkade: '+str(result.get('skipped',[])), 'Wacht op: '+str(result.get('waiting_for') or 'geen'), 'Herstartdag: '+str(result.get('restart_day') or 'geen'), '', 'Voorgestelde volgende starts: '+(', '.join(result['dispatch']) or 'geen')+'.',
            'De 29 beheerde bronbots hebben geen eigen cron meer; één bronrun tegelijk. Featurebouw en vervolgfasen behouden hun eigen triggers.','']
     return '\n'.join(text)

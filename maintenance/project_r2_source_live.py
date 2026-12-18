@@ -10,7 +10,8 @@ import time
 from maintenance.project_r2_combi import digest, identity, MAX_AGE_SECONDS
 
 BOTS = {'hoogl': 'strats.bot_01hoogl', 'beurssign': 'strats.bot_01beurssign',
-        'mr-orb': 'maintenance.project_r2_mr_orb_source'}
+        'mr-orb': 'maintenance.project_r2_mr_orb_source',
+        'can-slim': 'maintenance.project_r2_can_slim_source'}
 PATH = Path('prepared-source/result.json')
 RECEIPT = Path('results/source_published.json')
 CONFLICT = Path('results/source_publication_conflict.json')

@@ -510,3 +510,46 @@ def test_strict_preflight_rejects_missing_or_failed_sources_before_writer(monkey
     with pytest.raises(RuntimeError,match='Onvolledige brondekking'):
         preflight.wait('repo','unused',DAY,0)
     assert preflight.wait('repo','unused',DAY,0,require_all=False)
+
+
+def test_expired_missing_slot_stays_visible_without_late_dispatch():
+    now=NOW.replace(hour=9)
+    result=control.automatic_plan(CONFIG,[],now)
+    assert result['dispatch']==[]
+    assert len(result['expired_slots'])==3
+    assert all(row['status']=='not_started' and row['release_verified'] is False
+               for row in result['expired_slots'])
+    assert result['closed_cycle_status']['selection_cutoff']==str(DAY)
+    assert len(result['closed_cycle_status']['missing'])==3
+
+
+def test_expired_failed_slot_does_not_hide_behind_next_day_success():
+    now=NOW.replace(hour=21)
+    rows=[run('a.yml','2026-12-04T20:01:00Z',conclusion='failure',ident=41),
+          run('a.yml','2026-12-05T20:01:00Z',ident=42)]
+    expired=control.expired_source_slots(CONFIG,rows,now,control.policy())
+    old=next(row for row in expired if row['workflow']=='a.yml')
+    assert old['status']=='failed' and old['run_id']==41
+    assert old['slot'].startswith(str(DAY))
+
+
+@pytest.mark.parametrize('status,conclusion', [('in_progress',None),('completed','success')])
+def test_successful_or_still_active_slots_are_not_reported_as_expired(status,conclusion):
+    rows=[run(name,'2026-12-04T20:01:00Z',status=status,conclusion=conclusion) for name in CONFIG]
+    assert control.expired_source_slots(CONFIG,rows,NOW.replace(hour=9),control.policy())==[]
+
+
+def test_expiry_report_does_not_replace_future_source_planning():
+    now=NOW.replace(hour=9)
+    cfg={**CONFIG,'morning.yml':['30 9 * * *']}
+    result=control.automatic_plan(cfg,[],now)
+    assert result['dispatch']==[]
+    assert result['waiting_for']=='morning.yml'
+    assert not any(row['slot'].startswith(str(now.date())) for row in result['expired_slots'])
+
+
+def test_failure_after_an_earlier_success_remains_an_expired_failure():
+    rows=[run('a.yml','2026-12-04T20:01:00Z',ident=41),
+          run('a.yml','2026-12-04T21:01:00Z',conclusion='failure',ident=42)]
+    expired=control.expired_source_slots(CONFIG,rows,NOW.replace(hour=9),control.policy())
+    assert next(row for row in expired if row['workflow']=='a.yml')['run_id']==42

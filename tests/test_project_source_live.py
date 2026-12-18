@@ -11,7 +11,7 @@ from test_project_checkpoint import native
 
 
 def fake_engine(bot='hoogl'):
-    strategy = 'bot_01hoogl' if bot == 'hoogl' else 'bot_01beurssig'
+    strategy = {'hoogl':'bot_01hoogl','beurssign':'bot_01beurssig','can-slim':'bot_00cs'}[bot]
     return SimpleNamespace(MODUS_CFG={'live':dict(bestand_suffix='x',strategie=strategy,top_n=5)},
         bouw_bestandslijst=lambda suffix:['universe'],label_voor=lambda name:'US',
         load_tickers_from_file=lambda name:['SAFE','NEW'],
@@ -102,7 +102,7 @@ def test_report_requires_durable_receipt_then_reports_partial_failure(monkeypatc
     assert deliveries==['telegram','email']
 
 
-@pytest.mark.parametrize('filename,job',[('run_01hoogl.yml','bot-01hoogl-r2'),('run_01beurssign.yml','bot-01beurssig-r2')])
+@pytest.mark.parametrize('filename,job',[('run_01hoogl.yml','bot-01hoogl-r2'),('run_01beurssign.yml','bot-01beurssig-r2'),('run_00cs.yml','bot-00cs-r2')])
 def test_only_bounded_publication_holds_writer(filename,job):
     jobs=yaml.safe_load((Path('.github/workflows')/filename).read_text())['jobs']
     prepare=jobs['prepare-source-r2'];publish=jobs[job];report=jobs['report-source-r2']
@@ -116,7 +116,7 @@ def test_only_bounded_publication_holds_writer(filename,job):
     assert 'secrets.R2' not in json.dumps(report)
 
 
-@pytest.mark.parametrize('bot',['hoogl','beurssign'])
+@pytest.mark.parametrize('bot',['hoogl','beurssign','can-slim'])
 def test_native_atomic_publication_idempotence_and_fresh_replay(native,monkeypatch,tmp_path,bot):
     import psycopg2
     from common.backtest_storage import R2Store,MARKER

@@ -20,6 +20,10 @@ def alerts(report, outcome):
         ident=item['run_id'];attempts=item['attempts']
         explanation='na drie pogingen' if attempts>=3 else 'zonder automatische herstart van deze run'
         found.append(('skipped:'+str(ident),f"Overgeslagen {explanation}: {item['workflow']} (run {ident}). Onafhankelijke bots gaan verder; broncontroles blijven vereist."))
+    for item in report.get('expired_slots',[]):
+        key='expired:'+item['workflow']+':'+item['slot']
+        found.append((key, f"Brondeadline verlopen: {item['workflow']} @ {item['slot']} "
+                      f"({item['status']}). Historische brondekking blijft onvolledig; gericht herstel vereist."))
     if report.get('blocked') or outcome=='failure':
         reason=report.get('reason') if report.get('blocked') else 'Stuurcontrole mislukt of dispatch onzeker; automatische starts vereisen controle.'
         # One controller warning per reason/day, including failures before report creation.
