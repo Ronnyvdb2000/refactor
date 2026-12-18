@@ -1,0 +1,390 @@
+{
+  "schema_version": 1,
+  "review_date": "2026-12-18",
+  "reviewed_main_sha": "8e46bc533a7f207fb65f39c7f195203007f9d02e",
+  "candidate_status": "implemented_not_merged",
+  "full_daily_chain_verified": false,
+  "scope": {
+    "listed_runs": 100,
+    "newest_created_at": "2026-12-18T05:25:14Z",
+    "oldest_created_at": "2026-12-17T09:17:57Z",
+    "method": "GitHub run/job metadata and selected downloaded job logs; no direct production database inspection"
+  },
+  "code_findings": [
+    {
+      "id": "CODE-001",
+      "category": "stop_risk_sizing",
+      "status": "implemented_pending_review",
+      "tests": "tests/test_sizing.py"
+    },
+    {
+      "id": "CODE-002",
+      "category": "v4_top25_training_targets",
+      "status": "implemented_pending_review",
+      "tests": "tests/test_v4_training_targets.py",
+      "applies_to": "top25; abs is separately tested"
+    },
+    {
+      "id": "CODE-003",
+      "category": "telegram_exception_logging",
+      "status": "implemented_pending_review",
+      "tests": "tests/test_telegram_report.py",
+      "production_token_leak_proven": false
+    },
+    {
+      "id": "CODE-004",
+      "category": "can_slim_session_count",
+      "status": "merged",
+      "pull_request": 136,
+      "merge_sha": "8e46bc533a7f207fb65f39c7f195203007f9d02e"
+    }
+  ],
+  "feature_gate": {
+    "run_id": "50151726969",
+    "job_id": "154651018166",
+    "source_sha": "35973564b87485f9682fbba4d1ffd0c1946914f0",
+    "classification": "expected_guard_rejection_for_incomplete_sources",
+    "diagnosis": {
+      "status": "waiting_for_sources",
+      "selection_cutoff": "2026-12-16",
+      "remaining_seconds": 0,
+      "r2_writer_requested": false,
+      "missing": [
+        "a_trade.yml@2026-12-16T19:15:00+00:00",
+        "a_trade_q.yml@2026-12-16T19:20:00+00:00",
+        "run_00cs.yml@2026-12-16T20:00:00+00:00",
+        "run_00db.yml@2026-12-16T19:55:00+00:00",
+        "run_00dm.yml@2026-12-16T19:40:00+00:00",
+        "run_00graham.yml@2026-12-16T20:00:00+00:00",
+        "run_00kr.yml@2026-12-16T19:45:00+00:00",
+        "run_00mail.yml@2026-12-16T19:30:00+00:00",
+        "run_00mrEOD.yml@2026-12-16T19:30:00+00:00",
+        "run_00mrORB.yml@2026-12-16T10:00:00+00:00",
+        "run_00supervar.yml@2026-12-16T06:30:00+00:00",
+        "run_00ultmail.yml@2026-12-16T19:45:00+00:00",
+        "run_00ultxxxV2.yml@2026-12-16T20:30:00+00:00",
+        "run_01cointr.yml@2026-12-16T19:50:00+00:00",
+        "run_01kasstr.yml@2026-12-16T19:50:00+00:00",
+        "run_01marktsent.yml@2026-12-16T19:50:00+00:00"
+      ],
+      "active": [],
+      "failed_sources": [
+        {
+          "workflow": "run_01hoogl.yml",
+          "id": 49922569361,
+          "conclusion": "failure"
+        },
+        {
+          "workflow": "run_01hoogl.yml",
+          "id": 49729344205,
+          "conclusion": "failure"
+        }
+      ]
+    }
+  },
+  "blocked_consumers": [
+    {
+      "run_id": "50202837886",
+      "job_id": "154828089562",
+      "classification": "feature_input_rejected_before_model_execution",
+      "error": "Featurebouw niet geslaagd of niet uit vertrouwde main"
+    },
+    {
+      "run_id": "50204779394",
+      "job_id": "154834469531",
+      "classification": "feature_input_rejected_before_model_execution",
+      "error": "Featurebouw niet geslaagd of niet uit vertrouwde main"
+    },
+    {
+      "run_id": "50161655494",
+      "job_id": "154686156370",
+      "classification": "feature_input_rejected_after_runtime_restore_before_evaluation",
+      "error": "Featurebouw niet geslaagd of niet uit vertrouwde main"
+    }
+  ],
+  "scoring_reuse": [
+    {
+      "run_id": "50087462356",
+      "model": "a_par",
+      "feature_run_id": "50084248198",
+      "selection_date": "2026-12-16",
+      "outcome": "already_scored_no_new_scores_or_messages",
+      "source_sha": "13e3f2cad4b39aaa021cdcc494ca8cef3e7f53a0"
+    },
+    {
+      "run_id": "50087462469",
+      "model": "a_meta",
+      "feature_run_id": "50084248198",
+      "selection_date": "2026-12-16",
+      "outcome": "already_scored_no_new_scores_or_messages",
+      "source_sha": "13e3f2cad4b39aaa021cdcc494ca8cef3e7f53a0"
+    }
+  ],
+  "paper": {
+    "run_id": "50149506454",
+    "job_id": "154643214213",
+    "source_sha": "35973564b87485f9682fbba4d1ffd0c1946914f0",
+    "execution_status": "completed",
+    "measurement_status": "blocked",
+    "notification_status": "completed",
+    "notifications_sent": 0,
+    "blockers": [
+      {
+        "batch_id": "0b9289f8-2236-405b-8e95-8e82467ee171",
+        "trial": "paper_10d_usd_v1",
+        "status": "missing_prices",
+        "ticker": "DV",
+        "day": "2026-11-30"
+      }
+    ],
+    "activation": {
+      "trial": "paper_10d_usd_v4",
+      "registered_now": true,
+      "protocol_hash": "f6381854f39d922c23858a5900188a757b42827b0df965fd593f6fd2db4a93a4",
+      "requested_protocol_hash": "f6381854f39d922c23858a5900188a757b42827b0df965fd593f6fd2db4a93a4",
+      "definition_matches": true
+    },
+    "new_decision_gate": {
+      "policy_hash": "f6e404b79a2822961e94d97c86dd889505491f1172a82ca14c5a7c626df6f80a",
+      "exclusions": [],
+      "follow_only": false,
+      "trial": "paper_10d_usd_v4",
+      "protocol_hash": "f6381854f39d922c23858a5900188a757b42827b0df965fd593f6fd2db4a93a4",
+      "requested_protocol_hash": "f6381854f39d922c23858a5900188a757b42827b0df965fd593f6fd2db4a93a4",
+      "required_candidates": 10,
+      "common_candidates": 0,
+      "candidate_counts": {},
+      "status": "waiting_for_current_scores"
+    },
+    "trials": [
+      {
+        "trial": "paper_10d_usd_v1",
+        "active_status": "missing_prices",
+        "new_batch": null,
+        "closed_batches": 0,
+        "checked_at": "2026-12-17T20:27:22.985709+00:00"
+      },
+      {
+        "trial": "paper_10d_usd_v2",
+        "active_status": null,
+        "new_batch": null,
+        "closed_batches": 0,
+        "checked_at": "2026-12-17T20:27:34.169842+00:00"
+      },
+      {
+        "trial": "paper_10d_usd_v3",
+        "active_status": "open",
+        "new_batch": null,
+        "closed_batches": 0,
+        "checked_at": "2026-12-17T20:27:40.516524+00:00"
+      },
+      {
+        "trial": "paper_10d_usd_v4",
+        "active_status": null,
+        "new_batch": null,
+        "closed_batches": 0,
+        "checked_at": "2026-12-17T20:27:52.353813+00:00"
+      }
+    ]
+  },
+  "can_slim_live": {
+    "run_id": "50211625581",
+    "job_id": "154916827107",
+    "source_sha": "de67750cc670c65945fd7d17e0688985636c34d7",
+    "last_observed_job_status": "in_progress",
+    "log_download": "404_log_not_yet_available",
+    "user_report": {
+      "report_date": "2026-12-18",
+      "status": "ONVOLLEDIG",
+      "error_count": 135,
+      "example": "RTW.L: fundamentals: RTW.L: fundamentele analyse mislukt"
+    },
+    "root_cause": "not_verified",
+    "candidate_diagnostic_change": "get_fundamentals reports phase, exception class and optional HTTP status; does not change skip/fail policy"
+  },
+  "timing_measurements": [
+    {
+      "run_id": "50084248198",
+      "job_id": "154419976334",
+      "source_sha": "13e3f2cad4b39aaa021cdcc494ca8cef3e7f53a0",
+      "workflow": "sel_par - dagelijkse onderzoekstabel",
+      "source_url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/50084248198/job/154419976334",
+      "metrics": {
+        "status": "completed",
+        "lease_seconds": 263.368,
+        "restore_seconds": 153.915,
+        "application_seconds": 109.453,
+        "restore_phases": {
+          "checkpoint_download_seconds": 2.278,
+          "checkpoint_restore_verify_seconds": 95.468,
+          "capture_install_seconds": 0.025,
+          "journal_recovery_seconds": 50.003,
+          "analyze_seconds": 4.202,
+          "access_configure_seconds": 0.007
+        }
+      }
+    },
+    {
+      "run_id": "50087462356",
+      "job_id": "154424433475",
+      "source_sha": "13e3f2cad4b39aaa021cdcc494ca8cef3e7f53a0",
+      "workflow": "A A Parameter-model",
+      "source_url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/50087462356/job/154424433475",
+      "metrics": {
+        "status": "completed",
+        "lease_seconds": 207.34,
+        "restore_seconds": 180.943,
+        "application_seconds": 26.397,
+        "restore_phases": {
+          "checkpoint_download_seconds": 3.327,
+          "checkpoint_restore_verify_seconds": 92.16,
+          "capture_install_seconds": 0.027,
+          "journal_recovery_seconds": 74.163,
+          "analyze_seconds": 5.738,
+          "access_configure_seconds": 0.008
+        }
+      }
+    },
+    {
+      "run_id": "50087462469",
+      "job_id": "154424497537",
+      "source_sha": "13e3f2cad4b39aaa021cdcc494ca8cef3e7f53a0",
+      "workflow": "A A Meta-model train + score",
+      "source_url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/50087462469/job/154424497537",
+      "metrics": {
+        "status": "completed",
+        "lease_seconds": 167.616,
+        "restore_seconds": 149.247,
+        "application_seconds": 18.369,
+        "restore_phases": {
+          "checkpoint_download_seconds": 0.735,
+          "checkpoint_restore_verify_seconds": 83.96,
+          "capture_install_seconds": 2.068,
+          "journal_recovery_seconds": 57.023,
+          "analyze_seconds": 3.367,
+          "access_configure_seconds": 0.006
+        }
+      }
+    },
+    {
+      "run_id": "50102697109",
+      "job_id": "154478362449",
+      "source_sha": "13e3f2cad4b39aaa021cdcc494ca8cef3e7f53a0",
+      "workflow": "Pipeline source | 2026-12-17T15:30:00+00:00 | Bot 00: FULL Scanner (041-059) MR ORB",
+      "source_url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/50102697109/job/154478362449",
+      "metrics": {
+        "status": "completed",
+        "lease_seconds": 2612.948,
+        "restore_seconds": 176.532,
+        "application_seconds": 2436.416,
+        "restore_phases": {
+          "checkpoint_download_seconds": 0.559,
+          "checkpoint_restore_verify_seconds": 97.521,
+          "capture_install_seconds": 0.033,
+          "journal_recovery_seconds": 71.052,
+          "analyze_seconds": 5.001,
+          "access_configure_seconds": 0.006
+        }
+      }
+    },
+    {
+      "run_id": "50184527056",
+      "job_id": "154765867181",
+      "source_sha": "de67750cc670c65945fd7d17e0688985636c34d7",
+      "workflow": "Pipeline source | 2026-12-17T20:05:00+00:00 | Bot 00: FULL Scanner (041-059) VCP",
+      "source_url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/50184527056/job/154765867181",
+      "metrics": {
+        "status": "completed",
+        "lease_seconds": 1723.336,
+        "restore_seconds": 107.789,
+        "application_seconds": 1615.548,
+        "restore_phases": {
+          "checkpoint_download_seconds": 0.722,
+          "checkpoint_restore_verify_seconds": 96.089,
+          "capture_install_seconds": 0.028,
+          "journal_recovery_seconds": 3.895,
+          "analyze_seconds": 4.728,
+          "access_configure_seconds": 0.006
+        }
+      }
+    },
+    {
+      "run_id": "50189777717",
+      "job_id": "154783904484",
+      "source_sha": "de67750cc670c65945fd7d17e0688985636c34d7",
+      "workflow": "Pipeline source | 2026-12-17T19:50:00+00:00 | Bot 00: FULL scanner (041-059) Minervini SEPA",
+      "source_url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/50189777717/job/154783904484",
+      "metrics": {
+        "status": "completed",
+        "lease_seconds": 1171.318,
+        "restore_seconds": 103.754,
+        "application_seconds": 1067.564,
+        "restore_phases": {
+          "checkpoint_download_seconds": 0.656,
+          "checkpoint_restore_verify_seconds": 66.57,
+          "capture_install_seconds": 10.694,
+          "journal_recovery_seconds": 20.731,
+          "analyze_seconds": 3.568,
+          "access_configure_seconds": 0.005
+        }
+      }
+    },
+    {
+      "run_id": "50229232460",
+      "job_id": "154915105220",
+      "source_sha": "de67750cc670c65945fd7d17e0688985636c34d7",
+      "workflow": "Resume paused source bots",
+      "source_url": "https://github.com/Ronnyvdb2000/refactor/actions/runs/50229232460/job/154915105220",
+      "metrics": {
+        "status": "completed",
+        "lease_seconds": 161.058,
+        "restore_seconds": 143.381,
+        "application_seconds": 17.677,
+        "restore_phases": {
+          "checkpoint_download_seconds": 0.382,
+          "checkpoint_restore_verify_seconds": 83.396,
+          "capture_install_seconds": 2.528,
+          "journal_recovery_seconds": 52.15,
+          "analyze_seconds": 3.359,
+          "access_configure_seconds": 0.006
+        }
+      }
+    }
+  ],
+  "acceptance_gaps": [
+    "Complete current source cycle and matching exact release not proven",
+    "Fresh score with the new input-lineage marker not proven",
+    "First prospective paper V4 snapshot not proven",
+    "DV 2026-11-30 missing price remains blocked under frozen trial",
+    "Post-PR133 MR ORB duration measurement unavailable",
+    "No comparable before/after workload for a throughput improvement claim"
+  ],
+  "actions_not_taken": [
+    "No live rescans or model reruns",
+    "No scoring markers reset",
+    "No paper protocols or frozen prices changed",
+    "No credentials inspected",
+    "No messages sent"
+  ],
+  "local_validation": {
+    "complete_offline_suite": {
+      "passed": 2423,
+      "skipped": 88,
+      "seconds": 72.46,
+      "python": "3.12.16"
+    },
+    "focused_final_suite": {
+      "passed": 69
+    },
+    "initial_regressions_before_fix": {
+      "failed": 41,
+      "passed": 17
+    },
+    "numerical_contract": "passed",
+    "workflow_audit": {
+      "errors": [],
+      "warnings": []
+    },
+    "production_validation_of_candidate": false
+  }
+}

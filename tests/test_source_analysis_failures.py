@@ -58,6 +58,33 @@ def test_can_slim_programming_error_propagates():
     assert isinstance(error.value.__cause__, AttributeError)
 
 
+@pytest.mark.parametrize('phase', ['company_info', 'annual_financials'])
+def test_can_slim_fundamental_diagnosis_is_specific_without_raw_provider_text(phase):
+    import requests
+    scope = functions('bot_00cs.py')
+    failure = requests.HTTPError('URL contains SYNTHETIC_SECRET and private provider body')
+    failure.response = SimpleNamespace(status_code=429)
+
+    class Company:
+        @property
+        def info(self):
+            if phase == 'company_info':
+                raise failure
+            return {}
+
+        @property
+        def financials(self):
+            raise failure
+
+    scope['yf'].Ticker.return_value = Company()
+    with pytest.raises(RuntimeError) as error:
+        scope['get_fundamentals']('TEST')
+    message = str(error.value)
+    assert f'fase={phase}' in message
+    assert 'oorzaak=HTTPError' in message and 'http_status=429' in message
+    assert 'SYNTHETIC_SECRET' not in message and 'provider body' not in message
+
+
 def test_fisher_legitimate_missing_price_still_has_no_signal():
     scope = functions('bot_00Fisher.py')
     scope['yf'].Ticker.return_value = SimpleNamespace(info={})

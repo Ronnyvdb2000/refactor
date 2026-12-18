@@ -1,5 +1,12 @@
 # refactor — Actuele evaluatie en productieacceptatie
 
+**Vervolgcontrole 18 december 2026:** zie [concrete correcties en afzonderlijke
+datablokkades](stability_followup_20261218.md) en de bijbehorende
+[bewijsregistratie](stability_evidence_20261218.json). Die controle onderscheidt
+codecorrecties, terechte invoerblokkades en nog ontbrekend ketenbewijs.
+De onderstaande metingen en centrale statuslijst zijn de historische controle
+van 13 december; zij worden niet stilzwijgend aan nieuwe commits toegeschreven.
+
 Statuscontrole: **13 december 2026**. Codebasis: `1624590` (na PR #96).
 Dit document bevat de centrale statuslijst. De hoofdhandleiding verwijst
 hiernaar; gedateerde rapporten leveren het bewijs. Een nieuwe geslaagde run
