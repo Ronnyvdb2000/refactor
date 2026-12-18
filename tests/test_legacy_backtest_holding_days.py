@@ -4,10 +4,10 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from strats import bot_00db, bot_00dm
+from strats import bot_00cs, bot_00db, bot_00dm
 
 
-@pytest.fixture(params=[bot_00db, bot_00dm], ids=['darvas', 'dual-momentum'])
+@pytest.fixture(params=[bot_00cs, bot_00db, bot_00dm], ids=['can-slim', 'darvas', 'dual-momentum'])
 def backtest(request, monkeypatch, tmp_path):
     bot = request.param
     monkeypatch.chdir(tmp_path)
@@ -28,6 +28,7 @@ def backtest(request, monkeypatch, tmp_path):
         analysed.append(day)
         if day == pd.Timestamp('2021-01-04'):
             return SimpleNamespace(price=100.0, stop=90.0, atr=1.0, score=8,
+                                   n_ok=True, l_ok=True, m_ok=True, high52w=200.0,
                                    breakout=True,
                                    db=SimpleNamespace(breakout=True,
                                                       huidige_box=SimpleNamespace(top=200.0)))

@@ -443,33 +443,11 @@ def run_backtest():
 
     scan_dates = [
         d for d in all_dates
-        if d.weekday() == 0 and pd.Timestamp(BACKTEST_START).date() <= d <= pd.Timestamp(BACKTEST_END).date()
+        if pd.Timestamp(BACKTEST_START).date() <= d <= pd.Timestamp(BACKTEST_END).date()
     ]
-    print(f"Scanmomenten: {len(scan_dates)} (wekelijks maandag)")
+    print(f"Koersdatums: {len(scan_dates)} | entries maandag, exits dagelijks | houdduur in handelssessies")
 
     for scan_date in scan_dates:
-        df_hist = df[df["Date"] <= pd.Timestamp(scan_date)].copy()
-        # RS ratings uitsluitend met koershistoriek tot dit scanmoment
-        rs_ratings = {}
-        perf = {}
-        for ticker, group in df_hist.groupby("Ticker", sort=False):
-            g = group.sort_values("Date")
-            if len(g) < 252:
-                continue
-            c_now = safe_float(g["Close"].iloc[-1])
-            c_3m  = safe_float(g["Close"].iloc[-63])
-            c_12m = safe_float(g["Close"].iloc[-252])
-            if math.isnan(c_now) or math.isnan(c_12m) or c_12m <= 0 or c_3m <= 0:
-                continue
-            perf[ticker] = 0.4 * (c_now - c_3m) / c_3m + 0.6 * (c_now - c_12m) / c_12m
-
-        if perf:
-            values = sorted(perf.values())
-            n = len(values)
-            for ticker, p in perf.items():
-                rank = sum(1 for v in values if v < p)
-                rs_ratings[ticker] = round((rank / n) * 99, 1)
-
         day_df  = df[df["Date"] == pd.Timestamp(scan_date)].copy()
 
         price_map = {}
@@ -480,9 +458,9 @@ def run_backtest():
                 price_map[t] = c
 
         for ticker, pos in list(positions.items()):
-            pos.days += 1
             if ticker not in price_map:
                 continue
+            pos.days += 1
             close  = price_map[ticker]
             reason = None
             if pos.sl is not None and close <= pos.sl:
@@ -490,7 +468,7 @@ def run_backtest():
             elif pos.tp is not None and close >= pos.tp:
                 reason = f"TP ({pos.tp:.2f})"
             elif pos.days >= MAX_HOLD_DAYS:
-                reason = f"Time ({pos.days}d)"
+                reason = f"Time ({pos.days} handelssessies)"
             
             if reason:
                 exit_slip = close * (1 - SLIPPAGE_PCT)
@@ -513,6 +491,31 @@ def run_backtest():
                     "days":        pos.days,
                 })
                 del positions[ticker]
+
+        if scan_date.weekday() != 0:
+            continue
+
+        df_hist = df[df["Date"] <= pd.Timestamp(scan_date)].copy()
+        # RS ratings uitsluitend met koershistoriek tot dit scanmoment
+        rs_ratings = {}
+        perf = {}
+        for ticker, group in df_hist.groupby("Ticker", sort=False):
+            g = group.sort_values("Date")
+            if len(g) < 252:
+                continue
+            c_now = safe_float(g["Close"].iloc[-1])
+            c_3m  = safe_float(g["Close"].iloc[-63])
+            c_12m = safe_float(g["Close"].iloc[-252])
+            if math.isnan(c_now) or math.isnan(c_12m) or c_12m <= 0 or c_3m <= 0:
+                continue
+            perf[ticker] = 0.4 * (c_now - c_3m) / c_3m + 0.6 * (c_now - c_12m) / c_12m
+
+        if perf:
+            values = sorted(perf.values())
+            n = len(values)
+            for ticker, p in perf.items():
+                rank = sum(1 for v in values if v < p)
+                rs_ratings[ticker] = round((rank / n) * 99, 1)
 
         for ticker, group in df_hist.groupby("Ticker", sort=False):
             if ticker in positions:

@@ -71,12 +71,12 @@ hervatcache vallen buiten de CSV-rapportexport van de strategiebots.
 
 De bestaande MR-portefeuilletoestand staat in `strats/mr_portfolio.json`. De MR-bot leest dit bestand voor de bestaande uitstapsignalen; de verplaatsing voegt geen portefeuillewijzigingen of orderuitvoering toe.
 
-## Houdduur in Darvas- en Dual Momentum-backtests
+## Houdduur in CAN SLIM-, Darvas- en Dual Momentum-backtests
 
-`bot_00db.run_backtest()` en `bot_00dm.run_backtest()` controleren bestaande
+`bot_00cs.run_backtest()`, `bot_00db.run_backtest()` en `bot_00dm.run_backtest()` controleren bestaande
 posities op iedere beschikbare koersdatum. Nieuwe instappen blijven beperkt tot
 maandag en vereisen een geldige slotkoers van de ticker op die datum.
-De tijdslimieten zijn respectievelijk 60 en 120 geobserveerde handelssessies
+De tijdslimieten zijn respectievelijk 60, 60 en 120 geobserveerde handelssessies
 **na** instap; de instapdag telt niet mee. De rapportkolom `days` gebruikt diezelfde
 eenheid. Voorheen telde de teller alleen maandagscans, waardoor weken als dagen
 werden gerapporteerd. Oude resultaten moeten met de gecorrigeerde code opnieuw

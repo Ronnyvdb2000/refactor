@@ -36,8 +36,8 @@ def test_every_monday_uses_only_history_available_at_that_scan(history, monkeypa
     assert all(ratings == {'TEST': 0.0} for _, _, ratings in calls)
 
 
-def test_position_opens_on_earlier_scan_and_exits_on_later_scan(history, monkeypatch):
-    history.loc[history.Date >= '2021-01-11', 'Close'] = 120.0
+def test_position_opens_on_monday_and_hits_target_midweek(history, monkeypatch):
+    history.loc[history.Date >= '2021-01-06', 'Close'] = 120.0
     saved = []
 
     def analyse(ticker, group, ratings, fundamentals):
@@ -54,7 +54,8 @@ def test_position_opens_on_earlier_scan_and_exits_on_later_scan(history, monkeyp
     trades = saved[0]
     assert len(trades) == 1
     assert trades.iloc[0].entry_date == '2021-01-04'
-    assert trades.iloc[0].exit_date == '2021-01-11'
+    assert trades.iloc[0].exit_date == '2021-01-06'
+    assert trades.iloc[0].days == 2
     assert trades.iloc[0].reason.startswith('TP')
 
 
