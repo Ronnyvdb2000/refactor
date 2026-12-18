@@ -198,3 +198,23 @@ def test_immutable_conflict_reports_selection_and_rolls_back(monkeypatch,tmp_pat
     assert report['selection']['ticker']=='SAFE'
     assert report['existing_snapshot_preserved'] is True
     assert report['prepared_sha256']==data['sha256']
+
+
+def test_source_specific_day_guard_runs_before_any_selection_write(monkeypatch, tmp_path):
+    from unittest.mock import MagicMock
+    from common import project_db, db_logger
+    engine = fake_engine()
+    engine.guard_publication = MagicMock(side_effect=ValueError('Existing day snapshot'))
+    install(monkeypatch, tmp_path, engine)
+    data = envelope(monkeypatch, engine)
+    source.PATH.write_text(json.dumps(data))
+    monkeypatch.setattr(project_db, 'current_runtime', lambda: object())
+    conn = MagicMock(); conn.__enter__.return_value = conn
+    monkeypatch.setattr(project_db, 'connect', lambda **kw: conn)
+    write = MagicMock(); monkeypatch.setattr(db_logger, '_write_selectie', write)
+    with pytest.raises(ValueError, match='day snapshot'):
+        source.publish('hoogl')
+    engine.guard_publication.assert_called_once()
+    write.assert_not_called()
+    assert conn.__exit__.call_args.args[0] is ValueError
+    assert not source.RECEIPT.exists()

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-17T21:25:08.253195+00:00",
+  "updated_at_utc": "2026-12-18T18:15:59.120606+00:00",
   "reviewed_sha": "35973564b87485f9682fbba4d1ffd0c1946914f0",
   "overall": "not_accepted",
   "findings": [
@@ -29,8 +29,17 @@
         "https://github.com/Ronnyvdb2000/refactor/actions/runs/50145440434/job/154633876524",
         "https://github.com/Ronnyvdb2000/refactor/actions/runs/50145440434/job/154636725630"
       ],
-      "next_action": "Onderzoek providerbelasting en een hervatbaar herstelprotocol voor de dagelijkse voorbereide scan. Geen blinde herhaling die nieuwe waarnemingen met bestaande immutable dagselecties vermengt.",
-      "close_when": "Een volledige scan en definitieve selectie zijn aantoonbaar beschikbaar; retries/cooldown behouden snapshotidentiteit en dupliceren geen bezorging."
+      "next_action": "Controleer een nieuwe dagelijkse run. Gebruik na een providerpauze alleen de expliciete same-day hervatroute voor een nog niet gepubliceerde eerste poging op dezelfde SHA. Meet voltooiing en behoud van waarnemingstijden; de oude gedeeltelijk gepubliceerde run blijft apart.",
+      "close_when": "Een volledige scan en definitieve selectie zijn aantoonbaar beschikbaar; retries/cooldown behouden snapshotidentiteit en dupliceren geen bezorging.",
+      "safe_recovery_implementation": {
+        "module": "maintenance/project_r2_hoogland_source.py",
+        "verifier": "maintenance/source_scan_checkpoint.py",
+        "documentation": "docs/hoogland_daily_resume.md",
+        "tests": "tests/test_hoogland_resume.py",
+        "cooldown_seconds": 3600,
+        "production_verified": false,
+        "provider_availability_resolved": false
+      }
     },
     {
       "id": "STAB-003",

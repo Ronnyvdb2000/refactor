@@ -14,6 +14,8 @@ wijzigt een oudere incidentstatus niet met terugwerkende kracht.
 
 **Broncyclusvervolg na PR #139:** zie [diagnose, verlopen bronstarts en CAN SLIM-schrijfbezetting](source_cycle_recovery_20261218.md). Deze correcties zijn geen bewijs dat de ontbrekende bronnen of de Hoogland-providerlimiet hersteld zijn.
 
+**Hoogland-vervolg na PR #140:** de [expliciete dagelijkse hervatroute](hoogland_daily_resume.md) bewaart same-day waarnemingen vóór publicatie. Dit is geen bewijs dat Yahoo weer beschikbaar is of dat historische bronnen zijn hersteld.
+
 ## Huidig oordeel
 
 **De R2-productieketen is technisch uitgevoerd; volledige productieacceptatie
