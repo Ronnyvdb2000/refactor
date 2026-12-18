@@ -19,6 +19,8 @@ Belangrijk:
 - Tijdssplit gebeurt op volledige datumgrenzen.
 - Horizonafhankelijke wachtruimte scheidt trainingslabels van de testperiode.
 """
+from models import xgboost_v3_artifacts as _xgboost_v3_artifacts
+from models import xgboost_v3_reporting as _xgboost_v3_reporting
 from common.project_db import connect as project_connect
 from common.model_definitions import (ML_FEATURES, RELATIVE_ML_FEATURES, ML_HORIZONS, TOP_SCORE_FRACTION, BASELINE_FEATURE)
 
@@ -189,42 +191,12 @@ def _pr(v) -> str:
 
 def send_telegram(tekst: str) -> None:
 
-    if not TELEGRAM_TOKEN or not TELEGRAM_CHAT_ID:
-        print(tekst)
-        return
-
-    url = (
-        f"https://api.telegram.org/bot"
-        f"{TELEGRAM_TOKEN}/sendMessage"
+    """Delegate to :mod:`models.xgboost_v3_reporting` with current runtime settings."""
+    return _xgboost_v3_reporting.send_telegram(
+        tekst,
+        TELEGRAM_CHAT_ID=TELEGRAM_CHAT_ID,
+        TELEGRAM_TOKEN=TELEGRAM_TOKEN,
     )
-
-    for i in range(0, len(tekst), 4096):
-
-        try:
-
-            r = requests.post(
-                url,
-                json={
-                    "chat_id": TELEGRAM_CHAT_ID,
-                    "text": tekst[i:i + 4096],
-                    "disable_web_page_preview": True,
-                },
-                timeout=10,
-            )
-
-            if r.status_code != 200:
-
-                print(
-                    f"Telegram gaf status "
-                    f"{r.status_code}: "
-                    f"{r.text[:200]}"
-                )
-
-        except Exception as e:
-
-            print(
-                f"Telegram fout: {e}"
-            )
 
 
 # ============================================================
@@ -236,55 +208,14 @@ def send_email(
     tekst: str,
 ) -> None:
 
-    if (
-        not EMAIL_USER
-        or not EMAIL_PASS
-        or not EMAIL_RECEIVER
-    ):
-        return
-
-    try:
-
-        msg = MIMEMultipart()
-
-        msg["From"] = EMAIL_USER
-        msg["To"] = EMAIL_RECEIVER
-        msg["Subject"] = onderwerp
-
-        msg.attach(
-            MIMEText(
-                tekst,
-                "plain",
-                "utf-8",
-            )
-        )
-
-        server = smtplib.SMTP(
-            "smtp.gmail.com",
-            587,
-        )
-
-        server.starttls()
-
-        server.login(
-            EMAIL_USER,
-            EMAIL_PASS,
-        )
-
-        server.send_message(msg)
-
-        server.quit()
-
-        print(
-            f"Email verzonden naar "
-            f"{EMAIL_RECEIVER}"
-        )
-
-    except Exception as e:
-
-        print(
-            f"Email fout: {e}"
-        )
+    """Delegate to :mod:`models.xgboost_v3_reporting` with current runtime settings."""
+    return _xgboost_v3_reporting.send_email(
+        onderwerp,
+        tekst,
+        EMAIL_PASS=EMAIL_PASS,
+        EMAIL_RECEIVER=EMAIL_RECEIVER,
+        EMAIL_USER=EMAIL_USER,
+    )
 
 
 # ============================================================
@@ -485,128 +416,14 @@ def valideer_modelbestand(
     stil: bool = False,
 ) -> bool:
 
-    if not os.path.isfile(bestandsnaam):
-
-        if not stil:
-            print(
-                f"[{horizon}] ❌ "
-                f"bestand ontbreekt: "
-                f"{bestandsnaam}"
-            )
-
-        return False
-
-    try:
-
-        grootte = os.path.getsize(
-            bestandsnaam
-        )
-
-    except Exception as e:
-
-        if not stil:
-            print(
-                f"[{horizon}] ❌ "
-                f"bestandsgrootte niet "
-                f"leesbaar: {e}"
-            )
-
-        return False
-
-    if grootte < MIN_MODEL_BYTES:
-
-        if not stil:
-            print(
-                f"[{horizon}] ❌ "
-                f"bestand te klein: "
-                f"{grootte} bytes"
-            )
-
-        return False
-
-    try:
-
-        model = joblib.load(
-            bestandsnaam
-        )
-
-    except Exception as e:
-
-        if not stil:
-            print(
-                f"[{horizon}] ❌ "
-                f"joblib.load mislukt: "
-                f"{e}"
-            )
-
-        return False
-
-    if not hasattr(
-        model,
-        "predict_proba",
-    ):
-
-        if not stil:
-            print(
-                f"[{horizon}] ❌ "
-                f"model heeft geen "
-                f"predict_proba()"
-            )
-
-        return False
-
-    opgeslagen_features = getattr(
-        model,
-        "feature_names_in_",
-        None,
+    """Delegate to :mod:`models.xgboost_v3_artifacts` with current runtime settings."""
+    return _xgboost_v3_artifacts.valideer_modelbestand(
+        bestandsnaam,
+        features,
+        horizon,
+        stil,
+        MIN_MODEL_BYTES=MIN_MODEL_BYTES,
     )
-
-    if opgeslagen_features is None:
-
-        if not stil:
-            print(
-                f"[{horizon}] ❌ "
-                f"feature_names_in_ ontbreekt"
-            )
-
-        return False
-
-    opgeslagen_features = list(
-        opgeslagen_features
-    )
-
-    if opgeslagen_features != list(
-        features
-    ):
-
-        if not stil:
-
-            print(
-                f"[{horizon}] ❌ "
-                f"features komen niet overeen."
-            )
-
-            print(
-                f"    Verwacht: "
-                f"{features}"
-            )
-
-            print(
-                f"    Model:    "
-                f"{opgeslagen_features}"
-            )
-
-        return False
-
-    if not stil:
-
-        print(
-            f"[{horizon}] ✅ geldig model "
-            f"({grootte:,} bytes, "
-            f"{len(opgeslagen_features)} features)"
-        )
-
-    return True
 
 
 # ============================================================
@@ -619,250 +436,16 @@ def sla_model_veilig_op(
     features: List[str],
 ) -> str:
 
-    bestandsnaam = (
-        os.path.join(MODEL_DIR, f"{MODEL_VERSIE}_{horizon}_model.pkl")
-    )
-
-    os.makedirs(MODEL_DIR, exist_ok=True)
-
-    tijdelijk_bestand = (
-        f"{bestandsnaam}.tmp"
-    )
-
-    print(
-        f"[{horizon}] Model veilig opslaan "
-        f"naar {bestandsnaam}..."
-    )
-
-    # --------------------------------------------------------
-    # Eventueel oud tijdelijk bestand verwijderen
-    # --------------------------------------------------------
-
-    if os.path.exists(
-        tijdelijk_bestand
-    ):
-
-        try:
-            os.remove(
-                tijdelijk_bestand
-            )
-        except OSError:
-            pass  # Best-effort temporary-file cleanup.
-
-    # --------------------------------------------------------
-    # Eerst naar .tmp schrijven
-    # --------------------------------------------------------
-
-    try:
-
-        joblib.dump(
-            model,
-            tijdelijk_bestand,
-        )
-
-    except Exception as e:
-
-        if os.path.exists(
-            tijdelijk_bestand
-        ):
-
-            try:
-                os.remove(
-                    tijdelijk_bestand
-                )
-            except OSError:
-                pass  # Best-effort temporary-file cleanup.
-
-        raise RuntimeError(
-            f"[{horizon}] joblib.dump "
-            f"mislukt: {e}"
-        ) from e
-
-    # --------------------------------------------------------
-    # Tijdelijk bestand controleren
-    # --------------------------------------------------------
-
-    if not os.path.isfile(
-        tijdelijk_bestand
-    ):
-
-        raise RuntimeError(
-            f"[{horizon}] tijdelijk "
-            f"modelbestand bestaat niet."
-        )
-
-    grootte = os.path.getsize(
-        tijdelijk_bestand
-    )
-
-    print(
-        f"[{horizon}] Tijdelijk model: "
-        f"{grootte:,} bytes"
-    )
-
-    if grootte < MIN_MODEL_BYTES:
-
-        try:
-            os.remove(
-                tijdelijk_bestand
-            )
-        except OSError:
-            pass  # Best-effort temporary-file cleanup.
-
-        raise RuntimeError(
-            f"[{horizon}] tijdelijk "
-            f"modelbestand is ongeldig "
-            f"({grootte} bytes)."
-        )
-
-    # --------------------------------------------------------
-    # Tijdelijk bestand laden
-    # --------------------------------------------------------
-
-    try:
-
-        controle_model = joblib.load(
-            tijdelijk_bestand
-        )
-
-    except Exception as e:
-
-        try:
-            os.remove(
-                tijdelijk_bestand
-            )
-        except OSError:
-            pass  # Best-effort temporary-file cleanup.
-
-        raise RuntimeError(
-            f"[{horizon}] tijdelijk "
-            f"model kan niet geladen "
-            f"worden: {e}"
-        ) from e
-
-    # --------------------------------------------------------
-    # predict_proba
-    # --------------------------------------------------------
-
-    if not hasattr(
-        controle_model,
-        "predict_proba",
-    ):
-
-        try:
-            os.remove(
-                tijdelijk_bestand
-            )
-        except OSError:
-            pass  # Best-effort temporary-file cleanup.
-
-        raise RuntimeError(
-            f"[{horizon}] model heeft "
-            f"geen predict_proba()."
-        )
-
-    # --------------------------------------------------------
-    # Featurecontrole
-    # --------------------------------------------------------
-
-    opgeslagen_features = getattr(
-        controle_model,
-        "feature_names_in_",
-        None,
-    )
-
-    if opgeslagen_features is None:
-
-        try:
-            os.remove(
-                tijdelijk_bestand
-            )
-        except OSError:
-            pass  # Best-effort temporary-file cleanup.
-
-        raise RuntimeError(
-            f"[{horizon}] model bevat "
-            f"geen feature_names_in_."
-        )
-
-    opgeslagen_features = list(
-        opgeslagen_features
-    )
-
-    if opgeslagen_features != list(
-        features
-    ):
-
-        try:
-            os.remove(
-                tijdelijk_bestand
-            )
-        except OSError:
-            pass  # Best-effort temporary-file cleanup.
-
-        raise RuntimeError(
-            f"[{horizon}] features "
-            f"komen niet overeen.\n"
-            f"Verwacht: {features}\n"
-            f"Model:    {opgeslagen_features}"
-        )
-
-    # --------------------------------------------------------
-    # Atomair vervangen
-    #
-    # BELANGRIJK:
-    # Een bestaand geldig model wordt pas hier vervangen,
-    # nadat het nieuwe model volledig gecontroleerd is.
-    # --------------------------------------------------------
-
-    try:
-
-        os.replace(
-            tijdelijk_bestand,
-            bestandsnaam,
-        )
-
-    except Exception as e:
-
-        if os.path.exists(
-            tijdelijk_bestand
-        ):
-
-            try:
-                os.remove(
-                    tijdelijk_bestand
-                )
-            except OSError:
-                pass  # Best-effort temporary-file cleanup.
-
-        raise RuntimeError(
-            f"[{horizon}] atomair "
-            f"vervangen van model "
-            f"mislukt: {e}"
-        ) from e
-
-    # --------------------------------------------------------
-    # Eindcontrole na replace
-    # --------------------------------------------------------
-
-    if not valideer_modelbestand(
-        bestandsnaam,
-        features,
+    """Delegate to :mod:`models.xgboost_v3_artifacts` with current runtime settings."""
+    return _xgboost_v3_artifacts.sla_model_veilig_op(
+        model,
         horizon,
-        stil=False,
-    ):
-
-        raise RuntimeError(
-            f"[{horizon}] modelbestand "
-            f"faalt eindcontrole na opslaan."
-        )
-
-    print(
-        f"[{horizon}] ✅ Model succesvol "
-        f"opgeslagen en gevalideerd."
+        features,
+        MIN_MODEL_BYTES=MIN_MODEL_BYTES,
+        MODEL_DIR=MODEL_DIR,
+        MODEL_VERSIE=MODEL_VERSIE,
+        valideer_modelbestand=valideer_modelbestand,
     )
-
-    return bestandsnaam
 
 
 # ============================================================
@@ -1330,54 +913,12 @@ def waarschuwingen(
     res: Dict,
 ) -> List[str]:
 
-    w: List[str] = []
-
-    if (
-        not _is_nan(res["top_model"])
-        and not _is_nan(res["top_baseline"])
-        and res["top_model"]
-        <= res["top_baseline"]
-    ):
-
-        w.append(
-            "model doet het niet beter "
-            "dan de simpele baseline"
-        )
-
-    if (
-        not _is_nan(res["auc"])
-        and res["auc"] < 0.55
-    ):
-
-        w.append(
-            "AUC dicht bij 0.50: "
-            "weinig voorspellende waarde"
-        )
-
-    if _is_nan(
-        res["auc_relatief"]
-    ):
-
-        w.append(
-            "controle-model niet berekenbaar"
-        )
-
-    elif (
-        not _is_nan(res["auc"])
-        and (
-            res["auc"]
-            - res["auc_relatief"]
-        )
-        > AUC_VERSCHIL_WAARSCHUWING
-    ):
-
-        w.append(
-            "AUC valt sterk terug zonder "
-            "prijsniveau-features; mogelijk "
-            "deels ticker-herkenning"
-        )
-
-    return w
+    """Delegate to :mod:`models.xgboost_v3_reporting` with current runtime settings."""
+    return _xgboost_v3_reporting.waarschuwingen(
+        res,
+        AUC_VERSCHIL_WAARSCHUWING=AUC_VERSCHIL_WAARSCHUWING,
+        _is_nan=_is_nan,
+    )
 
 
 # ============================================================
@@ -1389,54 +930,27 @@ def auc_regel(
     vorig: Optional[Dict],
 ) -> str:
 
-    if _is_nan(res["auc"]):
-
-        tekst = "AUC n.v.t."
-
-    else:
-
-        tekst = (
-            f"AUC {_f(res['auc'])}"
-        )
-
-    if (
-        vorig
-        and not _is_nan(res["auc"])
-    ):
-
-        delta = (
-            res["auc"]
-            - vorig["auc"]
-        )
-
-        tekst += (
-            f" (vorige run "
-            f"{vorig['run_datum']}: "
-            f"{vorig['auc']:.3f}, "
-            f"{delta:+.3f})"
-        )
-
-    return tekst
+    """Delegate to :mod:`models.xgboost_v3_reporting` with current runtime settings."""
+    return _xgboost_v3_reporting.auc_regel(
+        res,
+        vorig,
+        _f=_f,
+        _is_nan=_is_nan,
+    )
 
 
 def model_status(
     horizon: str,
 ) -> str:
 
-    bestandsnaam = (
-        os.path.join(MODEL_DIR, f"{MODEL_VERSIE}_{horizon}_model.pkl")
-    )
-
-    if valideer_modelbestand(
-        bestandsnaam,
-        FEATURE_COLUMNS,
+    """Delegate to :mod:`models.xgboost_v3_reporting` with current runtime settings."""
+    return _xgboost_v3_reporting.model_status(
         horizon,
-        stil=True,
-    ):
-
-        return "bestaand model technisch gecontroleerd; kwaliteit niet bevestigd"
-
-    return "geen technisch bruikbaar modelbestand"
+        FEATURE_COLUMNS=FEATURE_COLUMNS,
+        MODEL_DIR=MODEL_DIR,
+        MODEL_VERSIE=MODEL_VERSIE,
+        valideer_modelbestand=valideer_modelbestand,
+    )
 
 
 def bouw_bericht(
@@ -1445,78 +959,18 @@ def bouw_bericht(
     datum: str,
 ) -> str:
 
-    regels = [
-        f"🤖 XGBoostV3 — wekelijkse "
-        f"hertraining ({datum})",
-        "",
-    ]
-
-    for res in resultaten:
-
-        h = res["horizon"]
-
-        if res["status"] != "getraind":
-
-            status_model = model_status(
-                h
-            )
-
-            regels.append(
-                f"[{h}] ⏳ "
-                f"{res['opmerking']}"
-            )
-
-            regels.append(
-                f"  Modelstatus: "
-                f"{status_model}"
-            )
-
-            regels.append("")
-
-            continue
-
-        regels.append(
-            f"[{h}] ✅ train "
-            f"{res['n_train']} | test "
-            f"{res['n_test']} "
-            f"(vanaf {res['split_datum']})"
-        )
-
-        regels.append(
-            f"  {auc_regel(res, vorige.get(h))} | "
-            f"accuratesse "
-            f"{res['accuratesse'] * 100:.1f}%"
-        )
-
-        regels.append(
-            f"  Top {res['top_n']} model: "
-            f"{_pr(res['top_model'])} | "
-            f"baseline ({BASELINE_KOLOM}): "
-            f"{_pr(res['top_baseline'])} | "
-            f"alle: {_pr(res['test_gem'])}"
-        )
-
-        regels.append(
-            f"  Controle: AUC "
-            f"{_f(res['auc_relatief'])} | "
-            f"top {res['top_n']}: "
-            f"{_pr(res['top_relatief'])}"
-        )
-
-        for w in waarschuwingen(res):
-
-            regels.append(
-                f"  ⚠️ {w}"
-            )
-
-        regels.append("")
-
-    regels.append(
-        "Trend: tabel xgboost_runs "
-        "in de projectdatabase."
+    """Delegate to :mod:`models.xgboost_v3_reporting` with current runtime settings."""
+    return _xgboost_v3_reporting.bouw_bericht(
+        resultaten,
+        vorige,
+        datum,
+        BASELINE_KOLOM=BASELINE_KOLOM,
+        _f=_f,
+        _pr=_pr,
+        auc_regel=auc_regel,
+        model_status=model_status,
+        waarschuwingen=waarschuwingen,
     )
-
-    return "\n".join(regels)
 
 
 # ============================================================
@@ -1525,71 +979,14 @@ def bouw_bericht(
 
 def controleer_alle_modelbestanden() -> bool:
 
-    print("")
-    print("=" * 70)
-    print("CONTROLE VAN XGBOOSTV3 MODELFILES")
-    print("=" * 70)
-
-    aantal_geldig = 0
-
-    for horizon in HORIZONS:
-
-        bestandsnaam = (
-            os.path.join(MODEL_DIR, f"{MODEL_VERSIE}_{horizon}_model.pkl")
-        )
-
-        print(
-            f"[{horizon}] Controle: "
-            f"{bestandsnaam}"
-        )
-
-        geldig = valideer_modelbestand(
-            bestandsnaam,
-            FEATURE_COLUMNS,
-            horizon,
-            stil=False,
-        )
-
-        if geldig:
-
-            aantal_geldig += 1
-
-        else:
-
-            print(
-                f"[{horizon}] ⚠️ "
-                f"Geen geldig model beschikbaar."
-            )
-
-    print("=" * 70)
-
-    if aantal_geldig == 0:
-
-        print(
-            "❌ GEEN ENKEL GELDIG "
-            "XGBOOSTV3 MODEL BESCHIKBAAR."
-        )
-
-        raise RuntimeError(
-            "Er is geen enkel geldig "
-            "XGBoostV3 model beschikbaar."
-        )
-
-    print(
-        f"✅ {aantal_geldig}/"
-        f"{len(HORIZONS)} "
-        f"XGBoostV3 modellen geldig."
+    """Delegate to :mod:`models.xgboost_v3_artifacts` with current runtime settings."""
+    return _xgboost_v3_artifacts.controleer_alle_modelbestanden(
+        FEATURE_COLUMNS=FEATURE_COLUMNS,
+        HORIZONS=HORIZONS,
+        MODEL_DIR=MODEL_DIR,
+        MODEL_VERSIE=MODEL_VERSIE,
+        valideer_modelbestand=valideer_modelbestand,
     )
-
-    print(
-        "Niet-beschikbare horizons worden "
-        "overgeslagen totdat voldoende "
-        "historische data beschikbaar is."
-    )
-
-    print("=" * 70)
-
-    return True
 
 
 # ============================================================
@@ -1598,72 +995,15 @@ def controleer_alle_modelbestanden() -> bool:
 
 def verwijder_ongeldige_placeholders() -> None:
 
-    print("")
-    print(
-        "Controle op oude lege/corrupte "
-        "modelbestanden..."
+    """Delegate to :mod:`models.xgboost_v3_artifacts` with current runtime settings."""
+    return _xgboost_v3_artifacts.verwijder_ongeldige_placeholders(
+        FEATURE_COLUMNS=FEATURE_COLUMNS,
+        HORIZONS=HORIZONS,
+        MIN_MODEL_BYTES=MIN_MODEL_BYTES,
+        MODEL_DIR=MODEL_DIR,
+        MODEL_VERSIE=MODEL_VERSIE,
+        valideer_modelbestand=valideer_modelbestand,
     )
-
-    for horizon in HORIZONS:
-
-        bestandsnaam = (
-            os.path.join(MODEL_DIR, f"{MODEL_VERSIE}_{horizon}_model.pkl")
-        )
-
-        if not os.path.isfile(
-            bestandsnaam
-        ):
-            continue
-
-        geldig = valideer_modelbestand(
-            bestandsnaam,
-            FEATURE_COLUMNS,
-            horizon,
-            stil=True,
-        )
-
-        if geldig:
-            continue
-
-        grootte = os.path.getsize(
-            bestandsnaam
-        )
-
-        # Alleen duidelijk ongeldige kleine bestanden
-        # automatisch verwijderen.
-        if grootte < MIN_MODEL_BYTES:
-
-            try:
-
-                os.remove(
-                    bestandsnaam
-                )
-
-                print(
-                    f"[{horizon}] 🧹 "
-                    f"Oude ongeldige placeholder "
-                    f"verwijderd: "
-                    f"{bestandsnaam} "
-                    f"({grootte} bytes)"
-                )
-
-            except Exception as e:
-
-                raise RuntimeError(
-                    f"[{horizon}] Kan ongeldig "
-                    f"placeholderbestand niet "
-                    f"verwijderen: {e}"
-                ) from e
-
-        else:
-
-            # Een groter maar corrupt bestand mag niet
-            # automatisch verwijderd worden.
-            print(
-                f"[{horizon}] ⚠️ Ongeldig "
-                f"modelbestand van {grootte:,} bytes "
-                f"blijft staan voor handmatige controle."
-            )
 
 
 # ============================================================

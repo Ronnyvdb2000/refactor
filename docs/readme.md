@@ -12,6 +12,7 @@ Zie de [hoofdhandleiding](../readme.md) voor installatie en dataflow.
 - [Featurebouw en modelvervolging](feature_pipeline.md)
 - [Herstel van sel_par](sel_par_recovery.md)
 - [Modelinvoer en dekkingscontroles](model_inputs.md)
+- [Indeling van modelmodules en regressiecontroles](model_modules.md)
 - [Kwaliteitscontrole vóór modelpublicatie](model_publication.md)
 - [Paperproeven](paper_trial.md)
 - [Centraal dashboard](central_dashboard.md)

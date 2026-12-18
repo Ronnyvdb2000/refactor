@@ -76,6 +76,8 @@ OUTPUT (results/)
     lightgbmV2_<h>_test_predictions.json
     lightgbmV2_summary.txt
 """
+from models import lightgbm_v2_data as _lightgbm_v2_data
+from models import lightgbm_v2_reporting as _lightgbm_v2_reporting
 from common.project_db import connect as project_connect
 from common.model_definitions import (ML_FEATURES, RELATIVE_ML_FEATURES, ML_HORIZONS, TOP_SCORE_FRACTION, BASELINE_FEATURE)
 
@@ -217,138 +219,33 @@ def embargo_kalenderdagen(horizon):
 
 
 def heeft_kolom(conn, tabel, kolom):
-    projection = input_columns(tabel)
-    if projection is not None:
-        return kolom in projection
-    with conn.cursor() as cur:
-        cur.execute(
-            sel_par_query("SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = %s AND column_name = %s LIMIT 1"),
-            (tabel, kolom),
-        )
-
-        return cur.fetchone() is not None
+    """Delegate to :mod:`models.lightgbm_v2_data` with current runtime settings."""
+    return _lightgbm_v2_data.heeft_kolom(
+        conn,
+        tabel,
+        kolom,
+        input_columns=input_columns,
+        sel_par_query=sel_par_query,
+    )
 
 
 def bouw_query(met_strategie, uitsluiten):
-    where = ""
-    params = None
-
-    order = "ORDER BY ticker, datum"
-
-    if met_strategie:
-        order = "ORDER BY ticker, datum, strategie"
-
-        if uitsluiten:
-            where = "WHERE strategie <> ALL(%(uitsluiten)s)"
-            params = {"uitsluiten": list(uitsluiten)}
-
-    query = f"""
-    WITH fr_dedup AS (
-        SELECT DISTINCT ON (ticker, datum)
-            ticker,
-            datum,
-            fwd_ret_10d,
-            fwd_ret_30d,
-            fwd_ret_60d,
-            label_end_10d, label_end_30d, label_end_60d, labels_review
-        FROM forward_returns
-        {where}
-        {order}
+    """Delegate to :mod:`models.lightgbm_v2_data` with current runtime settings."""
+    return _lightgbm_v2_data.bouw_query(
+        met_strategie,
+        uitsluiten,
     )
-    SELECT
-        gt.ticker,
-        gt.datum,
-        gt.atr14,
-        gt.atr14_pct,
-        gt.rsi14,
-        gt.ibs,
-        gt.ma50,
-        gt.ma200,
-        gt.pct_from_ma50,
-        gt.pct_from_ma200,
-        gt.vol_ratio_20d,
-        gt.high52w,
-        gt.pct_from_high52w,
-        fr_dedup.fwd_ret_10d,
-        fr_dedup.fwd_ret_30d,
-        fr_dedup.fwd_ret_60d,
-        fr_dedup.label_end_10d, fr_dedup.label_end_30d, fr_dedup.label_end_60d, fr_dedup.labels_review
-    FROM generieke_technicals gt
-    JOIN fr_dedup
-        ON fr_dedup.ticker = gt.ticker
-        AND fr_dedup.datum = gt.datum
-    ORDER BY gt.datum, gt.ticker
-    """
-
-    return query, params
 
 
 def get_training_data(conn, uitsluiten):
-    print()
-    print("=" * 70)
-    print("DATASET OPHALEN")
-    print("=" * 70)
-
-    met_strategie = heeft_kolom(
+    """Delegate to :mod:`models.lightgbm_v2_data` with current runtime settings."""
+    return _lightgbm_v2_data.get_training_data(
         conn,
-        "forward_returns",
-        "strategie",
+        uitsluiten,
+        bouw_query=bouw_query,
+        heeft_kolom=heeft_kolom,
+        sel_par_query=sel_par_query,
     )
-
-    if uitsluiten and not met_strategie:
-        print(
-            "WAARSCHUWING: forward_returns heeft geen kolom "
-            "'strategie'; --exclude-strategie wordt genegeerd."
-        )
-
-        uitsluiten = []
-
-    print(
-        f"forward_returns.strategie aanwezig : {met_strategie}"
-    )
-    print(
-        f"Uitgesloten strategieen            : {uitsluiten or '-'}"
-    )
-
-    query, params = bouw_query(met_strategie, uitsluiten)
-
-    df = pd.read_sql(
-        sel_par_query(query),
-        conn,
-        params=params,
-    )
-
-    if df.empty:
-        raise RuntimeError(
-            "Supabase gaf 0 rijen terug uit "
-            "generieke_technicals + forward_returns."
-        )
-
-    df["datum"] = pd.to_datetime(
-        df["datum"],
-        errors="coerce",
-    )
-
-    df = df.dropna(subset=["datum"])
-
-    print(f"Rijen opgehaald : {len(df):,}")
-    print(f"Tickers         : {df['ticker'].nunique():,}")
-    print(f"Datums          : {df['datum'].nunique():,}")
-    print(f"Van             : {df['datum'].min()}")
-    print(f"Tot             : {df['datum'].max()}")
-
-    for h in ("10d", "30d", "60d"):
-        kolom = f"fwd_ret_{h}"
-
-        if kolom in df.columns:
-            aantal = df[kolom].notna().sum()
-
-            print(
-                f"Rijen met {kolom:<11}: {aantal:,}"
-            )
-
-    return df
 
 
 # ============================================================
@@ -356,79 +253,14 @@ def get_training_data(conn, uitsluiten):
 # ============================================================
 
 def preflight_report(df, horizons):
-    rapport = {}
-
-    print()
-    print("=" * 70)
-    print("PREFLIGHT — DATA-BESCHIKBAARHEID PER HORIZON")
-    print("=" * 70)
-
-    print(
-        f"{'Horizon':>8} | {'Rijen':>9} | "
-        f"{'Datums':>7} | Status"
+    """Delegate to :mod:`models.lightgbm_v2_data` with current runtime settings."""
+    return _lightgbm_v2_data.preflight_report(
+        df,
+        horizons,
+        MIN_DATUMS=MIN_DATUMS,
+        MIN_RIJEN_TEST=MIN_RIJEN_TEST,
+        MIN_RIJEN_TRAINING=MIN_RIJEN_TRAINING,
     )
-
-    print("-" * 70)
-
-    min_rijen = MIN_RIJEN_TRAINING + MIN_RIJEN_TEST
-
-    for horizon in horizons:
-        kolom = f"fwd_ret_{horizon}"
-
-        if kolom not in df.columns:
-            rapport[horizon] = (
-                False,
-                f"kolom {kolom} ontbreekt",
-                0,
-                0,
-            )
-
-            print(
-                f"{horizon:>8} | {'-':>9} | "
-                f"{'-':>7} | KOLOM ONTBREEKT"
-            )
-
-            continue
-
-        mask = df[kolom].notna()
-
-        n_rijen = int(mask.sum())
-
-        n_datums = (
-            int(df.loc[mask, "datum"].nunique())
-            if n_rijen
-            else 0
-        )
-
-        if n_rijen < min_rijen:
-            status = f"TE WEINIG RIJEN (min {min_rijen})"
-            reden = f"te weinig bruikbare rijen: {n_rijen}"
-
-        elif n_datums < MIN_DATUMS:
-            status = f"TE WEINIG DATUMS (min {MIN_DATUMS})"
-            reden = (
-                f"slechts {n_datums} verschillende datums"
-            )
-
-        else:
-            status = "OK"
-            reden = ""
-
-        rapport[horizon] = (
-            status == "OK",
-            reden,
-            n_rijen,
-            n_datums,
-        )
-
-        print(
-            f"{horizon:>8} | {n_rijen:>9,} | "
-            f"{n_datums:>7,} | {status}"
-        )
-
-    print("=" * 70)
-
-    return rapport
 
 
 # ============================================================
@@ -436,77 +268,14 @@ def preflight_report(df, horizons):
 # ============================================================
 
 def prepare_horizon_data(df, horizon, target_mode):
-    target_column = f"fwd_ret_{horizon}"
-
-    if target_column not in df.columns:
-        raise RuntimeError(
-            f"Doelkolom ontbreekt: {target_column}"
-        )
-
-    work = df.copy()
-
-    work["datum"] = pd.to_datetime(
-        work["datum"],
-        errors="coerce",
+    """Delegate to :mod:`models.lightgbm_v2_data` with current runtime settings."""
+    return _lightgbm_v2_data.prepare_horizon_data(
+        df,
+        horizon,
+        target_mode,
+        FEATURE_COLUMNS=FEATURE_COLUMNS,
+        MIN_RIJEN_PER_DATUM=MIN_RIJEN_PER_DATUM,
     )
-
-    work = work.drop_duplicates(
-        subset=["ticker", "datum"],
-        keep="first",
-    )
-
-    work[target_column] = pd.to_numeric(
-        work[target_column],
-        errors="coerce",
-    )
-
-    work = work.dropna(
-        subset=[target_column, "datum"]
-    )
-
-    for feature in FEATURE_COLUMNS:
-        work[feature] = pd.to_numeric(
-            work[feature],
-            errors="coerce",
-        )
-
-    work = work.dropna(
-        subset=FEATURE_COLUMNS
-    )
-
-    work["is_profitable"] = (
-        work[target_column] > 0
-    ).astype(int)
-
-    if target_mode == "excess":
-        aantal = (
-            work.groupby("datum")[target_column]
-            .transform("size")
-        )
-
-        work = work[
-            aantal >= MIN_RIJEN_PER_DATUM
-        ].copy()
-
-        mediaan = (
-            work.groupby("datum")[target_column]
-            .transform("median")
-        )
-
-        work["target"] = (
-            work[target_column] > mediaan
-        ).astype(int)
-
-    else:
-        work["target"] = work["is_profitable"]
-
-    work = (
-        work.sort_values(["datum", "ticker"])
-        .reset_index(drop=True)
-    )
-
-    work.attrs['target_mode'] = target_mode
-    return work
 
 
 # ============================================================
@@ -514,133 +283,35 @@ def prepare_horizon_data(df, horizon, target_mode):
 # ============================================================
 
 def time_split(df, horizon, embargo=True):
-    min_rijen = (
-        MIN_RIJEN_TRAINING + MIN_RIJEN_TEST
-    )
-
-    if len(df) < min_rijen:
-        raise RuntimeError(
-            f"Te weinig bruikbare rijen: {len(df)}. "
-            f"Minimaal {min_rijen} vereist."
-        )
-
-    dates = (
-        df["datum"]
-        .drop_duplicates()
-        .sort_values()
-        .reset_index(drop=True)
-    )
-
-    if len(dates) < MIN_DATUMS:
-        raise RuntimeError(
-            f"Slechts {len(dates)} verschillende datums; "
-            f"minimaal {MIN_DATUMS} nodig voor "
-            f"een zinvolle tijdssplit."
-        )
-
-    if len(dates) < DATUMS_WAARSCHUWING:
-        print(
-            f"[{horizon}] WAARSCHUWING: maar "
-            f"{len(dates)} datums. "
-            f"De testset beslaat dan een heel korte periode "
-            f"(een of twee marktregimes); "
-            f"interpreteer AUC/top-20% "
-            f"met grote voorzichtigheid."
-        )
-
-    split_index = max(
-        0,
-        int(len(dates) * TRAIN_FRACTIE) - 1,
-    )
-
-    split_date = dates.iloc[split_index]
-
-    if embargo:
-        train_einde = split_date - pd.Timedelta(
-            days=embargo_kalenderdagen(horizon)
-        )
-    else:
-        train_einde = split_date
-
-    train_df = df[
-        df["datum"] <= train_einde
-    ].copy()
-
-    test_df = df[
-        df["datum"] > split_date
-    ].copy()
-
-    train_df = purged_training(train_df, horizon, test_df.datum.min(), target_mode=df.attrs.get('target_mode','abs'), min_per_date=MIN_RIJEN_PER_DATUM)
-
-    if len(train_df) < MIN_RIJEN_TRAINING:
-        raise RuntimeError(
-            f"Trainingsset te klein na embargo: "
-            f"{len(train_df)}."
-        )
-
-    if len(test_df) < MIN_RIJEN_TEST:
-        raise RuntimeError(
-            f"Testset te klein: {len(test_df)}."
-        )
-
-    if train_df["target"].nunique() < 2:
-        raise RuntimeError(
-            "Trainingsset bevat slechts één klasse."
-        )
-
-    return (
-        train_df,
-        test_df,
-        split_date,
-        train_einde,
+    """Delegate to :mod:`models.lightgbm_v2_data` with current runtime settings."""
+    return _lightgbm_v2_data.time_split(
+        df,
+        horizon,
+        embargo,
+        DATUMS_WAARSCHUWING=DATUMS_WAARSCHUWING,
+        MIN_DATUMS=MIN_DATUMS,
+        MIN_RIJEN_PER_DATUM=MIN_RIJEN_PER_DATUM,
+        MIN_RIJEN_TEST=MIN_RIJEN_TEST,
+        MIN_RIJEN_TRAINING=MIN_RIJEN_TRAINING,
+        TRAIN_FRACTIE=TRAIN_FRACTIE,
+        embargo_kalenderdagen=embargo_kalenderdagen,
+        purged_training=purged_training,
     )
 
 
 def split_validatie(train_df, horizon, embargo=True):
-    dates = (
-        train_df["datum"]
-        .drop_duplicates()
-        .sort_values()
-        .reset_index(drop=True)
+    """Delegate to :mod:`models.lightgbm_v2_data` with current runtime settings."""
+    return _lightgbm_v2_data.split_validatie(
+        train_df,
+        horizon,
+        embargo,
+        MIN_RIJEN_PER_DATUM=MIN_RIJEN_PER_DATUM,
+        MIN_RIJEN_TRAINING=MIN_RIJEN_TRAINING,
+        MIN_RIJEN_VALIDATIE=MIN_RIJEN_VALIDATIE,
+        VALIDATIE_FRACTIE=VALIDATIE_FRACTIE,
+        embargo_kalenderdagen=embargo_kalenderdagen,
+        purged_training=purged_training,
     )
-
-    if len(dates) < 10:
-        return train_df, None
-
-    idx = int(
-        len(dates) * (1 - VALIDATIE_FRACTIE)
-    )
-
-    val_start = dates.iloc[
-        min(idx, len(dates) - 1)
-    ]
-
-    if embargo:
-        fit_einde = val_start - pd.Timedelta(
-            days=embargo_kalenderdagen(horizon)
-        )
-    else:
-        fit_einde = val_start
-
-    fit_df = train_df[
-        train_df["datum"] <= fit_einde
-    ]
-
-    val_df = train_df[
-        train_df["datum"] >= val_start
-    ]
-
-    fit_df = purged_training(fit_df, horizon, val_start, target_mode=train_df.attrs.get('target_mode','abs'), min_per_date=MIN_RIJEN_PER_DATUM)
-
-    if (
-        len(fit_df) < MIN_RIJEN_TRAINING
-        or len(val_df) < MIN_RIJEN_VALIDATIE
-        or fit_df["target"].nunique() < 2
-        or val_df["target"].nunique() < 2
-    ):
-        return train_df, None
-
-    return fit_df, val_df
 
 
 # ============================================================
@@ -1484,63 +1155,14 @@ def fout_resultaat(
 # ============================================================
 
 def write_summary(results, args):
-    filename = os.path.join(
-        RESULTS_DIR,
-        f"{MODEL_VERSIE}_summary.txt",
+    """Delegate to :mod:`models.lightgbm_v2_reporting` with current runtime settings."""
+    return _lightgbm_v2_reporting.write_summary(
+        results,
+        args,
+        MODEL_VERSIE=MODEL_VERSIE,
+        RESULTS_DIR=RESULTS_DIR,
+        safe_float=safe_float,
     )
-
-    with open(
-        filename,
-        "w",
-        encoding="utf-8",
-    ) as f:
-        f.write(
-            "LIGHTGBMV2 TRAINING SUMMARY\n"
-        )
-
-        f.write(
-            "=" * 70 + "\n\n"
-        )
-
-        f.write(
-            f"Run: {dt.datetime.now().isoformat()}\n"
-        )
-
-        f.write(
-            f"Target: {args.target}\n"
-        )
-
-        f.write(
-            f"Embargo: {not args.geen_embargo}\n"
-        )
-
-        f.write(
-            f"Uitgesloten strategieen: "
-            f"{args.exclude_strategie or '-'}\n\n"
-        )
-
-        for result in results:
-            f.write(
-                f"HORIZON: {result['horizon']}\n"
-            )
-
-            for sleutel, waarde in result.items():
-                if sleutel == "horizon":
-                    continue
-
-                if isinstance(
-                    waarde,
-                    (float, np.floating),
-                ):
-                    waarde = safe_float(waarde)
-
-                f.write(
-                    f"  {sleutel}: {waarde}\n"
-                )
-
-            f.write("\n")
-
-    return filename
 
 
 # ============================================================
@@ -1548,241 +1170,40 @@ def write_summary(results, args):
 # ============================================================
 
 def _esc(s):
-    return html.escape(str(s))
+    """Delegate to :mod:`models.lightgbm_v2_reporting` with current runtime settings."""
+    return _lightgbm_v2_reporting._esc(
+        s,
+    )
 
 
 def _status_emoji(result):
-    if result["status"] != "getraind":
-        return "⏭️", "overgeslagen"
-
-    auc = result.get("auc")
-
-    if is_nan(auc):
-        return (
-            "⚠️",
-            "getraind (AUC onbekend)",
-        )
-
-    auc = float(auc)
-
-    if auc >= AUC_GOED:
-        return "🟢", "getraind"
-
-    if auc >= AUC_ALARM:
-        return "🟡", "getraind (zwak)"
-
-    return (
-        "🔴",
-        "getraind (AUC < 0.50)",
+    """Delegate to :mod:`models.lightgbm_v2_reporting` with current runtime settings."""
+    return _lightgbm_v2_reporting._status_emoji(
+        result,
+        AUC_ALARM=AUC_ALARM,
+        AUC_GOED=AUC_GOED,
+        is_nan=is_nan,
     )
 
 
 def maak_telegram_bericht(results, args):
-    vandaag = dt.datetime.now().strftime(
-        "%Y-%m-%d"
+    """Delegate to :mod:`models.lightgbm_v2_reporting` with current runtime settings."""
+    return _lightgbm_v2_reporting.maak_telegram_bericht(
+        results,
+        args,
+        _esc=_esc,
+        _status_emoji=_status_emoji,
+        fmt=fmt,
+        is_nan=is_nan,
+        pct_return=pct_return,
     )
-
-    n_ok = sum(
-        1
-        for r in results
-        if r["status"] == "getraind"
-    )
-
-    n_tot = len(results)
-
-    run_url = os.environ.get(
-        "RUN_URL",
-        "",
-    )
-
-    artifact_url = os.environ.get(
-        "ARTIFACT_URL",
-        "",
-    )
-
-    lijnen = [
-        "🤖🤖🤖 <b>LIGHTGBM V2 — TRAININGSRAPPORT</b> 🤖🤖🤖",
-        f"<i>{vandaag}</i>",
-        "",
-        (
-            f"✅ <b>{n_ok}/{n_tot}</b> "
-            f"horizons getraind  "
-            f"<i>(target={_esc(args.target)})</i>"
-        ),
-    ]
-
-    for r in results:
-        naam = _esc(r["horizon"])
-
-        emoji, kort = _status_emoji(r)
-
-        lijnen.append("")
-
-        lijnen.append(
-            f"{emoji} <b>{naam}</b> "
-            f"— {_esc(kort)}"
-        )
-
-        if r["status"] == "getraind":
-            auc = fmt(
-                r.get("auc")
-            )
-
-            auc_d = fmt(
-                r.get("auc_datum")
-            )
-
-            ic_d = fmt(
-                r.get("ic_datum")
-            )
-
-            ctrl = fmt(
-                r.get("control_auc")
-            )
-
-            lijnen.append(
-                f"  📊 AUC: <b>{_esc(auc)}</b>  "
-                f"(per datum: {_esc(auc_d)})"
-            )
-
-            lijnen.append(
-                f"  📈 IC/datum: "
-                f"<b>{_esc(ic_d)}</b>"
-            )
-
-            lijnen.append(
-                f"  🎯 Controle AUC: "
-                f"{_esc(ctrl)}"
-            )
-
-            # ================================================
-            # VERBETERING 4: RENDEMENTEN TELEGRAM
-            # ================================================
-
-            top_gem = pct_return(
-                r.get("top_model_gem")
-            )
-
-            base_gem = pct_return(
-                r.get("top_baseline_gem")
-            )
-
-            test_gem = pct_return(
-                r.get("test_gem")
-            )
-
-            lijnen.append(
-                f"  🥇 Top-20%: "
-                f"<b>{_esc(top_gem)}</b>  "
-                f"(baseline: {_esc(base_gem)}, "
-                f"testset: {_esc(test_gem)})"
-            )
-
-            if r.get("auc_waarschuwing"):
-                lijnen.append(
-                    "  ⚠️ <i>AUC-verschil t.o.v. "
-                    "controlemodel groot — "
-                    "model leunt mogelijk op "
-                    "prijsniveau i.p.v. signaal</i>"
-                )
-
-            test_gem_f = r.get("test_gem")
-
-            if (
-                not is_nan(test_gem_f)
-                and float(test_gem_f) < 0
-            ):
-                lijnen.append(
-                    "  🔻 <i>Testset gem. "
-                    "rendement negatief</i>"
-                )
-
-        else:
-            reden = _esc(
-                r.get("reden", "")
-            )
-
-            if len(reden) > 100:
-                reden = reden[:97] + "..."
-
-            lijnen.append(
-                f"  <i>{reden}</i>"
-            )
-
-    if run_url:
-        lijnen.append("")
-
-        lijnen.append(
-            f'🔗 <a href="{_esc(run_url)}">'
-            f'Bekijk volledige run</a>'
-        )
-
-    if artifact_url:
-        lijnen.append(
-            f'📦 <a href="{_esc(artifact_url)}">'
-            f'Download artifact</a>'
-        )
-
-    return "\n".join(lijnen)
 
 
 def stuur_telegram(tekst):
-    token = os.environ.get(
-        "TELEGRAM_TOKEN"
+    """Delegate to :mod:`models.lightgbm_v2_reporting` with current runtime settings."""
+    return _lightgbm_v2_reporting.stuur_telegram(
+        tekst,
     )
-
-    chat_id = os.environ.get(
-        "TELEGRAM_CHAT_ID"
-    )
-
-    if not token or not chat_id:
-        print(
-            "Telegram-secrets ontbreken, overslaan.",
-            file=sys.stderr,
-        )
-
-        return False
-
-    url = (
-        f"https://api.telegram.org/"
-        f"bot{token}/sendMessage"
-    )
-
-    payload = {
-        "chat_id": chat_id,
-        "text": tekst,
-        "parse_mode": "HTML",
-        "disable_web_page_preview": True,
-    }
-
-    try:
-        resp = requests.post(
-            url,
-            json=payload,
-            timeout=30,
-        )
-
-        if not resp.ok:
-            print(
-                f"Telegram-fout: "
-                f"{resp.status_code} "
-                f"{resp.text}",
-                file=sys.stderr,
-            )
-
-            return False
-
-        print("Telegram verzonden.")
-
-        return True
-
-    except Exception as e:
-        print(
-            f"Telegram-exception: {e}",
-            file=sys.stderr,
-        )
-
-        return False
 
 
 # ============================================================
@@ -1790,278 +1211,34 @@ def stuur_telegram(tekst):
 # ============================================================
 
 def _horizon_blok_html(r):
-    naam = r["horizon"]
-
-    emoji, kort = _status_emoji(r)
-
-    if r["status"] != "getraind":
-        reden = r.get(
-            "reden",
-            "onbekende reden",
-        )
-
-        return f"""
-        <div style="background:#f5f5f5; border-left:6px solid #999;
-                    border-radius:6px; padding:14px; margin-bottom:12px;">
-          <h3 style="margin:0 0 6px 0;">{emoji} {naam} — {kort}</h3>
-          <p style="margin:0; color:#555;">{reden}</p>
-        </div>
-        """
-
-    auc = r.get("auc")
-
-    if is_nan(auc):
-        kleur = "#999"
-
-    elif float(auc) >= AUC_GOED:
-        kleur = "#2e7d32"
-
-    elif float(auc) >= AUC_ALARM:
-        kleur = "#f9a825"
-
-    else:
-        kleur = "#c62828"
-
-    # ========================================================
-    # VERBETERING 5: RENDEMENTEN IN HTML-E-MAIL
-    # ========================================================
-
-    rijen = [
-        (
-            "AUC (target)",
-            fmt(r.get("auc")),
-        ),
-        (
-            "AUC per datum",
-            fmt(r.get("auc_datum")),
-        ),
-        (
-            "IC per datum",
-            fmt(r.get("ic_datum")),
-        ),
-        (
-            "Controle AUC",
-            fmt(r.get("control_auc")),
-        ),
-        (
-            "AUC-verschil",
-            fmt(r.get("auc_delta")),
-        ),
-        (
-            "Accuracy",
-            pct(r.get("accuracy"), 1),
-        ),
-        (
-            "Train / Test",
-            f"{r.get('n_train')} / {r.get('n_test')}",
-        ),
-        (
-            "Tickers",
-            r.get("n_tickers"),
-        ),
-        (
-            "Split-datum",
-            r.get("split_date"),
-        ),
-        (
-            "Top-20% gem.",
-            pct_return(r.get("top_model_gem")),
-        ),
-        (
-            "Top-20% mediaan",
-            pct_return(r.get("top_model_med")),
-        ),
-        (
-            "Baseline gem.",
-            pct_return(r.get("top_baseline_gem")),
-        ),
-        (
-            "Testset gem.",
-            pct_return(r.get("test_gem")),
-        ),
-    ]
-
-    rijen_html = "".join(
-        f"<tr>"
-        f"<td style='padding:4px 10px; color:#555;'>"
-        f"{k}</td>"
-        f"<td style='padding:4px 10px;'>"
-        f"<b>{v}</b></td>"
-        f"</tr>"
-        for k, v in rijen
+    """Delegate to :mod:`models.lightgbm_v2_reporting` with current runtime settings."""
+    return _lightgbm_v2_reporting._horizon_blok_html(
+        r,
+        AUC_ALARM=AUC_ALARM,
+        AUC_GOED=AUC_GOED,
+        _status_emoji=_status_emoji,
+        fmt=fmt,
+        is_nan=is_nan,
+        pct=pct,
+        pct_return=pct_return,
     )
-
-    waarschuwing_html = ""
-
-    if (
-        not is_nan(auc)
-        and float(auc) < AUC_ALARM
-    ):
-        waarschuwing_html = (
-            "<p style='color:#c62828; margin:8px 0 0 0;'>"
-            "⚠️ AUC onder 0.50 — model presteert "
-            "slechter dan willekeurig. "
-            "Controleer features, target-definitie "
-            "en embargo."
-            "</p>"
-        )
-
-    if r.get("auc_waarschuwing"):
-        waarschuwing_html += (
-            "<p style='color:#e65100; margin:8px 0 0 0;'>"
-            "⚠️ Groot AUC-verschil met controlemodel "
-            "— mogelijk overfit op absolute prijsniveaus."
-            "</p>"
-        )
-
-    return f"""
-    <div style="background:#fff; border-left:6px solid {kleur};
-                border-radius:6px; padding:16px; margin-bottom:16px;
-                box-shadow:0 1px 3px rgba(0,0,0,0.08);">
-      <h3 style="margin:0 0 10px 0;">{emoji} {naam} — {kort}</h3>
-      <table style="border-collapse:collapse; font-family:Arial,sans-serif;
-                    font-size:14px;">{rijen_html}</table>
-      {waarschuwing_html}
-    </div>
-    """
 
 
 def maak_email_html(results, args):
-    vandaag = dt.datetime.now().strftime(
-        "%Y-%m-%d"
+    """Delegate to :mod:`models.lightgbm_v2_reporting` with current runtime settings."""
+    return _lightgbm_v2_reporting.maak_email_html(
+        results,
+        args,
+        _horizon_blok_html=_horizon_blok_html,
     )
-
-    n_ok = sum(
-        1
-        for r in results
-        if r["status"] == "getraind"
-    )
-
-    n_tot = len(results)
-
-    run_url = os.environ.get(
-        "RUN_URL",
-        "",
-    )
-
-    artifact_url = os.environ.get(
-        "ARTIFACT_URL",
-        "",
-    )
-
-    blokken = "".join(
-        _horizon_blok_html(r)
-        for r in results
-    )
-
-    run_html = (
-        f'<p><a href="{run_url}">'
-        f'🔗 Bekijk run op GitHub</a></p>'
-        if run_url
-        else ""
-    )
-
-    artifact_html = (
-        f'<p><a href="{artifact_url}">'
-        f'📦 Download artifact</a></p>'
-        if artifact_url
-        else ""
-    )
-
-    return f"""
-    <html>
-      <body style="font-family:Arial,sans-serif; background:#fafafa; padding:20px;">
-        <div style="max-width:680px; margin:0 auto;">
-          <div style="background:#e3f2fd; border:3px solid #1976d2;
-                      border-radius:10px; padding:20px; margin-bottom:20px;">
-            <h1 style="color:#0d47a1; margin-top:0;">🤖 LIGHTGBM V2</h1>
-            <p style="color:#555; margin:0;">{vandaag} — target={args.target}</p>
-            <p style="font-size:18px; margin:10px 0 0 0;">
-              ✅ <b>{n_ok}/{n_tot}</b> horizons getraind
-            </p>
-          </div>
-          {blokken}
-          {run_html}
-          {artifact_html}
-        </div>
-      </body>
-    </html>
-    """
 
 
 def stuur_email(html_body, heeft_modellen):
-    user = os.environ.get(
-        "EMAIL_USER"
+    """Delegate to :mod:`models.lightgbm_v2_reporting` with current runtime settings."""
+    return _lightgbm_v2_reporting.stuur_email(
+        html_body,
+        heeft_modellen,
     )
-
-    password = os.environ.get(
-        "EMAIL_PASS"
-    )
-
-    receiver = os.environ.get(
-        "EMAIL_RECEIVER"
-    )
-
-    if not user or not password or not receiver:
-        print(
-            "Email-secrets ontbreken, overslaan.",
-            file=sys.stderr,
-        )
-
-        return False
-
-    onderwerp = (
-        "🤖 LightGBM V2 — trainingsrapport"
-        if heeft_modellen
-        else "⚠️ LightGBM V2 — geen resultaten"
-    )
-
-    msg = MIMEMultipart(
-        "alternative"
-    )
-
-    msg["Subject"] = onderwerp
-    msg["From"] = user
-    msg["To"] = receiver
-
-    msg.attach(
-        MIMEText(
-            html_body,
-            "html",
-        )
-    )
-
-    try:
-        with smtplib.SMTP(
-            "smtp.gmail.com",
-            587,
-        ) as server:
-            server.starttls()
-
-            server.login(
-                user,
-                password,
-            )
-
-            server.sendmail(
-                user,
-                receiver,
-                msg.as_string(),
-            )
-
-        print(
-            f"E-mail verzonden naar {receiver}."
-        )
-
-        return True
-
-    except Exception as e:
-        print(
-            f"Email-exception: {e}",
-            file=sys.stderr,
-        )
-
-        return False
 
 
 def stuur_notificaties(results, args):
