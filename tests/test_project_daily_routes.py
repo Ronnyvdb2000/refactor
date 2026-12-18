@@ -107,7 +107,7 @@ def test_all_database_source_workflows_have_exclusive_r2_routes_and_preserve_tim
             if 'secrets.SUPABASE_DB_URL' not in json.dumps(job):continue
             r2=jobs[name+'-r2']
             assert job['needs']=='backend'
-            expected=['backend','prepare-source-r2'] if filename in ('run_01hoogl.yml','run_01beurssign.yml','run_00mrORB.yml') else 'backend'
+            expected=['backend','prepare-source-r2'] if filename in ('run_01hoogl.yml','run_01beurssign.yml','run_00mrORB.yml','run_00cs.yml') else 'backend'
             assert r2['needs']==expected
             assert "needs.backend.outputs.backend == 'supabase'" in job['if']
             assert "needs.backend.outputs.backend == 'r2'" in r2['if']

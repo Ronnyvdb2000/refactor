@@ -281,7 +281,10 @@ def format_bericht(exchange_name: str, signalen: List[CSSignaal], portfolio_waar
 # LIVE ENGINE
 # ============================================================
 
-def run_live_engine():
+def run_live_engine(*, store_selection=None, telegram=None, email=None):
+    store_selection = store_selection or log_selectie
+    telegram = telegram or send_telegram
+    email = email or send_email
     errors = []
     print(f"{'='*60}")
     print(f"CAN SLIM — LIVE  {today_str()}")
@@ -372,7 +375,7 @@ def run_live_engine():
 
         for s in signalen:
             try:
-                log_selectie(
+                store_selection(
                     ticker=s.ticker, datum=today_str(), strategie="bot_00cs",
                     beurs=ex_name, koers=s.price,
                     parameters={
@@ -391,7 +394,7 @@ def run_live_engine():
         if bericht:
             if errors:
                 bericht = "[ONVOLLEDIG] " + bericht
-            delivered = send_telegram(bericht, parse_mode="Markdown") if detailed_telegram_enabled() else False
+            delivered = telegram(bericht, parse_mode="Markdown") if detailed_telegram_enabled() else False
             email_delen.append(bericht)
             print(f"  → Telegram verstuurd: {ex_name}" if delivered else f"  → Telegram niet verstuurd (uitgeschakeld of verzendfout): {ex_name}")
         else:
@@ -399,14 +402,15 @@ def run_live_engine():
 
     if errors or email_delen:
         body = "\n\n".join(email_delen) + "\n\nFouten:\n" + "\n".join(errors)
-        if not send_email(subject=f"{'[ONVOLLEDIG] ' if errors else ''}CAN SLIM rapport {today_str()}", body=body):
+        if not email(subject=f"{'[ONVOLLEDIG] ' if errors else ''}CAN SLIM rapport {today_str()}", body=body):
             errors.append("E-mail niet verstuurd")
-    send_scan_status(f"CAN SLIM rapport {today_str()}", errors, send_telegram)
+    send_scan_status(f"CAN SLIM rapport {today_str()}", errors, telegram)
     if errors:
         raise RuntimeError("Scan onvolledig:\n" + "\n".join(errors))
 
     print(f"\n{'='*60}")
     print("Klaar.")
+    return dict(scan_complete=True)
 
 # ============================================================
 # BACKTEST ENGINE

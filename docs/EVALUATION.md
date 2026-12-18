@@ -12,6 +12,8 @@ Dit document bevat de centrale statuslijst. De hoofdhandleiding verwijst
 hiernaar; gedateerde rapporten leveren het bewijs. Een nieuwe geslaagde run
 wijzigt een oudere incidentstatus niet met terugwerkende kracht.
 
+**Broncyclusvervolg na PR #139:** zie [diagnose, verlopen bronstarts en CAN SLIM-schrijfbezetting](source_cycle_recovery_20261218.md). Deze correcties zijn geen bewijs dat de ontbrekende bronnen of de Hoogland-providerlimiet hersteld zijn.
+
 ## Huidig oordeel
 
 **De R2-productieketen is technisch uitgevoerd; volledige productieacceptatie

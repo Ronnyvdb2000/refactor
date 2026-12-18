@@ -135,7 +135,8 @@ def test_can_slim_fundamental_error_skips_only_that_ticker_and_reports():
     scope=dict(today_str=lambda:'2026-12-16',bouw_bestandslijst=lambda:['list'],
         load_tickers_from_file=lambda p:[f'T{i}' for i in range(10)],label_voor=lambda p:'Test',
         download_history=lambda *a,**kw:history,math=math,safe_float=float,START_CAPITAL=50000,
-        get_fundamentals=fundamentals,analyse_ticker=analyse,format_bericht=lambda *a:None,send_email=email)
+        get_fundamentals=fundamentals,analyse_ticker=analyse,format_bericht=lambda *a:None,send_email=email,
+        log_selectie=Mock(side_effect=AssertionError("No selection expected")))
     code=ast.Module(body=[ast.ImportFrom(module='__future__',names=[ast.alias(name='annotations')],level=0),live],type_ignores=[])
     from common.scan_status_report import detailed_telegram_enabled, send_scan_status
     scope.update(detailed_telegram_enabled=detailed_telegram_enabled, send_scan_status=send_scan_status, send_telegram=Mock(return_value=True))

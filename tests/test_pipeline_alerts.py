@@ -67,3 +67,15 @@ def test_read_only_plan_detects_old_active_run_without_dispatching():
     result=plan({'bot.yml':['0 5 * * *']},[row],date(2026,12,5),datetime(2026,12,5,7,tzinfo=timezone.utc))
     assert result['queue_warning']==[42] and result['dispatch']==[]
     assert alerts.alerts(result,'success')[0][0]=='long:42'
+
+
+def test_expired_slot_warning_is_deduplicated_by_source_and_slot(monkeypatch):
+    monkeypatch.setenv('GITHUB_REPOSITORY','owner/repo');monkeypatch.setenv('GITHUB_RUN_ID','99')
+    item=dict(workflow='source.yml',slot='2026-12-17T20:00:00+00:00',status='not_started')
+    ledger={};sender=Mock(return_value=(True,'delivered'))
+    data=dict(expired_slots=[item])
+    assert alerts.notify(data,'success',ledger,sender)['sent']==1
+    assert 'Brondeadline verlopen' in sender.call_args.args[0]
+    assert alerts.notify(data,'success',ledger,sender)['sent']==0
+    item['slot']='2026-12-18T20:00:00+00:00'
+    assert alerts.notify(data,'success',ledger,sender)['sent']==1
