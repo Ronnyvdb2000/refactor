@@ -208,7 +208,7 @@ def normaliseer_datum(waarde):
     try:
         if pd.isna(waarde):
             return None
-    except Exception:
+    except (TypeError, ValueError):
         pass
 
     try:
@@ -222,7 +222,7 @@ def normaliseer_datum(waarde):
 
         return ts.to_pydatetime()
 
-    except Exception:
+    except (TypeError, ValueError):
         return waarde
 
 

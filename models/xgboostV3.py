@@ -646,8 +646,8 @@ def sla_model_veilig_op(
             os.remove(
                 tijdelijk_bestand
             )
-        except Exception:
-            pass
+        except OSError:
+            pass  # Best-effort temporary-file cleanup.
 
     # --------------------------------------------------------
     # Eerst naar .tmp schrijven
@@ -670,8 +670,8 @@ def sla_model_veilig_op(
                 os.remove(
                     tijdelijk_bestand
                 )
-            except Exception:
-                pass
+            except OSError:
+                pass  # Best-effort temporary-file cleanup.
 
         raise RuntimeError(
             f"[{horizon}] joblib.dump "
@@ -706,8 +706,8 @@ def sla_model_veilig_op(
             os.remove(
                 tijdelijk_bestand
             )
-        except Exception:
-            pass
+        except OSError:
+            pass  # Best-effort temporary-file cleanup.
 
         raise RuntimeError(
             f"[{horizon}] tijdelijk "
@@ -731,8 +731,8 @@ def sla_model_veilig_op(
             os.remove(
                 tijdelijk_bestand
             )
-        except Exception:
-            pass
+        except OSError:
+            pass  # Best-effort temporary-file cleanup.
 
         raise RuntimeError(
             f"[{horizon}] tijdelijk "
@@ -753,8 +753,8 @@ def sla_model_veilig_op(
             os.remove(
                 tijdelijk_bestand
             )
-        except Exception:
-            pass
+        except OSError:
+            pass  # Best-effort temporary-file cleanup.
 
         raise RuntimeError(
             f"[{horizon}] model heeft "
@@ -777,8 +777,8 @@ def sla_model_veilig_op(
             os.remove(
                 tijdelijk_bestand
             )
-        except Exception:
-            pass
+        except OSError:
+            pass  # Best-effort temporary-file cleanup.
 
         raise RuntimeError(
             f"[{horizon}] model bevat "
@@ -797,8 +797,8 @@ def sla_model_veilig_op(
             os.remove(
                 tijdelijk_bestand
             )
-        except Exception:
-            pass
+        except OSError:
+            pass  # Best-effort temporary-file cleanup.
 
         raise RuntimeError(
             f"[{horizon}] features "
@@ -832,8 +832,8 @@ def sla_model_veilig_op(
                 os.remove(
                     tijdelijk_bestand
                 )
-            except Exception:
-                pass
+            except OSError:
+                pass  # Best-effort temporary-file cleanup.
 
         raise RuntimeError(
             f"[{horizon}] atomair "

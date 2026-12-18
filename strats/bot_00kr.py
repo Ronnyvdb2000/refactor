@@ -206,8 +206,9 @@ def analyse_ticker(ticker: str, g: pd.DataFrame, include_current_dividend: bool 
                 if math.isfinite(div_yield) and div_yield > 0:
                     score += 1
                     div_label = f"✓ {div_yield:.2f}%"
-            except Exception:
-                pass
+            except Exception as exc:
+                div_label = f"✗ dividend onbekend ({type(exc).__name__})"
+                print(f"[WARN] {ticker}: {div_label}")
         else:
             div_label = "✗ dividend niet historisch beschikbaar"
 

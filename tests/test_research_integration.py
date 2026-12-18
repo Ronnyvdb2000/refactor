@@ -54,4 +54,4 @@ def test_followup_workflow_is_daily_readonly_and_reports_to_telegram():
     job = data['jobs']['evaluate']
     assert job['concurrency']['group'] == 'refactor-yahoo-features'
     assert any(s.get('run') == 'python -m research.evaluate --telegram' for s in job['steps'])
-    assert any(s.get('uses') == 'actions/upload-artifact@v4' and s['if'] == 'always()' for s in job['steps'])
+    assert any(s.get('uses', '').split('@')[0] == 'actions/upload-artifact' and s['if'] == 'always()' for s in job['steps'])

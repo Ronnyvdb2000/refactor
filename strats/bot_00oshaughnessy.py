@@ -109,8 +109,8 @@ def _usd_rate(currency, cache):
                 age = (pd.Timestamp(today_str()) - pd.Timestamp(close.index[-1]).tz_localize(None).normalize()).days
                 if 0 <= age <= 7:
                     cache[currency] = float(close.iloc[-1])
-        except Exception:
-            pass
+        except Exception as exc:
+            raise _SkipTicker(f"geen recente wisselkoers {currency}/USD ({type(exc).__name__})") from None
     if cache[currency] is None:
         raise _SkipTicker(f"geen recente wisselkoers {currency}/USD")
     return cache[currency]

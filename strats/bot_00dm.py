@@ -27,6 +27,7 @@ from common import (
 )
 from common.active_tickers import historical_ticker_lists
 from common.native_accounts import report_accounts
+from common.scan_status_report import send_scan_status
 
 # ============================================================
 # CONFIG
@@ -57,8 +58,9 @@ BACKTEST_END   = today_str()
 # HULPFUNCTIES (Data)
 # ============================================================
 
-def compute_revenue_growth(tickers: List[str]) -> Dict[str, float]:
+def compute_revenue_growth(tickers: List[str], diagnostics=None) -> Dict[str, float]:
     groei: Dict[str, float] = {}
+    errors = [] if diagnostics is None else diagnostics
     for i, ticker in enumerate(tickers, 1):
         try:
             t  = yf.Ticker(ticker)
@@ -76,10 +78,14 @@ def compute_revenue_growth(tickers: List[str]) -> Dict[str, float]:
             rev_prev = float(rev_row.iloc[-2])
             if rev_prev > 0:
                 groei[ticker] = round((rev_now - rev_prev) / rev_prev * 100, 1)
-        except Exception:
-            pass
+        except Exception as exc:
+            message = f"{ticker}: omzetgroei niet beschikbaar ({type(exc).__name__})"
+            errors.append(message)
+            print(f"[WARN] {message}")
         if i % 25 == 0:
             print(f"  Omzetgroei: {i}/{len(tickers)} opgehaald...")
+    if errors and diagnostics is None:
+        raise RuntimeError('Omzetgroei onvolledig:\n' + '\n'.join(errors))
     return groei
 
 def top_pct_filter(scores: Dict[str, float], pct: float = 20.0) -> List[str]:
@@ -296,6 +302,7 @@ def format_dm_per_exchange(
 # ============================================================
 
 def run_live_engine():
+    errors = []
     print(f"{'='*60}")
     print(f"DUAL MOMENTUM — LIVE  {today_str()}")
     print(f"{'='*60}")
@@ -326,7 +333,7 @@ def run_live_engine():
     print(f"Data geladen: {df['Ticker'].nunique()} tickers")
 
     print(f"\nStap 1: Omzetgroei ophalen ({len(all_tickers)} tickers)...")
-    rev_growth = compute_revenue_growth(all_tickers)
+    rev_growth = compute_revenue_growth(all_tickers, diagnostics=errors)
     print(f"  Omzetgroei beschikbaar: {len(rev_growth)} tickers")
 
     print("Stap 2: RS ratings berekenen...")
@@ -363,17 +370,22 @@ def run_live_engine():
 
         bericht = format_dm_per_exchange(ex_name, signalen, exits, portfolio_waarde)
         if bericht:
+            if errors:
+                bericht = '[ONVOLLEDIG] ' + bericht
             delivered = send_telegram(bericht, parse_mode="Markdown")
             email_delen.append(bericht)
             print(f"  → Telegram verstuurd: {ex_name}" if delivered else f"  → Telegram niet verstuurd (uitgeschakeld of verzendfout): {ex_name}")
         else:
             print(f"  → Overgeslagen: {ex_name}")
 
-    if email_delen:
+    if email_delen or errors:
         send_email(
-            subject=f"Dual Momentum rapport {today_str()}",
-            body="\n\n" + ("=" * 40 + "\n\n").join(email_delen),
+            subject=f"{'[ONVOLLEDIG] ' if errors else ''}Dual Momentum rapport {today_str()}",
+            body="\n\n" + ("=" * 40 + "\n\n").join(email_delen) + '\n\n' + '\n'.join(errors),
         )
+    send_scan_status(f'Dual Momentum rapport {today_str()}', errors, send_telegram)
+    if errors:
+        raise RuntimeError('Scan onvolledig:\n' + '\n'.join(errors))
 
     print(f"\n{'='*60}")
     print("Klaar.")

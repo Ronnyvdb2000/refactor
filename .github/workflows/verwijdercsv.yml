@@ -5,9 +5,9 @@ on:
 #    - cron: '0 23 * * *'
   workflow_dispatch:
 
-# CROCIALE TOEVOEGING: Geef de runner expliciet schrijfrechten om de repo aan te passen
+# Alleen de publicatiejob krijgt hieronder schrijfrechten.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: workflow-verwijdercsv-${{ github.ref }}
@@ -16,12 +16,14 @@ concurrency:
 
 jobs:
   clean-repo:
+    permissions:
+      contents: write
     timeout-minutes: 15
     runs-on: ubuntu-latest
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       with:
         token: ${{ secrets.GITHUB_TOKEN }}
 

@@ -1,3 +1,6 @@
+permissions:
+  contents: read
+
 name: Weekly Report
 
 run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
@@ -25,9 +28,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.11"
       - name: Install dependencies
@@ -39,7 +42,7 @@ jobs:
         run: python -c "import os; from weekly.shared import weekgrenzen; print('vrijdag='+str(weekgrenzen()[1]), file=open(os.environ['GITHUB_OUTPUT'], 'a'))"
       - name: Herstel bewaarde weekkoersen
         id: herstel
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .weekly-cache
           key: ${{ runner.os }}-weekly-a-v1-${{ steps.cacheweek.outputs.vrijdag }}-${{ hashFiles('weekly/*.py', 'weekly/symbols.csv', 'tickers*.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -76,13 +79,13 @@ jobs:
           fi
       - name: Bewaar voortgang ook bij providerstop
         if: always() && steps.herstel.outcome == 'success' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .weekly-cache
           key: ${{ steps.herstel.outputs.cache-primary-key }}
       - name: Bewaar weekrapport
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: weekly-rapport-${{ github.run_id }}
           path: |
@@ -98,7 +101,7 @@ jobs:
     outputs:
       backend: ${{ steps.select.outputs.backend }}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       with:
         ref: ${{ github.sha }}
         persist-credentials: false
@@ -114,9 +117,9 @@ jobs:
     permissions:
       contents: write
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
     - name: Set up Python
-      uses: actions/setup-python@v6
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
       with:
         python-version: '3.11'
     - name: Install dependencies
@@ -128,7 +131,7 @@ jobs:
       run: python -c "import os; from weekly.shared import weekgrenzen; print('vrijdag='+str(weekgrenzen()[1]), file=open(os.environ['GITHUB_OUTPUT'], 'a'))"
     - name: Herstel bewaarde weekkoersen
       id: herstel
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: .weekly-cache
         key: ${{ runner.os }}-weekly-a-v1-${{ steps.cacheweek.outputs.vrijdag }}-${{ hashFiles('weekly/*.py', 'weekly/symbols.csv', 'tickers*.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -158,13 +161,13 @@ jobs:
       run: "git config --local user.email \"github-actions[bot]@users.noreply.github.com\"\ngit config --local user.name \"github-actions[bot]\"\ngit add -f weekly/laatste_toppers.json\nif git diff --cached --quiet; then\n  echo \"Geen wijzigingen gevonden.\"\nelse\n  git commit -m \"Weekly toppers update $(date +%Y-%m-%d)\"\n  for poging in 1 2 3; do\n    git pull --rebase origin main\n    if git push origin HEAD:main; then exit 0; fi\n  done\n  exit 1\nfi\n"
     - name: Bewaar voortgang ook bij providerstop
       if: always() && steps.herstel.outcome == 'success' && github.ref == 'refs/heads/main'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: .weekly-cache
         key: ${{ steps.herstel.outputs.cache-primary-key }}
     - name: Bewaar weekrapport
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: weekly-rapport-${{ github.run_id }}
         path: 'weekly_rapport_*.txt

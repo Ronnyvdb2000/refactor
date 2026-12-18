@@ -24,6 +24,7 @@ from common import (
 from common.active_tickers import historical_ticker_lists
 
 from common.selection_storage import log_selectie
+from common.scan_status_report import send_scan_status
 
 # ============================================================
 # CONFIG
@@ -70,19 +71,27 @@ def _piotroski_f_score(tk, cashflow):
     try:
         bs  = tk.balance_sheet
         inc = tk.financials
-    except Exception:
-        return -1, "n.v.t. (data-fout)", {}
+    except Exception as exc:
+        raise RuntimeError(f'Piotroski-bron niet beschikbaar ({type(exc).__name__})') from exc
 
     if bs is None or bs.empty or inc is None or inc.empty:
         return -1, "n.v.t. (geen balans/resultaten)", {}
     if bs.shape[1] < 2 or inc.shape[1] < 2:
         return -1, "n.v.t. (< 2 jaar data)", {}
 
+    # Provider column order is not a chronology contract. Compare newest to
+    # previous year regardless of whether Yahoo returns oldest/newest first.
+    bs = bs.sort_index(axis=1, ascending=False)
+    inc = inc.sort_index(axis=1, ascending=False)
+    if cashflow is not None:
+        cashflow = cashflow.sort_index(axis=1, ascending=False)
+
     def val(df, names, col):
         row = _row(df, names)
         if row is None or col >= len(row):
             return float("nan")
-        return safe_float(row.iloc[col])
+        value = safe_float(row.iloc[col])
+        return value if math.isfinite(value) else float('nan')
 
     ta0, ta1   = val(bs, ["Total Assets"], 0), val(bs, ["Total Assets"], 1)
     ca0, ca1   = val(bs, ["Current Assets", "Total Current Assets"], 0), val(bs, ["Current Assets", "Total Current Assets"], 1)
@@ -99,30 +108,30 @@ def _piotroski_f_score(tk, cashflow):
 
     score, vlaggen = 0, {}
 
-    roa0 = ni0 / ta0 if not math.isnan(ni0) and not math.isnan(ta0) and ta0 != 0 else float("nan")
-    roa1 = ni1 / ta1 if not math.isnan(ni1) and not math.isnan(ta1) and ta1 != 0 else float("nan")
-    vlaggen["roa_positief"] = (not math.isnan(roa0)) and roa0 > 0
-    vlaggen["ocf_positief"] = (not math.isnan(ocf0)) and ocf0 > 0
-    vlaggen["roa_gestegen"] = (not math.isnan(roa0)) and (not math.isnan(roa1)) and roa0 > roa1
-    vlaggen["winstkwaliteit"] = (not math.isnan(ocf0)) and (not math.isnan(ni0)) and ocf0 > ni0
+    roa0 = ni0 / ta0 if math.isfinite(ni0) and math.isfinite(ta0) and ta0 != 0 else float("nan")
+    roa1 = ni1 / ta1 if math.isfinite(ni1) and math.isfinite(ta1) and ta1 != 0 else float("nan")
+    vlaggen["roa_positief"] = (math.isfinite(roa0)) and roa0 > 0
+    vlaggen["ocf_positief"] = (math.isfinite(ocf0)) and ocf0 > 0
+    vlaggen["roa_gestegen"] = (math.isfinite(roa0)) and (math.isfinite(roa1)) and roa0 > roa1
+    vlaggen["winstkwaliteit"] = (math.isfinite(ocf0)) and (math.isfinite(ni0)) and ocf0 > ni0
 
-    lev0 = ltd0 / ta0 if not math.isnan(ltd0) and not math.isnan(ta0) and ta0 != 0 else float("nan")
-    lev1 = ltd1 / ta1 if not math.isnan(ltd1) and not math.isnan(ta1) and ta1 != 0 else float("nan")
-    vlaggen["hefboom_gedaald"] = (not math.isnan(lev0)) and (not math.isnan(lev1)) and lev0 < lev1
+    lev0 = ltd0 / ta0 if math.isfinite(ltd0) and math.isfinite(ta0) and ta0 != 0 else float("nan")
+    lev1 = ltd1 / ta1 if math.isfinite(ltd1) and math.isfinite(ta1) and ta1 != 0 else float("nan")
+    vlaggen["hefboom_gedaald"] = (math.isfinite(lev0)) and (math.isfinite(lev1)) and lev0 < lev1
 
-    cr0 = ca0 / cl0 if not math.isnan(ca0) and not math.isnan(cl0) and cl0 != 0 else float("nan")
-    cr1 = ca1 / cl1 if not math.isnan(ca1) and not math.isnan(cl1) and cl1 != 0 else float("nan")
-    vlaggen["liquiditeit_gestegen"] = (not math.isnan(cr0)) and (not math.isnan(cr1)) and cr0 > cr1
+    cr0 = ca0 / cl0 if math.isfinite(ca0) and math.isfinite(cl0) and cl0 != 0 else float("nan")
+    cr1 = ca1 / cl1 if math.isfinite(ca1) and math.isfinite(cl1) and cl1 != 0 else float("nan")
+    vlaggen["liquiditeit_gestegen"] = (math.isfinite(cr0)) and (math.isfinite(cr1)) and cr0 > cr1
 
-    vlaggen["geen_verwatering"] = (not math.isnan(sh0)) and (not math.isnan(sh1)) and sh0 <= sh1
+    vlaggen["geen_verwatering"] = (math.isfinite(sh0)) and (math.isfinite(sh1)) and sh0 <= sh1
 
-    gm0 = gp0 / rev0 if not math.isnan(gp0) and not math.isnan(rev0) and rev0 != 0 else float("nan")
-    gm1 = gp1 / rev1 if not math.isnan(gp1) and not math.isnan(rev1) and rev1 != 0 else float("nan")
-    vlaggen["marge_gestegen"] = (not math.isnan(gm0)) and (not math.isnan(gm1)) and gm0 > gm1
+    gm0 = gp0 / rev0 if math.isfinite(gp0) and math.isfinite(rev0) and rev0 != 0 else float("nan")
+    gm1 = gp1 / rev1 if math.isfinite(gp1) and math.isfinite(rev1) and rev1 != 0 else float("nan")
+    vlaggen["marge_gestegen"] = (math.isfinite(gm0)) and (math.isfinite(gm1)) and gm0 > gm1
 
-    at0 = rev0 / ta0 if not math.isnan(rev0) and not math.isnan(ta0) and ta0 != 0 else float("nan")
-    at1 = rev1 / ta1 if not math.isnan(rev1) and not math.isnan(ta1) and ta1 != 0 else float("nan")
-    vlaggen["efficientie_gestegen"] = (not math.isnan(at0)) and (not math.isnan(at1)) and at0 > at1
+    at0 = rev0 / ta0 if math.isfinite(rev0) and math.isfinite(ta0) and ta0 != 0 else float("nan")
+    at1 = rev1 / ta1 if math.isfinite(rev1) and math.isfinite(ta1) and ta1 != 0 else float("nan")
+    vlaggen["efficientie_gestegen"] = (math.isfinite(at0)) and (math.isfinite(at1)) and at0 > at1
 
     score = sum(1 for v in vlaggen.values() if v)
     kort = {
@@ -172,7 +181,7 @@ def analyse_ticker(ticker: str, cfg: dict) -> Optional[GrahamSignaal]:
         info = tk.info or {}
 
         price = safe_float(info.get("currentPrice") or info.get("regularMarketPrice"))
-        if math.isnan(price) or price <= 0:
+        if not math.isfinite(price) or price <= 0:
             return None
 
         market_cap    = safe_float(info.get("marketCap"))
@@ -183,22 +192,19 @@ def analyse_ticker(ticker: str, cfg: dict) -> Optional[GrahamSignaal]:
 
         score = 0
 
-        if not math.isnan(market_cap) and market_cap >= cfg["marktkap_min"]:
+        if math.isfinite(market_cap) and market_cap >= cfg["marktkap_min"]:
             score += 1
             marktkap_label = f"✓ {market_cap/1e9:.2f}B (>= {cfg['marktkap_min']/1e9:.0f}B)"
         else:
-            marktkap_label = f"✗ {market_cap/1e9:.2f}B" if not math.isnan(market_cap) else "✗ onbekend"
+            marktkap_label = f"✗ {market_cap/1e9:.2f}B" if math.isfinite(market_cap) else "✗ onbekend"
 
-        if not math.isnan(current_ratio) and current_ratio >= cfg["current_ratio_min"]:
+        if math.isfinite(current_ratio) and current_ratio >= cfg["current_ratio_min"]:
             score += 1
             current_ratio_label = f"✓ {current_ratio:.2f} (>= {cfg['current_ratio_min']:.1f})"
         else:
-            current_ratio_label = f"✗ {current_ratio:.2f}" if not math.isnan(current_ratio) else "✗ onbekend"
+            current_ratio_label = f"✗ {current_ratio:.2f}" if math.isfinite(current_ratio) else "✗ onbekend"
 
-        try:
-            financials = tk.financials
-        except Exception:
-            financials = None
+        financials = tk.financials
         ni_series = _net_income_series(financials)
         eps_years = len(ni_series)
 
@@ -216,11 +222,11 @@ def analyse_ticker(ticker: str, cfg: dict) -> Optional[GrahamSignaal]:
             else:
                 eps_growth_pct = float("nan")
 
-            if not math.isnan(eps_growth_pct) and eps_growth_pct >= cfg["winstgroei_min_pct"]:
+            if math.isfinite(eps_growth_pct) and eps_growth_pct >= cfg["winstgroei_min_pct"]:
                 score += 1
                 groei_label = f"✓ {eps_growth_pct:+.1f}% over {eps_years} jaar"
             else:
-                groei_label = f"✗ {eps_growth_pct:+.1f}% over {eps_years} jaar" if not math.isnan(eps_growth_pct) else "✗ onbekend"
+                groei_label = f"✗ {eps_growth_pct:+.1f}% over {eps_years} jaar" if math.isfinite(eps_growth_pct) else "✗ onbekend"
 
             if oudste > 0 and nieuwste > 0 and eps_years >= 2:
                 eps_cagr_pct = ((nieuwste / oudste) ** (1 / (eps_years - 1)) - 1) * 100
@@ -233,20 +239,20 @@ def analyse_ticker(ticker: str, cfg: dict) -> Optional[GrahamSignaal]:
             stabiliteit_label = "✗ onbekend (< 2 jaar resultatenrekening)"
             groei_label = "✗ onbekend (< 2 jaar resultatenrekening)"
 
-        if not math.isnan(div_yield) and div_yield > 0:
+        if math.isfinite(div_yield) and div_yield > 0:
             score += 1
             dividend_label = f"✓ yield {div_yield:.2f}%"
         else:
             dividend_label = "✗ geen dividend"
 
-        if not math.isnan(pe_ratio) and 0 < pe_ratio <= cfg["pe_max"]:
+        if math.isfinite(pe_ratio) and 0 < pe_ratio <= cfg["pe_max"]:
             score += 1
             pe_label = f"✓ {pe_ratio:.1f}x (<= {cfg['pe_max']:.0f}x)"
         else:
-            pe_label = f"✗ {pe_ratio:.1f}x" if not math.isnan(pe_ratio) else "✗ onbekend"
+            pe_label = f"✗ {pe_ratio:.1f}x" if math.isfinite(pe_ratio) else "✗ onbekend"
 
-        graham_multiple = pe_ratio * pb_ratio if not math.isnan(pe_ratio) and not math.isnan(pb_ratio) else float("nan")
-        pb_ok = not math.isnan(pb_ratio) and 0 < pb_ratio <= cfg["pb_max"]
+        graham_multiple = pe_ratio * pb_ratio if math.isfinite(pe_ratio) and math.isfinite(pb_ratio) else float("nan")
+        pb_ok = math.isfinite(pb_ratio) and 0 < pb_ratio <= cfg["pb_max"]
         multiple_ok = (math.isfinite(pe_ratio) and pe_ratio > 0
                        and math.isfinite(pb_ratio) and pb_ratio > 0
                        and math.isfinite(graham_multiple)
@@ -256,18 +262,15 @@ def analyse_ticker(ticker: str, cfg: dict) -> Optional[GrahamSignaal]:
             score += 1
             pb_label = f"✓ P/B {pb_ratio:.2f} | PExP/B {graham_multiple:.1f} (<= {cfg['graham_multiple_max']:.1f})"
         else:
-            pb_label = f"✗ P/B {pb_ratio:.2f} | PExP/B {graham_multiple:.1f}" if not math.isnan(graham_multiple) else "✗ onbekend"
+            pb_label = f"✗ P/B {pb_ratio:.2f} | PExP/B {graham_multiple:.1f}" if math.isfinite(graham_multiple) else "✗ onbekend"
 
-        try:
-            cashflow = tk.cashflow
-        except Exception:
-            cashflow = None
+        cashflow = tk.cashflow
         piotroski_score, piotroski_label, _ = _piotroski_f_score(tk, cashflow)
         piotroski_ok = piotroski_score >= cfg["piotroski_min"]
         if piotroski_ok:
             score += 1
 
-        if not math.isnan(pe_ratio) and pe_ratio > 0 and not math.isnan(eps_cagr_pct) and eps_cagr_pct > 0:
+        if math.isfinite(pe_ratio) and pe_ratio > 0 and math.isfinite(eps_cagr_pct) and eps_cagr_pct > 0:
             peg_ratio = pe_ratio / eps_cagr_pct
             peg_ok = peg_ratio < cfg["peg_max"]
             if peg_ok:
@@ -282,26 +285,25 @@ def analyse_ticker(ticker: str, cfg: dict) -> Optional[GrahamSignaal]:
 
         return GrahamSignaal(
             ticker=ticker, price=round(price, 2), score=score,
-            market_cap=round(market_cap, 0) if not math.isnan(market_cap) else 0.0,
-            current_ratio=round(current_ratio, 2) if not math.isnan(current_ratio) else 0.0,
+            market_cap=round(market_cap, 0) if math.isfinite(market_cap) else 0.0,
+            current_ratio=round(current_ratio, 2) if math.isfinite(current_ratio) else 0.0,
             eps_years=eps_years, eps_all_positive=eps_all_positive,
-            div_yield=round(div_yield, 2) if not math.isnan(div_yield) else 0.0,
-            eps_growth_pct=round(eps_growth_pct, 1) if not math.isnan(eps_growth_pct) else 0.0,
-            pe_ratio=round(pe_ratio, 1) if not math.isnan(pe_ratio) else 0.0,
-            pb_ratio=round(pb_ratio, 2) if not math.isnan(pb_ratio) else 0.0,
+            div_yield=round(div_yield, 2) if math.isfinite(div_yield) else 0.0,
+            eps_growth_pct=round(eps_growth_pct, 1) if math.isfinite(eps_growth_pct) else 0.0,
+            pe_ratio=round(pe_ratio, 1) if math.isfinite(pe_ratio) else 0.0,
+            pb_ratio=round(pb_ratio, 2) if math.isfinite(pb_ratio) else 0.0,
             graham_number_ok=graham_number_ok,
             piotroski_score=piotroski_score, piotroski_ok=piotroski_ok,
-            eps_cagr_pct=round(eps_cagr_pct, 1) if not math.isnan(eps_cagr_pct) else 0.0,
-            peg_ratio=round(peg_ratio, 2) if not math.isnan(peg_ratio) else 0.0,
+            eps_cagr_pct=round(eps_cagr_pct, 1) if math.isfinite(eps_cagr_pct) else 0.0,
+            peg_ratio=round(peg_ratio, 2) if math.isfinite(peg_ratio) else 0.0,
             peg_ok=peg_ok,
             marktkap_label=marktkap_label, current_ratio_label=current_ratio_label,
             stabiliteit_label=stabiliteit_label, dividend_label=dividend_label,
             groei_label=groei_label, pe_label=pe_label, pb_label=pb_label,
             piotroski_label=piotroski_label, peg_label=peg_label,
         )
-    except Exception as e:
-        print(f"[WARN] {ticker}: fout — {e}")
-        return None
+    except Exception as exc:
+        raise RuntimeError(f'{ticker}: Graham-analyse mislukt ({type(exc).__name__})') from exc
 
 # ============================================================
 # OUTPUT
@@ -321,7 +323,7 @@ def format_bericht(exchange_name: str, signalen: List[GrahamSignaal], alle: List
     lbl    = {9: "⭐ PERFECTE SCORE (9/9)", 8: "🟡 STERK (8/9)", 7: "🟠 GOED (7/9)"}.get(max_sc, "📊")
 
     def sig_regel(s: GrahamSignaal, detail: bool = False) -> str:
-        r = f"• `{s.ticker}` {_score_bar(s.score)} | EUR{s.price:.2f} | P/E:{s.pe_ratio:.1f} | P/B:{s.pb_ratio:.2f} | {yahoo_link(s.ticker)}"
+        r = f"• `{s.ticker}` {_score_bar(s.score)} | Bronkoers:{s.price:.2f} | P/E:{s.pe_ratio:.1f} | P/B:{s.pb_ratio:.2f} | {yahoo_link(s.ticker)}"
         if detail:
             r += f"\n  {s.marktkap_label} | {s.current_ratio_label}\n  Winst: {s.stabiliteit_label} | Groei: {s.groei_label}\n  Dividend: {s.dividend_label} | Waardering: {s.pb_label}\n  Piotroski F-Score: {s.piotroski_label}\n  PEG (Lynch): {s.peg_label}"
         return r
@@ -349,6 +351,7 @@ def format_bericht(exchange_name: str, signalen: List[GrahamSignaal], alle: List
 
 def run_live_engine():
     cfg = GRAHAM_CFG
+    errors = []
     print(f"{'='*60}\nGRAHAM DEFENSIVE INVESTOR — LIVE  {today_str()}\n{'='*60}")
 
     exchange_tickers: Dict[str, List[str]] = {}
@@ -360,8 +363,7 @@ def run_live_engine():
         print(f"  {ex_name}: {len(tlist)} tickers")
 
     if not exchange_tickers:
-        print("[ERROR] Geen ticker bestanden gevonden.")
-        return
+        raise RuntimeError('Geen tickerbestanden gevonden')
 
     email_delen: List[str] = []
     analyse_cache: Dict[str, Optional[GrahamSignaal]] = {}
@@ -375,7 +377,11 @@ def run_live_engine():
             if ticker in analyse_cache:
                 totaal_gedupliceerd += 1
             else:
-                analyse_cache[ticker] = analyse_ticker(ticker, cfg)
+                try:
+                    analyse_cache[ticker] = analyse_ticker(ticker, cfg)
+                except Exception as exc:
+                    errors.append(f'{ticker}: analyse niet uitgevoerd ({type(exc).__name__})')
+                    analyse_cache[ticker] = None
                 time.sleep(cfg["throttle_sec"])
             sig = analyse_cache[ticker]
             if sig is not None:
@@ -419,17 +425,24 @@ def run_live_engine():
 
         bericht = format_bericht(ex_name, signalen, alle, cfg)
         if bericht:
+            if errors:
+                bericht = '[ONVOLLEDIG] ' + bericht
             delivered = send_telegram(bericht, parse_mode="Markdown")
             email_delen.append(bericht)
             print("  → Telegram verstuurd" if delivered else "  → Telegram niet verstuurd (uitgeschakeld of verzendfout)")
         else:
             print(f"  → Overgeslagen: {ex_name}")
 
-    if email_delen:
-        send_email(f"Graham Defensive Investor rapport {today_str()}", "\n\n" + ("=" * 40 + "\n\n").join(email_delen))
+    if email_delen or errors:
+        send_email(f"{'[ONVOLLEDIG] ' if errors else ''}Graham Defensive Investor rapport {today_str()}",
+                   "\n\n" + ("=" * 40 + "\n\n").join(email_delen) + '\n\n' + '\n'.join(errors))
 
     if totaal_gedupliceerd:
         print(f"\nDeduplicatie: {totaal_gedupliceerd} dubbele ticker-occurrence(s) uit cache hergebruikt.")
+
+    send_scan_status(f'Graham rapport {today_str()}', errors, send_telegram)
+    if errors:
+        raise RuntimeError('Scan onvolledig:\n' + '\n'.join(errors))
 
     print(f"\n{'='*60}\nKlaar.")
 

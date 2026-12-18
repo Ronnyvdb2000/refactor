@@ -88,7 +88,7 @@ def test_preparation_has_no_writer_lane_and_publish_downloads_same_attempt():
     assert writer['env']['SEL_PAR_PREPARED_INPUTS'] == 'prepared-inputs'
     assert 'prepare-r2' in writer['needs']
     upload = next(s for s in prepare['steps'] if s.get('with',{}).get('path') == 'prepared-inputs/')
-    download = next(s for s in writer['steps'] if s.get('uses') == 'actions/download-artifact@v4')
+    download = next(s for s in writer['steps'] if s.get('uses', '').split('@')[0] == 'actions/download-artifact')
     assert upload['with']['name'] == '${{ steps.identity.outputs.artifact_name }}'
     assert download['with']['name'] == '${{ needs.prepare-r2.outputs.artifact_name }}'
     identity = next(s for s in prepare['steps'] if s.get('id') == 'identity')['run']

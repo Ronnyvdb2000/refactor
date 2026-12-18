@@ -1,3 +1,6 @@
+permissions:
+  contents: read
+
 name: XGBoostV3 Scoring — top nieuwe selecties naar Telegram en mail — dagelijks
 
 on:
@@ -38,7 +41,7 @@ jobs:
       # ======================================================
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
@@ -48,7 +51,7 @@ jobs:
       # ======================================================
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.10"
           cache: "pip"
@@ -367,7 +370,7 @@ jobs:
     outputs:
       backend: ${{ steps.select.outputs.backend }}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       with:
         ref: ${{ github.event.workflow_run.head_sha || github.sha }}
         persist-credentials: false
@@ -400,12 +403,12 @@ jobs:
       actions: read
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v5
+      uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       with:
         ref: ${{ github.event.workflow_run.head_sha || github.sha }}
         persist-credentials: false
     - name: Setup Python
-      uses: actions/setup-python@v6
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
       with:
         python-version: '3.10'
         cache: pip

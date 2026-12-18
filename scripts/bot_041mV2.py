@@ -258,8 +258,8 @@ def corrigeer_suffix(ticker: str, suffixen) -> tuple:
                 return basis, ticker != basis, ""
         except (YahooRateLimited,YahooInputCacheInvalid):
             raise
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"[WARN] {basis}: suffixcontrole mislukt ({type(exc).__name__})")
         return ticker, False, "niet gevonden Nasdaq/NYSE"
     for suffix in (suffixen or []):
         kandidaat = basis + suffix
@@ -269,8 +269,8 @@ def corrigeer_suffix(ticker: str, suffixen) -> tuple:
                 return kandidaat, True, ""
         except (YahooRateLimited,YahooInputCacheInvalid):
             raise
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"[WARN] {kandidaat}: suffixcontrole mislukt ({type(exc).__name__})")
         time.sleep(0.2)
     return ticker, False, f"niet gevonden met {suffixen}"
 
