@@ -556,14 +556,14 @@ def sla_model_veilig_op(model, horizon, features, variant="tech_fund") -> str:
 
     if os.path.exists(tijdelijk):
         try: os.remove(tijdelijk)
-        except Exception: pass
+        except OSError: pass  # Best-effort temporary-file cleanup.
 
     try:
         joblib.dump(model, tijdelijk)
     except Exception as e:
         if os.path.exists(tijdelijk):
             try: os.remove(tijdelijk)
-            except Exception: pass
+            except OSError: pass  # Best-effort temporary-file cleanup.
         raise RuntimeError(f"[{horizon}] joblib.dump mislukt: {e}") from e
 
     if not os.path.isfile(tijdelijk):
@@ -572,25 +572,25 @@ def sla_model_veilig_op(model, horizon, features, variant="tech_fund") -> str:
     grootte = os.path.getsize(tijdelijk)
     if grootte < MIN_MODEL_BYTES:
         try: os.remove(tijdelijk)
-        except Exception: pass
+        except OSError: pass  # Best-effort temporary-file cleanup.
         raise RuntimeError(f"[{horizon}] tijdelijk bestand te klein: {grootte}")
 
     try:
         controle = joblib.load(tijdelijk)
     except Exception as e:
         try: os.remove(tijdelijk)
-        except Exception: pass
+        except OSError: pass  # Best-effort temporary-file cleanup.
         raise RuntimeError(f"[{horizon}] tijdelijk model niet laadbaar: {e}") from e
 
     if not hasattr(controle, "predict_proba"):
         try: os.remove(tijdelijk)
-        except Exception: pass
+        except OSError: pass  # Best-effort temporary-file cleanup.
         raise RuntimeError(f"[{horizon}] geen predict_proba()")
 
     opgeslagen = getattr(controle, "feature_names_in_", None)
     if opgeslagen is None or list(opgeslagen) != list(features):
         try: os.remove(tijdelijk)
-        except Exception: pass
+        except OSError: pass  # Best-effort temporary-file cleanup.
         raise RuntimeError(f"[{horizon}] feature-mismatch")
 
     try:
@@ -598,7 +598,7 @@ def sla_model_veilig_op(model, horizon, features, variant="tech_fund") -> str:
     except Exception as e:
         if os.path.exists(tijdelijk):
             try: os.remove(tijdelijk)
-            except Exception: pass
+            except OSError: pass  # Best-effort temporary-file cleanup.
         raise RuntimeError(f"[{horizon}] atomair vervangen mislukt: {e}") from e
 
     if not valideer_modelbestand(bestandsnaam, features, horizon, stil=False):

@@ -150,7 +150,8 @@ def test_cutover_orders_freeze_verified_checkpoint_and_activation_without_split_
 def test_production_workflow_is_main_only_explicit_and_never_uploads_private_state():
     path=Path(__file__).resolve().parents[1]/'.github/workflows/project_r2_activate.yml'
     value=yaml.load(path.read_text(),Loader=yaml.BaseLoader)
-    assert value['permissions']=={'contents':'write','actions':'write'}
+    assert value['permissions']=={'contents':'read'}
+    assert value['jobs']['activate']['permissions']=={'contents':'write','actions':'write'}
     job=value['jobs']['activate'];assert job['if'].startswith("github.ref == 'refs/heads/main'")
     assert job['concurrency']['group']=='project-r2-writer'
     artifact=next(s for s in job['steps'] if s.get('uses','').startswith('actions/upload-artifact'))

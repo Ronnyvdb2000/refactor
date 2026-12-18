@@ -56,8 +56,8 @@ def test_no_alerts_does_not_send_and_workflow_saves_receipts_always(monkeypatch)
     telegram=next(s for s in steps if s.get('name')=='Meld blokkades via Telegram')
     assert telegram['if']=='always()'
     assert telegram['env']['TELEGRAM_TOKEN']=='${{ secrets.TELEGRAM_TOKEN }}'
-    assert any(s.get('uses')=='actions/cache/restore@v4' for s in steps)
-    assert any(s.get('uses')=='actions/cache/save@v4' and 'always()' in s['if'] for s in steps)
+    assert any(s.get('uses', '').split('@')[0] == 'actions/cache/restore' for s in steps)
+    assert any(s.get('uses', '').split('@')[0] == 'actions/cache/save' and 'always()' in s['if'] for s in steps)
 
 
 def test_read_only_plan_detects_old_active_run_without_dispatching():

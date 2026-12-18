@@ -66,14 +66,14 @@ jobs:
       PIPELINE_ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'auto' }}
       PIPELINE_DATE: ${{ inputs.selection_date }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
       - run: python -m pip install -c requirements-runtime-constraints.txt PyYAML
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .pipeline-alerts
           key: pipeline-alerts-v1-main-${{ github.run_id }}-${{ github.run_attempt }}
@@ -88,12 +88,12 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PIPELINE_OUTCOME: ${{ steps.pipeline.outcome }}
         run: python -m maintenance.pipeline_alerts
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         if: always() && hashFiles('.pipeline-alerts/receipts.json') != ''
         with:
           path: .pipeline-alerts
           key: pipeline-alerts-v1-main-${{ github.run_id }}-${{ github.run_attempt }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: pipeline-control-${{ github.run_id }}

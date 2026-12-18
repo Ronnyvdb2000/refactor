@@ -187,8 +187,8 @@ def _download_history_batch(tickers: List[str], period: str = "2y",
                     norm = _normalise(data.xs(t, axis=1, level=ticker_level).copy(), t)
                     if norm is not None:
                         frames.append(norm)
-                except Exception:
-                    pass
+                except (KeyError, TypeError, ValueError) as exc:
+                    print(f"[WARN] {t}: onbruikbare batchvorm ({type(exc).__name__}); individuele fallback volgt.")
         elif len(tickers) == 1:
             norm = _normalise(data, tickers[0])
             if norm is not None:

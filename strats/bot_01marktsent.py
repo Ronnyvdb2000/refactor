@@ -69,8 +69,8 @@ def resolve_company_name(ticker):
         try:
             info = yf.Ticker(ticker).get_info() or {}
             name = info.get('shortName') or info.get('longName') or name
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"[WARN] {ticker}: bedrijfsnaam niet beschikbaar ({type(exc).__name__}); tickernaam gebruikt.")
         _company_name_cache[ticker] = name
     return _company_name_cache[ticker]
 

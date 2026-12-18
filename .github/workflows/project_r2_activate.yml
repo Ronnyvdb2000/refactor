@@ -5,14 +5,16 @@ on:
     paths: ['config/project_r2_activation_request.json', 'config/retired_workflow_cleanup_request.json']
   workflow_dispatch:
 permissions:
-  contents: write
-  actions: write
+  contents: read
 concurrency:
   group: project-r2-production-cutover
   cancel-in-progress: false
   queue: max
 jobs:
   activate:
+    permissions:
+      contents: write
+      actions: write
     if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[cleanup-retired-workflow]')
     concurrency:
       group: project-r2-writer
@@ -21,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - id: request
@@ -36,7 +38,7 @@ jobs:
           PY
       - uses: ./.github/actions/project-postgres
         if: steps.request.outputs.execute == 'true'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         if: steps.request.outputs.execute == 'true'
         with:
           python-version: '3.11'
@@ -52,7 +54,7 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: python -m maintenance.project_r2_activate
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && steps.request.outputs.execute == 'true'
         with:
           name: project-r2-production-cutover-${{ github.run_id }}
@@ -70,14 +72,14 @@ jobs:
       contents: read
       actions: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Remove exactly the approved 77 old failed workflow runs
         env:
           GH_TOKEN: ${{ github.token }}
         run: python -m maintenance.remove_retired_workflow
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: retired-workflow-cleanup-${{ github.run_id }}

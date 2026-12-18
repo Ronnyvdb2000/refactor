@@ -1,0 +1,33 @@
+{
+  "contents_write_jobs": {
+    "project_r2_activate.yml": {"activate": "Publish the explicitly approved R2 activation configuration."},
+    "run_02xgboostV3.yml": {
+      "train-and-update": "Publish quality-approved model files.",
+      "train-and-update-r2": "Publish quality-approved model files."
+    },
+    "run__filtertickersmungerV2.yml": {
+      "filter_tickers": "Publish updated ticker lists.",
+      "deliver-r2": "Publish updated ticker lists."
+    },
+    "weekly_run.yml": {
+      "report": "Publish weekly/laatste_toppers.json.",
+      "report-r2": "Publish weekly/laatste_toppers.json."
+    },
+    "weekly_run_x.yml": {
+      "report-x": "Publish weekly/laatste_toppers_x.json.",
+      "report-x-r2": "Publish weekly/laatste_toppers_x.json."
+    },
+    "verwijdercsv.yml": {"clean-repo": "Publish the manually requested CSV cleanup."}
+  },
+  "intentional_broad_pass": [
+    {"path":"common/project_commit.py","function":"_poison","count":1,"reason":"Local server may already be broken; filesystem poison marker and lease invalidation preserve fail-closed behavior."},
+    {"path":"common/project_commit.py","function":"commit","count":1,"reason":"Failure to write diagnostic evidence must not hide the subsequent fatal DurabilityFailure."},
+    {"path":"common/project_recovery.py","function":"recover","count":1,"reason":"Diagnostic output in finally must not mask the original recovery failure."},
+    {"path":"common/project_runtime.py","function":"prepared","count":1,"reason":"Timing output must not mask the original runtime or durability failure."},
+    {"path":"models/score_xgboost.py","function":"haal_kolommen_op","count":1,"reason":"Rollback cleanup must not mask the subsequently raised original read failure."},
+    {"path":"models/score_xgboost.py","function":"haal_bestaande_scores_op","count":1,"reason":"Rollback cleanup must not mask the subsequently raised original read failure."},
+    {"path":"models/score_xgboost.py","function":"sla_scores_op","count":1,"reason":"Rollback cleanup must not mask the subsequently re-raised score storage failure."},
+    {"path":"models/score_xgboost.py","function":"registreer_run","count":1,"reason":"Rollback failure must not mask the explicit run-registration warning printed after this handler."},
+    {"path":"maintenance/model_workflow_notice.py","function":"main","count":1,"reason":"Avoid credential-bearing request text; delivery stays false, is reported, and causes failure when unconfirmed."}
+  ]
+}

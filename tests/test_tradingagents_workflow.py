@@ -143,12 +143,12 @@ def test_r2_writer_is_released_before_llm_and_notifications():
     assert any(step.get('uses') == './.github/actions/project-r2-module' for step in producer['steps'])
     assert not any(step.get('uses') == './.github/actions/project-r2-module' for step in consumer['steps'])
     assert not any(step.get('name') == 'Run TradingAgents bridge' for step in producer['steps'])
-    transfer = next(step for step in producer['steps'] if step.get('uses') == 'actions/upload-artifact@v4')
+    transfer = next(step for step in producer['steps'] if step.get('uses', '').split('@')[0] == 'actions/upload-artifact')
     assert transfer['with']['if-no-files-found'] == 'error'
     assert producer['outputs']['artifact_name'] == '${{ steps.input_identity.outputs.artifact_name }}'
     identity = next(step for step in producer['steps'] if step.get('id') == 'input_identity')['run']
     assert '${{ github.run_id }}-${{ github.run_attempt }}' in identity
-    download = next(step for step in consumer['steps'] if step.get('uses') == 'actions/download-artifact@v4')
+    download = next(step for step in consumer['steps'] if step.get('uses', '').split('@')[0] == 'actions/download-artifact')
     assert download['with']['name'] == '${{ needs.prepare-bridge-r2.outputs.artifact_name }}'
     assert consumer['steps'].index(download) < next(i for i, step in enumerate(consumer['steps'])
                                                   if step.get('name') == 'Run TradingAgents bridge')

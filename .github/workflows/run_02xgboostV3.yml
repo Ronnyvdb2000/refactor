@@ -1,3 +1,6 @@
+permissions:
+  contents: read
+
 env:
   FEATURE_BUILD_MANIFEST: feature-build/feature_build.json
   FEATURE_BUILD_REQUIRED: '1'
@@ -32,11 +35,11 @@ jobs:
       source_run_attempt: ${{ steps.prepare.outputs.source_run_attempt }}
       source_sha: ${{ steps.prepare.outputs.source_sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
       - run: python -m pip install -r requirements-model-io.txt
@@ -75,13 +78,13 @@ jobs:
     # 1. REPOSITORY CHECKOUT
     # ============================================================
     - name: Uitpakken repository code
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     # ============================================================
     # 2. PYTHON
     # ============================================================
     - name: Python instellen
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
       with:
         python-version: '3.10'
         cache: 'pip'
@@ -377,7 +380,7 @@ jobs:
 
     - name: Bewaar kandidaatmodellen en kwaliteitsbesluiten
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: xgboostV3-candidates-${{ github.run_id }}-${{ github.run_attempt }}
         path: results/model_candidates/
@@ -397,7 +400,7 @@ jobs:
       source_run_attempt: ${{ needs.feature-preflight.outputs.source_run_attempt }}
       source_sha: ${{ needs.feature-preflight.outputs.source_sha }}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       with:
         ref: ${{ github.sha }}
         persist-credentials: false
@@ -411,11 +414,11 @@ jobs:
       contents: write
     steps:
     - name: Uitpakken repository code
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       with:
         ref: ${{ github.sha }}
     - name: Python instellen
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
       with:
         python-version: '3.10'
         cache: pip
@@ -493,7 +496,7 @@ jobs:
         \n\ngit commit \\\n  -m \"Auto-update: XGBoostV3 modellen\"\n\necho \"\"\necho \"========================================\"\necho \"PUSH\"\necho \"========================================\"\n\npython -m maintenance.push_generated_commit\n\necho \"\"\necho \"========================================\"\necho \"\u2705 KLAAR\"\necho \"========================================\"\necho \"XGBoostV3 modelwijzigingen zijn naar GitHub gepusht.\"\n"
     - name: Bewaar kandidaatmodellen en kwaliteitsbesluiten
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: xgboostV3-candidates-${{ github.run_id }}-${{ github.run_attempt }}-r2
         path: results/model_candidates/
@@ -528,7 +531,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false

@@ -120,7 +120,7 @@ def test_workflow_downloads_only_in_preparation_and_sends_only_after_publish():
     assert step['with']['module']=='maintenance.mra_prepared' and step['with']['argv-json']=='["publish"]'
     assert 'TELEGRAM_TOKEN' not in json.dumps(writer)
     for job in (writer,deliver):
-        download=next(s for s in job['steps'] if s.get('uses')=='actions/download-artifact@v4')
+        download=next(s for s in job['steps'] if s.get('uses', '').split('@')[0] == 'actions/download-artifact')
         assert download['with']['name']=='${{ needs.prepare-r2.outputs.artifact_name }}'
         assert job['env']['MRA_PREPARE_ATTEMPT']=='${{ needs.prepare-r2.outputs.attempt }}'
     names=[s.get('name') for s in deliver['steps']]
