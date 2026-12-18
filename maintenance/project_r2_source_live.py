@@ -8,8 +8,9 @@ from pathlib import Path
 import time
 
 from maintenance.project_r2_combi import digest, identity, MAX_AGE_SECONDS
+from maintenance.source_scan_checkpoint import PreparationPaused
 
-BOTS = {'hoogl': 'strats.bot_01hoogl', 'beurssign': 'strats.bot_01beurssign',
+BOTS = {'hoogl': 'maintenance.project_r2_hoogland_source', 'beurssign': 'strats.bot_01beurssign',
         'mr-orb': 'maintenance.project_r2_mr_orb_source',
         'can-slim': 'maintenance.project_r2_can_slim_source'}
 PATH = Path('prepared-source/result.json')
@@ -65,6 +66,9 @@ def prepare(bot):
     outcome = {}
     try:
         outcome = engine.run_engine('live', store_selection=selection, telegram=message, email=mail)
+    except PreparationPaused:
+        PATH.unlink(missing_ok=True)
+        raise
     except RuntimeError as error:
         # Original engines retain valid selections gathered before a scan error.
         # Preserve those and the failure, without publishing an optimistic success.
@@ -134,13 +138,16 @@ def publish(bot):
     if current_runtime() is None or os.getenv('PROJECT_DB_BACKEND') != 'r2':
         raise RuntimeError('Source publication requires the prepared R2 writer')
     envelope = json.loads(PATH.read_text())
-    payload = validate(envelope, bot, engine_for(bot))
+    engine = engine_for(bot)
+    payload = validate(envelope, bot, engine)
     CONFLICT.unlink(missing_ok=True)
     RECEIPT.unlink(missing_ok=True)
     rows = [_prepare_row(row) for row in payload['rows']]
     started = time.monotonic()
     written = 0
     with connect(connect_timeout=20) as conn, conn.cursor() as cur:
+        if hasattr(engine, 'guard_publication'):
+            engine.guard_publication(cur, payload, rows)
         for row in rows:
             cur.execute('SELECT (s.koers,s.parameters) IS DISTINCT FROM (r.koers,r.parameters) '
                         'FROM public.selecties s CROSS JOIN LATERAL '

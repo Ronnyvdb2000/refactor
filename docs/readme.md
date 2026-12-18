@@ -9,6 +9,7 @@ Zie de [hoofdhandleiding](../readme.md) voor installatie en dataflow.
 - [Centrale pipelinebediening](pipeline_control.md)
 - [Pipelinecontract](pipeline_contract.md)
 - [Broncyclus: diagnose en eerste correcties op 18 december](source_cycle_recovery_20261218.md)
+- [Hoogland dagelijks hervatten na een providerpauze](hoogland_daily_resume.md)
 - [Workflowplanning](workflow_planning.md)
 - [Featurebouw en modelvervolging](feature_pipeline.md)
 - [Herstel van sel_par](sel_par_recovery.md)

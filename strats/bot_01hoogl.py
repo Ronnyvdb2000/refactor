@@ -281,10 +281,11 @@ def analyse_met_herpoging(ticker, cfg, fx_cache):
     return None, True
 
 
-def run_engine(modus: str, *, store_selection=None, telegram=None, email=None):
+def run_engine(modus: str, *, store_selection=None, telegram=None, email=None, analyse=None):
     store_selection = store_selection or log_selectie
     telegram = telegram or send_telegram_report
     email = email or send_email
+    analyse = analyse or analyse_met_herpoging
     cfg = MODUS_CFG[modus]
     reports, issues, errors = [], [], []
     exchanges = {}
@@ -303,7 +304,7 @@ def run_engine(modus: str, *, store_selection=None, telegram=None, email=None):
             if ticker in cache or stopped:
                 continue
             try:
-                sig, limited = analyse_met_herpoging(ticker, cfg, fx_cache=rates)
+                sig, limited = analyse(ticker, cfg, fx_cache=rates)
                 if limited:
                     stopped = True
                     errors.append(f"{ticker}: Yahoo-limiet blijft na één pauze/herpoging; verdere aanvragen gestopt")

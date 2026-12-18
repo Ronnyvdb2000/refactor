@@ -48,13 +48,19 @@ jobs:
         persist-credentials: false
     - id: select
       uses: ./.github/actions/project-backend
+    - name: Reject checkpoint resume outside the R2 route
+      if: inputs.resume_run_id != '' && steps.select.outputs.backend != 'r2'
+      run: python3 -c "raise SystemExit('Checkpoint resume requires the R2 route')"
   prepare-source-r2:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
     env:
       PROJECT_DB_BACKEND: r2
       PYTHONUNBUFFERED: '1'
+      SOURCE_RESUME_RUN_ID: ${{ inputs.resume_run_id }}
+      SOURCE_PIPELINE_SLOT: ${{ inputs.pipeline_slot }}
     needs: backend
     if: needs.backend.outputs.backend == 'r2'
     timeout-minutes: 90
@@ -72,12 +78,33 @@ jobs:
         python-version: '3.11'
     - run: python -m pip install -c requirements-runtime-constraints.txt yfinance pandas numpy requests python-dotenv
         psycopg2-binary
+    - id: resume
+      name: Verify the unpublished source run before loading its checkpoint
+      if: inputs.resume_run_id != ''
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: python -m maintenance.source_scan_checkpoint --run-id "$SOURCE_RESUME_RUN_ID"
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      if: inputs.resume_run_id != ''
+      with:
+        github-token: ${{ github.token }}
+        run-id: ${{ inputs.resume_run_id }}
+        name: ${{ steps.resume.outputs.artifact_name }}
+        path: resume-source
     - name: Scan and calculate outside the R2 writer
       run: python -m maintenance.project_r2_source_live prepare hoogl
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: source-hoogl-prepared-${{ github.run_id }}-${{ github.run_attempt }}
         path: prepared-source/result.json
+        if-no-files-found: error
+        retention-days: 7
+    - name: Preserve the paused collection without publishing partial selections
+      if: always() && hashFiles('prepared-source/hoogland_checkpoint.json') != ''
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: source-hoogl-resume-${{ github.run_id }}-${{ github.run_attempt }}
+        path: prepared-source/hoogland_checkpoint.json
         if-no-files-found: error
         retention-days: 7
   bot-01hoogl-r2:
@@ -164,5 +191,9 @@ jobs:
     inputs:
       pipeline_slot:
         description: Centrale cyclus en tijdslot; normaal leeg laten
+        type: string
+        required: false
+      resume_run_id:
+        description: Zelfde UTC-dag en code; hervat een gepauzeerde, niet-gepubliceerde R2-run na minimaal een uur rust
         type: string
         required: false
