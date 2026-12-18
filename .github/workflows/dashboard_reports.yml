@@ -22,7 +22,8 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest discover -s tests -p test_dashboard_artifact_sync.py
-      - run: python -m dashboard.artifact_sync --output dashboard-export
+      - run: python -m unittest discover -s tests -p test_dashboard_overview.py
+      - run: python -m dashboard.overview --output dashboard-export --summary "$GITHUB_STEP_SUMMARY"
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
