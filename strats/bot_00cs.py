@@ -71,12 +71,15 @@ def get_fundamentals(ticker: str) -> Dict:
         "institutional":   False,
         "inst_pct":        0.0,
     }
+    phase = 'provider_init'
     try:
         t    = yf.Ticker(ticker)
+        phase = 'company_info'
         info = t.info or {}
         q_growth = info.get("earningsQuarterlyGrowth")
         if q_growth is not None:
             result["eps_q_growth"] = round(float(q_growth) * 100, 1)
+        phase = 'annual_financials'
         try:
             income = t.financials
             if income is not None and not income.empty:
@@ -91,11 +94,18 @@ def get_fundamentals(ticker: str) -> Dict:
                             result["eps_annual_ok"] = (cagr >= CS_CFG["eps_annual_growth"] and grew_each_year)
         except Exception as exc:
             raise RuntimeError(f"{ticker}: jaarcijfers ophalen of verwerken mislukt") from exc
+        phase = 'institutional_ownership'
         inst_pct = info.get("heldPercentInstitutions", 0.0) or 0.0
         result["institutional"] = inst_pct > 0.05
         result["inst_pct"] = round(inst_pct * 100, 1)
     except Exception as exc:
-        raise RuntimeError(f"{ticker}: fundamentele analyse mislukt") from exc
+        # A category and HTTP status distinguish provider/processing failures
+        # without copying token-bearing URLs or arbitrary provider messages.
+        cause = exc.__cause__ or exc
+        status = getattr(getattr(cause, 'response', None), 'status_code', None)
+        http = f', http_status={status}' if type(status) is int and 100 <= status <= 599 else ''
+        raise RuntimeError(f"{ticker}: fundamentele analyse mislukt "
+                           f"(fase={phase}, oorzaak={type(cause).__name__}{http})") from exc
     return result
 
 # ============================================================

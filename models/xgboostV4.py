@@ -640,8 +640,6 @@ def train_voor_horizon(df: pd.DataFrame, horizon: str) -> Dict:
         return leeg_resultaat(horizon, "onvoldoende_data",
                               f"geen ingevulde {target_column} labels")
 
-    df_h["is_profitable"] = _target_voor_mode(df_h, target_column)
-
     # ---- Basisset ----
     # WIJZIGING B: geen dropna meer op de technische features. XGBoost kan
     # NaN zelf aan; weggooien van rijen met één ontbrekende feature verkleint
@@ -687,6 +685,10 @@ def train_voor_horizon(df: pd.DataFrame, horizon: str) -> Dict:
     # train_df = df_clean[df_clean["datum"] < split_datum].copy()
     train_df = purge_before(df_clean[df_clean["datum"] < embargo_start], horizon, split_datum)
     test_df = df_clean[df_clean["datum"] >= split_datum].copy()
+    # Relative targets must be built AFTER removing unknown/reviewed outcomes:
+    # a discarded return must never affect another retained stock's daily rank.
+    train_df["is_profitable"] = _target_voor_mode(train_df, target_column)
+    test_df["is_profitable"] = _target_voor_mode(test_df, target_column)
     n_embargo = int(
         ((df_clean["datum"] >= embargo_start)
          & (df_clean["datum"] < split_datum)).sum()

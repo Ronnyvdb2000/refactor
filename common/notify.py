@@ -38,7 +38,9 @@ def send_telegram(text: str, *, parse_mode: str | None = "Markdown",
             return retry.status_code == 200 and bool(retry.json().get("ok", False))
         return True
     except Exception as e:
-        print(f"[WARN] Telegram: {e}")
+        # Network/JSON exceptions may contain the token-bearing URL or request
+        # body. Log only the failure category, never their arbitrary message.
+        print(f"[WARN] Telegram: verzenden mislukt ({type(e).__name__})")
         return False
 
 
