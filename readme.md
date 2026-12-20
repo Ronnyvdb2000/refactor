@@ -283,3 +283,5 @@ Bij een conflict bevat `source_publication_conflict.json` de natuurlijke
 selectiesleutel, runidentiteit en hash van de voorbereide batch. Dit rapport
 wordt ook bij een mislukte R2-publicatie als artifact bewaard; de transactie
 wordt teruggedraaid. Onderzoek dit bewijs vóór gericht herstel van de bron.
+
+Modelselecties opvragen via Telegram: zie [uitleg en activatie](docs/telegram_model_selections.md).

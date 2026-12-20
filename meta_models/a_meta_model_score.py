@@ -272,6 +272,13 @@ def main():
         print("\nTop 10 scores:")
         print(top.to_string(index=False))
 
+        try:
+            from analyses.model_selections import save_meta_selection
+            save_meta_selection(top, version=versie, horizon=MODEL_HORIZON,
+                                selection_date=datum, historical=args.datum is not None)
+        except Exception as export_error:
+            print(f"[WARN] Modelselectie-overzicht niet bijgewerkt: {type(export_error).__name__}")
+
         bericht = bouw_telegram_bericht(df, datum, versie)
         summary = coverage[-1]
         bericht = (f"Invoerdekking: {summary['usable']}/{summary.get('eligible', summary['total'])} complete modelgeschikte snapshots "

@@ -1,0 +1,22 @@
+# Modelselecties via Telegram
+
+Stuur `/modellen` of druk op **Overzicht modellen**. Het antwoord bevat per model en horizon de opgeslagen selectie. Modelknoppen geven de rang, modelspecifieke score en, waar opgeslagen, de oorspronkelijke strat. Strats leveren modelinvoer; hun kandidaten worden niet als modelselectie gepresenteerd.
+
+Elke regel onderscheidt de laatste modelworkflowpoging met datum en status van de selectiedatum. Daarnaast staan het tijdstip waarop het rapport werd ververst en het tijdstip van je verzoek. Een mislukte nieuwe run verandert de oude selectiedatum niet. Tijden worden weergegeven in Europe/Brussels. Een rapport ouder dan 24 uur krijgt een waarschuwing.
+
+Het verzoek traint of scoort niets. De exporter leest bestaande prospective picks uit `ml_runs`/`ml_scores` en kiest per model, horizon en target de nieuwste selectiedatum. Backtests en expliciete historische scoringsruns vallen buiten dit overzicht. Parametermodel en XGBoost V3 gebruiken hun opgeslagen picked-vlaggen. Het Meta-model exporteert voortaan precies zijn daadwerkelijk gekozen top tien bij een succesvolle live scoring; bestaande historische Meta-rijen worden niet achteraf als live selectie aangemerkt. Andere geregistreerde modellen zonder bevestigde live uitvoer blijven zichtbaar met ontbrekende selectie. Een ontbrekende selectie betekent niet dat het model geen kandidaten vond.
+
+De laatste workflowpoging komt per modelworkflow uit GitHub Actions, inclusief mislukte of overgeslagen pogingen. Dit is geen bewijs dat tijdens die poging nieuwe scores zijn gemaakt. Scores van verschillende modellen zijn niet rechtstreeks vergelijkbaar.
+
+## Activatie
+
+De code aansluiten is een afzonderlijke operationele stap; het commando werkt pas na onderstaande configuratie en een echte Telegram-controle.
+
+1. Maak een aparte private R2-bucket `refactor-telegram-reports`. Gebruik hiervoor nooit de bucket met projectdatabaseback-ups. Maak een publisher-token met uitsluitend toegang tot de rapportbucket en stel GitHub-secrets `TELEGRAM_REPORTS_BUCKET`, `TELEGRAM_REPORTS_ACCESS_KEY_ID` en `TELEGRAM_REPORTS_SECRET_ACCESS_KEY` in. De exporter gebruikt daarnaast de bestaande project-R2-secrets om de database te lezen.
+2. Deploy de Worker met `telegram/wrangler.toml`. De `REPORTS`-binding verwijst uitsluitend naar de rapportbucket. Zet Worker-secrets `WEBHOOK_SECRET` (32 tot 256 tekens uit letters, cijfers, underscore of koppelteken) en `TELEGRAM_CHAT_ID` (de toegestane private eigenaar-chat). De Worker krijgt geen bot-token of projectdatabasecredentials. Groepschats en andere chats krijgen geen rapportdata.
+3. Stel GitHub-secrets `TELEGRAM_WEBHOOK_SECRET` op dezelfde geheime waarde en `TELEGRAM_MODELS_WEBHOOK_URL` op de HTTPS-URL van de Worker in. De registratie gebruikt de bestaande `TELEGRAM_TOKEN`. Deel geheime waarden niet in chat of logs.
+4. Start **Modelselecties voor Telegram** handmatig en controleer de export en datums. Daarna draait deze elk uur en na de drie geregistreerde live modelworkflows. Bij exportfouten blijft het bestaande rapport staan; de leeftijd blijft zichtbaar.
+5. Start **Telegram modelontvanger activeren**. Deze workflow registreert de webhook en controleert de URL. Een bestaande andere webhook wordt niet vervangen: beoordeel eerst welke botfuncties daarvan afhangen.
+6. Stuur in de toegestane private Telegram-chat `/modellen`, controleer de modelknoppen en vergelijk de selecties en datums met de opgeslagen uitvoer. Registratie alleen bewijst nog geen aflevering.
+
+De ontvanger antwoordt rechtstreeks op Telegram-webhooks. De exporter verstuurt geen ongevraagde berichten. Lange antwoorden worden zichtbaar ingekort; modelknoppen bieden de details. Ook een lang modeldetail kan worden ingekort. De Worker kan via zijn binding toegang tot de rapportbucket krijgen, maar heeft geen binding naar de projectbucket. Verwijder bij uitschakelen de webhook en de rapportcredentials en deployment afzonderlijk; verwijder geen projectback-ups.
