@@ -93,3 +93,38 @@ class ReportTests(unittest.TestCase):
              patch('boto3.client') as client:
             with self.assertRaises(ValueError): publish_report(b'{}')
         client.assert_not_called()
+
+    def test_meta_label_has_readable_name_and_own_workflow(self):
+        run=dict(id=9,path='.github/workflows/a_meta_labeling_classifier.yml',
+                 head_branch='main',created_at='2026-12-18T19:00Z',status='completed',
+                 conclusion='failure',html_url='https://github.com/run/9',jobs=[
+                     dict(name='feature-preflight',conclusion='failure'),
+                     dict(name='classifier-r2',status='completed',conclusion='skipped',
+                          started_at='2026-12-18T19:01Z')])
+        model=next(m for m in model_snapshot([], [run],now=NOW)['models'] if m['model']=='meta_label')
+        self.assertEqual(model['label'],'Meta-labelclassifier (onderzoek)')
+        self.assertEqual(model['status'],'research_only')
+        self.assertEqual(model['last_run']['id'],9)
+        self.assertFalse(model['last_run']['model_job_started'])
+        self.assertIn('Invoercontrole mislukt',model['last_run']['reason'])
+        self.assertNotIn('model_job_started_at',model['last_run'])
+
+    def test_actual_model_job_start_does_not_use_preflight_timestamp(self):
+        from analyses.model_selections import workflow_attempt
+        run=dict(id=9,created_at='2026-12-18T19:00Z',status='completed',
+                 conclusion='failure',html_url='https://github.com/run/9',jobs=[
+                     dict(name='feature-preflight',status='completed',conclusion='success',started_at='2026-12-18T19:00Z'),
+                     dict(name='evaluate',status='completed',conclusion='skipped',started_at='2026-12-18T19:01Z'),
+                     dict(name='evaluate-r2',status='completed',conclusion='failure',started_at='2026-12-18T19:05Z')])
+        value=workflow_attempt(run,'catboost')
+        self.assertTrue(value['model_job_started'])
+        self.assertEqual(value['model_job_started_at'],'2026-12-18T19:05Z')
+        self.assertEqual(value['status'],'failure')
+        self.assertNotIn('reason',value)
+
+    def test_skipped_workflow_does_not_claim_model_job_started(self):
+        from analyses.model_selections import workflow_attempt
+        value=workflow_attempt(dict(id=9,created_at='2026-12-18T19:00Z',status='completed',
+            conclusion='skipped',html_url='https://github.com/run/9',jobs=[]),'a_par')
+        self.assertFalse(value['model_job_started'])
+        self.assertIn('overgeslagen',value['reason'])

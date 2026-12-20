@@ -7,9 +7,19 @@ REGISTRY = {
     'a_par': ('Parametermodel', 'a__parameter_model_production.yml'),
     'xgboost': ('XGBoost V3', 'score_xgboost.yml'),
     'meta': ('Meta-model', 'a__meta_model_production.yml'),
+    'meta_label': ('Meta-labelclassifier (onderzoek)', 'a_meta_labeling_classifier.yml'),
     'lightgbm': ('LightGBM V2', 'run_02XLightGBM V2 Trading.yml'),
     'catboost': ('CatBoost', 'catboostV1_gecontroleerd.yml'),
     'xgboost_v4': ('XGBoost V4', 'run_02xgboostV4.yml'),
+}
+MODEL_JOBS = {
+    'a_par': {'run-par-model', 'run-par-model-r2'},
+    'xgboost': {'score-selecties', 'score-selecties-r2'},
+    'meta': {'run', 'run-r2'},
+    'meta_label': {'classifier', 'classifier-r2'},
+    'lightgbm': {'LightGBM V2 Training'},
+    'catboost': {'evaluate', 'evaluate-r2'},
+    'xgboost_v4': {'train-xgboostv4'},
 }
 KEY = 'telegram/model-selections/latest.json'
 META_KEY = 'telegram/model-selections/meta.json'
@@ -61,16 +71,41 @@ def model_snapshot(rows, runs, *, now=None, meta=None, catalog=()):
     found = {m['model'] for m in models}
     for key, (label, _) in REGISTRY.items():
         if key not in found:
-            models.append(dict(key=key, model=key, label=label, status='no_verified_selection', picks=[]))
+            models.append(dict(key=key, model=key, label=label, status='research_only' if key=='meta_label' else 'no_verified_selection', picks=[]))
     for model in models:
         workflow = REGISTRY.get(model['model'], ('',''))[1]
         candidates = [r for r in runs if r.get('head_branch')=='main'
             and r.get('path','').split('/')[-1]==workflow]
         last = max(candidates, key=lambda r:r['created_at']) if candidates else None
-        model['last_run'] = (dict(id=last['id'], at=last.get('run_started_at') or last['created_at'],
-            status=last.get('conclusion') or last['status'],
-            url=last['html_url']) if last else None)
+        model['last_run'] = workflow_attempt(last, model['model']) if last else None
     return dict(version=1, generated_at=now.isoformat(), models=models)
+
+
+def workflow_attempt(run, model):
+    """Workflow timestamps do not prove that the scorer/trainer executed."""
+    result = dict(id=run['id'], at=run.get('run_started_at') or run['created_at'],
+                  status=run.get('conclusion') or run['status'], url=run['html_url'])
+    if 'jobs' not in run:
+        return result
+    jobs = run['jobs']
+    executed = [j for j in jobs if j['name'] in MODEL_JOBS.get(model, set())
+                and j.get('started_at') and j.get('conclusion') != 'skipped'
+                and j['status'] in ('completed', 'in_progress')]
+    result['model_job_started'] = bool(executed)
+    if executed:
+        first = min(executed, key=lambda j:j['started_at'])
+        result['model_job_started_at'] = first['started_at']
+    elif any(j['name'] == 'feature-preflight' and j.get('conclusion') == 'failure' for j in jobs):
+        result['reason'] = 'Invoercontrole mislukt; model niet gestart.'
+    elif run.get('conclusion') == 'skipped':
+        result['reason'] = 'Workflow overgeslagen; model niet gestart.'
+    elif any(j.get('conclusion') == 'failure' for j in jobs):
+        result['reason'] = 'Voorbereiding mislukt; model niet gestart.'
+    elif run['status'] != 'completed':
+        result['reason'] = 'Model nog niet gestart.'
+    else:
+        result['reason'] = 'Geen modeluitvoering in deze workflowpoging.'
+    return result
 
 
 def runs_from_github():
@@ -80,7 +115,13 @@ def runs_from_github():
     for _, workflow in REGISTRY.values():
         path = quote(workflow, safe='')
         response = gh(f'repos/Ronnyvdb2000/refactor/actions/workflows/{path}/runs?branch=main&per_page=1')
-        rows.extend(json.loads(response)['workflow_runs'])
+        runs = json.loads(response)['workflow_runs']
+        for run in runs:
+            jobs = json.loads(gh(f'repos/Ronnyvdb2000/refactor/actions/runs/{int(run["id"])}/jobs?per_page=100'))
+            if jobs['total_count'] > 100:
+                raise ValueError('Model workflow job listing exceeds bound')
+            run['jobs'] = jobs['jobs']
+        rows.extend(runs)
     return rows
 
 

@@ -293,7 +293,7 @@ def test_policy_covers_all_sources_and_bounds_r2_jobs():
         data=yaml.load(Path('.github/workflows',name).read_text(),Loader=yaml.BaseLoader)
         for job_name,job in data['jobs'].items():
             if job.get('env',{}).get('PROJECT_DB_BACKEND')=='r2':
-                expected='90'
+                expected='240' if name=='run_01volatieledipscan.yml' else '90'
                 if name in control.PREPARED_SOURCE_WORKFLOWS:
                     expected='10' if job_name=='report-source-r2' else ('90' if job_name=='prepare-source-r2' else '30')
                 assert job['timeout-minutes']==expected

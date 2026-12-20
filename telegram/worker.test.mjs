@@ -37,3 +37,24 @@ test('model buttons resolve by name and horizon, never stale list index',async()
  const missing=await(await worker.fetch(request('📈 Removed model'),env)).json();
  assert.match(missing.text,/niet in het huidige overzicht/);
 });
+test('blocked input is a workflow attempt, not a model execution',()=>{
+ const report=structuredClone(snapshot);
+ report.models[0].last_run={at:'2026-12-20T14:36:00Z',status:'failure',model_job_started:false,reason:'Invoercontrole mislukt; model niet gestart.'};
+ const text=render(report);
+ assert.match(text,/Laatste workflowpoging:/);
+ assert.match(text,/Invoercontrole mislukt; model niet gestart/);
+ assert.doesNotMatch(text,/Laatste modelrun:|Modeljob gestart:/);
+ assert.match(text,/2026-11-30/);
+ assert.equal(text.match(/Invoercontrole mislukt/g).length,1);
+});
+test('research-only models are explicitly labelled',()=>{
+ assert.match(render({generated_at:snapshot.generated_at,models:[{label:'Meta-labelclassifier (onderzoek)',status:'research_only',picks:[]}]}),/Onderzoeksmodel/);
+});
+test('all model horizons retain their picks while sharing one workflow status',()=>{
+ const report=structuredClone(snapshot);
+ report.models=[5,10,20,30,60].map(h=>({...report.models[0],horizon:h,picks:[{ticker:`PICK${h}`}]}));
+ report.models[0].last_run.reason='Workflow overgeslagen; model niet gestart.';
+ const text=render(report);
+ assert.equal(text.match(/Laatste workflowpoging:/g).length,1);
+ for(const h of [5,10,20,30,60])assert.match(text,new RegExp(`PICK${h}`));
+});

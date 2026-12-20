@@ -73,7 +73,8 @@ jobs:
       cancel-in-progress: false
       queue: max
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    # The scanner has a 225-minute internal budget; leave time for restore/checkpoint.
+    timeout-minutes: 240
     permissions:
       contents: read
     steps:
