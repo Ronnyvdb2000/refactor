@@ -12,19 +12,34 @@ export function render(snapshot, index = null) {
   if (!Array.isArray(models)) throw new Error('Invalid snapshot');
   if (index === null) {
     const lines = ['📊 Modelselecties', `Rapport ververst: ${stamp(snapshot.generated_at)} (Belgische tijd)`];
-    for (const [i,m] of models.entries()) {
-      lines.push(`\n${i+1}. ${clean(m.label)}${m.horizon ? ` · ${m.horizon}d` : ''}`,
-        `Laatste modelrun: ${stamp(m.last_run?.at)} · ${clean(state(m.last_run?.status))}`,
-        `Selectiedatum: ${clean(m.selection_date)}`,
-        m.status === 'stored_selection' ? `Selectie: ${m.picks.map(p=>clean(p.ticker)+(p.strategy ? ` (${clean(p.strategy)})` : '')).join(', ') || 'leeg'}` : 'Nog geen bevestigde live selectie opgeslagen.');
+    const groups = new Map();
+    for (const m of models) {
+      const key = m.model || m.label;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(m);
+    }
+    for (const variants of groups.values()) {
+      const m = variants[0];
+      lines.push(`\n${clean(m.label)}`,
+        `Laatste workflowpoging: ${stamp(m.last_run?.at)} · ${clean(state(m.last_run?.status))}`,
+        ...(m.last_run?.reason ? [clean(m.last_run.reason)] : []),
+        ...(m.last_run?.model_job_started_at ? [`Modeljob gestart: ${stamp(m.last_run.model_job_started_at)}`] : []));
+      for (const variant of variants) {
+        const target = variants.filter(v=>v.horizon === variant.horizon).length > 1 ? `${clean(variant.target)} · ` : '';
+        lines.push(`${variant.horizon ? `${variant.horizon}d · ` : ''}${target}Selectiedatum: ${clean(variant.selection_date)}`,
+          variant.status === 'stored_selection' ? `Selectie: ${variant.picks.map(p=>clean(p.ticker)+(p.strategy ? ` (${clean(p.strategy)})` : '')).join(', ') || 'leeg'}` : variant.status === 'research_only' ? 'Onderzoeksmodel; geen bevestigde live selectie.' : 'Nog geen bevestigde live selectie opgeslagen.');
+      }
     }
     return lines.join('\n');
   }
   const m = models[index];
   if (!m) return 'Dit model staat niet in het huidige overzicht. Vraag /modellen opnieuw op.';
   return [`📈 ${clean(m.label)} · ${clean(m.horizon)}d`, `Modelversie: ${clean(m.version)}`,
-    `Laatste modelrun: ${stamp(m.last_run?.at)} · ${clean(state(m.last_run?.status))}`,
+    `Laatste workflowpoging: ${stamp(m.last_run?.at)} · ${clean(state(m.last_run?.status))}`,
+    ...(m.last_run?.reason ? [clean(m.last_run.reason)] : []),
+    ...(m.last_run?.model_job_started_at ? [`Modeljob gestart: ${stamp(m.last_run.model_job_started_at)}`] : []),
     `Selectiedatum: ${clean(m.selection_date)}`,
+    `Selectie opgeslagen: ${stamp(m.selection_recorded_at)}`,
     'Scores zijn modelspecifiek; onderling niet rechtstreeks vergelijkbaar.',
     ...m.picks.map(p=>`${p.rank}. ${clean(p.ticker)} · score ${clean(p.score)}${p.strategy ? ` · strat ${clean(p.strategy)}` : ''}`),
     m.status !== 'stored_selection' ? 'Geen bevestigde live selectie beschikbaar.' : '',
