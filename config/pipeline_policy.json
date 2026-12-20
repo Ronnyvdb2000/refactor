@@ -34,5 +34,16 @@
   "retry_delay_minutes": 0,
   "job_timeout_minutes": 90,
   "queue_warning_minutes": 30,
-  "slot_deadline_hours": 12
+  "slot_deadline_hours": 12,
+  "source_recovery": {
+    "workflows": [
+      "run_01volatieledipscan.yml"
+    ],
+    "max_restarts": 2,
+    "retry_delay_minutes": 15,
+    "window_hours": 48,
+    "authorized_cancelled_runs": [
+      50479384759
+    ]
+  }
 }

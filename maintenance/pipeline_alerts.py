@@ -24,6 +24,22 @@ def alerts(report, outcome):
         key='expired:'+item['workflow']+':'+item['slot']
         found.append((key, f"Brondeadline verlopen: {item['workflow']} @ {item['slot']} "
                       f"({item['status']}). Historische brondekking blijft onvolledig; gericht herstel vereist."))
+    recovery=report.get('source_recovery')
+    if recovery:
+        origin=str(recovery['origin_run_id'])
+        workflow=recovery['workflow']
+        state=recovery['status']
+        if state=='ready' and workflow in report.get('submitted',[]):
+            attempt=recovery['attempt']
+            found.append((f'recovery-start:{origin}:{attempt}',
+                          f'Bronherstel gestart: {workflow}, poging {attempt}/2 op actuele main. Oorspronkelijke run {origin}.'))
+        elif state=='recovered':
+            ident=str(recovery['recovery_run_id'])
+            found.append(('recovery-success:'+ident,
+                          f'Bronherstel geslaagd: {workflow} (run {ident}). Featurebouw volgt de gesloten datadag en broncontroles; historische brondekking is niet hersteld.'))
+        elif state in ('exhausted','stopped'):
+            found.append(('recovery-stop:'+origin,
+                          f'Bronherstel geblokkeerd: {workflow}, '+('herstelpogingen uitgeput.' if state=='exhausted' else 'herstelrun geannuleerd; geen automatische nieuwe start.')))
     if report.get('blocked') or outcome=='failure':
         reason=report.get('reason') if report.get('blocked') else 'Stuurcontrole mislukt of dispatch onzeker; automatische starts vereisen controle.'
         # One controller warning per reason/day, including failures before report creation.
