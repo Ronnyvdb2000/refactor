@@ -39,3 +39,31 @@ class AtrReplayTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_complete_production_replay_keeps_all_existing_rows_immutable():
+    import json
+    from pathlib import Path
+    fixture=json.loads((Path(__file__).parent/'fixtures/combi_replay_20261220.json').read_text())
+    assert len(fixture['pairs'])==13
+    for pair in fixture['pairs']:
+        a,b=pair['stored'],pair['prepared']
+        before=deepcopy(a)
+        assert same_selection(a['koers'],b['koers'],a['parameters'],b['parameters']),a['ticker']
+        assert conflict_report(b,[(True,a['koers'],b['koers'],a['parameters'],b['parameters'])])['conflicts']==[]
+        assert a==before
+
+
+def test_atr_tolerance_is_absolute_bounded_and_does_not_cover_scores():
+    from maintenance.project_r2_combi import ATR_REPLAY_ABS_TOL
+    assert ATR_REPLAY_ABS_TOL==1e-8
+    old={'atr_pct':5.,'research_signal':{'atr_pct':5.,'score':1.}}
+    for delta,expected in [(5e-9,True),(2e-8,False)]:
+        new=deepcopy(old);new['atr_pct']+=delta;new['research_signal']['atr_pct']+=delta
+        assert same_selection(2.566,2.566,old,new) is expected
+    new=deepcopy(old);new['research_signal']['score']+=1e-12
+    assert not same_selection(2.566,2.566,old,new)
+    assert not same_selection(2.566,2.566000000001,old,old)
+    # No relative tolerance that grows with the size of ATR.
+    old={'atr_pct':1e8};new={'atr_pct':1e8+1e-6}
+    assert not same_selection(1,1,old,new)

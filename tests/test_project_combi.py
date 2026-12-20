@@ -120,6 +120,14 @@ def test_native_publication_replay_is_idempotent_and_conflict_is_atomic(native,m
         combi.publish()
         receipt=json.loads(combi.RECEIPT.read_text())
         assert receipt['rows_written']==0 and receipt['rows_retained']==1
+        # Exercise the larger observed production drift through SQL coercion,
+        # durable publication and readback, not just the pure comparator.
+        data['payload']['rows'][0]['parameters'] = {'atr_pct':4.693478451388964+1.6588064255529389e-9,
+            'research_signal':{'atr_pct':4.693478451388964+1.6588064255529389e-9,'score':1.55}}
+        data['sha256']=combi.digest(data['payload'])
+        combi.PATH.write_text(json.dumps(data))
+        combi.publish()
+        assert json.loads(combi.RECEIPT.read_text())['rows_retained']==1
         with runtime.connect() as conn,conn.cursor() as cur:
             cur.execute('SELECT parameters FROM public.selecties')
             assert cur.fetchone()[0]['atr_pct']==4.693478451388964

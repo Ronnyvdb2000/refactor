@@ -657,6 +657,10 @@ def scan_lijst(getal: str, *, recorder_factory=None, fundamental_workers=1) -> d
               f"{', '.join(t for t, _ in niet_gevonden[:15])}"
               f"{' ...' if len(niet_gevonden) > 15 else ''}")
 
+    # Different source symbols can resolve to the same Yahoo identity (MKC.V -> MKC).
+    # Scan and update the master once per corrected symbol, retaining first order.
+    tickers = list(dict.fromkeys(tickers))
+
     # ── 3. Scanlijst + master + OHLCV ─────────────────────────────────────────
     te_scannen = filter_active_tickers([t for t in tickers if t not in delisted], source=bron)
     master = laad_master(getal)

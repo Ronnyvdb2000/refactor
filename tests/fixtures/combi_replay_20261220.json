@@ -1,0 +1,710 @@
+{
+  "source_runs": [
+    50476138692,
+    50613874940
+  ],
+  "pairs": [
+    {
+      "stored": {
+        "ticker": "YSN.DE",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "043 Frankfurt",
+        "koers": 292.0,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "YSN.DE",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 292.0,
+            "atr_pct": 5.032103405062694,
+            "score": 1.0,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.0,
+          "strategieen": "bot_01kasstr",
+          "atr_pct": 5.032103405062694,
+          "grafiek": "https://finance.yahoo.com/quote/YSN.DE"
+        }
+      },
+      "prepared": {
+        "ticker": "YSN.DE",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "043 Frankfurt",
+        "koers": 292.0,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "YSN.DE",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 292.0,
+            "atr_pct": 5.032103405062694,
+            "score": 1.0,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.0,
+          "strategieen": "bot_01kasstr",
+          "atr_pct": 5.032103405062694,
+          "grafiek": "https://finance.yahoo.com/quote/YSN.DE"
+        }
+      }
+    },
+    {
+      "stored": {
+        "ticker": "ELG.DE",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "043 Frankfurt",
+        "koers": 117.0,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "ELG.DE",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 117.0,
+            "atr_pct": 4.064793879721921,
+            "score": 1.0,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.0,
+          "strategieen": "bot_01kasstr",
+          "atr_pct": 4.064793879721921,
+          "grafiek": "https://finance.yahoo.com/quote/ELG.DE"
+        }
+      },
+      "prepared": {
+        "ticker": "ELG.DE",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "043 Frankfurt",
+        "koers": 117.0,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "ELG.DE",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 117.0,
+            "atr_pct": 4.064793879721921,
+            "score": 1.0,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.0,
+          "strategieen": "bot_01kasstr",
+          "atr_pct": 4.064793879721921,
+          "grafiek": "https://finance.yahoo.com/quote/ELG.DE"
+        }
+      }
+    },
+    {
+      "stored": {
+        "ticker": "WOSG.L",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "045 Londen",
+        "koers": 698.5,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "WOSG.L",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 698.5,
+            "atr_pct": 4.496768065918503,
+            "score": 1.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.55,
+          "strategieen": "bot_00Fisher, bot_01kasstr",
+          "atr_pct": 4.496768065918503,
+          "grafiek": "https://finance.yahoo.com/quote/WOSG.L"
+        }
+      },
+      "prepared": {
+        "ticker": "WOSG.L",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "045 Londen",
+        "koers": 698.5,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "WOSG.L",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 698.5,
+            "atr_pct": 4.496768065918503,
+            "score": 1.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.55,
+          "strategieen": "bot_00Fisher, bot_01kasstr",
+          "atr_pct": 4.496768065918503,
+          "grafiek": "https://finance.yahoo.com/quote/WOSG.L"
+        }
+      }
+    },
+    {
+      "stored": {
+        "ticker": "BCG.L",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "045 Londen",
+        "koers": 2.565999984741211,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "BCG.L",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 2.565999984741211,
+            "atr_pct": 5.522124829811037,
+            "score": 1.0,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.0,
+          "strategieen": "bot_01kasstr",
+          "atr_pct": 5.522124829811037,
+          "grafiek": "https://finance.yahoo.com/quote/BCG.L"
+        }
+      },
+      "prepared": {
+        "ticker": "BCG.L",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "045 Londen",
+        "koers": 2.565999984741211,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "BCG.L",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 2.565999984741211,
+            "atr_pct": 5.522124831469843,
+            "score": 1.0,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.0,
+          "strategieen": "bot_01kasstr",
+          "atr_pct": 5.522124831469843,
+          "grafiek": "https://finance.yahoo.com/quote/BCG.L"
+        }
+      }
+    },
+    {
+      "stored": {
+        "ticker": "OTB.L",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "045 Londen",
+        "koers": 162.39999389648438,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "OTB.L",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 162.39999389648438,
+            "atr_pct": 4.534250443855516,
+            "score": 1.0,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.0,
+          "strategieen": "bot_01kasstr",
+          "atr_pct": 4.534250443855516,
+          "grafiek": "https://finance.yahoo.com/quote/OTB.L"
+        }
+      },
+      "prepared": {
+        "ticker": "OTB.L",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "045 Londen",
+        "koers": 162.39999389648438,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "OTB.L",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 162.39999389648438,
+            "atr_pct": 4.534250443855516,
+            "score": 1.0,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.0,
+          "strategieen": "bot_01kasstr",
+          "atr_pct": 4.534250443855516,
+          "grafiek": "https://finance.yahoo.com/quote/OTB.L"
+        }
+      }
+    },
+    {
+      "stored": {
+        "ticker": "TOT.TO",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "047 Toronto",
+        "koers": 37.29999923706055,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "TOT.TO",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 37.29999923706055,
+            "atr_pct": 4.146128006085222,
+            "score": 1.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.55,
+          "strategieen": "bot_00Fisher, bot_01kasstr",
+          "atr_pct": 4.146128006085222,
+          "grafiek": "https://finance.yahoo.com/quote/TOT.TO"
+        }
+      },
+      "prepared": {
+        "ticker": "TOT.TO",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "047 Toronto",
+        "koers": 37.29999923706055,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "TOT.TO",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 37.29999923706055,
+            "atr_pct": 4.146128006084305,
+            "score": 1.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.55,
+          "strategieen": "bot_00Fisher, bot_01kasstr",
+          "atr_pct": 4.146128006084305,
+          "grafiek": "https://finance.yahoo.com/quote/TOT.TO"
+        }
+      }
+    },
+    {
+      "stored": {
+        "ticker": "NRDS",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "048 Nasdaq/NYSE",
+        "koers": 7.889999866485596,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "NRDS",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 7.889999866485596,
+            "atr_pct": 5.172106020335128,
+            "score": 1.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.55,
+          "strategieen": "bot_00Fisher, bot_01kasstr",
+          "atr_pct": 5.172106020335128,
+          "grafiek": "https://finance.yahoo.com/quote/NRDS"
+        }
+      },
+      "prepared": {
+        "ticker": "NRDS",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "048 Nasdaq/NYSE",
+        "koers": 7.889999866485596,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "NRDS",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 7.889999866485596,
+            "atr_pct": 5.172106020335128,
+            "score": 1.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.55,
+          "strategieen": "bot_00Fisher, bot_01kasstr",
+          "atr_pct": 5.172106020335128,
+          "grafiek": "https://finance.yahoo.com/quote/NRDS"
+        }
+      }
+    },
+    {
+      "stored": {
+        "ticker": "HCKT",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "048 Nasdaq/NYSE",
+        "koers": 12.899999618530273,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "HCKT",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 12.899999618530273,
+            "atr_pct": 4.234779801589307,
+            "score": 1.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.55,
+          "strategieen": "bot_00Fisher, bot_01kasstr",
+          "atr_pct": 4.234779801589307,
+          "grafiek": "https://finance.yahoo.com/quote/HCKT"
+        }
+      },
+      "prepared": {
+        "ticker": "HCKT",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "048 Nasdaq/NYSE",
+        "koers": 12.899999618530273,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "HCKT",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 12.899999618530273,
+            "atr_pct": 4.234779801612475,
+            "score": 1.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.55,
+          "strategieen": "bot_00Fisher, bot_01kasstr",
+          "atr_pct": 4.234779801612475,
+          "grafiek": "https://finance.yahoo.com/quote/HCKT"
+        }
+      }
+    },
+    {
+      "stored": {
+        "ticker": "UFPT",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "048 Nasdaq/NYSE",
+        "koers": 320.9800109863281,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "UFPT",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 320.9800109863281,
+            "atr_pct": 4.126753026996136,
+            "score": 1.0,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.0,
+          "strategieen": "bot_01kasstr",
+          "atr_pct": 4.126753026996136,
+          "grafiek": "https://finance.yahoo.com/quote/UFPT"
+        }
+      },
+      "prepared": {
+        "ticker": "UFPT",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "048 Nasdaq/NYSE",
+        "koers": 320.9800109863281,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "UFPT",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 320.9800109863281,
+            "atr_pct": 4.126753026996136,
+            "score": 1.0,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.0,
+          "strategieen": "bot_01kasstr",
+          "atr_pct": 4.126753026996136,
+          "grafiek": "https://finance.yahoo.com/quote/UFPT"
+        }
+      }
+    },
+    {
+      "stored": {
+        "ticker": "PXM.WA",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "051 Warschau",
+        "koers": 8.279999732971191,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "PXM.WA",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 8.279999732971191,
+            "atr_pct": 4.001725060073318,
+            "score": 0.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 0.55,
+          "strategieen": "bot_00Fisher",
+          "atr_pct": 4.001725060073318,
+          "grafiek": "https://finance.yahoo.com/quote/PXM.WA"
+        }
+      },
+      "prepared": {
+        "ticker": "PXM.WA",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "051 Warschau",
+        "koers": 8.279999732971191,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "PXM.WA",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 8.279999732971191,
+            "atr_pct": 4.001725060073318,
+            "score": 0.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 0.55,
+          "strategieen": "bot_00Fisher",
+          "atr_pct": 4.001725060073318,
+          "grafiek": "https://finance.yahoo.com/quote/PXM.WA"
+        }
+      }
+    },
+    {
+      "stored": {
+        "ticker": "CEPU",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "056 NYSE int",
+        "koers": 11.710000038146973,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "CEPU",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 11.710000038146973,
+            "atr_pct": 4.460789272539059,
+            "score": 0.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 0.55,
+          "strategieen": "bot_00Fisher",
+          "atr_pct": 4.460789272539059,
+          "grafiek": "https://finance.yahoo.com/quote/CEPU"
+        }
+      },
+      "prepared": {
+        "ticker": "CEPU",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "056 NYSE int",
+        "koers": 11.710000038146973,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "CEPU",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 11.710000038146973,
+            "atr_pct": 4.460789272539059,
+            "score": 0.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 0.55,
+          "strategieen": "bot_00Fisher",
+          "atr_pct": 4.460789272539059,
+          "grafiek": "https://finance.yahoo.com/quote/CEPU"
+        }
+      }
+    },
+    {
+      "stored": {
+        "ticker": "FET",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "057 NYSE",
+        "koers": 79.98999786376953,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "FET",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 79.98999786376953,
+            "atr_pct": 4.816726200195636,
+            "score": 1.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.55,
+          "strategieen": "bot_00Fisher, bot_01kasstr",
+          "atr_pct": 4.816726200195636,
+          "grafiek": "https://finance.yahoo.com/quote/FET"
+        }
+      },
+      "prepared": {
+        "ticker": "FET",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "057 NYSE",
+        "koers": 79.98999786376953,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "FET",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 79.98999786376953,
+            "atr_pct": 4.816726200195636,
+            "score": 1.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 1.55,
+          "strategieen": "bot_00Fisher, bot_01kasstr",
+          "atr_pct": 4.816726200195636,
+          "grafiek": "https://finance.yahoo.com/quote/FET"
+        }
+      }
+    },
+    {
+      "stored": {
+        "ticker": "PARR",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "057 NYSE",
+        "koers": 64.52999877929688,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "PARR",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 64.52999877929688,
+            "atr_pct": 4.918345753793472,
+            "score": 0.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 0.55,
+          "strategieen": "bot_00Fisher",
+          "atr_pct": 4.918345753793472,
+          "grafiek": "https://finance.yahoo.com/quote/PARR"
+        }
+      },
+      "prepared": {
+        "ticker": "PARR",
+        "datum": "2026-12-18",
+        "strategie": "bot_combi_volatiel",
+        "beurs": "057 NYSE",
+        "koers": 64.52999877929688,
+        "parameters": {
+          "research_signal": {
+            "schema_version": 1,
+            "direction": "long",
+            "ticker": "PARR",
+            "strategy": "bot_combi_volatiel",
+            "signal_date": "2026-12-18",
+            "reference_price": 64.52999877929688,
+            "atr_pct": 4.918345753793472,
+            "score": 0.55,
+            "price_basis": "yahoo_auto_adjusted_close"
+          },
+          "signal_date": "2026-12-18",
+          "price_basis": "yahoo_auto_adjusted_close",
+          "gewogen_score": 0.55,
+          "strategieen": "bot_00Fisher",
+          "atr_pct": 4.918345753793472,
+          "grafiek": "https://finance.yahoo.com/quote/PARR"
+        }
+      }
+    }
+  ]
+}
