@@ -75,7 +75,8 @@ def plan(config, runs, cutoff, now, limit=1):
 
 
 def snapshot(repository, token, cutoff, include_old_active=False):
-    rows=get_runs(repository,token,cutoff)
+    # Include two closed days so a bounded 48h recovery keeps its original run.
+    rows=get_runs(repository,token,cutoff-timedelta(days=1))
     if not include_old_active:return rows
     # Queue entries can predate the normal date window. Count those too.
     found={r['id']:r for r in rows}
@@ -148,7 +149,8 @@ def expired_source_slots(config, runs, now, rules):
 def automatic_plan(config, runs, now):
     rules=policy()
     result=plan(config,runs,now.date(),now)
-    result.update(dispatch=[],retry=None,skipped=[],waiting_for=None,dispatch_slot=None)
+    result.update(dispatch=[],retry=None,skipped=[],waiting_for=None,dispatch_slot=None,
+                  recovery_command=None,source_recovery=None)
     result['expired_slots']=expired_source_slots(config,runs,now,rules)
     closed_day=now.date()-timedelta(days=1)
     result['closed_cycle_status']=dict(selection_cutoff=str(closed_day),
@@ -163,6 +165,15 @@ def automatic_plan(config, runs, now):
         result['queue_warning']=[r['id'] for r in runs if r['id'] in {a['id'] for a in active}
             and now-datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))>timedelta(minutes=rules['queue_warning_minutes'])]
         return result
+    from maintenance.source_recovery import plan as recovery_plan
+    recovery=recovery_plan(config,runs,now,rules,os.getenv('GITHUB_REPOSITORY'))
+    if recovery:
+        result['source_recovery']=recovery
+        if recovery['status']=='ready':
+            result.update(dispatch=[recovery['workflow']],
+                          recovery_command=dict(origin_run_id=recovery['origin_run_id'],attempt=recovery['attempt']),
+                          reason='Nieuwe bronherstelrun op main: '+recovery['workflow'])
+            return result
     handoff=feature_handoff(config,runs,cycle_date(now),now)
     if handoff:
         result.update(handoff)
@@ -191,7 +202,7 @@ def automatic_plan(config, runs, now):
         if row:
             attempts=int(row.get('run_attempt',1))
             # Old pinned code must not be retried after a deployment.
-            eligible=name not in PREPARED_SOURCE_WORKFLOWS and row.get('conclusion') in ('failure','timed_out') and bool(os.getenv('GITHUB_SHA')) and row.get('head_sha')==os.getenv('GITHUB_SHA')
+            eligible=name not in rules.get('source_recovery',{}).get('workflows',[]) and name not in PREPARED_SOURCE_WORKFLOWS and row.get('conclusion') in ('failure','timed_out') and bool(os.getenv('GITHUB_SHA')) and row.get('head_sha')==os.getenv('GITHUB_SHA')
             if not eligible or attempts>=rules['max_attempts']:
                 result['skipped'].append(dict(workflow=name,run_id=row['id'],attempts=attempts,reason='uitgeput of geen automatische herstart toegestaan'))
                 continue
@@ -284,11 +295,17 @@ def retry_failed(repository,token,command):
         if response.status!=201:raise RuntimeError('Herpoging niet bevestigd')
 
 
-def dispatch(repository, token, filename, allowed, slot=None):
+def dispatch(repository, token, filename, allowed, slot=None, recovery=None):
     if filename not in allowed:raise ValueError('Workflow is not in the reviewed pipeline allowlist')
     url='https://api.github.com/repos/'+quote(repository,safe='/')+'/actions/workflows/'+quote(filename,safe='')+'/dispatches'
     body=dict(ref='main')
     if slot is not None:body['inputs']=dict(pipeline_slot=slot)
+    if recovery is not None:
+        if (slot is not None or filename not in policy().get('source_recovery',{}).get('workflows',[])
+                or type(recovery['origin_run_id']) is not int or recovery['origin_run_id']<=0
+                or type(recovery['attempt']) is not int or recovery['attempt'] not in (1,2)):
+            raise ValueError('Invalid fresh source recovery command')
+        body['inputs']=dict(pipeline_recovery=f"{recovery['origin_run_id']}:{recovery['attempt']}")
     if filename=='run_00supervar.yml':
         now=datetime.now(timezone.utc)
         slots=expected_starts(sources()[filename],now.date()-timedelta(days=1))+expected_starts(sources()[filename],now.date())
@@ -344,6 +361,8 @@ def summary(cutoff, result, runs):
         for item in result['expired_slots']:
             text.append('- '+item['workflow']+' @ '+item['slot']+': '+item['status']
                         +' (deadline '+item['deadline']+').')
+    if result.get('source_recovery'):
+        text+=['','Bronherstel: '+json.dumps(result['source_recovery'],ensure_ascii=False)]
     text+=['','Herpoging: '+str(result.get('retry') or 'geen'), 'Langdurige blokkade (run IDs): '+str(result.get('queue_warning',[])), 'Overgeslagen na blokkade: '+str(result.get('skipped',[])), 'Wacht op: '+str(result.get('waiting_for') or 'geen'), 'Herstartdag: '+str(result.get('restart_day') or 'geen'), '', 'Voorgestelde volgende starts: '+(', '.join(result['dispatch']) or 'geen')+'.',
            'De 29 beheerde bronbots hebben geen eigen cron meer; één bronrun tegelijk. Featurebouw en vervolgfasen behouden hun eigen triggers.','']
     return '\n'.join(text)
@@ -405,7 +424,8 @@ def main():
             for filename in result['dispatch']:
                 result['pending_dispatch']=filename
                 path.write_text(json.dumps(result,indent=2)+'\n')
-                dispatch(repository,token,filename,set(config)|{FEATURE},slot=result.get('dispatch_slot'))
+                extra=dict(recovery=result['recovery_command']) if result.get('recovery_command') else {}
+                dispatch(repository,token,filename,set(config)|{FEATURE},slot=result.get('dispatch_slot'),**extra)
                 result['submitted'].append(filename)
                 result['pending_dispatch']=None
             result['status']='commands_submitted' if result['submitted'] else 'no_commands'

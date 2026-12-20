@@ -30,3 +30,13 @@ LightGBM, CatBoost en XGBoost V4 faalden vervolgens in hun invoercontrole, voord
 Na samenvoegen is een nieuwe bronrun op de bijgewerkte main-code nodig, gevolgd door een geldige featurebouw. Een herhaling van de oude GitHub-run gebruikt diens oorspronkelijke code en dus de oude tijdslimiet. Houd de actuele peildatum en broncontroles intact; geef een vandaag uitgevoerde scan geen historische beschikbaarheidsdatum. Controleer bron- en featurebouwresultaten voordat modelherstel als voltooid wordt beschouwd.
 
 Voor de nieuwe woorden en foutredenen moet ook de bestaande Cloudflare Worker opnieuw worden gedeployd met de actuele `telegram/worker.mjs`. De bucketbinding, URL en secrets blijven hetzelfde. Een GitHub-merge werkt een handmatig gedeployde Worker niet automatisch bij.
+
+## Automatisch scanherstel
+
+De centrale pipelinecontroller kan de expliciet toegelaten Volatiele Dip-Scan na een mislukte of verlopen uitvoering opnieuw starten. Dit is een nieuwe workflowdispatch op de actuele `main`, met de gecorrigeerde tijdslimiet. De controller controleert alle actieve/wachtende bronnen opnieuw vlak voor dispatch en start geen tweede scan naast een bestaande bronrun.
+
+Het beleid in `config/pipeline_policy.json` staat maximaal twee herstelpogingen toe binnen 48 uur na de oorspronkelijke run, met minimaal 15 minuten rust na de laatste poging. Ook handmatige reruns tellen mee voor dat budget. Uitputting blijft zichtbaar. Een geannuleerde herstelrun stopt verdere automatische pogingen. De geannuleerde oorspronkelijke run `50479384759` is expliciet voor herstel toegelaten; andere handmatige annuleringen worden niet automatisch ongedaan gemaakt.
+
+Elke herstelrun heet `Pipeline recovery | <oorspronkelijke run>:<poging> | …`. De controller geeft geen oud `pipeline_slot` mee. De oorspronkelijke historische blokkade blijft zichtbaar; een nieuwe scan bevat de feitelijke, actuele waarnemingen. Featurebouw volgt pas bij de gesloten werkelijke datadag en blijft duurzame bronmanifests en vrijgave controleren. Alleen een geslaagde workflow geeft geen toestemming om onvolledige data vrij te geven.
+
+De bestaande Telegram-pipelinemeldingen melden een bevestigde start, geslaagd herstel en een blijvende blokkade, met gededupliceerde ontvangstregistratie. Een geslaagde bronherstelrun is geen bewijs dat alle modeltraining of scoring is voltooid. Dit herstel geldt niet automatisch voor alle workflows: bijvoorbeeld de afzonderlijk vastgestelde Munger-fout `MRA observation identities differ` en het Combi-conflict op bestaande selecties vragen eigen onderzoek. Die gegevenscontroles worden niet overgeslagen en beide workflows worden niet door deze scanrepair herhaald.
