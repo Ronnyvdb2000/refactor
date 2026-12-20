@@ -5,7 +5,8 @@ name: filter_tickers MRA Nitro
 
 on:
   schedule:
-    - cron: '0 2 * * 0'   
+    - cron: '0 1 * * 0'
+      timezone: 'Europe/Brussels'
   workflow_dispatch:
 
 concurrency:
