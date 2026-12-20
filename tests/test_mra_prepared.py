@@ -160,3 +160,44 @@ def test_conflicting_immutable_retry_stops_publication(tmp_path,monkeypatch):
     monkeypatch.setattr(ab.Recorder,'open',conflicting)
     with pytest.raises(ab.PreparedObservationConflict):mra.publish('prepared')
     assert not Path('data/tickers_048x.txt').exists()
+
+
+def test_suffix_aliases_are_scanned_once_and_preserve_single_symbol_result(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    info,hist=inputs(.6)
+    original=native.check_fundamenteel
+    captured=[]
+    def fundamental(ticker,crit,*,capture=None,**kwargs):
+        if capture is not None:
+            captured.append(ticker)
+        return original(ticker,crit,info=kwargs.get('info',info),capture=capture)
+    monkeypatch.setattr(native,'check_fundamenteel',fundamental)
+    monkeypatch.setattr(native,'batch_download',lambda ts:{t:hist.copy() for t in ts})
+    monkeypatch.setattr(native,'provider',lambda:SimpleNamespace(Ticker=lambda t:SimpleNamespace(fast_info=SimpleNamespace(last_price=1))))
+    monkeypatch.setattr(native.time,'sleep',lambda _:None)
+    monkeypatch.setenv('FILTER_AB_CAPTURE','1')
+    outcomes=[]
+    for index,symbols in enumerate(['MKC','MKC, MKC.V']):
+        root=tmp_path/str(index);root.mkdir();(root/'data').mkdir();monkeypatch.chdir(root)
+        Path('data/tickers_057a.txt').write_text(symbols)
+        spool=mra.Spool()
+        captured.clear()
+        native.scan_lijst('057',recorder_factory=spool.open,fundamental_workers=2)
+        cycle=spool.cycles['057'].value
+        mra.validate_observation_identities(cycle)
+        assert captured==['MKC']
+        assert [o['ticker'] for o in cycle['observations']]==['MKC']
+        outcomes.append((Path('data/tickers_057m.txt').read_text(),Path('data/tickers_057x.txt').read_text(),cycle['actual_a']))
+    assert outcomes[0]==outcomes[1]
+
+
+def test_duplicate_observation_blocks_preparation_before_artifact_creation(tmp_path,monkeypatch):
+    monkeypatch.chdir(tmp_path);Path('data').mkdir();Path('data/tickers_048a.txt').write_text('A')
+    def scan(**kwargs):
+        recorder=kwargs['recorder_factory']('048',['A'],{},mode='weekly')
+        recorder.value['observations']=[{'ticker':'A'},{'ticker':'A'}]
+        recorder.finish_safe(['A'],[])
+        return 'report'
+    monkeypatch.setattr(native,'scan_alle',scan)
+    with pytest.raises(ValueError,match='identities differ'):mra.prepare('prepared')
+    assert not Path('prepared').exists()

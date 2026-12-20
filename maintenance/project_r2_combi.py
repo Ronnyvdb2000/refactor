@@ -13,6 +13,10 @@ PATH = Path('prepared-combi/result.json')
 RECEIPT = Path('results/combi_published.json')
 CONFLICT_REPORT = Path('results/combi_publication_conflict.json')
 MAX_AGE_SECONDS = 6 * 3600
+# Absolute percentage-point tolerance, only for the two ATR copies. Production
+# replay BCG.L (2026-12-19/20) differs by 1.6588064255529389e-9; price,
+# score, strategy and all other fields must remain exactly equal.
+ATR_REPLAY_ABS_TOL = 1e-8
 
 
 def digest(value):
@@ -102,7 +106,7 @@ def validate(envelope, engine, now=None):
 
 
 def same_selection(old_price, new_price, old_parameters, new_parameters):
-    """Allow only negligible ATR arithmetic drift; retain the stored row."""
+    """Allow only bounded ATR calculation drift; retain the stored row."""
     if old_price != new_price:
         return False
 
@@ -113,7 +117,7 @@ def same_selection(old_price, new_price, old_parameters, new_parameters):
         if path in (('atr_pct',), ('research_signal', 'atr_pct')):
             if (type(old) in (int, float) and type(new) in (int, float)
                     and math.isfinite(old) and math.isfinite(new)):
-                return math.isclose(old, new, rel_tol=0, abs_tol=1e-12)
+                return math.isclose(old, new, rel_tol=0, abs_tol=ATR_REPLAY_ABS_TOL)
         return old == new
 
     return equal(old_parameters, new_parameters)

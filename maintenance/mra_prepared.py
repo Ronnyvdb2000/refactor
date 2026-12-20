@@ -67,6 +67,12 @@ class SpoolRecorder:
         return 'prepared',{}
 
 
+def validate_observation_identities(cycle):
+    tickers = [o['ticker'] for o in cycle['observations']]
+    if len(tickers) != len(set(tickers)) or not set(tickers) <= set(cycle['expected']):
+        raise ValueError('MRA observation identities differ')
+
+
 def prepare(root,*,progress=None,workers=2):
     root=Path(root)
     if root.exists():
@@ -82,6 +88,8 @@ def prepare(root,*,progress=None,workers=2):
     expected={v for v in ab.VENUES if before[f'tickers_{v}a.txt'] is not None}
     if set(spool.cycles)!=expected:
         raise ValueError('MRA preparation is missing an A/B cycle')
+    for recorder in spool.cycles.values():
+        validate_observation_identities(recorder.value)
     root.mkdir(parents=True)
     files={}
     for name in sorted(FILES):
@@ -136,9 +144,7 @@ def read(root):
         cycle=json.loads(raw)
         if cycle['venue']!=venue or cycle['finished'] is not True:
             raise ValueError('MRA observation cycle unfinished')
-        tickers=[o['ticker'] for o in cycle['observations']]
-        if len(tickers)!=len(set(tickers)) or not set(tickers)<=set(cycle['expected']):
-            raise ValueError('MRA observation identities differ')
+        validate_observation_identities(cycle)
         cycles.append(cycle)
     return manifest,cycles
 
