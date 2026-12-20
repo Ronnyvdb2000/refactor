@@ -59,6 +59,8 @@ jobs:
       - name: Test fixed prospective paper portfolio
         run: |
           python -m pytest tests/test_paper_trial.py -q
+      - name: Test Telegram model receiver
+        run: node --test telegram/worker.test.mjs
       - name: Run complete offline test suite
         run: python -m pytest tests -q
       - name: Validate relocated production model files
