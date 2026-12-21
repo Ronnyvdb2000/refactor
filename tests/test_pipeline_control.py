@@ -553,3 +553,30 @@ def test_failure_after_an_earlier_success_remains_an_expired_failure():
           run('a.yml','2026-12-04T21:01:00Z',conclusion='failure',ident=42)]
     expired=control.expired_source_slots(CONFIG,rows,NOW.replace(hour=9),control.policy())
     assert next(row for row in expired if row['workflow']=='a.yml')['run_id']==42
+
+
+def test_feature_dispatch_obeys_actual_workflow_input_schema(monkeypatch):
+    """Regress production 50716354130: numeric JSON 120 caused HTTP 422."""
+    workflow=yaml.load(Path('.github/workflows/refresh_sel_par.yml').read_text(),Loader=yaml.BaseLoader)
+    declared=workflow['on']['workflow_dispatch']['inputs']
+    requests=[]
+    class Response:
+        status=204
+        def __enter__(self):return self
+        def __exit__(self,*args):pass
+    def api(request,timeout):
+        data=json.loads(request.data)
+        assert data['ref']=='main'
+        assert set(data['inputs'])<=set(declared)
+        for name,value in data['inputs'].items():
+            kind=declared[name]['type']
+            if kind=='number':
+                assert type(value) is str, 'GitHub rejects JSON numbers for workflow_dispatch'
+                assert int(value)>=0
+            elif kind=='boolean':
+                assert type(value) is bool
+        requests.append(data)
+        return Response()
+    monkeypatch.setattr(control,'urlopen',api)
+    control.dispatch('owner/repo','unused',control.FEATURE,{control.FEATURE})
+    assert requests==[dict(ref='main',inputs=dict(force=False,source_wait_minutes='120'))]
