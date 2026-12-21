@@ -126,7 +126,7 @@ jobs:
       PYTHONUNBUFFERED: '1'
       REFRESH_STARTED_AT: ${{ needs.source-preflight.outputs.started_at }}
       FORCE_REFRESH: ${{ inputs.force || false }}
-      SEL_PAR_PREPARE_WORKERS: '2'
+      SEL_PAR_PREPARE_WORKERS: '1'
     steps:
       - id: identity
         run: echo "artifact_name=sel-par-prepared-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"

@@ -279,3 +279,92 @@ def test_missing_technical_diagnostics_can_be_persisted_as_json(tmp_path, monkey
     assert report['errors'] == []
     assert captured[0]['technical_details']['available_sessions'] >= 252
     assert captured[0]['technical_details']['missing_features'] == direct.REQUIRED
+
+
+def test_fundamental_rate_limit_retries_only_failed_ticker_after_cooldown(tmp_path,monkeypatch):
+    prepare,_=providers(monkeypatch,['A','B','C'])
+    from scripts import bouw_generieke_fundamentals as fund
+    calls=[];waits=[]
+    def fundamentals(ticker):
+        calls.append(ticker)
+        if ticker=='B' and calls.count('B')==1:return None,'rate_limit'
+        return {'market_cap':1000},'ok'
+    monkeypatch.setattr(fund,'haal_fundamentals_op',fundamentals)
+    def pause(seconds):
+        if seconds>=60:
+            assert calls.count('A')==1 and 'C' not in calls
+            waits.append(seconds)
+    monkeypatch.setattr(prepare.time,'sleep',pause)
+    result=prepare.prepare_inputs(None,DAY,tmp_path,workers=2,retry_delays=prepare.PROVIDER_RETRY_DELAYS)
+    assert calls.count('A')==calls.count('C')==1 and calls.count('B')==2
+    assert waits==[60] and result['status']=='completed'
+    assert set(result['tickers'])=={'A','B','C'}
+
+
+def test_provider_retry_budget_is_global_and_no_manifest_when_exhausted(tmp_path,monkeypatch):
+    prepare,_=providers(monkeypatch,['A','B','C'])
+    from scripts import bouw_generieke_fundamentals as fund
+    calls=[];pauses=[]
+    def fundamentals(ticker):
+        calls.append(ticker)
+        return ({'market_cap':1000},'ok') if ticker=='A' else (None,'rate_limit')
+    monkeypatch.setattr(fund,'haal_fundamentals_op',fundamentals)
+    monkeypatch.setattr(prepare.time,'sleep',pauses.append)
+    from common.yahoo import YahooRateLimited
+    with pytest.raises(YahooRateLimited,match='uitgeput'):
+        prepare.prepare_inputs(None,DAY,tmp_path,workers=1,retry_delays=prepare.PROVIDER_RETRY_DELAYS)
+    assert calls.count('A')==1 and calls.count('B')==4 and 'C' not in calls
+    assert [s for s in pauses if s>=60]==[60,180,600]
+    assert not (tmp_path/'manifest.json').exists()
+
+
+def test_benchmark_429_and_ticker_throttle_share_one_retry_budget(tmp_path,monkeypatch):
+    prepare,_=providers(monkeypatch,['A'])
+    import yfinance
+    from yfinance.exceptions import YFRateLimitError
+    from scripts import bouw_generieke_fundamentals as fund
+    original=yfinance.Ticker;benchmarks=[];fund_calls=[];pauses=[]
+    def ticker(name):
+        if name=='^GSPC':
+            benchmarks.append(name)
+            if len(benchmarks)==1:raise YFRateLimitError()
+        return original(name)
+    def fundamentals(name):
+        fund_calls.append(name)
+        return (None,'rate_limit') if len(fund_calls)==1 else ({'market_cap':1000},'ok')
+    monkeypatch.setattr(yfinance,'Ticker',ticker)
+    monkeypatch.setattr(fund,'haal_fundamentals_op',fundamentals)
+    monkeypatch.setattr(prepare.time,'sleep',pauses.append)
+    prepare.prepare_inputs(None,DAY,tmp_path,workers=1,retry_delays=prepare.PROVIDER_RETRY_DELAYS)
+    assert [p for p in pauses if p>=60]==[60,180]
+    assert len(benchmarks)==len(fund_calls)==2
+
+
+def test_backoff_drains_inflight_batch_and_downshifts_to_single_worker(monkeypatch):
+    from maintenance import prepare_sel_par as prepare
+    from common.yahoo import YahooRateLimited
+    import threading
+    active=0;lock=threading.Lock();calls=[];waiting=[]
+    def fetch(item):
+        nonlocal active
+        name=item[0]
+        with lock:active+=1;calls.append(name)
+        try:
+            if name=='A' and calls.count('A')==1:raise YahooRateLimited('fundamental providerstop')
+            return name, {'ok':True}
+        finally:
+            with lock:active-=1
+    def pause(seconds):
+        assert active==0
+        if seconds>=60:
+            waiting.append(seconds)
+            assert 'C' not in calls
+    monkeypatch.setattr(prepare.time,'sleep',pause)
+    result=list(prepare.prepared_batches([(t,[]) for t in 'ABC'],fetch,2,iter([60,180,600])))
+    assert {t for t,_ in result}==set('ABC')
+    assert calls.count('B')==1 and waiting==[60]
+
+
+def test_feature_preparation_workflow_uses_one_provider_worker():
+    workflow=yaml.load(Path('.github/workflows/refresh_sel_par.yml').read_text(),Loader=yaml.BaseLoader)
+    assert workflow['jobs']['prepare-r2']['env']['SEL_PAR_PREPARE_WORKERS']=='1'
