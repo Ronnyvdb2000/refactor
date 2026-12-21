@@ -17,7 +17,7 @@ test('foreign or group chats do not receive model data',async()=>{
 test('overview preserves model selection date and reports blocked run',async()=>{
  const result=await (await worker.fetch(request(),env)).json();
  assert.match(result.text,/AAA/);assert.match(result.text,/2026-11-30/);
- assert.match(result.text,/mislukt/);assert.match(result.text,/24 uur oud/);
+ assert.match(result.text,/mislukt/);assert.match(result.text,/2 uur niet ververst/);
  assert.equal(result.method,'sendMessage');assert.equal(result.chat_id,42);
 });
 test('the visible keyboard button requests the overview',async()=>{
@@ -57,4 +57,25 @@ test('all model horizons retain their picks while sharing one workflow status',(
  const text=render(report);
  assert.equal(text.match(/Laatste workflowpoging:/g).length,1);
  for(const h of [5,10,20,30,60])assert.match(text,new RegExp(`PICK${h}`));
+});
+
+test('unavailable model details do not invent a horizon or score metadata',()=>{
+ const report={generated_at:snapshot.generated_at,models:[{label:'CatBoost',status:'no_verified_selection',picks:[]}]};
+ const text=render(report,0);
+ assert.match(text,/Geen bevestigde live selectie/);
+ assert.doesNotMatch(text,/onbekendd|Modelversie: onbekend|Selectiedatum: onbekend|Selectie opgeslagen: onbekend|Scores zijn/);
+});
+test('score presentation is compact without changing ordering or stored values',()=>{
+ const report=structuredClone(snapshot);report.models[0].picks[0].score=0.262909604835376;
+ const text=render(report,0);
+ assert.match(text,/1\. AAA · score 0,2629/);
+ assert.equal(report.models[0].picks[0].score,0.262909604835376);
+});
+test('a report three hours old warns even though it is less than a day old',async()=>{
+ const report=structuredClone(snapshot);report.generated_at=new Date(Date.now()-3*3600000).toISOString();
+ const value=await(await worker.fetch(request(),{...env,REPORTS:{get:async()=>({size:100,json:async()=>report})}})).json();
+ assert.match(value.text,/meer dan 2 uur niet ververst/);
+ report.generated_at=new Date(Date.now()-3600000).toISOString();
+ const fresh=await(await worker.fetch(request(),{...env,REPORTS:{get:async()=>({size:100,json:async()=>report})}})).json();
+ assert.doesNotMatch(fresh.text,/meer dan 2 uur niet ververst/);
 });

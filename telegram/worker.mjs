@@ -4,6 +4,7 @@ const stamp = value => {
   const date = new Date(value);
   return value && Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('nl-BE', {timeZone:'Europe/Brussels',dateStyle:'short',timeStyle:'short'}).format(date) : 'onbekend';
 };
+const score = value => typeof value === 'number' && Number.isFinite(value) ? new Intl.NumberFormat('nl-BE', {maximumFractionDigits:4}).format(value) : 'onbekend';
 const state = value => ({success:'voltooid', failure:'mislukt', cancelled:'geannuleerd', skipped:'overgeslagen', in_progress:'actief', queued:'in wachtrij', timed_out:'tijdslimiet'}[value] || value || 'onbekend');
 const button = m => `📈 ${m.label}${m.horizon ? ` · ${m.horizon}d` : ''}${m.target ? ` · ${{forward_return_rank:'rendementsrang',model_score:'modelscores'}[m.target] || m.target}` : ''}`;
 const clean = value => String(value ?? 'onbekend').replace(/[\r\n]/g, ' ');
@@ -34,14 +35,15 @@ export function render(snapshot, index = null) {
   }
   const m = models[index];
   if (!m) return 'Dit model staat niet in het huidige overzicht. Vraag /modellen opnieuw op.';
-  return [`📈 ${clean(m.label)} · ${clean(m.horizon)}d`, `Modelversie: ${clean(m.version)}`,
+  return [`📈 ${clean(m.label)}${m.horizon ? ` · ${clean(m.horizon)}d` : ''}`,
+    ...(m.version ? [`Modelversie: ${clean(m.version)}`] : []),
     `Laatste workflowpoging: ${stamp(m.last_run?.at)} · ${clean(state(m.last_run?.status))}`,
     ...(m.last_run?.reason ? [clean(m.last_run.reason)] : []),
     ...(m.last_run?.model_job_started_at ? [`Modeljob gestart: ${stamp(m.last_run.model_job_started_at)}`] : []),
-    `Selectiedatum: ${clean(m.selection_date)}`,
-    `Selectie opgeslagen: ${stamp(m.selection_recorded_at)}`,
-    'Scores zijn modelspecifiek; onderling niet rechtstreeks vergelijkbaar.',
-    ...m.picks.map(p=>`${p.rank}. ${clean(p.ticker)} · score ${clean(p.score)}${p.strategy ? ` · strat ${clean(p.strategy)}` : ''}`),
+    ...(m.selection_date ? [`Selectiedatum: ${clean(m.selection_date)}`] : []),
+    ...(m.selection_recorded_at ? [`Selectie opgeslagen: ${stamp(m.selection_recorded_at)}`] : []),
+    ...(m.picks.length ? ['Scores zijn modelspecifiek; onderling niet rechtstreeks vergelijkbaar.'] : []),
+    ...m.picks.map(p=>`${p.rank}. ${clean(p.ticker)} · score ${score(p.score)}${p.strategy ? ` · strat ${clean(p.strategy)}` : ''}`),
     m.status !== 'stored_selection' ? 'Geen bevestigde live selectie beschikbaar.' : '',
     `Rapport ververst: ${stamp(snapshot.generated_at)} (Belgische tijd)`].join('\n');
 }
@@ -78,7 +80,7 @@ export default {
         else if (command === '/model') index = snapshot.models.findIndex(m=>m.key === arg);
         for (const m of snapshot.models.slice(0,80)) keyboard.push([{text:button(m)}]);
         text = `Opgevraagd: ${stamp(new Date().toISOString())}\n\n`+render(snapshot,index);
-        if (Date.now()-at>24*3600000) text = '⚠️ Dit overzicht is meer dan 24 uur oud.\n\n'+text;
+        if (Date.now()-at>2*3600000) text = '⚠️ Dit rapport is meer dan 2 uur niet ververst. Hieronder staat het opgeslagen overzicht.\n\n'+text;
       }
     } catch { text = 'Het modelselectie-overzicht is tijdelijk niet leesbaar. Er is geen nieuwe selectie berekend.'; }
     if (text.length>3800) text = text.slice(0,3500)+'\n… Overzicht ingekort. Kies hieronder een modelknop voor de modeldetails.';
