@@ -311,7 +311,8 @@ def dispatch(repository, token, filename, allowed, slot=None, recovery=None):
         slots=expected_starts(sources()[filename],now.date()-timedelta(days=1))+expected_starts(sources()[filename],now.date())
         region_slot=datetime.fromisoformat(slot) if slot else max(t for t in slots if t<=now)
         body.setdefault('inputs',{})['region']='europa' if region_slot.hour==6 else 'namerika'
-    if filename==FEATURE:body['inputs']=dict(force=False,source_wait_minutes=120)
+    # workflow_dispatch number inputs are serialized as text; JSON 120 is rejected.
+    if filename==FEATURE:body['inputs']=dict(force=False,source_wait_minutes='120')
     request=Request(url,data=json.dumps(body).encode(),method='POST',headers={
         'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
     try:
