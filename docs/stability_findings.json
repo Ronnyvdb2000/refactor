@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-18T18:15:59.120606+00:00",
-  "reviewed_sha": "35973564b87485f9682fbba4d1ffd0c1946914f0",
+  "updated_at_utc": "2026-12-22T20:43:58.855657+00:00",
+  "reviewed_sha": "843ce391c5f5514e798de8ae4d3260f2d1284523",
   "overall": "not_accepted",
   "findings": [
     {
@@ -10,13 +10,15 @@
       "priority": "P1",
       "category": "source_coverage",
       "title": "Geslaagde featurebouw heeft gedeeltelijke brondekking",
-      "verified_at_utc": "2026-12-17T20:32:20.161642+00:00",
+      "verified_at_utc": "2026-12-22T15:55:39+00:00",
       "evidence": [
         "https://github.com/Ronnyvdb2000/refactor/actions/runs/50084248198/job/154419976334",
-        "stability_evidence_20261217.json#feature_lineage"
+        "stability_evidence_20261217.json#feature_lineage",
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51102085866/job/157799790055"
       ],
       "next_action": "Herleid de ontbrekende bronmomenten tot planning, annulering of bronfout; herstel alleen met temporeel geldige waarnemingen. Houd gedeeltelijke vrijgave herkenbaar.",
-      "close_when": "Een nieuwe gesloten selectiedag heeft volledige bewezen brondekking en een exact vrijgavemanifest; historische hiaten zijn afzonderlijk gedocumenteerd."
+      "close_when": "Een nieuwe gesloten selectiedag heeft volledige bewezen brondekking en een exact vrijgavemanifest; historische hiaten zijn afzonderlijk gedocumenteerd.",
+      "latest_observation": "Featurebouw voor 21 december geblokkeerd: 13 ontbrekende bronmomenten en één mislukte Hoogland-run. Historische hiaten blijven behouden."
     },
     {
       "id": "STAB-002",
@@ -24,10 +26,11 @@
       "priority": "P1",
       "category": "provider_availability",
       "title": "Hoogland: publicatie gelukt, scan door Yahoo-limiet onvolledig",
-      "verified_at_utc": "2026-12-17T20:32:20.161642+00:00",
+      "verified_at_utc": "2026-12-22T20:42:02+00:00",
       "evidence": [
         "https://github.com/Ronnyvdb2000/refactor/actions/runs/50145440434/job/154633876524",
-        "https://github.com/Ronnyvdb2000/refactor/actions/runs/50145440434/job/154636725630"
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/50145440434/job/154636725630",
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51163124102/job/158013417414"
       ],
       "next_action": "Controleer een nieuwe dagelijkse run. Gebruik na een providerpauze alleen de expliciete same-day hervatroute voor een nog niet gepubliceerde eerste poging op dezelfde SHA. Meet voltooiing en behoud van waarnemingstijden; de oude gedeeltelijk gepubliceerde run blijft apart.",
       "close_when": "Een volledige scan en definitieve selectie zijn aantoonbaar beschikbaar; retries/cooldown behouden snapshotidentiteit en dupliceren geen bezorging.",
@@ -38,8 +41,13 @@
         "tests": "tests/test_hoogland_resume.py",
         "cooldown_seconds": 3600,
         "production_verified": false,
-        "provider_availability_resolved": false
-      }
+        "provider_availability_resolved": false,
+        "controller": "maintenance/hoogland_resume_plan.py",
+        "max_cycle_attempts": 3,
+        "controller_production_verified": false,
+        "checkpoint_preparation_production_verified": true
+      },
+      "latest_observation": "Yahoo-pauze bij BDC; checkpoint-artifact source-hoogl-resume-51163124102-1 bewaard. Publicatie en rapportage overgeslagen. Centrale opvolging startte BeursSignalen; daadwerkelijke checkpoint-hervatting nog niet geverifieerd."
     },
     {
       "id": "STAB-003",
@@ -51,9 +59,10 @@
       "evidence": [
         "https://github.com/Ronnyvdb2000/refactor/actions/runs/50018942163/job/154187224834",
         "https://github.com/Ronnyvdb2000/refactor/actions/runs/50087462356/job/154424433475",
-        "../maintenance/score_once.py"
+        "../maintenance/score_once.py",
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/50866613731/job/157002341536"
       ],
-      "next_action": "Na samenvoegen bewijs verzamelen voor een nieuwe gemarkeerde scoring en een herhaling met dezelfde of gewijzigde invoerversie. Legacy-markers blijven behouden; geen automatische herscoring.",
+      "next_action": "Nieuwe scoring met vastgelegde featureherkomst is productiebevestigd. Verifieer nog een herhaling met dezelfde of gewijzigde invoerversie; geen markers wissen of automatische herscoring.",
       "close_when": "Elke completed/skip-uitkomst verwijst naar haar oorspronkelijke featuremanifest; een gewijzigde generatie wordt expliciet gemeld. Een scorefout is hiermee niet bewezen.",
       "implementation": {
         "module": "maintenance/score_once.py",
@@ -64,6 +73,12 @@
           "full_suite_passed": 2365,
           "skipped": 88,
           "focused_passed": 46
+        },
+        "production_observation": {
+          "new_scoring_verified": true,
+          "same_or_changed_input_repeat_verified": false,
+          "feature_run_id": "50863455698",
+          "selection_cutoff": "2026-12-20"
         }
       }
     },
@@ -83,17 +98,26 @@
     },
     {
       "id": "STAB-005",
-      "status": "waiting_for_evidence",
+      "status": "production_verified",
       "priority": "P1",
       "category": "prospective_input",
-      "title": "V4 wacht op nieuwe passende scores",
-      "verified_at_utc": "2026-12-17T20:32:20.161642+00:00",
+      "title": "Eerste V4-snapshot bevroren; wacht op instap en meetperiode",
+      "verified_at_utc": "2026-12-22T07:50:09+00:00",
       "evidence": [
         "https://github.com/Ronnyvdb2000/refactor/actions/runs/50149506454/job/154643214213",
-        "../analyses/paper_trial.py"
+        "../analyses/paper_trial.py",
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/50869240518/job/157011564999",
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51003432411/job/157461870758"
       ],
-      "next_action": "Controleer bij de volgende normale scoring recorded_at ≥ V4.started_at, implementatiehash, modelinstellingen, invoerherkomst en minimaal tien gemeenschappelijke toegelaten kandidaten.",
-      "close_when": "Een eerste echte V4-snapshot is opgeslagen vóór de uitvoeringsprijzen en verwijst naar nieuwe passende prospectieve archiefruns; geen terugdatering."
+      "next_action": "Volg de bevroren V4-batch naar instap en tien handelssessies. Geen bewijs van afgerond rendement of volledige bronketen.",
+      "close_when": "Een eerste echte V4-snapshot is opgeslagen vóór de uitvoeringsprijzen en verwijst naar nieuwe passende prospectieve archiefruns; geen terugdatering.",
+      "production_observation": {
+        "batch_id": "96a0cfea-9b6d-4cb6-9392-d6d0d4ebc021",
+        "common_candidates": 1074,
+        "required_candidates": 10,
+        "next_gate": "waiting_for_entry",
+        "snapshot_status": "pending"
+      }
     },
     {
       "id": "STAB-006",
@@ -101,26 +125,38 @@
       "priority": "P2",
       "category": "legacy_data",
       "title": "V1 mist DV-koers op 2026-11-30",
-      "verified_at_utc": "2026-12-17T20:32:20.161642+00:00",
+      "verified_at_utc": "2026-12-22T07:50:09+00:00",
       "evidence": [
-        "https://github.com/Ronnyvdb2000/refactor/actions/runs/50149506454/job/154643214213"
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/50149506454/job/154643214213",
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51003432411/job/157461870758"
       ],
       "next_action": "Onderzoek aantoonbare historische koersbron en het bevroren corporate-actionbeleid. Bewaar de blokkade als een geldige koers niet te onderbouwen is.",
       "close_when": "Een controleerbare afhandeling volgens het vastgelegde protocol, zonder fictieve koersen, gewijzigde snapshots of verwijderde resultaten."
     },
     {
       "id": "STAB-007",
-      "status": "waiting_for_evidence",
+      "status": "production_verified",
       "priority": "P2",
       "category": "writer_capacity",
       "title": "MR ORB slotverbetering nog niet in nieuwe productie-run gemeten",
-      "verified_at_utc": "2026-12-17T20:32:20.161642+00:00",
+      "verified_at_utc": "2026-12-22T18:41:32+00:00",
       "evidence": [
         "writer_slot_mr_orb.md",
-        "https://github.com/Ronnyvdb2000/refactor/actions/runs/50102697109/job/154478362449"
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/50102697109/job/154478362449",
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51137491188/job/157926442100",
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51137491188/job/157929425350"
       ],
-      "next_action": "Meet de volgende normale MR ORB-run op of na PR #133; leg voorbereiding, writerduur en rapportage apart vast.",
-      "close_when": "Uitvoer bewijst scan/rapportage buiten het slot, correcte ontvangstbevestiging en gemeten writerduur. Geen besparing afleiden uit verschillende werkvolumes."
+      "next_action": "Bewaar de gemeten fasetijden. Beoordeel ontbrekende/onbruikbare MR ORB-koersen apart; geen vergelijkbare vóór/nameting beschikbaar.",
+      "close_when": "Uitvoer bewijst scan/rapportage buiten het slot, correcte ontvangstbevestiging en gemeten writerduur. Geen besparing afleiden uit verschillende werkvolumes.",
+      "measurement": {
+        "writer_lease_seconds": 168.405,
+        "restore_seconds": 138.654,
+        "application_seconds": 29.751,
+        "publication_seconds": 5.006,
+        "rows_written": 171,
+        "scan_complete": false
+      }
     }
-  ]
+  ],
+  "latest_review": "production_review_20261222.md"
 }

@@ -1,5 +1,11 @@
 # refactor — Actuele evaluatie en productieacceptatie
 
+**Laatste gerichte controle — 22 december 2026:** zie de
+[productiecontrole](production_review_20261222.md) voor de huidige bronblokkade,
+overgeslagen V4-training, gemeten MR ORB-publicatie en vervolgcorrecties.
+De volledige keten blijft niet geaccepteerd. De oudere tabellen hieronder
+blijven bij hun eigen peildatum; ze beschrijven geen nieuwe training vandaag.
+
 **Vervolgcontrole 18 december 2026:** zie [concrete correcties en afzonderlijke
 datablokkades](stability_followup_20261218.md) en de bijbehorende
 [bewijsregistratie](stability_evidence_20261218.json). Die controle onderscheidt

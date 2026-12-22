@@ -101,3 +101,24 @@ een bevestigde opvolgaanvraag, een automatisch gestarte stuurcontrole en de
 juiste volgende bron of concrete blokkade. Oude runs krijgen deze extra job
 niet achteraf. De eerder gemiste historische brondata van 21 december blijven
 onvolledig; deze wijziging maakt daar geen vervangende data voor.
+
+## Checkpoints en actuele blokkadediagnose
+
+De dagelijkse Hoogland-bron kan via de centrale planner een gecontroleerd
+checkpoint hervatten na minimaal een uur rust, binnen dezelfde UTC-dag en code.
+Dit is een nieuwe dispatch met dezelfde cyclusidentiteit; er worden geen
+publicatie- of bezorgjobs herhaald. De totale limiet blijft drie pogingen per
+tijdslot. Zie de [voorwaarden en weigeringen](hoogland_daily_resume.md).
+`checkpoint_recovery` in de Summary en JSON geeft aan waarom een hervatting
+wel of niet is toegelaten; de overige onafhankelijke bronnen kunnen doorgaan.
+
+Een mislukte bronpreflight bewaart zijn exacte bronrapport nu ook bij een
+exception in `project_r2_source_preflight.json`. Het dashboard kan dat rapport
+ophalen en toont featureherstel voor de **afgesloten** selectiedag apart van de
+lopende broncyclus. Stuurstatus ouder dan dertig minuten wordt herkenbaar gemeld;
+een recent opgehaald oud rapport geldt niet als een nieuwe stuurcontrole.
+
+De [controle van 22 december](production_review_20261222.md) onderscheidt de
+bevestigde uitvoering van de nog openstaande productieacceptatie. De cron is
+een GitHub-vangnet, geen gegarandeerde start ieder kwartier. Na een gemiste
+start kan `next` de huidige queue en tijdsloten opnieuw controleren.

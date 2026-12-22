@@ -27,6 +27,8 @@ def render(root, manifest, now):
                 raise ValueError('Invalid source timestamp')
             hours = (now-created).total_seconds()/3600
             age = f'{hours:.1f} uur' + (' — ouder dan 24 uur' if hours > 24 else '')
+            if name == 'pipeline_control.json' and hours > .5:
+                age += ' — stuurstatus ouder dan 30 minuten; voortgang opnieuw controleren'
         except (ValueError, KeyError, TypeError):
             age = 'onbekend; brontijd niet betrouwbaar'
         lines.append('| '+cell(name)+' | '+cell(origin.get('created_at', 'onbekend'))+' | '
@@ -46,8 +48,35 @@ def render(root, manifest, now):
                       f"{len(status.get('active', []))} actief; {len(status.get('failed_sources', []))} mislukt.",
                       'Verlopen tijdslots: '+str(len(data.get('expired_slots', [])))+'.',
                       'Dit is de toestand uit die bronrun, geen nieuwe live-controle van de hele keten.']
-        except (OSError, ValueError, AttributeError, TypeError) as error:
+            feature = data.get('feature_recovery')
+            if feature:
+                sources = feature.get('sources') or {}
+                lines += ['', '## Featurebouw voor de afgesloten selectiedag', '',
+                          'Selectiedag: '+cell(feature['selection_cutoff'])+'.',
+                          'Status: **'+cell(feature['state'])+'** — '+cell(feature['reason'])+'.',
+                          f"Bronnen: {len(sources.get('missing', []))} ontbrekend; "
+                          f"{len(sources.get('active', []))} actief; {len(sources.get('failed_sources', []))} mislukt.",
+                          'Een voltooide workflow is nog geen gecontroleerde featurevrijgave of nieuwe modeluitvoering.']
+            checkpoint = data.get('checkpoint_recovery')
+            if checkpoint:
+                lines += ['', 'Hoogland-checkpoint: **'+cell(checkpoint['status'])+'**; bronrun '
+                          +cell(checkpoint['run_id'])+'.']
+        except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
             lines += ['', 'Pipelinerapport niet leesbaar: '+type(error).__name__+'.']
+    if 'project_r2_source_preflight.json' in manifest['sources']:
+        try:
+            data = json.loads((root/'project_r2_source_preflight.json').read_text())
+            sources = data.get('sources') or {}
+            lines += ['', '## Laatste broncontrole vóór featurebouw', '',
+                      'Selectiedag: '+cell(data['selection_cutoff'])+'. Status: **'+cell(data['status'])+'**.',
+                      cell(data.get('reason', 'Adviserende controle; duurzame broncontrole blijft vereist.'))]
+            if data['status'] == 'blocked' and not sources:
+                lines += ['Brongegevens ontbreken in dit rapport; raadpleeg de oorspronkelijke runlog.']
+            lines += ['- Ontbrekende start: '+cell(value) for value in sources.get('missing', [])]
+            lines += ['- Mislukte bron: '+cell(item['workflow'])+'; run '+cell(item['id'])
+                      +' ('+cell(item.get('conclusion', 'onbekend'))+').' for item in sources.get('failed_sources', [])]
+        except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
+            lines += ['', 'Broncontrolerapport niet leesbaar: '+type(error).__name__+'.']
     if manifest['errors']:
         lines += ['', '## Ophaalproblemen', '']
         lines += ['- '+cell(error.get('artifact', 'verzameling'))+': '+cell(error['error'])

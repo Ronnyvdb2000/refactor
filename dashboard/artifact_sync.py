@@ -12,14 +12,15 @@ from pathlib import Path
 REPO = "Ronnyvdb2000/refactor"
 MAX_BYTES = 20 * 1024 * 1024
 MAX_FILES = 200
-PATTERNS = ("pipeline-control-*", "backtest-comparison-*", "research-r2-*",
+PATTERNS = ("pipeline-control-*", "project-r2-source-preflight-*", "backtest-comparison-*", "research-r2-*",
             "project-r2-*")
 
 def destination(name):
     parts = name.split("/")
     if any(p in ("", ".", "..") for p in parts) or "\\" in name:
         return None
-    if parts[-1] in ("pipeline_control.json", "pipeline_alerts.json", "project_r2_health.json"):
+    if parts[-1] in ("pipeline_control.json", "pipeline_alerts.json", "project_r2_health.json",
+                     "project_r2_source_preflight.json"):
         return parts[-1]
     if len(parts) >= 2 and parts[-2] == "backtest-reports" and re.fullmatch(r"[A-Za-z0-9_.-]+\.json", parts[-1]):
         return "backtest-reports/" + parts[-1]
@@ -82,7 +83,7 @@ def sync(root):
                 or run.get("head_repository_id") != repository_id):
             continue
         group = next((p for p in PATTERNS if fnmatch(item["name"], p)), None)
-        if not group or counts.get(group, 0) >= (2 if group == PATTERNS[0] else 8):
+        if not group or counts.get(group, 0) >= (2 if group in PATTERNS[:2] else 8):
             continue
         if not 0 < item["size_in_bytes"] <= MAX_BYTES:
             continue

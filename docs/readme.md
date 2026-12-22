@@ -5,6 +5,7 @@ Zie de [hoofdhandleiding](../readme.md) voor installatie en dataflow.
 ## Startpunten
 
 - [Gedateerde productiestatus en openstaande acceptatiecriteria](EVALUATION.md)
+- [Productiecontrole en bronherstel van 22 december](production_review_20261222.md)
 - [Dependencyprofielen en versiebeheer](dependencies.md)
 - [Centrale pipelinebediening](pipeline_control.md)
 - [Pipelinecontract](pipeline_contract.md)

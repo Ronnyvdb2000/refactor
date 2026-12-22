@@ -12,6 +12,12 @@ import time
 from maintenance.refresh_sel_par import get_runs, readiness, selection_cutoff, sources
 
 
+class SourcePreflightBlocked(RuntimeError):
+    def __init__(self, message, sources):
+        super().__init__(message)
+        self.sources = sources
+
+
 def wait(repository, token, cutoff, minutes, *, require_all=True, clock=time.monotonic, pause=time.sleep):
     if type(minutes) is not int or not 0 <= minutes <= 240:
         raise ValueError('Source preflight wait must be 0..240 minutes')
@@ -30,8 +36,8 @@ def wait(repository, token, cutoff, minutes, *, require_all=True, clock=time.mon
         remaining=deadline-clock()
         if remaining <= 0:
             if report['active']:
-                raise RuntimeError('Bronruns nog actief; R2-schrijfplek niet aangevraagd')
-            raise RuntimeError('Onvolledige brondekking; R2-schrijfplek niet aangevraagd')
+                raise SourcePreflightBlocked('Bronruns nog actief; R2-schrijfplek niet aangevraagd', report)
+            raise SourcePreflightBlocked('Onvolledige brondekking; R2-schrijfplek niet aangevraagd', report)
         pause(min(30,remaining))
 
 
@@ -55,6 +61,8 @@ def main():
             output.write('started_at='+started.isoformat()+'\n')
     except BaseException as error:
         report.update(status='blocked',error_type=type(error).__name__)
+        if isinstance(error, SourcePreflightBlocked):
+            report.update(sources=error.sources, reason=str(error))
         raise
     finally:
         path.write_text(json.dumps(report,indent=2)+'\n')
