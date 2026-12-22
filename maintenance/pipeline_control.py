@@ -44,6 +44,7 @@ def plan(config, runs, cutoff, now, limit=1):
     report=readiness(config,runs,cutoff)
     report['active']=[dict(workflow=r['path'].split('/')[-1],id=r['id'],status=r['status']) for r in runs if r.get('head_branch')=='main' and r.get('path','').split('/')[-1] in config and r['status']!='completed']
     result=dict(source_status=report,source_workflows=sorted(config),dispatch=[],reason='status_only',release_verified=False)
+    result['feature_recovery']=feature_recovery_status(config,runs,now)
     result['queue_warning']=[r['id'] for r in runs if r['id'] in {a['id'] for a in report['active']} and now-datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))>timedelta(minutes=30)]
     if report['failed_sources']:
         result['reason']='Mislukte bronrun vereist beoordeling; geen automatische retry'
@@ -105,6 +106,9 @@ def feature_handoff(config, runs, cutoff, now):
     GitHub readiness is advisory: refresh still verifies durable manifests.
     Never submit behind an active feature run or retry a manually stopped run.
     """
+    # Live refresh always publishes UTC yesterday. A late restart must never
+    # dispatch today's producer as if it repaired a different historical day.
+    if cutoff != now.date()-timedelta(days=1):return None
     closed=datetime.combine(cutoff+timedelta(days=1),datetime.min.time(),timezone.utc)
     if now<closed:return None
     report=readiness(config,runs,cutoff)
@@ -123,9 +127,45 @@ def feature_handoff(config, runs, cutoff, now):
         if previous.get('conclusion') not in ('failure','timed_out'):return None
         if sum(int(r.get('run_attempt',1)) for r in rows)>=rules['max_attempts']:return None
         ended=datetime.fromisoformat(previous.get('updated_at',previous['created_at']).replace('Z','+00:00'))
-        if now<ended+timedelta(minutes=rules['retry_delay_minutes']):return None
+        # Completion events must not burn all feature attempts immediately on
+        # the same provider outage; source retry settings may intentionally be 0.
+        if now<ended+timedelta(minutes=max(15,rules['retry_delay_minutes'])):return None
     return dict(dispatch=[FEATURE],retry=None,
                 reason='Afgesloten broncyclus gereed; featurebouw met duurzame broncontrole starten')
+
+
+def feature_recovery_status(config, runs, now):
+    """Explain why closed-day feature recovery can or cannot proceed.
+
+    A successful workflow is deliberately not called a verified release: only
+    the consumers validate its manifest and database provenance.
+    """
+    cutoff=now.date()-timedelta(days=1)
+    result=dict(selection_cutoff=str(cutoff),release_verified=False)
+    report=readiness(config,runs,cutoff)
+    result['sources']=report
+    feature_rows=[r for r in runs if r.get('head_branch')=='main'
+                  and r.get('path','').split('/')[-1]==FEATURE]
+    active=[r for r in feature_rows if r['status']!='completed']
+    if active:
+        row=max(active,key=lambda r:r['created_at'])
+        return dict(result,state='running',run_id=row['id'],reason='Featurebouw actief of in wachtrij')
+    closed=datetime.combine(now.date(),datetime.min.time(),timezone.utc)
+    row=latest(feature_rows,FEATURE,closed)
+    if row and row.get('conclusion')=='success':
+        return dict(result,state='completed_unverified',run_id=row['id'],
+                    reason='Featureworkflow voltooid; passend manifest en modeluitvoering nog afzonderlijk vereist')
+    if any(report[k] for k in ('missing','active','failed_sources')):
+        return dict(result,state='blocked_sources',
+                    reason='Featurebouw wacht op volledige broncyclus; geen vrijgave van onvolledige data')
+    if row:
+        rows=[r for r in feature_rows if datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))>=closed]
+        if row.get('conclusion') not in ('failure','timed_out'):
+            return dict(result,state='stopped',run_id=row['id'],reason='Featurebouw gestopt; geen automatische nieuwe start')
+        if sum(int(r.get('run_attempt',1)) for r in rows)>=policy()['max_attempts']:
+            return dict(result,state='exhausted',run_id=row['id'],reason='Featureherstelpogingen uitgeput; gericht herstel vereist')
+    return dict(result,state='ready' if feature_handoff(config,runs,cutoff,now) else 'retry_wait',
+                reason='Featureherstel gereed' if not row else 'Featureherstel volgt begrensde herpogingen')
 
 
 def source_slot_deadline(name, slot, rules):
@@ -185,7 +225,9 @@ def automatic_plan(config, runs, now):
                           recovery_command=dict(origin_run_id=recovery['origin_run_id'],attempt=recovery['attempt']),
                           reason='Nieuwe bronherstelrun op main: '+recovery['workflow'])
             return result
-    handoff=feature_handoff(config,runs,cycle_date(now),now)
+    # Morning: finish the closed cycle first. Evening: urgent same-day sources
+    # keep priority, but closed-day recovery is still considered below.
+    handoff=feature_handoff(config,runs,closed_day,now) if cycle_date(now)==closed_day else None
     if handoff:
         result.update(handoff)
         return result
@@ -226,6 +268,10 @@ def automatic_plan(config, runs, now):
             result.update(retry=dict(workflow=name,run_id=row['id'],attempt=attempts+1),reason='Herpoging '+str(attempts+1)+' van 3 voor '+name)
             return result
         result.update(dispatch=[name],dispatch_slot=slot.isoformat(),reason='Volgende bron in pipeline: '+name)
+        return result
+    handoff=feature_handoff(config,runs,closed_day,now)
+    if handoff:
+        result.update(handoff)
         return result
     result['reason']='Geen bronstap gereed; mislukte stappen blijven zichtbaar voor vrijgavecontrole'
     return result
@@ -372,6 +418,9 @@ def summary(cutoff, result, runs):
         text+=['', 'Gesloten cyclus '+closed_report['selection_cutoff']+': '
                +str(len(closed_report['missing']))+' ontbrekend, '
                +str(len(closed_report['failed_sources']))+' mislukt. Geen vrijgavebewijs.']
+    if result.get('feature_recovery'):
+        feature=result['feature_recovery']
+        text+=['', 'Featureherstel voor '+feature['selection_cutoff']+': **'+feature['state']+'** — '+feature['reason']+'.']
     if result.get('expired_slots'):
         text+=['','## Verlopen bronstarts','',
                'Deze tijdslots worden niet automatisch gestart. Latere waarnemingen herstellen hun historische brondekking niet.','']

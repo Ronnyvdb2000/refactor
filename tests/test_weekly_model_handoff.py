@@ -291,4 +291,39 @@ def test_new_day_is_not_trained_once_as_catchup_and_again_in_its_own_slot(monkey
     monkeypatch.setattr(resolver, 'resolve', Mock(return_value=(json.dumps(payload).encode(), EXPECTED)))
     values = dict(env(), MODEL_CADENCE='daily', MODEL_HOUR='23', MODEL_MINUTE='0')
     assert gate.prepare(Mock(), values, now) == dict(due='false')
-    assert gate.prepare(Mock(), values, now.replace(hour=23)) == dict(due='true', **EXPECTED)
+    assert gate.prepare(Mock(), values, now.replace(hour=23)) == dict(due='false')
+    assert gate.prepare(Mock(), values, now.replace(day=15, hour=0)) == dict(due='true', **EXPECTED)
+
+
+@pytest.mark.parametrize('cadence,hour', [('daily', '23'), ('weekdays', '22')])
+def test_evening_schedule_waits_until_utc_day_can_be_published(monkeypatch, capsys, cadence, hour):
+    monkeypatch.setattr(gate, 'completed_week', lambda *a: False)
+    fetch = Mock(side_effect=AssertionError('today cannot have a production manifest yet'))
+    monkeypatch.setattr(resolver, 'resolve', fetch)
+    values = dict(env(), MODEL_CADENCE=cadence, MODEL_HOUR=hour, MODEL_MINUTE='0',
+                  GITHUB_EVENT_NAME='schedule')
+    now = datetime(2026, 12, 21, 23, tzinfo=timezone.utc)
+    assert gate.prepare(Mock(), values, now) == dict(due='false')
+    assert 'wachten op afgesloten UTC-modeldag 2026-12-21' in capsys.readouterr().out
+    fetch.assert_not_called()
+
+
+def test_incident_old_manifest_blocks_then_matching_feature_resumes(monkeypatch):
+    monkeypatch.setattr(gate, 'completed_week', lambda *a: False)
+    now = datetime(2026, 12, 22, 3, 38, tzinfo=timezone.utc)
+    payload = input_payload('2026-12-20')
+    payload['generated_at'] = '2026-12-21T18:12:39+00:00'
+    resolve = Mock(return_value=(json.dumps(payload).encode(), EXPECTED))
+    monkeypatch.setattr(resolver, 'resolve', resolve)
+    values = dict(env(), MODEL_CADENCE='daily', MODEL_HOUR='23', MODEL_MINUTE='0',
+                  GITHUB_EVENT_NAME='schedule')
+    with pytest.raises(ValueError) as error:
+        gate.prepare(Mock(), values, now)
+    for detail in ('verwacht=2026-12-21', 'cutoff=2026-12-20',
+                   'gegenereerd=2026-12-21T18:12:39+00:00', 'bronrun=9', 'poging=2'):
+        assert detail in str(error.value)
+    fresh = input_payload('2026-12-21')
+    fresh['generated_at'] = now.isoformat()
+    resolve.return_value = (json.dumps(fresh).encode(), EXPECTED)
+    outputs = gate.prepare(Mock(), dict(values, GITHUB_EVENT_NAME='workflow_run'), now)
+    assert outputs == dict(due='true', **EXPECTED)

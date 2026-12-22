@@ -92,6 +92,12 @@ def prepare(session, env, now):
             session, env['GITHUB_REPOSITORY'], env['WEEKLY_WORKFLOW'],
             env['WEEKLY_JOB_NAMES'].split(','), slot, env['GITHUB_RUN_ID']):
         return skipped('modelwerk voor deze periode is al voltooid')
+    if not explicit and cadence in ('daily', 'weekdays') and now.date() <= slot.date():
+        # Production features only publish closed UTC days. At the evening
+        # model boundary this day's input cannot exist yet; completion of the
+        # next feature build will retry the same unconsumed model period.
+        return skipped('wachten op afgesloten UTC-modeldag '+slot.date().isoformat()
+                       +'; model niet gestart; passende featureafronding probeert opnieuw')
     # Same provenance/content guards as the durable consumer, without SQL/R2.
     from maintenance.resolve_feature_manifest import resolve
     from common.feature_pipeline import validate_feature_context
@@ -101,7 +107,14 @@ def prepare(session, env, now):
         from datetime import date
         source_day = date.fromisoformat(context['selection_cutoff'])
         if source_day < slot.date():
-            raise ValueError('Featurebouw is ouder dan de geplande modeldag')
+            raise ValueError(
+                'Featurebouw is ouder dan de geplande modeldag: '
+                f'verwacht={slot.date().isoformat()}, cutoff={source_day.isoformat()}, '
+                f'gegenereerd={context["generated_at"]}, '
+                f'bronrun={expected["source_run_id"]}, '
+                f'poging={expected["source_run_attempt"]}. '
+                'Model niet gestart; passende featureafronding probeert opnieuw. '
+                'Controleer de gesloten broncyclus en featurebouw in de centrale sturing.')
         if source_day > slot.date():
             # Never consume tomorrow's data as catch-up for a missed older slot.
             return skipped('feature-invoer hoort bij een latere modeldag')

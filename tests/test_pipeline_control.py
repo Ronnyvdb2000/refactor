@@ -241,7 +241,11 @@ def test_completion_trigger_covers_exact_managed_sources():
     cfg=json.loads(Path('config/pipeline_sources.json').read_text())
     expected={yaml.load(Path('.github/workflows',n).read_text(),Loader=yaml.BaseLoader)['name'] for n in cfg}
     trigger=workflow['on']['workflow_run']
-    assert set(trigger['workflows'])==expected
+    assert set(trigger['workflows'])==expected|{
+        'sel_par - dagelijkse onderzoekstabel', 'XGBoostV3 Model Retraining',
+        'A Meta-model walk-forward', 'XLightGBM V2 Trading Model',
+        'CatBoost V1 - wekelijkse kandidaat-evaluatie', 'XGBoostV4 training',
+        'A Meta-labeling Classifier'}
     assert trigger['types']==['completed'] and trigger['branches']==['main']
     assert workflow['concurrency']['cancel-in-progress']=='false'
 
@@ -629,3 +633,51 @@ def test_other_source_keeps_existing_twelve_hour_boundary_behavior():
     now=slot+timedelta(hours=12)
     cfg={'a.yml':['0 20 * * *']}
     assert control.automatic_plan(cfg,[],now)['dispatch']==['a.yml']
+
+
+def test_evening_keeps_recovering_yesterdays_closed_feature_cycle():
+    rows=[run(k,'2026-12-04T20:01:00Z',ident=i+1) for i,k in enumerate(CONFIG)]
+    rows += [run(k,'2026-12-05T20:01:00Z',ident=i+10) for i,k in enumerate(CONFIG)]
+    evening=NOW.replace(hour=21)
+    assert control.cycle_date(evening)==evening.date()
+    assert control.automatic_plan(CONFIG,rows,evening)['dispatch']==[control.FEATURE]
+
+
+def test_feature_live_recovery_never_claims_to_repair_historical_day():
+    rows=[run(k,'2026-12-04T20:01:00Z') for k in CONFIG]
+    assert control.feature_handoff(CONFIG,rows,DAY,NOW+timedelta(days=1)) is None
+
+
+def test_feature_recovery_exposes_sources_and_exhaustion():
+    state=control.feature_recovery_status(CONFIG,[],NOW)
+    assert state['state']=='blocked_sources'
+    assert state['selection_cutoff']==str(DAY)
+    assert len(state['sources']['missing'])==3
+    rows=[run(k,'2026-12-04T20:01:00Z') for k in CONFIG]
+    failed=run(control.FEATURE,'2026-12-05T02:45:00Z',conclusion='failure')
+    failed['run_attempt']=3
+    state=control.feature_recovery_status(CONFIG,rows+[failed],NOW)
+    assert state['state']=='exhausted' and state['release_verified'] is False
+    assert control.feature_handoff(CONFIG,rows+[failed],DAY,NOW) is None
+    failed['conclusion']='success'
+    assert control.feature_recovery_status(CONFIG,rows+[failed],NOW)['state']=='completed_unverified'
+
+
+def test_feature_completion_and_model_blockage_wake_controller():
+    workflow=yaml.load(Path('.github/workflows/pipeline_control.yml').read_text(),Loader=yaml.BaseLoader)
+    names=workflow['on']['workflow_run']['workflows']
+    assert 'sel_par - dagelijkse onderzoekstabel' in names
+    assert 'XGBoostV3 Model Retraining' in names
+    assert 'A Meta-model walk-forward' in names
+
+
+def test_feature_completion_event_cannot_exhaust_retries_immediately(monkeypatch):
+    rules=control.policy();rules['retry_delay_minutes']=0
+    monkeypatch.setattr(control,'policy',lambda:rules)
+    rows=[run(k,'2026-12-04T20:01:00Z') for k in CONFIG]
+    failed=run(control.FEATURE,'2026-12-05T05:30:00Z',conclusion='failure')
+    failed['updated_at']='2026-12-05T06:00:00Z'
+    rows.append(failed)
+    assert control.feature_handoff(CONFIG,rows,DAY,NOW.replace(hour=6,minute=14)) is None
+    assert control.feature_recovery_status(CONFIG,rows,NOW.replace(hour=6,minute=14))['state']=='retry_wait'
+    assert control.feature_handoff(CONFIG,rows,DAY,NOW.replace(hour=6,minute=15))['dispatch']==[control.FEATURE]

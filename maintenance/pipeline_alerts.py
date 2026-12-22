@@ -12,6 +12,17 @@ REPORT=Path('results/pipeline_control.json')
 
 def alerts(report, outcome):
     found=[]
+    feature=report.get('feature_recovery',{})
+    state=feature.get('state')
+    # Allow the normal overnight collection window, then expose a blocked
+    # feature chain even when the controller itself finished successfully.
+    if state in ('exhausted','stopped') or (state=='blocked_sources' and datetime.now(timezone.utc).hour>=3):
+        sources=feature.get('sources',{})
+        detail=(f" Ontbrekende bronstarts: {len(sources.get('missing',[]))}; "
+                f"mislukt: {len(sources.get('failed_sources',[]))}; actief: {len(sources.get('active',[]))}.")
+        found.append(('feature:'+feature['selection_cutoff']+':'+state,
+                      'FEATUREKETEN GEBLOKKEERD voor '+feature['selection_cutoff']+': '
+                      +feature['reason']+'. Modellen wachten op passende invoer.'+detail))
     active={str(x['id']):x for x in report.get('source_status',{}).get('active',[])}
     for ident in report.get('queue_warning',[]):
         item=active.get(str(ident),{})

@@ -4,6 +4,13 @@ on:
   workflow_call:
   workflow_run:
     workflows:
+      - "sel_par - dagelijkse onderzoekstabel"
+      - "XGBoostV3 Model Retraining"
+      - "A Meta-model walk-forward"
+      - "XLightGBM V2 Trading Model"
+      - "CatBoost V1 - wekelijkse kandidaat-evaluatie"
+      - "XGBoostV4 training"
+      - "A Meta-labeling Classifier"
       - "A trade - Beste Signaal"
       - "A trade Q - Beste Signaal"
       - "Bot 00: FULL Scanner (041-059) CAN SLIM"
