@@ -14,6 +14,9 @@ FEATURE='refresh_sel_par.yml'
 # Failed-jobs retries reuse successful preparation/publication jobs from an old
 # attempt. They cannot safely replay attempt-bound artifacts or notifications.
 PREPARED_SOURCE_WORKFLOWS=frozenset(('run_01hoogl.yml','run_01beurssign.yml','run_00mrORB.yml','run_00cs.yml'))
+# The prepared Hoogland engine rejects cross-day slots before provider IO.
+SAME_DAY_SOURCE_WORKFLOWS=frozenset(('run_01hoogl.yml',))
+
 FOLLOWUPS={
     'Parametermodel':'a__parameter_model_production.yml',
     'Meta-model':'a__meta_model_production.yml',
@@ -125,14 +128,22 @@ def feature_handoff(config, runs, cutoff, now):
                 reason='Afgesloten broncyclus gereed; featurebouw met duurzame broncontrole starten')
 
 
+def source_slot_deadline(name, slot, rules):
+    deadline=slot+timedelta(hours=rules['slot_deadline_hours'])
+    if name in SAME_DAY_SOURCE_WORKFLOWS:
+        closed=datetime.combine(slot.date()+timedelta(days=1),datetime.min.time(),timezone.utc)
+        deadline=min(deadline,closed)
+    return deadline
+
+
 def expired_source_slots(config, runs, now, rules):
     """Keep missed deadlines visible without starting or backdating old scans."""
     expired=[]
     for name,crons in config.items():
         slots=expected_starts(crons,now.date()-timedelta(days=1))+expected_starts(crons,now.date())
         for slot in slots:
-            deadline=slot+timedelta(hours=rules['slot_deadline_hours'])
-            if now<=deadline:continue
+            deadline=source_slot_deadline(name,slot,rules)
+            if now<deadline or (now==deadline and name not in SAME_DAY_SOURCE_WORKFLOWS):continue
             until=min((t for t in slots if t>slot),default=slot+timedelta(days=1))
             candidates=[r for r in runs if r.get('head_branch')=='main'
                 and r.get('path','').split('/')[-1]==name and matches(r,slot,until)]
@@ -184,7 +195,8 @@ def automatic_plan(config, runs, now):
         slots=expected_starts(crons,now.date()-timedelta(days=1))+expected_starts(crons,now.date())
         # Morning sources retain data moments; evening sources follow pipeline order.
         for slot in slots:
-            if now-slot>timedelta(hours=rules['slot_deadline_hours']):
+            deadline=source_slot_deadline(name,slot,rules)
+            if now>deadline or (now==deadline and name in SAME_DAY_SOURCE_WORKFLOWS):
                 continue
             until=min((t for t in slots if t>slot),default=slot+timedelta(days=1))
             if now>=until:continue
@@ -253,6 +265,10 @@ def restart_plan(config,runs,now,intent):
             phase=0 if slot.hour<19 else 1
             tasks.append(((phase,slot if phase==0 else rank.get(name,999),name),name,slot))
     for _,name,slot in sorted(tasks):
+        if name in SAME_DAY_SOURCE_WORKFLOWS and slot.date()!=now.date():
+            result.setdefault('unrecoverable_slots',[]).append(dict(workflow=name,slot=slot.isoformat(),
+                reason='Hoogland vereist dezelfde UTC-dag; oude brondekking niet achteraf herstellen'))
+            continue
         tag='Pipeline source | '+slot.isoformat()+' | '
         tagged=[r for r in runs if r.get('head_branch')=='main' and r.get('path','').split('/')[-1]==name
             and r.get('display_title','').startswith(tag)]
@@ -362,6 +378,8 @@ def summary(cutoff, result, runs):
         for item in result['expired_slots']:
             text.append('- '+item['workflow']+' @ '+item['slot']+': '+item['status']
                         +' (deadline '+item['deadline']+').')
+    if result.get('unrecoverable_slots'):
+        text+=['','Niet herstelbare historische starts: '+json.dumps(result['unrecoverable_slots'],ensure_ascii=False)]
     if result.get('source_recovery'):
         text+=['','Bronherstel: '+json.dumps(result['source_recovery'],ensure_ascii=False)]
     text+=['','Herpoging: '+str(result.get('retry') or 'geen'), 'Langdurige blokkade (run IDs): '+str(result.get('queue_warning',[])), 'Overgeslagen na blokkade: '+str(result.get('skipped',[])), 'Wacht op: '+str(result.get('waiting_for') or 'geen'), 'Herstartdag: '+str(result.get('restart_day') or 'geen'), '', 'Voorgestelde volgende starts: '+(', '.join(result['dispatch']) or 'geen')+'.',
