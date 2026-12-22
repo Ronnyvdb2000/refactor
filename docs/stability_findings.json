@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-22T20:43:58.855657+00:00",
+  "updated_at_utc": "2026-12-22T21:07:17.368573+00:00",
   "reviewed_sha": "843ce391c5f5514e798de8ae4d3260f2d1284523",
   "overall": "not_accepted",
   "findings": [
@@ -155,6 +155,24 @@
         "publication_seconds": 5.006,
         "rows_written": 171,
         "scan_complete": false
+      }
+    },
+    {
+      "id": "STAB-008",
+      "status": "implemented_pending_production",
+      "priority": "P1",
+      "category": "decision_date",
+      "title": "Dagelijkse BeursSignalen-beslissing gebruikt koersdatum als selectiedatum",
+      "verified_at_utc": "2026-12-22T20:59:06+00:00",
+      "evidence": [
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51164936697/job/158028874001"
+      ],
+      "next_action": "Verifieer een nieuwe dagelijkse bronrun met UTC-beslisdatum en ongewijzigde historische selecties.",
+      "close_when": "Nieuwe voorbereiding, duurzame publicatie en rapportage op de gecorrigeerde adapter slagen; de koersdatum blijft apart bewaard.",
+      "implementation": {
+        "module": "maintenance/project_r2_beurssign_source.py",
+        "tests": "tests/test_beurssign_prepared.py",
+        "production_verified": false
       }
     }
   ],

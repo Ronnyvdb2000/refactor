@@ -44,3 +44,13 @@ Dit is een voorbereidend contract voor de modelketen en de verdere R2-migratie.
 De dagelijkse lees-/schrijfroutes blijven voorlopig PostgreSQL/Supabase gebruiken.
 Deze wijziging claimt geen voltooiing van de volledige R2-cutover en publiceert geen
 historische invoer op basis van nieuw opgehaalde Yahoo-data.
+
+## Dagelijkse BeursSignalen op R2
+
+De dagelijkse prepared adapter past vanaf de correctie van 22 december eveneens
+het onderscheid tussen UTC-beslisdatum en koersdatum toe. `source_signal_date`
+bewaart de eerdere koersdag; `source_observed_at` legt de uitgevoerde analyse
+vast en `source_available_at` het einde van de totale verzameling. De
+publicatiecontrole beschermt de volledige dagelijkse beslissing. Oude rijen
+worden niet naar een andere datum verplaatst. De volledige broncontrole voor
+featurevrijgave blijft vereist.

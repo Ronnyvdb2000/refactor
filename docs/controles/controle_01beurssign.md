@@ -173,3 +173,12 @@ Gerichte offline validatie: 41 tests en vier deeltests geslaagd, inclusief
 herstel na één limiet, stoppen bij aanhoudende limieten, 60 seconden totaal
 wachtbudget en detectie van een uitsluitend gelogde 429. Uitgaand netwerk
 was tijdens de tests geblokkeerd. Geen live scan gestart.
+
+## Dagelijkse R2-adapter — correctie van 22 december
+
+De bovenstaande beschrijving van opslag op de signaal-/koersdatum hoort bij de
+directe engine-aanroep. Productie gebruikt `maintenance.project_r2_beurssign_source`:
+zij bewaart de nieuwe selectie op de UTC-beslisdatum en behoudt de oorspronkelijke
+koersdatum in de parameters. Dit voorkomt terugdatering en conflicten met een
+oude dagbeslissing. Zie `docs/production_review_20261222.md` voor de vastgestelde
+fout, regressies en nog afzonderlijk te bevestigen productie-uitvoering.

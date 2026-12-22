@@ -10,7 +10,7 @@ import time
 from maintenance.project_r2_combi import digest, identity, MAX_AGE_SECONDS
 from maintenance.source_scan_checkpoint import PreparationPaused
 
-BOTS = {'hoogl': 'maintenance.project_r2_hoogland_source', 'beurssign': 'strats.bot_01beurssign',
+BOTS = {'hoogl': 'maintenance.project_r2_hoogland_source', 'beurssign': 'maintenance.project_r2_beurssign_source',
         'mr-orb': 'maintenance.project_r2_mr_orb_source',
         'can-slim': 'maintenance.project_r2_can_slim_source'}
 PATH = Path('prepared-source/result.json')
@@ -48,6 +48,8 @@ def prepare(bot):
     require_backend()
     if current_runtime() is not None:
         raise RuntimeError('Source preparation must run outside the R2 writer')
+    PATH.unlink(missing_ok=True)
+    RECEIPT.unlink(missing_ok=True)
     engine = engine_for(bot)
     started = datetime.now(timezone.utc)
     timer = time.monotonic()
@@ -128,6 +130,8 @@ def validate(envelope, bot, engine, now=None):
                 or exclusions(row['ticker'], row['datum']) or exclusions(row['ticker'], now.date())):
             raise ValueError('Prepared source selection is no longer eligible')
         seen.add(key)
+    if hasattr(engine, 'validate_prepared'):
+        engine.validate_prepared(payload)
     return payload
 
 

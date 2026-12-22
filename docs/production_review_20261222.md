@@ -90,8 +90,11 @@ alle vier proeven melden onvoldoende afgeronde historie. De globale paperstatus
 Deze codecorrecties zijn pas productiebewezen na uitvoering op de nieuwe code.
 Een gewijzigde SHA maakt een bestaand Hoogland-checkpoint bewust ongeldig;
 publiceer deze wijziging niet als middel om een checkpoint op oude code alsnog
-te gebruiken. Houd bij deployment rekening met actieve voorbereide bronruns:
-hun publicatie controleert de actuele hoofdversie.
+te gebruiken. Publicatie bindt de payload aan de eigen workflowrun, poging en
+SHA; zij leest niet de live hoofdbranch. Een lopende oude workflow blijft zijn
+vastgezette code uitvoeren. Nieuwe checkpoint-hervattingen vereisen wel dezelfde
+SHA als hun bronrun. De eerdere uitleg dat samenvoegen op zichzelf de publicatie
+van lopende bronruns blokkeert, was onjuist.
 
 ## Resterende acceptatie
 
@@ -118,3 +121,31 @@ De workflowaudit meldt nul fouten en nul waarschuwingen; dependencycontrole,
 compilatie en `git diff --check` slagen. Overgeslagen externe/native tests
 worden hiermee niet als uitgevoerd beschouwd. De aparte GitHub-CI op Python
 3.11 en de echte automatische checkpoint-hervatting blijven afzonderlijk bewijs.
+
+## Tweede vervolgcontrole: BeursSignalen-publicatie
+
+[Run 51164936697](https://github.com/Ronnyvdb2000/refactor/actions/runs/51164936697)
+verzamelde zijn analyses met succes, maar de
+[publicatiejob](https://github.com/Ronnyvdb2000/refactor/actions/runs/51164936697/job/158028874001)
+stopte op een bestaande selectie voor ARCAD.AS, koersdatum 21 december.
+De dagelijkse engine gebruikte de koersdatum als selectiedatum, terwijl de
+beslissing en eventuele insiderinformatie pas op 22 december beschikbaar waren.
+De volledige transactie is geblokkeerd; bestaande selecties zijn niet vervangen.
+
+De dagelijkse R2-route gebruikt nu dezelfde beschikbaarheidsregel als de
+full-cycli: selectie op de UTC-beslisdatum, met de oorspronkelijke koersdatum
+in `signal_date` en `source_signal_date`. Per selectie worden waarnemingstijd,
+beschikbaarheidstijd en oorspronkelijk run-ID bewaard. Een oudere centrale
+cyclus of een over middernacht lopende verzameling wordt geweigerd. De
+bestaande directe engine-aanroep houdt zijn eigen historische opslagcontract;
+de nieuwe adapter is de productie-R2-route.
+
+De dagcontrole weigert een andere, aanvullende, gedeeltelijke of legacy
+beslissing voor dezelfde strategie en UTC-dag vóór de eerste write. Een exacte
+herhaling blijft idempotent. Verwerkings-/providerfouten publiceren geen
+onvolledige nieuwe dagbeslissing. Niet-fatale databeperkingen blijven apart
+herkenbaar via `scan_complete`; zij worden niet stilzwijgend als volledig verklaard.
+Een verse PostgreSQL/R2-herstelproef controleert dat de oude dagrij blijft staan,
+de nieuwe beslissing op de juiste dag wordt opgeslagen en een volgende
+journal-replay beide exact herstelt. Productieacceptatie vraagt nog een nieuwe
+bronrun op de gecorrigeerde code; de oude rode run wordt niet herschreven.
