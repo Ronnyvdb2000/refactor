@@ -99,9 +99,15 @@ def prepare(session, env, now):
         return skipped('wachten op afgesloten UTC-modeldag '+slot.date().isoformat()
                        +'; model niet gestart; passende featureafronding probeert opnieuw')
     # Same provenance/content guards as the durable consumer, without SQL/R2.
-    from maintenance.resolve_feature_manifest import resolve
+    from maintenance.resolve_feature_manifest import resolve, FeatureBuildUnavailable
     from common.feature_pipeline import validate_feature_context
-    payload, expected = resolve(session, env['GITHUB_REPOSITORY'], env.get('FEATURE_EXPECTED_RUN_ID'))
+    try:
+        payload, expected = resolve(session, env['GITHUB_REPOSITORY'], env.get('FEATURE_EXPECTED_RUN_ID'))
+    except FeatureBuildUnavailable as error:
+        if env.get('GITHUB_EVENT_NAME') != 'push':
+            raise
+        return skipped(f'wachten op geslaagde featurebouw; bronrun {error.run_id} '
+                       f'heeft resultaat {error.conclusion}; geen training uitgevoerd')
     context = validate_feature_context(json.loads(payload), now=now)
     if not explicit and cadence in ('daily', 'weekdays'):
         from datetime import date

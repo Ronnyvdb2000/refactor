@@ -20,6 +20,14 @@ WORKFLOW = 'refresh_sel_par.yml'
 LIMIT = 1024 * 1024
 
 
+class FeatureBuildUnavailable(ValueError):
+    """A trusted completed source failed; distinct from invalid provenance."""
+    def __init__(self, run_id, conclusion):
+        self.run_id = str(run_id)
+        self.conclusion = conclusion
+        super().__init__(f'Featurebouw niet geslaagd: run {run_id}, resultaat {conclusion}')
+
+
 def request_with_retry(session, url, *, consume=None, **kwargs):
     """Retry one complete GET, including optional bounded body consumption."""
     for attempt in range(5):
@@ -71,10 +79,14 @@ def resolve(session, repository, run_id=None):
         if not runs:
             raise ValueError('Geen afgeronde featurebouw beschikbaar')
         run = runs[0]
-    if (run['workflow_id'] != workflow['id'] or run['conclusion'] != 'success'
+    if (run['workflow_id'] != workflow['id']
             or run['status'] != 'completed' or run['head_branch'] != 'main'
             or run['head_repository']['full_name'] != repository):
         raise ValueError('Featurebouw niet geslaagd of niet uit vertrouwde main')
+    if run['conclusion'] in ('failure','timed_out','cancelled','skipped','startup_failure','action_required','stale','neutral'):
+        raise FeatureBuildUnavailable(run['id'], run['conclusion'])
+    if run['conclusion'] != 'success':
+        raise ValueError('Featurebouw heeft geen geldig eindresultaat')
     artifacts = get(f"/actions/runs/{run['id']}/artifacts?per_page=100")['artifacts']
     matches = [a for a in artifacts if a['name'] == 'feature-build-manifest' and not a['expired']]
     if len(matches) != 1 or matches[0]['size_in_bytes'] > LIMIT:

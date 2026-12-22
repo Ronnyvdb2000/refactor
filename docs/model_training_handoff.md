@@ -147,3 +147,13 @@ vereist een nieuwe voorbereiding op `main`, binnen de geldige brondag en
 leeftijdsgrenzen. Productieacceptatie blijft afhankelijk van werkelijk
 gepubliceerde bronnen, een passend featuremanifest, uitgevoerde modeljobs en
 een vernieuwd rapport. Tests en overgeslagen jobs zijn daarvoor geen vervanging.
+
+De merge met aangepaste V4-workflow startte ook de bestaande code-pushroute
+(`51137083993`). Die route ontving geen featureafronding, maar koos de laatste
+mislukte bouw en meldde daardoor opnieuw een modelblokkade. Een codepush wacht
+nu expliciet wanneer de resolver een **vertrouwde, afgeronde maar mislukte**
+featurebouw vaststelt. Er start geen model en de modelperiode wordt niet als
+uitgevoerd beschouwd. Alleen deze bevestigde beschikbaarheidstoestand wordt
+onderscheiden; verkeerde repository, branch, workflow, onbekend eindresultaat,
+beschadigd manifest en handmatige invoercontrole blijven fouten. Er wordt niet
+teruggevallen op oudere invoer en geen modelkwaliteitsgrens versoepeld.
