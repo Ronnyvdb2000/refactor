@@ -58,6 +58,7 @@ jobs:
     env:
       PROJECT_DB_BACKEND: r2
       PYTHONUNBUFFERED: '1'
+      SOURCE_PIPELINE_SLOT: ${{ inputs.pipeline_slot }}
     needs: backend
     if: needs.backend.outputs.backend == 'r2'
     timeout-minutes: 90

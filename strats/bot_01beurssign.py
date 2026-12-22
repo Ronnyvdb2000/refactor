@@ -323,10 +323,11 @@ def format_bericht(exchange_name: str, signalen: List[BeursSigSignaal], alle: Li
 # ENGINE
 # ============================================================
 
-def run_engine(modus: str, *, store_selection=None, telegram=None, email=None):
+def run_engine(modus: str, *, store_selection=None, telegram=None, email=None, analyse=None):
     store_selection = store_selection or log_selectie
     telegram = telegram or send_telegram_report
     email = email or send_email
+    analyse = analyse or analyse_with_cooldown
     cfg = MODUS_CFG[modus]
     reports, issues, errors = [], [], []
     cache = {}
@@ -361,7 +362,7 @@ def run_engine(modus: str, *, store_selection=None, telegram=None, email=None):
                 if attempted == 1 or attempted % 50 == 0:
                     print(f"[VOORTGANG] {attempted} unieke analyses aangevraagd", flush=True)
                 try:
-                    cache[key] = analyse_with_cooldown(ticker, cfg, us)
+                    cache[key] = analyse(ticker, cfg, us)
                     analysed += 1
                     if cache[key].data_note:
                         issues.append(f"{ticker}: {cache[key].data_note}")

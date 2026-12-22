@@ -201,7 +201,7 @@ def automatic_plan(config, runs, now):
     rules=policy()
     result=plan(config,runs,now.date(),now)
     result.update(dispatch=[],retry=None,skipped=[],waiting_for=None,dispatch_slot=None,
-                  recovery_command=None,source_recovery=None)
+                  recovery_command=None,source_recovery=None,resume_command=None,checkpoint_recovery=None)
     result['expired_slots']=expired_source_slots(config,runs,now,rules)
     closed_day=now.date()-timedelta(days=1)
     result['closed_cycle_status']=dict(selection_cutoff=str(closed_day),
@@ -254,7 +254,23 @@ def automatic_plan(config, runs, now):
             result.update(waiting_for=name,reason='Broncyclus wacht op beschikbare datatijd '+ready_at(slot).isoformat())
             return result
         if row:
+            if name == 'run_01hoogl.yml':
+                from maintenance.hoogland_resume_plan import plan as resume_plan
+                resume=resume_plan(runs,row,slot,
+                    min((t for t in expected_starts(config[name],slot.date()) if t>slot),
+                        default=slot+timedelta(days=1)),
+                    now,rules,os.getenv('GITHUB_REPOSITORY'),os.getenv('GH_TOKEN'),os.getenv('GITHUB_SHA'))
+                result['checkpoint_recovery']=resume
+                if resume['status']=='ready':
+                    result.update(dispatch=[name],dispatch_slot=slot.isoformat(),
+                                  resume_command=resume['resume_run_id'],
+                                  reason='Hoogland hervatten uit gecontroleerd checkpoint na providerpauze')
+                    return result
+                if resume['status']=='cooldown':
+                    continue  # Independent sources can advance; this is not a permanent skip.
             attempts=int(row.get('run_attempt',1))
+            if name=='run_01hoogl.yml' and resume['status']=='exhausted':
+                attempts=resume['attempts']
             # Old pinned code must not be retried after a deployment.
             eligible=name not in rules.get('source_recovery',{}).get('workflows',[]) and name not in PREPARED_SOURCE_WORKFLOWS and row.get('conclusion') in ('failure','timed_out') and bool(os.getenv('GITHUB_SHA')) and row.get('head_sha')==os.getenv('GITHUB_SHA')
             if not eligible or attempts>=rules['max_attempts']:
@@ -357,11 +373,17 @@ def retry_failed(repository,token,command):
         if response.status!=201:raise RuntimeError('Herpoging niet bevestigd')
 
 
-def dispatch(repository, token, filename, allowed, slot=None, recovery=None):
+def dispatch(repository, token, filename, allowed, slot=None, recovery=None, resume=None):
     if filename not in allowed:raise ValueError('Workflow is not in the reviewed pipeline allowlist')
     url='https://api.github.com/repos/'+quote(repository,safe='/')+'/actions/workflows/'+quote(filename,safe='')+'/dispatches'
     body=dict(ref='main')
     if slot is not None:body['inputs']=dict(pipeline_slot=slot)
+    if resume is not None:
+        import re
+        if (filename!='run_01hoogl.yml' or slot is None or recovery is not None
+                or not re.fullmatch(r'[1-9][0-9]{0,19}',str(resume))):
+            raise ValueError('Invalid Hoogland checkpoint resume command')
+        body['inputs']['resume_run_id']=str(resume)
     if recovery is not None:
         if (slot is not None or filename not in policy().get('source_recovery',{}).get('workflows',[])
                 or type(recovery['origin_run_id']) is not int or recovery['origin_run_id']<=0
@@ -431,6 +453,8 @@ def summary(cutoff, result, runs):
         text+=['','Niet herstelbare historische starts: '+json.dumps(result['unrecoverable_slots'],ensure_ascii=False)]
     if result.get('source_recovery'):
         text+=['','Bronherstel: '+json.dumps(result['source_recovery'],ensure_ascii=False)]
+    if result.get('checkpoint_recovery'):
+        text+=['','Hoogland-checkpoint: '+json.dumps(result['checkpoint_recovery'],ensure_ascii=False)]
     text+=['','Herpoging: '+str(result.get('retry') or 'geen'), 'Langdurige blokkade (run IDs): '+str(result.get('queue_warning',[])), 'Overgeslagen na blokkade: '+str(result.get('skipped',[])), 'Wacht op: '+str(result.get('waiting_for') or 'geen'), 'Herstartdag: '+str(result.get('restart_day') or 'geen'), '', 'Voorgestelde volgende starts: '+(', '.join(result['dispatch']) or 'geen')+'.',
            'De 29 beheerde bronbots hebben geen eigen cron meer; één bronrun tegelijk. Featurebouw en vervolgfasen behouden hun eigen triggers.','']
     return '\n'.join(text)
@@ -493,6 +517,7 @@ def main():
                 result['pending_dispatch']=filename
                 path.write_text(json.dumps(result,indent=2)+'\n')
                 extra=dict(recovery=result['recovery_command']) if result.get('recovery_command') else {}
+                if result.get('resume_command'):extra['resume']=result['resume_command']
                 dispatch(repository,token,filename,set(config)|{FEATURE},slot=result.get('dispatch_slot'),**extra)
                 result['submitted'].append(filename)
                 result['pending_dispatch']=None

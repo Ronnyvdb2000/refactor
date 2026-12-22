@@ -122,3 +122,32 @@ waarschuwingen), YAML-/shellcontrole en `git diff --check` slagen. De
 PostgreSQL-17-opslagproeven vereisen de daarvoor bestemde service en blijven
 onderdeel van de aparte R2-CI. Een echte gepauzeerde scan/hervatting is nog
 niet uitgevoerd; providerbeschikbaarheid blijft een afzonderlijke beperking.
+
+## Begrensde centrale hervatting — vervolg van 22 december
+
+De centrale planner gebruikt nu dezelfde verificatieroute voor een automatisch
+hervatbare **centraal gestarte** dagelijkse bron. Hij bewaart het oorspronkelijke
+`pipeline_slot` en geeft `resume_run_id` mee aan een nieuwe dispatch. Maximaal drie
+pogingen van dat tijdslot tellen samen, inclusief de oorspronkelijke run en
+GitHub-reruns. Een latere stuurcontrole of codewijziging reset die teller niet.
+
+De controller wacht niet op een runner: vóór `updated_at + 3600 seconden` wordt
+geen hervatting ingestuurd. Dit is conservatiever dan het checkpointpauzemoment.
+Een pauze waarvan de cooldown na middernacht eindigt wordt niet hervat.
+Ondertussen kunnen onafhankelijke bronnen volgens hun bestaande policy doorgaan;
+er is geen nieuwe globale Yahoo-cooldown ingevoerd.
+
+Na de cooldown controleert de planner opnieuw dezelfde SHA, UTC-dag, vertrouwde
+centrale titel, eerste poging en overgeslagen publicatie-/bezorgjobs. Het precieze
+niet-verlopen checkpoint-artifact moet in een volledig opgehaalde runinventaris
+staan. De worker blijft daarna verantwoordelijk voor de bestaande inhoudelijke
+checkpointvalidatie. Een API-fout blokkeert de stuurcontrole; een ontbrekend
+checkpoint of een al uitgevoerde publicatie geeft geen automatische herstart.
+Annulering is eveneens een stop.
+
+De Summary en het JSON-rapport tonen `checkpoint_recovery`; `cooldown`,
+`checkpoint_unavailable`, `exhausted` en `publication_or_identity_unverified`
+zijn geen succesvolle hervattingen. Alleen een nieuwe geslaagde bronrun kan de
+broncontrole laten opschuiven. De tests van de planner staan in
+`tests/test_hoogland_resume_plan.py`; een echte automatische checkpoint-hervatting
+is nog afzonderlijk productieacceptatie.

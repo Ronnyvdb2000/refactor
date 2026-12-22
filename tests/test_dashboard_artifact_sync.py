@@ -14,6 +14,8 @@ class ArtifactSyncTests(unittest.TestCase):
         self.assertIsNone(destination("../pipeline_control.json"))
         self.assertIsNone(destination("secret.json"))
         self.assertEqual(destination("results/backtest-reports/a.json"), "backtest-reports/a.json")
+        self.assertEqual(destination("results/project_r2_source_preflight.json"),
+                         "project_r2_source_preflight.json")
 
     def test_extract(self):
         buf = io.BytesIO()
@@ -98,3 +100,17 @@ class SyncTests(unittest.TestCase):
         with patch.object(syncer, 'MAX_BYTES', 500):
             with self.assertRaises(ValueError):
                 extract(payload)
+
+    def test_feature_preflight_is_not_crowded_out_by_generic_r2_artifacts(self):
+        rows = [artifact(i, name=f'project-r2-other-{i}') for i in range(2, 12)]
+        rows.append(artifact(1, name='project-r2-source-preflight-1-1'))
+        def gh(path):
+            if '/zip' in path:
+                ident=int(path.split('/')[-2])
+                return archive({'project_r2_source_preflight.json':dict(status='blocked')}) if ident==1 else archive({})
+            return json.dumps({'artifacts':rows}).encode()
+        with tempfile.TemporaryDirectory() as folder, patch.object(syncer,'gh',side_effect=gh):
+            report=syncer.sync(folder)
+            self.assertEqual(report['sources']['project_r2_source_preflight.json']['run_id'],1)
+            self.assertEqual(json.loads(Path(folder,'project_r2_source_preflight.json').read_text()),
+                             dict(status='blocked'))

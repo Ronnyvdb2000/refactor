@@ -4,7 +4,14 @@ Python-repository voor aandelenscreening, technische en fundamentele features, f
 
 Deze handleiding beschrijft de code op `main`. De repository `Ronnyvdb2000/refactor-lab` is een afzonderlijk project; gebruik daarvoor eigen code, configuratie en documentatie.
 
-## Productiestatus — 13 december 2026
+## Productiestatus
+
+De [gerichte controle van 22 december](docs/production_review_20261222.md)
+bevestigt een open bronblokkade voor 21 december en overgeslagen V4-training.
+De volledige keten is nog niet geaccepteerd. De onderstaande geslaagde keten
+is het historische uitvoeringsbewijs van 13 december.
+
+### Bevestigde uitvoering — 13 december 2026
 
 De productieconfiguratie gebruikt **R2**. PostgreSQL 17 draait tijdelijk op de
 Actions-runner; checkpoints en transactiejournalen worden duurzaam in R2 bewaard.
