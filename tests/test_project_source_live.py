@@ -233,7 +233,8 @@ def test_native_orb_intraday_observations_preserve_first_snapshot_and_replay(nat
     source_dsn,local_dsn=native
     with psycopg2.connect(source_dsn) as conn,conn.cursor() as cur:
         cur.execute('CREATE TABLE public.selecties(id bigserial PRIMARY KEY,ticker text,datum text,'
-                    'strategie text,beurs text,koers real,parameters jsonb,created_at timestamptz DEFAULT now())')
+                    'strategie text,beurs text,koers real,parameters jsonb,created_at timestamptz DEFAULT now(),'
+                    'breakout boolean,stop real)')
     objects=R2Store(FilesS3(),'private-test','project/v1/manifests')
     snapshot=checkpoint.export_and_verify(source_dsn,local_dsn,objects=objects)
     journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
@@ -266,9 +267,10 @@ def test_native_orb_intraday_observations_preserve_first_snapshot_and_replay(nat
     clear_runner(local_dsn)
     with prepared(local_dsn,journal,snapshot['manifest'],objects) as runtime:
         with runtime.connect() as conn,conn.cursor() as cur:
-            cur.execute("SELECT koers,parameters FROM public.selecties WHERE ticker='PAG.L'")
-            price,parameters=cur.fetchone()
+            cur.execute("SELECT koers,parameters,breakout,stop FROM public.selecties WHERE ticker='PAG.L'")
+            price,parameters,breakout,stop=cur.fetchone()
             assert price==morning['koers'] and parameters==morning['parameters']
+            assert breakout==morning['parameters']['breakout'] and stop==morning['parameters']['stop']
             cur.execute("SELECT koers FROM public.selecties WHERE ticker='NEW'")
             assert cur.fetchone()[0]==afternoon['koers']
         # Repeated publication creates no duplicate and preserves both records.
