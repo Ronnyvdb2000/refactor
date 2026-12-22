@@ -101,3 +101,49 @@ verlopen historische bronstarts worden hiermee niet vrijgegeven of hersteld.
 Validatie van deze wijziging bewijst de besturingslogica. Operationele acceptatie
 vereist daarnaast een nieuwe volledige keten op `main` met passende brondata,
 featuremanifest, modeljob en rapport. Bestaande mislukte runs veranderen niet.
+
+## Bevestigde bronblokkades van 22 december 2026
+
+De featurebouwen `51023394051` en `51102085866` faalden al in
+`source-preflight`: 13 ontbrekende bronstarts voor 21 december en de mislukte
+Hoogland-run. Er werd geen R2-schrijfplek aangevraagd. De daaropvolgende vier
+XGBoost V3-/meta-walk-forwardmeldingen waren daardoor geen vier nieuwe
+modelfouten. De zes gekoppelde modelpreflights worden voortaan alleen door een
+**geslaagde** featureafronding toegelaten. Een mislukte featurebouw blijft rood;
+het model wordt overgeslagen en telt niet als uitgevoerde training. Handmatige
+en bestaande pushstarts behouden hun eigen manifestcontroles. Ongeldige invoer
+na een geslaagde featureworkflow blijft een fout.
+
+Een na middernacht afgeronde, centraal getagde mislukking van gisteren blijft
+bij de historische cyclus horen. Zij wordt niet nog eens als mislukking van de
+nieuwe selectiedag meegerekend. Ontbrekende huidige starts blijven ontbreken;
+actieve bronnen blijven de vrijgave blokkeren en ongetagde mislukkingen worden
+niet zonder bewijs aan een andere cyclus toegeschreven.
+
+MR ORB liep tegen een tweede, onafhankelijke fout aan: de ochtendpublicatie van
+`PAG.L` in run `51037802693` bevatte koers 736,5 en signaaltijd 10:30 UTC. De
+middagscan `51106920728` bevatte koers 734,0 en signaaltijd 16:00 UTC. De gewone
+`db_logger` bewaart de eerste waarneming per ticker/dag/strategie/beurs; de
+voorbereide route brak daarentegen de volledige middagpublicatie af.
+
+Alleen MR ORB gebruikt daarom expliciet dezelfde eerste-waarnemingafspraak als
+zijn gewone opslagroute. De bestaande koers en parameters blijven intact;
+nieuwe tickers uit de latere scan mogen worden toegevoegd. Latere waarnemingen
+vervangen geen historische dagselectie. De huidige scanadviezen en opgeslagen
+dagselecties worden in rapport en bezorgde meldingen onderscheiden, met aantallen
+nieuw/hersteld, behouden en gewijzigde waarnemingen die niet zijn overschreven.
+De oorspronkelijke voorbereidingsbestanden blijven de waarnemingen vastleggen.
+Andere voorbereide bronnen blijven bij afwijkende bestaande snapshots afbreken.
+
+De regressiefixture `tests/fixtures/mr_orb_same_day_observations.json` bevat beide
+geverifieerde PAG.L-waarnemingen. De PostgreSQL/R2-test publiceert eerst de ochtend,
+daarna een gewijzigde middagwaarneming plus een nieuwe ticker, herstelt vanuit het
+journal en controleert dat de ochtendkoers en parameters exact behouden zijn.
+
+Dit herstelt de genoemde codeproblemen; het vult de gemiste brondata van
+21 december niet aan. Een oude mislukte voorbereidingspoging mag niet met nieuwe
+code worden herhaald alsof het dezelfde scan is. Herstel van een actuele bron
+vereist een nieuwe voorbereiding op `main`, binnen de geldige brondag en
+leeftijdsgrenzen. Productieacceptatie blijft afhankelijk van werkelijk
+gepubliceerde bronnen, een passend featuremanifest, uitgevoerde modeljobs en
+een vernieuwd rapport. Tests en overgeslagen jobs zijn daarvoor geen vervanging.

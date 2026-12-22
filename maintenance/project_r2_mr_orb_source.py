@@ -7,7 +7,8 @@ from strats import bot_00mr as engine
 
 def configuration():
     return dict(bestand_suffix='x', strategie='bot_00mr_orb', top_n=20000,
-                max_prepared_rows=20000, max_prepared_age_seconds=90*60, scan_settings=dict(engine.CFG))
+                max_prepared_rows=20000, max_prepared_age_seconds=90*60,
+                day_snapshot_policy='first_observation', scan_settings=dict(engine.CFG))
 
 
 # The source protocol takes a fresh adapter import in every workflow job.
@@ -53,4 +54,16 @@ def write_publication_report(payload, receipt):
     report = dict(payload['scan_report'])
     report.update(publication_status='published', publication_receipt=receipt,
                   database=dict(saved=len(payload['rows']), requested=len(payload['rows'])))
+    report['database'].update(inserted_or_repaired=receipt['rows_written'],
+        retained=receipt.get('rows_retained',0),
+        changed_observations_retained=receipt.get('changed_observations_retained',0))
+    report['day_snapshot_policy']='first_observation'
     engine.atomic_json('mr_orb_scan.json', report)
+
+
+def publication_notice(payload, receipt):
+    return ('Opslag MR ORB: eerste waarneming per ticker/dag blijft behouden. '
+            f'Nieuw/hersteld: {receipt["rows_written"]}; bestaande dagselecties behouden: '
+            f'{receipt.get("rows_retained",0)} '
+            f'(waarvan {receipt.get("changed_observations_retained",0)} met een gewijzigde actuele waarneming). '
+            'De onderstaande adviezen horen bij de actuele scan; bestaande dagselecties zijn niet vervangen.')

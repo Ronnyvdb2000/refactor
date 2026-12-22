@@ -190,3 +190,25 @@ def test_required_sources_rechecks_partial_previous_release_and_stops_before_see
     check.assert_called_once()
     seed.assert_not_called();release.assert_not_called()
     assert connect.call_count==1
+
+
+def test_failed_tagged_previous_cycle_does_not_poison_next_day():
+    config={'run_01hoogl.yml':['55 19 * * 1-5']}
+    failed=run('run_01hoogl.yml','2026-12-22T01:51:42Z',conclusion='failure',event='workflow_dispatch',ident=50948503408)
+    failed['display_title']='Pipeline source | 2026-12-21T19:55:00+00:00 | Hoogland'
+    current=run('run_01hoogl.yml','2026-12-22T19:56:00Z',event='workflow_dispatch',ident=2)
+    current['display_title']='Pipeline source | 2026-12-22T19:55:00+00:00 | Hoogland'
+    old=readiness(config,[failed,current],date(2026,12,21))
+    assert old['failed_sources'][0]['id']==50948503408
+    today=readiness(config,[failed,current],date(2026,12,22))
+    assert not today['failed_sources'] and not today['missing']
+    # Ignoring yesterday's completed failure must not fill today's missing slot.
+    today=readiness(config,[failed],date(2026,12,22))
+    assert today['missing'] and not today['failed_sources']
+    failed.update(status='in_progress',conclusion=None)
+    assert readiness(config,[failed,current],date(2026,12,22))['active']
+
+
+def test_untagged_same_day_failure_is_not_reclassified_as_historical():
+    row=run('scan.yml','2026-12-22T01:00:00Z',conclusion='failure',event='workflow_dispatch')
+    assert readiness({'scan.yml':['0 20 * * *']},[row],date(2026,12,22))['failed_sources']
