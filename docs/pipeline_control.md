@@ -59,3 +59,45 @@ Kies **Run workflow → action: `restart_day` → selection_date: YYYY-MM-DD (UT
 De sturing bewaart de herstartopdracht in de GitHub-runtitel. Nieuwe bronruns krijgen een expliciet dag-/tijdslotlabel; afrondingsmeldingen en kwartiercontroles vervolgen dezelfde cyclus zonder opnieuw op de knop te drukken. Geslaagde slots blijven behouden. Geannuleerde en ontbrekende slots worden op de huidige main-code opnieuw gestart, ook buiten de normale twaalfuursgrens. Oude mislukte slots blijven zichtbaar voor gericht herstel. Nieuw gestarte slots behouden de limiet van drie pogingen. Een nieuwe expliciete herstart kan eerder geannuleerde herstartslots opnieuw activeren.
 
 Zolang er nog een beheerde bronrun actief of wachtend is, start de herstart niets. Datatijden in de toekomst blijven gelden. Na afronding hervat de normale planning. Een herstart op een vorige datum maakt nieuwe koers-/fundamentalswaarnemingen niet historisch beschikbaar: duurzame manifests en de feitelijke beschikbaarheid blijven bepalend voor feature- en modelvrijgave. Er wordt geen peildatum in de database vervalst.
+
+## Expliciete opvolging na een bronrun
+
+De 29 beheerde bronworkflows vragen na een centraal gestarte run expliciet een
+nieuwe `pipeline_control.yml`-uitvoering met actie `next` aan. De bestaande
+`workflow_run`-meldingen en cron blijven vangnetten; een volgende stap hangt niet
+meer uitsluitend af van de aankomst van zo'n afrondingsmelding. Dit verandert
+geen brondeadlines, marktdata, volledigheidscontrole of modelkwaliteitsgrens.
+
+De aparte job `pipeline-followup` wacht op alle bestaande jobs. Alleen een
+`workflow_dispatch` op `main` met een centraal tijdslot of herstelkenmerk komt
+in aanmerking. Een geannuleerde workflow vraagt geen vervolgstap aan. Een
+mislukte bron mag wel de sturing wekken: de echte mislukking blijft zichtbaar,
+en de planner beslist opnieuw over begrensd herstel of onafhankelijke bronnen.
+Een losse handmatige proef zonder centraal kenmerk start geen automatische keten.
+
+Alleen deze aparte job krijgt `actions: write` om de controller te starten;
+provider- en databasejobs krijgen hierdoor geen extra rechten. De opvolgjob
+bevat geen database-, R2-, e-mail- of Telegramsecrets en bezet geen R2-schrijfplek.
+De workflow-token is tijdelijk; er wordt geen PAT of nieuwe secret toegevoegd.
+
+De aanvraag geeft het exacte bronrun-ID en de poging als tekst door. Omdat de
+opvolgjob zelf nog bij de bronworkflow hoort, controleert de nieuwe sturing eerst
+maximaal vier minuten of die volledige bronworkflow echt afgerond is. Zij
+verifieert repository, `main`, beheerde workflow, centrale runnaam en poging.
+Een andere poging, ongeldige herkomst, API-fout of timeout blokkeert de start.
+Pas daarna worden de bestaande bron- en queuecontroles uitgevoerd, inclusief de
+hercontrole vlak vóór dispatch en de centrale concurrencygroep. Er wordt geen
+actieve bron als geslaagd voorgesteld om eerder verder te kunnen.
+
+Een onzekere dispatch-POST wordt niet blind herhaald. De opvolgjob blijft dan
+rood; de bestaande cron en handmatige statuscontrole blijven beschikbaar.
+Het artifact `pipeline-followup-<run>-<attempt>` legt vast of de aanvraag werd
+bevestigd. Het stuurartifact bevat daarnaast `pipeline_followup.json` met het
+waargenomen bronresultaat. Een bevestigde aanvraag bewijst nog geen volgende
+bronstart, vrijgegeven featuremanifest of geslaagde modeluitvoering.
+
+Productieacceptatie vereist na samenvoegen: een nieuwe centraal gestarte bron,
+een bevestigde opvolgaanvraag, een automatisch gestarte stuurcontrole en de
+juiste volgende bron of concrete blokkade. Oude runs krijgen deze extra job
+niet achteraf. De eerder gemiste historische brondata van 21 december blijven
+onvolledig; deze wijziging maakt daar geen vervangende data voor.
