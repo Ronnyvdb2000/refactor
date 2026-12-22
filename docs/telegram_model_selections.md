@@ -59,3 +59,13 @@ De productievoorbereiding gebruikt nu standaard één worker. Een gedeeld retryb
 Bij uitgeput budget blijft de voorbereiding mislukt, ontbreekt het complete manifest en mag de writer niet starten. Er wordt geen Yahoo-fout omgezet in verzonnen, oudere of volledig verklaarde invoer. De tests controleren het globale budget, uitblijven van een manifest bij aanhoudende limieten en het verbod op nieuwe batches vóór de providerpauze. Yahoo kan ook na deze pauzes blijven weigeren; een geslaagde productierun blijft noodzakelijk voor acceptatie.
 
 Telegram toont scores met maximaal vier decimalen zonder de opgeslagen score te wijzigen. Een onbekende horizon wordt weggelaten in plaats van `onbekendd`. Zonder bevestigde selectie ontbreken lege versie-/datum-/scorevelden. De rapportage blijft opgeslagen uitvoer; verversing van de weergave is geen nieuwe modelberekening. Deze weergavewijzigingen vragen een eenmalige deployment van de actuele `telegram/worker.mjs` in de bestaande Cloudflare Worker; URL, binding en secrets blijven gelijk.
+
+## Hoogland-tijdslot over middernacht op 22 december
+
+De geslaagde featurebouw `50863455698` en de nieuwe live selecties van Parametermodel, XGBoost V3 en Meta op 21 december bewijzen deelherstel. Zij bewijzen geen volledige bron- of modelacceptatie voor de volgende dag.
+
+Hoogland-run `50948503408` faalde op 22 december vóór providerverzoeken: `Hoogland source slot belongs to another UTC day`. De sturing liet een tijdslot nog twaalf uur na het geplande moment toe, terwijl deze native voorbereidingsroute alleen dezelfde UTC-dag accepteert. De sturing begrenst uitsluitend deze Hoogland-bron nu op de eerstvolgende UTC-middernacht. Automatische planning én expliciete historische herstart slaan zo'n oud tijdslot over. Andere brondeadlines blijven gelijk. Een vóór middernacht al gequeue-de job kan nog steeds later starten; de native dagcontrole blijft dan terecht blokkeren. Actieve/gequeue-de bronnen blijven dubbele starts voorkomen.
+
+De MR ORB-melding betreft het gemiste tijdslot van 21 december om 10:00 UTC. De latere geslaagde bronrun `50915645300` droeg expliciet het andere tijdslot van 15:30 UTC en bewijst geen herstel van het ontbrekende ochtendmoment. Meta walk-forward `50963126616` blokkeerde op `Featurebouw is ouder dan de geplande modeldag`; die versheidscontrole blijft intact. Nieuwe geldige brondekking en feature-invoer blijven nodig voordat het betreffende modelwerk kan doorgaan.
+
+De groene trainings-/evaluatieworkflows van LightGBM V2, CatBoost en XGBoost V4 geven nog geen bevestigde live selectie in dit overzicht. Hun status mag dus niet als volledige acceptatie van alle modellen of als nieuw koopadvies worden gelezen. Er worden geen onderzoeksselecties als live uitvoer gepresenteerd.

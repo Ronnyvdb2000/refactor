@@ -580,3 +580,52 @@ def test_feature_dispatch_obeys_actual_workflow_input_schema(monkeypatch):
     monkeypatch.setattr(control,'urlopen',api)
     control.dispatch('owner/repo','unused',control.FEATURE,{control.FEATURE})
     assert requests==[dict(ref='main',inputs=dict(force=False,source_wait_minutes='120'))]
+
+
+def test_hoogland_slot_expires_at_utc_midnight_before_twelve_hour_window():
+    config={'run_01hoogl.yml':['55 19 * * 1-5']}
+    # Production 50948503408 started Tuesday for Monday's slot and was rejected.
+    now=datetime(2026,12,22,1,51,tzinfo=timezone.utc)
+    result=control.automatic_plan(config,[],now)
+    assert result['dispatch']==[]
+    missed=next(x for x in result['expired_slots'] if x['workflow']=='run_01hoogl.yml')
+    assert missed['deadline']=='2026-12-22T00:00:00+00:00'
+    assert missed['release_verified'] is False
+
+
+def test_hoogland_can_start_on_same_utc_day_and_does_not_change_other_sources():
+    config={'run_01hoogl.yml':['55 19 * * 1-5']}
+    now=datetime(2026,12,21,23,59,tzinfo=timezone.utc)
+    assert control.automatic_plan(config,[],now)['dispatch']==['run_01hoogl.yml']
+    assert control.automatic_plan(config,[],now+timedelta(minutes=1))['dispatch']==[]
+    rules=control.policy()
+    slot=datetime(2026,12,21,19,55,tzinfo=timezone.utc)
+    assert control.source_slot_deadline('run_01hoogl.yml',slot,rules).hour==0
+    assert control.source_slot_deadline('other.yml',slot,rules)==slot+timedelta(hours=12)
+
+
+def test_explicit_restart_cannot_submit_hoogland_for_previous_utc_day():
+    day=date(2026,12,21)
+    now=datetime(2026,12,22,1,51,tzinfo=timezone.utc)
+    result=control.restart_plan({'run_01hoogl.yml':['55 19 * * 1-5']},[],now,
+        dict(day=day,started=now.isoformat(),request_id=55))
+    assert result['dispatch']==[] and result['retry'] is None
+    assert result['unrecoverable_slots'][0]['workflow']=='run_01hoogl.yml'
+    assert result['source_status']['missing']
+
+
+def test_hoogland_queued_before_midnight_still_blocks_duplicate_source_start():
+    cfg={'run_01hoogl.yml':['55 19 * * 1-5']}
+    queued=run('run_01hoogl.yml','2026-12-21T23:59:00Z',status='queued',conclusion=None)
+    queued['display_title']='Pipeline source | 2026-12-21T19:55:00+00:00 | Hoogland'
+    now=datetime(2026,12,22,1,51,tzinfo=timezone.utc)
+    result=control.automatic_plan(cfg,[queued],now)
+    assert result['dispatch']==[] and result['retry'] is None
+    assert result['source_status']['active']
+
+
+def test_other_source_keeps_existing_twelve_hour_boundary_behavior():
+    slot=datetime(2026,12,21,20,tzinfo=timezone.utc)
+    now=slot+timedelta(hours=12)
+    cfg={'a.yml':['0 20 * * *']}
+    assert control.automatic_plan(cfg,[],now)['dispatch']==['a.yml']
