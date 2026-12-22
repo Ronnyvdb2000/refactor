@@ -168,7 +168,7 @@ def test_native_daily_decision_preserves_previous_day_and_survives_fresh_restore
     source_dsn,local_dsn=native
     with psycopg2.connect(source_dsn) as conn,conn.cursor() as cur:
         cur.execute('CREATE TABLE public.selecties(id bigserial PRIMARY KEY,ticker text,datum text,'
-                    'strategie text,beurs text,koers real,parameters jsonb,created_at timestamptz DEFAULT now(),score real)')
+                    'strategie text,beurs text,koers real,parameters jsonb,created_at timestamptz DEFAULT now(),score real,rank real,vol_ratio_20d real,breakout boolean,grafiek text)')
         cur.execute("INSERT INTO public.selecties(ticker,datum,strategie,beurs,koers,parameters,score) "
                     "VALUES('ARCAD.AS','2026-12-21','bot_01beurssig','041 Benelux Ierland',9,'{\"score\":2}',2)")
     objects=R2Store(FilesS3(),'private-test','project/v1/manifests')
