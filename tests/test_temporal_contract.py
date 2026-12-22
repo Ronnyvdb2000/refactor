@@ -102,7 +102,8 @@ def test_manual_resolves_one_concrete_successful_main_run():
     dict(head_branch='other'),dict(head_repository=dict(full_name='fork/repo')),dict(workflow_id=88)])
 def test_latest_failed_or_untrusted_run_never_falls_back(changes):
     mock=session(run_changes=changes)
-    with pytest.raises(ValueError,match='vertrouwde'):resolver.resolve(mock,'owner/repo')
+    error = resolver.FeatureBuildUnavailable if changes==dict(conclusion='failure') else ValueError
+    with pytest.raises(error,match='geslaagd|vertrouwde'):resolver.resolve(mock,'owner/repo')
     assert not any('/artifacts' in call.args[0] for call in mock.get.call_args_list)
 
 

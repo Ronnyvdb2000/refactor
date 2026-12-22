@@ -328,3 +328,36 @@ def test_incident_old_manifest_blocks_then_matching_feature_resumes(monkeypatch)
     resolve.return_value = (json.dumps(fresh).encode(), EXPECTED)
     outputs = gate.prepare(Mock(), dict(values, GITHUB_EVENT_NAME='workflow_run'), now)
     assert outputs == dict(due='true', **EXPECTED)
+
+
+@pytest.mark.parametrize('conclusion',['failure','timed_out','cancelled','skipped'])
+def test_push_waits_for_trusted_failed_feature_without_consuming_model_period(capsys,conclusion):
+    session=Mock()
+    feature=dict(id=51102085866,workflow_id=123,status='completed',conclusion=conclusion,
+                 head_branch='main',head_repository=dict(full_name='o/r'))
+    session.get.side_effect=[response(dict(id=123)),response(dict(workflow_runs=[feature]))]
+    outputs=gate.prepare(session,dict(env(),GITHUB_EVENT_NAME='push',FEATURE_EXPECTED_RUN_ID=''),NOW)
+    assert outputs==dict(due='false')
+    assert session.get.call_count==2  # no artifact fallback, database or admission
+    text=capsys.readouterr().out
+    assert '51102085866' in text and 'geen training uitgevoerd' in text
+
+
+@pytest.mark.parametrize('changes',[
+    dict(head_branch='other'),dict(head_repository=dict(full_name='foreign/repo')),
+    dict(workflow_id=999),dict(status='in_progress'),dict(conclusion=None)])
+def test_push_never_treats_invalid_provenance_or_unknown_result_as_waiting(changes):
+    session=Mock()
+    feature=dict(id=9,workflow_id=123,status='completed',conclusion='failure',
+                 head_branch='main',head_repository=dict(full_name='o/r'))
+    feature.update(changes)
+    session.get.side_effect=[response(dict(id=123)),response(dict(workflow_runs=[feature]))]
+    with pytest.raises(ValueError) as error:
+        gate.prepare(session,dict(env(),GITHUB_EVENT_NAME='push',FEATURE_EXPECTED_RUN_ID=''),NOW)
+    assert not isinstance(error.value,resolver.FeatureBuildUnavailable)
+
+
+def test_manual_input_check_still_reports_trusted_feature_failure(monkeypatch):
+    monkeypatch.setattr(resolver,'resolve',Mock(side_effect=resolver.FeatureBuildUnavailable(9,'failure')))
+    with pytest.raises(resolver.FeatureBuildUnavailable):
+        gate.prepare(Mock(),dict(env(),GITHUB_EVENT_NAME='workflow_dispatch'),NOW)
