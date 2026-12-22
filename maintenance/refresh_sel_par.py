@@ -79,6 +79,12 @@ def readiness(config, runs, cutoff):
             if run['status'] != 'completed':
                 active.append({'workflow': name, 'id': run['id'], 'status': run['status']})
             elif day_start <= created and run.get('conclusion') != 'success':
+                # A centrally tagged previous-day attempt may finish after
+                # midnight. Keep its failure on that cycle, not also on today.
+                # Active runs still block above; untagged failures stay strict.
+                if (run.get('display_title','').startswith('Pipeline source | ')
+                        and not any(matches(run,due,until) for due,until in slots)):
+                    continue
                 failure = {'workflow': name, 'id': run['id'], 'conclusion': run.get('conclusion')}
                 replacements = [other for other in rows
                     if other['status'] == 'completed' and other.get('conclusion') == 'success'

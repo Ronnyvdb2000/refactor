@@ -147,6 +147,7 @@ def test_weekly_workflows_pin_source_before_backend_or_writer_queue(filename):
     assert 'concurrency' not in early and 'R2_ACCESS' not in json.dumps(early)
     assert 'SUPABASE_DB_URL' not in json.dumps(early)
     assert 'head_repository.full_name == github.repository' in early['if']
+    assert "workflow_run.conclusion == 'success'" in early['if']
     assert jobs['backend']['needs'] == 'feature-preflight'
     for name, job in jobs.items():
         if name in ('backend', 'feature-preflight', 'notify-failure'): continue

@@ -11,8 +11,10 @@ from test_project_checkpoint import native
 
 
 def fake_engine(bot='hoogl'):
-    strategy = {'hoogl':'bot_01hoogl','beurssign':'bot_01beurssig','can-slim':'bot_00cs'}[bot]
-    return SimpleNamespace(MODUS_CFG={'live':dict(bestand_suffix='x',strategie=strategy,top_n=5)},
+    strategy = {'hoogl':'bot_01hoogl','beurssign':'bot_01beurssig','can-slim':'bot_00cs','mr-orb':'bot_00mr_orb'}[bot]
+    config=dict(bestand_suffix='x',strategie=strategy,top_n=5)
+    if bot=='mr-orb': config['day_snapshot_policy']='first_observation'
+    return SimpleNamespace(MODUS_CFG={'live':config},
         bouw_bestandslijst=lambda suffix:['universe'],label_voor=lambda name:'US',
         load_tickers_from_file=lambda name:['SAFE','NEW'],
         send_telegram_report=lambda message:True,send_email=lambda *args:True)
@@ -217,4 +219,81 @@ def test_source_specific_day_guard_runs_before_any_selection_write(monkeypatch, 
     engine.guard_publication.assert_called_once()
     write.assert_not_called()
     assert conn.__exit__.call_args.args[0] is ValueError
+    assert not source.RECEIPT.exists()
+
+
+def test_native_orb_intraday_observations_preserve_first_snapshot_and_replay(native,monkeypatch,tmp_path):
+    import psycopg2
+    from common.backtest_storage import R2Store,MARKER
+    from common import project_checkpoint as checkpoint
+    from common.project_journal import Journal
+    from common.project_runtime import prepared
+    from test_project_runtime import FilesS3,clear_runner
+    fixture=json.loads((Path(__file__).parent/'fixtures/mr_orb_same_day_observations.json').read_text())
+    source_dsn,local_dsn=native
+    with psycopg2.connect(source_dsn) as conn,conn.cursor() as cur:
+        cur.execute('CREATE TABLE public.selecties(id bigserial PRIMARY KEY,ticker text,datum text,'
+                    'strategie text,beurs text,koers real,parameters jsonb,created_at timestamptz DEFAULT now(),'
+                    'breakout boolean,stop real)')
+    objects=R2Store(FilesS3(),'private-test','project/v1/manifests')
+    snapshot=checkpoint.export_and_verify(source_dsn,local_dsn,objects=objects)
+    journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
+    journal.initialize(snapshot['manifest'][MARKER]['sha256'],snapshot['manifest'])
+    engine=fake_engine('mr-orb')
+    engine.load_tickers_from_file=lambda name:['PAG.L','NEW']
+    engine.label_voor=lambda name:'045 Londen'
+    install(monkeypatch,tmp_path,engine)
+    data=envelope(monkeypatch,engine,'mr-orb')
+    day=data['payload']['day']
+    morning={**fixture['morning'],'datum':day}
+    afternoon={**fixture['afternoon'],'datum':day}
+    data['payload']['rows']=[morning]
+    data['sha256']=source.digest(data['payload']);source.PATH.write_text(json.dumps(data))
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,snapshot['manifest'],objects):
+        source.publish('mr-orb')
+    # A new current-run envelope, not a replay of an old attempt's artifact.
+    monkeypatch.setenv('GITHUB_RUN_ID','43')
+    data['payload']['identity']=source.identity()
+    data['payload']['rows']=[afternoon,{**afternoon,'ticker':'NEW',
+                                      'parameters':{**afternoon['parameters'],'ticker':'NEW'}}]
+    data['sha256']=source.digest(data['payload']);source.PATH.write_text(json.dumps(data))
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,snapshot['manifest'],objects):
+        source.publish('mr-orb')
+        receipt=json.loads(source.RECEIPT.read_text())
+        assert receipt['rows_written']==1 and receipt['rows_retained']==1
+        assert receipt['changed_observations_retained']==1
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,snapshot['manifest'],objects) as runtime:
+        with runtime.connect() as conn,conn.cursor() as cur:
+            cur.execute("SELECT koers,parameters,breakout,stop FROM public.selecties WHERE ticker='PAG.L'")
+            price,parameters,breakout,stop=cur.fetchone()
+            assert price==morning['koers'] and parameters==morning['parameters']
+            assert breakout==morning['parameters']['breakout'] and stop==morning['parameters']['stop']
+            cur.execute("SELECT koers FROM public.selecties WHERE ticker='NEW'")
+            assert cur.fetchone()[0]==afternoon['koers']
+        # Repeated publication creates no duplicate and preserves both records.
+        source.publish('mr-orb')
+        assert json.loads(source.RECEIPT.read_text())['rows_written']==0
+
+
+@pytest.mark.parametrize('bot,policy',[('hoogl','first_observation'),('mr-orb','strict')])
+def test_first_observation_exception_cannot_spread_to_other_sources_or_old_preparations(monkeypatch,tmp_path,bot,policy):
+    from unittest.mock import MagicMock
+    from common import project_db,db_logger
+    engine=fake_engine(bot)
+    engine.MODUS_CFG['live']['day_snapshot_policy']=policy
+    install(monkeypatch,tmp_path,engine)
+    data=envelope(monkeypatch,engine,bot)
+    source.PATH.write_text(json.dumps(data))
+    monkeypatch.setattr(source,'CONFLICT',tmp_path/'conflict.json')
+    monkeypatch.setattr(project_db,'current_runtime',lambda:object())
+    conn=MagicMock();conn.__enter__.return_value=conn
+    cursor=conn.cursor.return_value.__enter__.return_value
+    cursor.fetchall.return_value=[(True,)]
+    monkeypatch.setattr(project_db,'connect',lambda **kw:conn)
+    write=MagicMock();monkeypatch.setattr(db_logger,'_write_selectie',write)
+    with pytest.raises(ValueError,match='immutable source'):source.publish(bot)
+    write.assert_not_called()
     assert not source.RECEIPT.exists()

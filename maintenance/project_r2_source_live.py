@@ -145,6 +145,12 @@ def publish(bot):
     rows = [_prepare_row(row) for row in payload['rows']]
     started = time.monotonic()
     written = 0
+    changed_retained = 0
+    # MR ORB makes multiple intraday observations. Match the ordinary
+    # db_logger contract: retain the first daily snapshot, never overwrite it.
+    # Other prepared sources remain strict and abort conflicting publication.
+    first_observation = (bot == 'mr-orb' and
+        payload['inputs']['config'].get('day_snapshot_policy') == 'first_observation')
     with connect(connect_timeout=20) as conn, conn.cursor() as cur:
         if hasattr(engine, 'guard_publication'):
             engine.guard_publication(cur, payload, rows)
@@ -154,7 +160,8 @@ def publish(bot):
                         'jsonb_populate_record(NULL::public.selecties,%s) r WHERE s.ticker=%s '
                         'AND s.datum=%s AND s.strategie=%s AND s.beurs IS NOT DISTINCT FROM %s',
                         (Json(row), row['ticker'], row['datum'], row['strategie'], row.get('beurs')))
-            if any(conflict for (conflict,) in cur.fetchall()):
+            conflict = any(value for (value,) in cur.fetchall())
+            if conflict and not first_observation:
                 report = dict(status='blocked_immutable_conflict', bot=bot, identity=identity(),
                               prepared_sha256=envelope['sha256'],
                               selection={key: row.get(key) for key in ('ticker','datum','strategie','beurs')},
@@ -163,11 +170,16 @@ def publish(bot):
                 CONFLICT.write_text(json.dumps(report, default=str, indent=2)+'\n')
                 raise ValueError('Existing immutable source selection conflicts with prepared result: '
                                  +json.dumps(report['selection'], default=str))
-            written += int(_write_selectie(cur, row))
+            inserted = bool(_write_selectie(cur, row))
+            written += int(inserted)
+            changed_retained += int(conflict and not inserted)
     receipt = dict(status='published', identity=identity(), sha256=envelope['sha256'],
                    bot=bot, rows=len(rows), rows_written=written,
                    scan_complete=payload['scan_complete'],
                    publication_seconds=round(time.monotonic()-started,3))
+    if first_observation:
+        receipt.update(day_snapshot_policy='first_observation', rows_retained=len(rows)-written,
+                       changed_observations_retained=changed_retained)
     RECEIPT.parent.mkdir(exist_ok=True)
     RECEIPT.write_text(json.dumps(receipt)+'\n')
     print('Source durable publication: '+json.dumps(receipt))
@@ -183,12 +195,16 @@ def notify(bot):
             or receipt['rows'] != len(payload['rows'])):
         raise ValueError('Source reporting requires matching durable acknowledgement')
     errors = []
+    notice = engine.publication_notice(payload, receipt) if hasattr(engine, 'publication_notice') else ''
     for body in payload['telegram']:
+        if notice:
+            body = notice+'\n\n'+body
         confirmed = engine.send_telegram_report(body)
         if os.getenv('TELEGRAM_TOKEN') and os.getenv('TELEGRAM_CHAT_ID') and not confirmed:
             errors.append('Telegram delivery not confirmed')
     for entry in payload['email']:
-        if not engine.send_email(entry['subject'], entry['body']):
+        body = notice+'\n\n'+entry['body'] if notice else entry['body']
+        if not engine.send_email(entry['subject'], body):
             errors.append('Email delivery not confirmed')
     if payload['scan_error']:
         errors.append('Source scan incomplete: '+payload['scan_error'])

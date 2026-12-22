@@ -61,7 +61,9 @@ def test_scan_publish_and_report_are_separate_and_require_durable_receipt(scan,m
     mail.assert_called_once()
     report=json.loads(Path('mr_orb_scan.json').read_text())
     assert report['publication_status']=='published'
-    assert report['database']==dict(saved=1,requested=1)
+    assert report['database']==dict(saved=1,requested=1,inserted_or_repaired=1,
+                                    retained=0,changed_observations_retained=0)
+    assert 'eerste waarneming' in mail.call_args.args[1]
     assert report['publication_receipt']['sha256']==prepared['sha256']
 
 
@@ -103,3 +105,24 @@ def test_workflow_only_publication_holds_writer_and_no_automatic_replay():
     assert 'TELEGRAM_TOKEN' not in report['env']
     from maintenance.pipeline_control import PREPARED_SOURCE_WORKFLOWS
     assert 'run_00mrORB.yml' in PREPARED_SOURCE_WORKFLOWS
+
+
+def test_changed_intraday_observation_uses_core_insert_once_and_reports_retention(scan,monkeypatch):
+    mail,_=scan
+    source.prepare('mr-orb')
+    conn=MagicMock();conn.__enter__.return_value=conn
+    cursor=conn.cursor.return_value.__enter__.return_value
+    cursor.fetchall.return_value=[(True,)]
+    monkeypatch.setattr(project_db,'connect',lambda **kw:conn)
+    monkeypatch.setattr(project_db,'current_runtime',lambda:object())
+    write=MagicMock(return_value=False);monkeypatch.setattr(db_logger,'_write_selectie',write)
+    source.publish('mr-orb')
+    write.assert_called_once()
+    receipt=json.loads(source.RECEIPT.read_text())
+    assert receipt['rows_written']==0 and receipt['rows_retained']==1
+    assert receipt['changed_observations_retained']==1
+    assert not source.CONFLICT.exists()
+    source.notify('mr-orb')
+    body=mail.call_args.args[1]
+    assert 'Nieuw/hersteld: 0' in body and 'dagselecties behouden: 1' in body
+    assert 'niet vervangen' in body
