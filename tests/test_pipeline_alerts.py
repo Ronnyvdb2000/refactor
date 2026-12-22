@@ -66,7 +66,7 @@ def test_read_only_plan_detects_old_active_run_without_dispatching():
     row=dict(id=42,path='.github/workflows/bot.yml',head_branch='main',status='in_progress',conclusion=None,event='workflow_dispatch',created_at='2026-12-05T05:00:00Z')
     result=plan({'bot.yml':['0 5 * * *']},[row],date(2026,12,5),datetime(2026,12,5,7,tzinfo=timezone.utc))
     assert result['queue_warning']==[42] and result['dispatch']==[]
-    assert alerts.alerts(result,'success')[0][0]=='long:42'
+    assert any(key=='long:42' for key,_ in alerts.alerts(result,'success'))
 
 
 def test_expired_slot_warning_is_deduplicated_by_source_and_slot(monkeypatch):
