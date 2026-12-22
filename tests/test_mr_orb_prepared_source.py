@@ -18,6 +18,7 @@ def scan(monkeypatch, tmp_path):
     for key, value in dict(PROJECT_DB_BACKEND='r2',GITHUB_SHA='code',GITHUB_RUN_ID='42',GITHUB_RUN_ATTEMPT='1',CSV_EXPORT_ENABLED='0').items():
         monkeypatch.setenv(key,value)
     monkeypatch.setattr(source,'require_backend',lambda:None)
+    monkeypatch.setattr(adapter.engine,'today_str',lambda:datetime.now(timezone.utc).date().isoformat())
     monkeypatch.setattr(source,'PATH',tmp_path/'prepared-source/result.json')
     monkeypatch.setattr(source,'RECEIPT',tmp_path/'published.json')
     monkeypatch.setattr(source,'CONFLICT',tmp_path/'conflict.json')
