@@ -69,3 +69,35 @@ die historie kan een nieuwe uitvoering toelaten. `WAIT_DATA`, `HOLD` en een
 geslaagde job moeten afzonderlijk worden beoordeeld: een technisch afgeronde
 modelrun bewijst geen geschikt model of voorspellende meerwaarde. Deze
 wijziging levert op zichzelf geen nieuw productie- of Telegram-bezorgbewijs.
+
+## Herstel bij ontbrekende featuredag (22 december 2026)
+
+De productie van features publiceert uitsluitend gisteren volgens UTC. De
+avondgrens van dagelijkse/werkdagmodellen opent de modelperiode, maar is geen
+belofte dat dezelfde dag al als feature-invoer beschikbaar is. Vóór de UTC-dag
+is afgesloten wacht de gedeelde preflight daarom zonder modeluitvoering. Een
+passende latere featureafronding activeert opnieuw de nog niet voldane periode.
+Na middernacht blijft een te oude cutoff een zichtbare blokkade. De fout noemt
+nu de vereiste datum, werkelijke cutoff, aanmaaktijd, bronrun en poging. Een
+ongeldig manifest of technische modelfout wordt niet tot wachten omgezet.
+
+De centrale sturing blijft ook 's avonds de gesloten dag beoordelen. Tijdkritische
+bronstarts voor de huidige dag behouden dan voorrang; zodra er geen bronstart
+gereed is, kan gisteren nog naar de featurebouw worden doorgegeven. De bestaande
+limiet op herstelpogingen, minimaal vijftien minuten tussen featureherpogingen,
+broncontroles en bescherming tegen dubbele actieve
+runs blijven gelden. Een historisch herstartverzoek mag geen live-featurebouw
+starten alsof die een andere dag dan UTC-gisteren herstelt.
+
+Het stuurverslag bevat de toestand van de featureketen en de bijbehorende
+bronblokkades. Na 03:00 UTC geeft ontbrekende brondekking een gededupliceerde
+Telegram-waarschuwing; uitgeputte of gestopte featurebouw wordt meteen gemeld.
+De afronding van featurebouw en de zes gekoppelde modelworkflows wekt ook de
+sturing. Een succesvolle featureworkflow heet uitdrukkelijk
+`completed_unverified`: passend manifest, uitgevoerde modellen en actuele
+selecties vereisen nog eigen bewijs. Onderzoeksresultaten `HOLD`/`WAIT_DATA` en
+verlopen historische bronstarts worden hiermee niet vrijgegeven of hersteld.
+
+Validatie van deze wijziging bewijst de besturingslogica. Operationele acceptatie
+vereist daarnaast een nieuwe volledige keten op `main` met passende brondata,
+featuremanifest, modeljob en rapport. Bestaande mislukte runs veranderen niet.
