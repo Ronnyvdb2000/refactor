@@ -217,7 +217,7 @@ def test_full_workflows_explicitly_wake_controller():
     import yaml
     for filename in ('run_01hoogl_full.yml', 'run_01beurssignfull.yml'):
         doc = yaml.load((Path('.github/workflows') / filename).read_text(), Loader=yaml.BaseLoader)
-        workers=[job for name,job in doc['jobs'].items() if name!='backend']
+        workers=[job for name,job in doc['jobs'].items() if name not in ('backend','pipeline-followup')]
         assert len(workers)==2
         for job in workers:
             assert job['permissions']['actions'] == 'write'
