@@ -216,3 +216,36 @@ def test_pilot_workflow_is_manual_and_outside_database_writer():
     assert workflow['jobs']['collect']['concurrency']['group']=='refactor-yahoo-daily'
     assert workflow['jobs']['verify']['strategy']['matrix']['consumer']==['bot_00vcp','bot_00mr-eod']
     assert 'project-r2-writer' not in Path('.github/workflows/shared_quote_pilot.yml').read_text()
+
+
+def test_collect_then_both_verify_drivers_share_one_collection(frame,tmp_path,monkeypatch):
+    from maintenance import shared_quote_pilot as pilot
+    from common import io as quote_io
+    class Clock(datetime):
+        @classmethod
+        def now(cls,tz=None):return NOW
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(pilot,'datetime',Clock)
+    monkeypatch.setattr(quotes,'datetime',Clock)
+    monkeypatch.setenv('GITHUB_REF','refs/heads/main')
+    monkeypatch.setenv('GITHUB_OUTPUT',str(tmp_path/'output'))
+    monkeypatch.setenv('GITHUB_SHA','code')
+    monkeypatch.setenv('GITHUB_RUN_ID','42')
+    monkeypatch.setenv('GITHUB_RUN_ATTEMPT','1')
+    monkeypatch.setattr(quote_io,'bouw_bestandslijst',lambda:['synthetic'])
+    monkeypatch.setattr(quote_io,'load_active_tickers_from_file',lambda p:['AAA','BBB'])
+    original=quote_io.download_history
+    downloader=patch.object(quote_io,'download_history',return_value=frame)
+    objects=Objects()
+    monkeypatch.setattr(pilot,'storage',lambda:quotes.Quotes(objects,'bucket'))
+    with downloader as provider:
+        pilot.collect(50)
+        assert provider.call_count==1
+        assert provider.call_args.kwargs['end']=='2026-12-23'
+    key=(tmp_path/'output').read_text().strip().split('=',1)[1]
+    for consumer in ['bot_00vcp','bot_00mr-eod']:
+        pilot.verify(key,consumer)
+        report=json.loads(Path('quote-pilot/verification-'+consumer+'.json').read_text())
+        assert report['frame_equal'] and report['calculations_equal']
+        assert report['mode']=='shadow_only'
+    assert quote_io.download_history is original
