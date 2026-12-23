@@ -68,7 +68,7 @@ jobs:
           EMAIL_USER:       ${{ secrets.EMAIL_USER }}
           EMAIL_PASS:       ${{ secrets.EMAIL_PASS }}
           EMAIL_RECEIVER:   ${{ secrets.EMAIL_RECEIVER }}
-          SUPABASE_DB_URL:  ${{ secrets.SUPABASE_DB_URL }}
+   #      SUPABASE_DB_URL:  ${{ secrets.SUPABASE_DB_URL }}
         run: python -m maintenance.source_bot hoogl --cycle "$SOURCE_CYCLE_ID"
       - name: Vraag volgende regelcontrole aan
         if: ${{ always() && github.ref == 'refs/heads/main' }}
