@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "quarantines": [
+    {
+      "id": "OHLC_REVIEW_20261223_AAIF_L",
+      "ticker": "AAIF.L",
+      "reason": "repeated_inconsistent_ohlc",
+      "known_from": "2026-12-23",
+      "exclude_through": null,
+      "review_on": "2026-12-30",
+      "observation": "2026-12-21: Close 301.79998779296875 > High 295.0",
+      "evidence_urls": [
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51429733594/job/158919232511",
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51432825225/job/158929925866"
+      ],
+      "scope": "active_scans_only; raw lists, stored selections and historical backtests retained",
+      "reenable": "explicit reviewed correction with exclude_through; review date does not auto-clear"
+    },
+    {
+      "id": "OHLC_REVIEW_20261223_AAZ_L",
+      "ticker": "AAZ.L",
+      "reason": "repeated_inconsistent_ohlc",
+      "known_from": "2026-12-23",
+      "exclude_through": null,
+      "review_on": "2026-12-30",
+      "observation": "2025-01-10: Open 103.98046653053977 < Low 104.98027870871805",
+      "evidence_urls": [
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51429733594/job/158919232511",
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51432825225/job/158929925866"
+      ],
+      "scope": "active_scans_only; raw lists, stored selections and historical backtests retained",
+      "reenable": "explicit reviewed correction with exclude_through; review date does not auto-clear"
+    },
+    {
+      "id": "OHLC_REVIEW_20261223_ABF_L",
+      "ticker": "ABF.L",
+      "reason": "repeated_inconsistent_ohlc",
+      "known_from": "2026-12-23",
+      "exclude_through": null,
+      "review_on": "2026-12-30",
+      "observation": "2026-03-02: Open 1965.8451095425637 > High 1949.8504379164863",
+      "evidence_urls": [
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51429733594/job/158919232511",
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51432825225/job/158929925866"
+      ],
+      "scope": "active_scans_only; raw lists, stored selections and historical backtests retained",
+      "reenable": "explicit reviewed correction with exclude_through; review date does not auto-clear"
+    },
+    {
+      "id": "OHLC_REVIEW_20261223_ACSO_L",
+      "ticker": "ACSO.L",
+      "reason": "repeated_inconsistent_ohlc",
+      "known_from": "2026-12-23",
+      "exclude_through": null,
+      "review_on": "2026-12-30",
+      "observation": "2026-03-02: Open 282.0 > High 275.0",
+      "evidence_urls": [
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51429733594/job/158919232511",
+        "https://github.com/Ronnyvdb2000/refactor/actions/runs/51432825225/job/158929925866"
+      ],
+      "scope": "active_scans_only; raw lists, stored selections and historical backtests retained",
+      "reenable": "explicit reviewed correction with exclude_through; review date does not auto-clear"
+    }
+  ]
+}
