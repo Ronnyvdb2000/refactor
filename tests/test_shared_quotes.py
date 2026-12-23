@@ -284,3 +284,50 @@ def test_collector_quarantines_whole_bad_ticker_and_preserves_diagnostics(frame,
     diagnosis=json.loads(Path('quote-pilot/collection_diagnostics.json').read_text())
     assert float(diagnosis['rejected']['AAA']['samples'][0]['High'])==1.0
     assert diagnosis['rule']=='whole_ticker_quarantine_no_older_row_fallback'
+
+
+@pytest.mark.parametrize('scale',[0.001,1.0,31.74646949768066,1000000.0])
+def test_representation_tolerance_is_small_bounded_and_preserves_prices(frame,scale):
+    row=frame.iloc[:1].copy()
+    row[['Open','High','Low','Close']]=scale
+    original=row.copy()
+    row['Close']=np.nextafter(scale,np.inf)
+    quotes.validate_frame(row,['AAA'],'2026-12-22')
+    assert quotes.value_issues(row)[1].sum()==1
+    assert row.Close.iloc[0]==np.nextafter(scale,np.inf)  # No rounding/clamping.
+    row['Close']=scale+max(1.0,scale)*1e-10
+    with pytest.raises(ValueError):quotes.validate_frame(row,['AAA'],'2026-12-22')
+
+
+def test_observed_false_rejections_pass_but_real_provider_contradictions_do_not(frame):
+    examples=[
+        (3.9271463038998116,3.981342637742524,3.8937947750091557,3.8937947750091553,False),
+        (30.917129778363876,31.74646949768066,30.66639617124725,31.746469497680664,False),
+        (15.709732494074526,15.836095773243953,15.447978019714357,15.447978019714355,False),
+        (303.84834635416667,300.8498429361979,297.85133951822917,299.850341796875,True),
+        (283,295,277,301.79998779296875,True),
+        (282,275,272,272,True)]
+    for op,hi,lo,cl,invalid in examples:
+        row=frame.iloc[:1].copy();row[['Open','High','Low','Close']]=[op,hi,lo,cl]
+        bad,rounding=quotes.value_issues(row)
+        assert bool(bad.iloc[0]) is invalid
+        assert bool(rounding.iloc[0]) is not invalid
+
+
+def test_tolerance_does_not_accept_missing_or_negative_values(frame):
+    for col,value in [('Open',float('nan')),('High',float('inf')),('Volume',-1)]:
+        row=frame.iloc[:1].copy();row[col]=value
+        bad,rounding=quotes.value_issues(row)
+        assert bad.iloc[0] and not rounding.iloc[0]
+
+
+@pytest.mark.parametrize('direction',[0.0,float('inf')])
+@pytest.mark.parametrize('steps',[8,9])
+def test_exact_eight_step_boundary(frame,direction,steps):
+    row=frame.iloc[:1].copy();row[['Open','High','Low','Close']]=1.0
+    close=1.0
+    for _ in range(steps):close=np.nextafter(close,direction)
+    row['Close']=close
+    bad,rounding=quotes.value_issues(row)
+    assert bool(bad.iloc[0]) is (steps==9)
+    assert bool(rounding.iloc[0]) is (steps==8)
