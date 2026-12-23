@@ -249,3 +249,38 @@ def test_collect_then_both_verify_drivers_share_one_collection(frame,tmp_path,mo
         assert report['frame_equal'] and report['calculations_equal']
         assert report['mode']=='shadow_only'
     assert quote_io.download_history is original
+
+
+@pytest.mark.parametrize('all_bad',[False,True])
+def test_collector_quarantines_whole_bad_ticker_and_preserves_diagnostics(frame,tmp_path,monkeypatch,all_bad):
+    from maintenance import shared_quote_pilot as pilot
+    from common import io as quote_io
+    class Clock(datetime):
+        @classmethod
+        def now(cls,tz=None):return NOW
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(pilot,'datetime',Clock)
+    monkeypatch.setenv('GITHUB_REF','refs/heads/main')
+    monkeypatch.setenv('GITHUB_OUTPUT',str(tmp_path/'output'))
+    monkeypatch.setenv('GITHUB_SHA','code')
+    monkeypatch.setenv('GITHUB_RUN_ID','42')
+    monkeypatch.setenv('GITHUB_RUN_ATTEMPT','1')
+    monkeypatch.setattr(quote_io,'bouw_bestandslijst',lambda:['synthetic'])
+    monkeypatch.setattr(quote_io,'load_active_tickers_from_file',lambda p:['AAA','BBB'])
+    bad=frame.copy();bad.loc[bad.Ticker=='AAA','High']=1
+    if all_bad:bad.loc[bad.Ticker=='BBB','High']=1
+    monkeypatch.setattr(quote_io,'download_history',lambda *a,**k:bad)
+    objects=Objects();monkeypatch.setattr(pilot,'storage',lambda:quotes.Quotes(objects,'bucket'))
+    if all_bad:
+        with pytest.raises(ValueError,match='All collected tickers'):pilot.collect(50)
+        assert objects.data=={}
+    else:
+        pilot.collect(50)
+        key=(tmp_path/'output').read_text().strip().split('=',1)[1]
+        clean,value,_=quotes.Quotes(objects,'bucket').fetch(key,tmp_path/'cache',now=NOW)
+        assert set(clean.Ticker)=={'BBB'} and value['missing']==['AAA']
+        assert value['quality']=='partial' and set(value['rejected'])=={'AAA'}
+        assert value['rejected']['AAA']['removed_rows']==440
+    diagnosis=json.loads(Path('quote-pilot/collection_diagnostics.json').read_text())
+    assert float(diagnosis['rejected']['AAA']['samples'][0]['High'])==1.0
+    assert diagnosis['rule']=='whole_ticker_quarantine_no_older_row_fallback'

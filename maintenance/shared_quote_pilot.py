@@ -9,7 +9,7 @@ import time
 
 import pandas as pd
 
-from common.shared_quotes import Quotes, COLUMNS, canonical, digest, local_history
+from common.shared_quotes import Quotes, COLUMNS, canonical, digest, validate_frame
 
 
 def storage():
@@ -33,17 +33,40 @@ def collect(limit):
     end=(cutoff+timedelta(days=1)).isoformat()
     raw=download_history(requested,start=start,end=end,auto_adjust=True,request_timeout=20)
     if raw.empty:raise ValueError('Empty provider collection')
-    # Reject invalid values; do not remove a bad last quote to promote older data.
-    frame=raw[COLUMNS].copy().sort_values(['Ticker','Date']).reset_index(drop=True)
+    # Quarantine the whole ticker: never replace a bad last observation by an older row.
+    raw=raw[COLUMNS].copy().sort_values(['Ticker','Date']).reset_index(drop=True)
+    valid=[];rejected={}
+    for ticker,group in raw.groupby('Ticker'):
+        try:validate_frame(group,[ticker],cutoff)
+        except ValueError as error:
+            numerical=group[['Open','High','Low','Close','Volume']]
+            import numpy as np
+            bad=(~np.isfinite(numerical).all(axis=1)
+                 | (numerical[['Open','High','Low','Close']]<=0).any(axis=1)
+                 | (group.Volume<0)
+                 | (group.High<group[['Open','Low','Close']].max(axis=1))
+                 | (group.Low>group[['Open','High','Close']].min(axis=1)))
+            samples=group.loc[bad].head(5)
+            if samples.empty:samples=group.head(5)
+            rejected[ticker]=dict(reason=str(error),removed_rows=len(group),
+                samples=[{k:str(v) for k,v in row.items()} for row in samples.to_dict('records')])
+        else:valid.append(group)
+    target=Path('quote-pilot');target.mkdir(exist_ok=True)
+    diagnostics=dict(requested=requested,rejected=rejected,
+        rule='whole_ticker_quarantine_no_older_row_fallback',cutoff=str(cutoff))
+    (target/'collection_diagnostics.json').write_bytes(canonical(diagnostics))
+    if not valid:raise ValueError('All collected tickers failed quote quality; see diagnostics')
+    frame=pd.concat(valid,ignore_index=True)
     completed=datetime.now(timezone.utc)
     objects=storage()
     key,metrics=objects.publish(frame,requested,cutoff=cutoff,
         started_at=started.isoformat(),completed_at=completed.isoformat(),identity=identity(),
-        universe_hash=digest(canonical(dict(tickers=requested,corporate_policy=policy_hash()))))
+        universe_hash=digest(canonical(dict(tickers=requested,corporate_policy=policy_hash()))),
+        rejected=rejected)
     target=Path('quote-pilot');target.mkdir(exist_ok=True)
     frame.to_parquet(target/'baseline.parquet',index=False,compression='zstd')
     report=dict(manifest_key=key,mode='shadow_only',provider_ticker_demands=len(requested),
-        provider_http_requests=None,collection_seconds=round(time.monotonic()-timer,3),r2=metrics)
+        provider_http_requests=None,rejected=rejected,collection_seconds=round(time.monotonic()-timer,3),r2=metrics)
     (target/'collection.json').write_bytes(canonical(report))
     with open(os.environ['GITHUB_OUTPUT'],'a') as output:output.write('manifest_key='+key+'\n')
     print(json.dumps(report))
@@ -84,6 +107,7 @@ def verify(key,consumer):
     report=dict(mode='shadow_only',consumer=consumer,manifest_key=key,
         frame_equal=True,calculations_equal=True,calculation_digest=digest(cached),
         snapshot_quality=value['quality'],missing=value['missing'],stale=value['stale'],
+        rejected=value.get('rejected',{}),
         r2=metrics,verify_seconds=round(time.monotonic()-timer,3),
         limitations='Roundtrip equivalence on one collection, not an independent provider comparison or live selection release')
     Path('quote-pilot').mkdir(exist_ok=True)
