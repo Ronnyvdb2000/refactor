@@ -218,7 +218,7 @@ def automatic_plan(config, runs, now):
         return result
     # A user-requested BeursSignalen scan can pause before the evening slot.
     # Resume its exact observations on the same UTC day, without a backdated slot.
-    manual = [r for r in runs if r.get('head_branch') == 'main'
+    manual = [r for r in runs if 'run_01beurssign.yml' in config and r.get('head_branch') == 'main'
               and r.get('path') == '.github/workflows/run_01beurssign.yml'
               and datetime.fromisoformat(r['created_at'].replace('Z','+00:00')).date() == now.date()]
     if manual:
@@ -474,7 +474,7 @@ def summary(cutoff, result, runs):
     if result.get('source_recovery'):
         text+=['','Bronherstel: '+json.dumps(result['source_recovery'],ensure_ascii=False)]
     if result.get('checkpoint_recovery'):
-        text+=['','Hoogland-checkpoint: '+json.dumps(result['checkpoint_recovery'],ensure_ascii=False)]
+        text+=['','Broncheckpoint: '+json.dumps(result['checkpoint_recovery'],ensure_ascii=False)]
     text+=['','Herpoging: '+str(result.get('retry') or 'geen'), 'Langdurige blokkade (run IDs): '+str(result.get('queue_warning',[])), 'Overgeslagen na blokkade: '+str(result.get('skipped',[])), 'Wacht op: '+str(result.get('waiting_for') or 'geen'), 'Herstartdag: '+str(result.get('restart_day') or 'geen'), '', 'Voorgestelde volgende starts: '+(', '.join(result['dispatch']) or 'geen')+'.',
            'De 29 beheerde bronbots hebben geen eigen cron meer; één bronrun tegelijk. Featurebouw en vervolgfasen behouden hun eigen triggers.','']
     return '\n'.join(text)

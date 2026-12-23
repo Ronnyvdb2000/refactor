@@ -59,7 +59,8 @@ def render(root, manifest, now):
                           'Een voltooide workflow is nog geen gecontroleerde featurevrijgave of nieuwe modeluitvoering.']
             checkpoint = data.get('checkpoint_recovery')
             if checkpoint:
-                lines += ['', 'Hoogland-checkpoint: **'+cell(checkpoint['status'])+'**; bronrun '
+                label = 'BeursSignalen' if checkpoint.get('workflow') == 'run_01beurssign.yml' else 'Hoogland'
+                lines += ['', label+'-checkpoint: **'+cell(checkpoint['status'])+'**; bronrun '
                           +cell(checkpoint['run_id'])+'.']
         except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
             lines += ['', 'Pipelinerapport niet leesbaar: '+type(error).__name__+'.']
