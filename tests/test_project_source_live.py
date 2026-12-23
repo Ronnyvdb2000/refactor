@@ -135,6 +135,8 @@ def test_native_atomic_publication_idempotence_and_fresh_replay(native,monkeypat
     journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
     journal.initialize(snapshot['manifest'][MARKER]['sha256'],snapshot['manifest'])
     engine=fake_engine(bot)
+    # Old strict preparations must still abort and roll back every new row.
+    engine.MODUS_CFG['live']['day_snapshot_policy']='strict'
     install(monkeypatch,tmp_path,engine)
     data=envelope(monkeypatch,engine,bot)
     source.PATH.write_text(json.dumps(data))
