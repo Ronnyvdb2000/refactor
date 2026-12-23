@@ -319,3 +319,15 @@ def test_tolerance_does_not_accept_missing_or_negative_values(frame):
         row=frame.iloc[:1].copy();row[col]=value
         bad,rounding=quotes.value_issues(row)
         assert bad.iloc[0] and not rounding.iloc[0]
+
+
+@pytest.mark.parametrize('direction',[0.0,float('inf')])
+@pytest.mark.parametrize('steps',[8,9])
+def test_exact_eight_step_boundary(frame,direction,steps):
+    row=frame.iloc[:1].copy();row[['Open','High','Low','Close']]=1.0
+    close=1.0
+    for _ in range(steps):close=np.nextafter(close,direction)
+    row['Close']=close
+    bad,rounding=quotes.value_issues(row)
+    assert bool(bad.iloc[0]) is (steps==9)
+    assert bool(rounding.iloc[0]) is (steps==8)
