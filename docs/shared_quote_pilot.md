@@ -38,3 +38,7 @@ De normale `download_history`-route blijft bestaan zonder `SHARED_QUOTES_PATH`. 
 Artifacts bevatten de exacte manifestkey, rijen, tickers, ontbrekende/verouderde waarnemingen, gecomprimeerde bytes, conservatief gereserveerde ruimte, collectie-/controletijd en aantallen succesvolle R2 GET/PUT/LIST-operaties plus gelezen/geschreven bytes. De counters zijn clientoperaties; interne SDK-retries en mislukte netwerkpogingen worden niet als volledige HTTP-trace geteld.
 
 De twee controletaken lezen dezelfde R2-blokken, ieder eenmaal, en verwerken die lokaal. Het exacte aantal Yahoo-HTTP-verzoeken, bucketfacturering en winst na dagelijkse invoering worden niet uit deze proef afgeleid. `provider_http_requests` blijft expliciet onbekend. Deze proef meet serialisatie-/opslaggelijkheid op één verzameling; geen gegarandeerde verbetering van de strategie of toekomstige providerbeschikbaarheid.
+
+## Afzonderen van ongeldige tickers
+
+De eerste productieproef 51428583084 stopte vóór opslag wegens ongeldige OHLC-relaties. De collector controleert daarom ieder tickerframe en zondert bij een fout de volledige ticker af. Er worden geen oudere rijen als vervanging gebruikt. Het manifest blijft `partial`, bevat de ontbrekende en afgewezen tickers en bewaart de reden met maximaal vijf voorbeeldrijen. Ook bij mislukking wordt de diagnosedata als artifact bewaard. Als alle tickers zijn afgewezen, vindt geen R2-publicatie plaats. Dit is diagnose en opslag van het geldige deel voor de schaduwproef, geen herstel of vrijgave van ontbrekende koersdata.

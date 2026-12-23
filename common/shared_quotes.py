@@ -146,7 +146,7 @@ class Quotes:
                 if error.response.get('ResponseMetadata',{}).get('HTTPStatusCode') not in (409,412):raise
         raise RuntimeError('Quote budget concurrently changed; no upload')
 
-    def publish(self,frame,requested,*,cutoff,started_at,completed_at,identity,universe_hash):
+    def publish(self,frame,requested,*,cutoff,started_at,completed_at,identity,universe_hash,rejected=None):
         cfg=policy();requested=sorted(set(requested))
         if (not requested or len(requested)>5000
                 or any(not isinstance(t,str) or not t or len(t)>80 for t in requested)):
@@ -158,6 +158,8 @@ class Quotes:
         validate_frame(frame,requested,cutoff)
         frame=frame.sort_values(['Ticker','Date']).reset_index(drop=True)
         present=sorted(set(frame.Ticker));missing=sorted(set(requested)-set(present))
+        rejected=rejected or {}
+        if not set(rejected)<=set(missing):raise ValueError('Rejected tickers cannot have quote rows')
         if not present:raise ValueError('No valid quotes to publish')
         blocks=[];payloads=[]
         for offset in range(0,len(present),cfg['block_tickers']):
@@ -172,7 +174,7 @@ class Quotes:
                if group.Date.max().date().isoformat()!=str(cutoff)}
         value=dict(version=1,provider='yahoo',interval='1d',period='2y',auto_adjust=True,
             repair=False,cutoff=str(cutoff),started_at=started_at,available_at=completed_at,
-            identity=identity,universe_hash=universe_hash,requested=requested,missing=missing,
+            identity=identity,universe_hash=universe_hash,requested=requested,missing=missing,rejected=rejected,
             stale=stale,quality='partial' if missing or stale else 'complete',
             rows=len(frame),blocks=blocks)
         raw=canonical(value);ident=digest(raw)
@@ -249,6 +251,8 @@ def validate_manifest(value,now):
         raise ValueError('Quote manifest row accounting differs')
     if total+len(canonical(value))>cfg['max_snapshot_bytes']:
         raise ValueError('Quote snapshot exceeds budget')
+    if not isinstance(value.get('rejected',{}),dict) or not set(value.get('rejected',{}))<=set(value['missing']):
+        raise ValueError('Invalid rejected quote coverage')
     if (sorted(set(value['requested'])-seen)!=value['missing']
             or not set(value['stale'])<=seen
             or value['quality']!=('partial' if value['missing'] or value['stale'] else 'complete')):

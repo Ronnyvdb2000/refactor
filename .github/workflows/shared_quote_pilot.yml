@@ -44,6 +44,7 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: python -m maintenance.shared_quote_pilot collect --limit "$LIMIT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
         with:
           name: shared-quote-baseline-${{ github.run_id }}
           path: quote-pilot/
