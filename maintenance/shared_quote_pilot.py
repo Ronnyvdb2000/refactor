@@ -9,7 +9,7 @@ import time
 
 import pandas as pd
 
-from common.shared_quotes import Quotes, COLUMNS, canonical, digest, validate_frame
+from common.shared_quotes import Quotes, COLUMNS, canonical, digest, validate_frame, value_issues
 
 
 def storage():
@@ -39,13 +39,7 @@ def collect(limit):
     for ticker,group in raw.groupby('Ticker'):
         try:validate_frame(group,[ticker],cutoff)
         except ValueError as error:
-            numerical=group[['Open','High','Low','Close','Volume']]
-            import numpy as np
-            bad=(~np.isfinite(numerical).all(axis=1)
-                 | (numerical[['Open','High','Low','Close']]<=0).any(axis=1)
-                 | (group.Volume<0)
-                 | (group.High<group[['Open','Low','Close']].max(axis=1))
-                 | (group.Low>group[['Open','High','Close']].min(axis=1)))
+            bad,_=value_issues(group)
             samples=group.loc[bad].head(5)
             if samples.empty:samples=group.head(5)
             rejected[ticker]=dict(reason=str(error),removed_rows=len(group),
@@ -53,7 +47,8 @@ def collect(limit):
         else:valid.append(group)
     target=Path('quote-pilot');target.mkdir(exist_ok=True)
     diagnostics=dict(requested=requested,rejected=rejected,
-        rule='whole_ticker_quarantine_no_older_row_fallback',cutoff=str(cutoff))
+        rule='whole_ticker_quarantine_no_older_row_fallback',cutoff=str(cutoff),
+        rounding_rows=int(value_issues(raw)[1].sum()),value_policy='float64_8ulp_v1')
     (target/'collection_diagnostics.json').write_bytes(canonical(diagnostics))
     if not valid:raise ValueError('All collected tickers failed quote quality; see diagnostics')
     frame=pd.concat(valid,ignore_index=True)
@@ -107,7 +102,7 @@ def verify(key,consumer):
     report=dict(mode='shadow_only',consumer=consumer,manifest_key=key,
         frame_equal=True,calculations_equal=True,calculation_digest=digest(cached),
         snapshot_quality=value['quality'],missing=value['missing'],stale=value['stale'],
-        rejected=value.get('rejected',{}),
+        rejected=value.get('rejected',{}),rounding_rows=value.get('rounding_rows',0),
         r2=metrics,verify_seconds=round(time.monotonic()-timer,3),
         limitations='Roundtrip equivalence on one collection, not an independent provider comparison or live selection release')
     Path('quote-pilot').mkdir(exist_ok=True)

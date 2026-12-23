@@ -42,3 +42,7 @@ De twee controletaken lezen dezelfde R2-blokken, ieder eenmaal, en verwerken die
 ## Afzonderen van ongeldige tickers
 
 De eerste productieproef 51428583084 stopte vóór opslag wegens ongeldige OHLC-relaties. De collector controleert daarom ieder tickerframe en zondert bij een fout de volledige ticker af. Er worden geen oudere rijen als vervanging gebruikt. Het manifest blijft `partial`, bevat de ontbrekende en afgewezen tickers en bewaart de reden met maximaal vijf voorbeeldrijen. Ook bij mislukking wordt de diagnosedata als artifact bewaard. Als alle tickers zijn afgewezen, vindt geen R2-publicatie plaats. Dit is diagnose en opslag van het geldige deel voor de schaduwproef, geen herstel of vrijgave van ontbrekende koersdata.
+
+## Afronding in aangepaste koersen
+
+Proef 51429733594 wees onder meer A3M.MC, AALB.AS en ACA.PA af door verschillen van enkele binaire float64-stappen tussen High/Low en Open/Close. De gezamenlijke controle laat daarom maximaal acht representatiestappen toe, geschaald op de grootste absolute OHLC-waarde van de rij (minimaal schaal 1). Koerswaarden worden niet afgerond of gewijzigd. Grotere tegenstrijdigheden, ontbrekende waarden en negatieve volumes blijven fouten. Dezelfde functie wordt gebruikt door collector en opslagcontrole. Manifest en diagnose tellen de rijen waarbij uitsluitend dit afrondingsverschil voorkomt; dit is geen Yahoo-repair en veroorzaakt geen extra provideropvraging.

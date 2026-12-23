@@ -45,6 +45,22 @@ def moment(value):
     return result
 
 
+def value_issues(frame):
+    """Allow at most eight float64 steps of representation error; never alter prices."""
+    prices=frame[['Open','High','Low','Close']].to_numpy(dtype=np.float64)
+    volume=frame.Volume.to_numpy(dtype=np.float64)
+    with np.errstate(invalid='ignore',over='ignore'):
+        scale=np.maximum(1.0,np.max(np.abs(prices),axis=1))
+        tolerance=8.0*(scale-np.nextafter(scale,0.0))
+        high_gap=np.max(prices[:,[0,2,3]],axis=1)-prices[:,1]
+        low_gap=prices[:,2]-np.min(prices[:,[0,1,3]],axis=1)
+        strict=(high_gap>0)|(low_gap>0)
+        bad=(~np.isfinite(prices).all(axis=1)|~np.isfinite(volume)
+             |(prices<=0).any(axis=1)|(volume<0)
+             |(high_gap>tolerance)|(low_gap>tolerance))
+    return pd.Series(bad,index=frame.index),pd.Series(strict & ~bad,index=frame.index)
+
+
 def validate_frame(frame, requested, cutoff, *, max_rows=None):
     if not set(COLUMNS)<=set(frame.columns) or len(frame)>(max_rows or policy()['max_rows']):
         raise ValueError('Invalid quote columns/row limit')
@@ -61,9 +77,7 @@ def validate_frame(frame, requested, cutoff, *, max_rows=None):
     for name in ['Open','High','Low','Close','Volume']:
         if not pd.api.types.is_numeric_dtype(frame[name]) or not np.isfinite(frame[name]).all():
             raise ValueError('Missing/nonfinite quote values')
-    if ((frame[['Open','High','Low','Close']]<=0).any().any() or (frame.Volume<0).any()
-            or (frame.High<frame[['Open','Low','Close']].max(axis=1)).any()
-            or (frame.Low>frame[['Open','High','Close']].min(axis=1)).any()):
+    if value_issues(frame)[0].any():
         raise ValueError('Invalid OHLC/volume')
     return frame
 
@@ -176,7 +190,8 @@ class Quotes:
             repair=False,cutoff=str(cutoff),started_at=started_at,available_at=completed_at,
             identity=identity,universe_hash=universe_hash,requested=requested,missing=missing,rejected=rejected,
             stale=stale,quality='partial' if missing or stale else 'complete',
-            rows=len(frame),blocks=blocks)
+            rows=len(frame),blocks=blocks,rounding_rows=int(value_issues(frame)[1].sum()),
+            value_policy='float64_8ulp_v1')
         raw=canonical(value);ident=digest(raw)
         if len(raw)>MAX_MANIFEST:raise ValueError('Quote manifest exceeds limit')
         reserved=self.reserve(ident,sum(len(x) for x in payloads)+len(raw))
@@ -184,7 +199,8 @@ class Quotes:
         key=PREFIX+'/manifests/'+ident+'.json'
         self.immutable(key,raw)  # Published only after every block was verified.
         return key,dict(self.metrics,reserved_bytes=reserved,snapshot_bytes=sum(map(len,payloads))+len(raw),
-                        rows=len(frame),requested=len(requested),missing=len(missing),stale=len(stale))
+                        rows=len(frame),requested=len(requested),missing=len(missing),stale=len(stale),
+                        rounding_rows=value['rounding_rows'])
 
     def fetch(self,key,folder,*,now=None):
         now=now or datetime.now(timezone.utc);cfg=policy()
@@ -209,7 +225,9 @@ class Quotes:
         stale={t:str(g.Date.max().date()) for t,g in frame.groupby('Ticker')
                if g.Date.max().date().isoformat()!=value['cutoff']}
         if (len(frame)!=value['rows'] or sorted(set(value['requested'])-set(frame.Ticker))!=value['missing']
-                or stale!=value['stale']):
+                or stale!=value['stale']
+                or (value.get('value_policy')=='float64_8ulp_v1'
+                    and value['rounding_rows']!=int(value_issues(frame)[1].sum()))):
             raise ValueError('Quote manifest coverage mismatch')
         folder=Path(folder);folder.mkdir(parents=True,exist_ok=True)
         # A local materialization can only be used after full validation.
@@ -231,6 +249,10 @@ def validate_manifest(value,now):
             or not 1<=len(value['blocks'])<=100
             or type(value['rows']) is not int or not 0<value['rows']<=cfg['max_rows']):
         raise ValueError('Invalid quote manifest contract')
+    if (value.get('value_policy','strict_v0') not in ('strict_v0','float64_8ulp_v1')
+            or type(value.get('rounding_rows',0)) is not int
+            or not 0<=value.get('rounding_rows',0)<=value['rows']):
+        raise ValueError('Invalid quote value policy/count')
     started,available=moment(value['started_at']),moment(value['available_at'])
     if (not started<=available<=now or started.date()!=available.date()
             or available.date()!=now.date()
