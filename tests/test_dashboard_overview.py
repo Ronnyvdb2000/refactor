@@ -88,6 +88,15 @@ class OverviewTests(unittest.TestCase):
             self.assertIn('Hoogland-checkpoint: **cooldown**; bronrun 42', text)
             self.assertIn('stuurstatus ouder dan 30 minuten', text)
 
+    def test_beurssign_checkpoint_is_labelled_as_beurssign(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data = dict(selection_cutoff='2026-12-23', reason='Wacht',
+                source_status=dict(missing=[],active=[],failed_sources=[]),
+                checkpoint_recovery=dict(workflow='run_01beurssign.yml',status='cooldown',run_id=42))
+            Path(folder,'pipeline_control.json').write_text(json.dumps(data))
+            text = overview.render(Path(folder),self.manifest(),NOW)
+            self.assertIn('BeursSignalen-checkpoint: **cooldown**; bronrun 42',text)
+
     def test_source_preflight_diagnostic_shows_exact_missing_source(self):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder,'project_r2_source_preflight.json').write_text(json.dumps(dict(

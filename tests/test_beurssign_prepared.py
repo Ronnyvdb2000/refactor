@@ -199,3 +199,76 @@ def test_native_daily_decision_preserves_previous_day_and_survives_fresh_restore
         with restored.connect() as conn,conn.cursor() as cur:
             cur.execute('SELECT count(*) FROM public.selecties')
             assert cur.fetchone()[0]==2
+
+
+def pause_collection(scan, monkeypatch):
+    monkeypatch.setattr(bot,'load_tickers_from_file',lambda name:['ARCAD.AS','BAD','NEXT'])
+    scan.side_effect=[signal(), bot.DataUnavailable('missing history'), bot.YahooRateLimited('limited')]
+    from maintenance.source_scan_checkpoint import PreparationPaused
+    with pytest.raises(PreparationPaused,match='checkpoint saved'):
+        source.prepare('beurssign')
+    assert adapter.CHECKPOINT.exists() and not source.PATH.exists()
+    saved=json.loads(adapter.CHECKPOINT.read_text())
+    assert len(saved['payload']['records'])==2
+    assert json.dumps(['NEXT',False]) not in saved['payload']['records']
+    return saved
+
+
+def resume_collection(saved, monkeypatch):
+    from maintenance import source_scan_checkpoint as checkpoint
+    checkpoint.CONTEXT.write_text(json.dumps(dict(identity=saved['payload']['identity'])))
+    path=Path('resume-source/beurssign_checkpoint.json');path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(saved))
+    monkeypatch.setenv('SOURCE_RESUME_RUN_ID','42')
+    monkeypatch.setenv('GITHUB_RUN_ID','43')
+    Clock.current=NOW+timedelta(hours=1,minutes=1)
+
+
+def test_rate_limit_checkpoints_and_resumes_only_unfinished_analyses(scan,monkeypatch):
+    saved=pause_collection(scan,monkeypatch)
+    resume_collection(saved,monkeypatch)
+    scan.reset_mock();scan.side_effect=lambda ticker,cfg,us:signal(ticker)
+    payload=prepared()['payload']
+    assert [call.args[0] for call in scan.call_args_list]==['NEXT']
+    assert len(payload['rows'])==2
+    assert payload['scan_complete'] is False  # Missing history remains visible.
+    assert payload['scan_report']['resumed_observations']==2
+    rows={r['ticker']:r for r in payload['rows']}
+    assert rows['ARCAD.AS']['parameters']['source_observed_at']==NOW.isoformat()
+    assert rows['NEXT']['parameters']['source_observed_at']==Clock.current.isoformat()
+    assert {r['parameters']['source_origin_run_id'] for r in payload['rows']}=={'42'}
+    assert payload['scan_report']['origin_identity']==saved['payload']['identity']
+
+
+@pytest.mark.parametrize('change',['cooldown','day','sha','inputs','digest','market'])
+def test_resume_rejects_invalid_checkpoint_before_any_provider_request(scan,monkeypatch,change):
+    from common.source_manifest import digest
+    saved=pause_collection(scan,monkeypatch)
+    resume_collection(saved,monkeypatch)
+    if change=='cooldown':Clock.current=NOW+timedelta(minutes=59)
+    elif change=='day':Clock.current=NOW+timedelta(days=1)
+    elif change=='sha':monkeypatch.setenv('GITHUB_SHA','different-code')
+    elif change=='inputs':monkeypatch.setattr(bot,'load_tickers_from_file',lambda name:['CHANGED'])
+    elif change=='digest':saved['sha256']='bad'
+    elif change=='market':
+        saved['payload']['records'][json.dumps(['ARCAD.AS',False])]['signal']['is_us']=True
+        saved['sha256']=digest(saved['payload'])
+    Path('resume-source/beurssign_checkpoint.json').write_text(json.dumps(saved))
+    scan.reset_mock()
+    with pytest.raises(ValueError):source.prepare('beurssign')
+    scan.assert_not_called()
+    assert not source.PATH.exists()
+
+
+def test_second_rate_limit_retains_first_observations_and_origin(scan,monkeypatch):
+    saved=pause_collection(scan,monkeypatch)
+    resume_collection(saved,monkeypatch)
+    scan.reset_mock();scan.side_effect=bot.YahooRateLimited('still limited')
+    from maintenance.source_scan_checkpoint import PreparationPaused
+    with pytest.raises(PreparationPaused):source.prepare('beurssign')
+    newer=json.loads(adapter.CHECKPOINT.read_text())['payload']
+    assert newer['identity']['GITHUB_RUN_ID']=='43'
+    assert newer['origin_identity']['GITHUB_RUN_ID']=='42'
+    assert newer['records']==saved['payload']['records']
+    assert [call.args[0] for call in scan.call_args_list]==['NEXT']
+    assert not source.PATH.exists()
