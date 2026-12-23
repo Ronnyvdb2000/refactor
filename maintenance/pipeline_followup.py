@@ -56,7 +56,9 @@ def wait_for_source(repository, token, run_id, attempt, allowed, *,
                 or run.get('head_branch') != 'main'
                 or run.get('head_repository', {}).get('full_name') != repository
                 or run.get('event') != 'workflow_dispatch'
-                or not run.get('display_title', '').startswith(('Pipeline source | ', 'Pipeline recovery | '))):
+                or not (run.get('display_title', '').startswith(('Pipeline source | ', 'Pipeline recovery | '))
+                    or (path == '.github/workflows/run_01beurssign.yml'
+                        and run.get('display_title', '').startswith('Pipeline resume | ')))):
             raise ValueError('Onvertrouwde of gewijzigde bronafronding; geen vervolgstap')
         if run['status'] == 'completed':
             if not run.get('conclusion'):

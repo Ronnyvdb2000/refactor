@@ -145,3 +145,16 @@ def test_fence_failure_is_sent_to_the_existing_failure_notifier():
     notice=next(s for s in steps if s.get('name')=='Meld blokkades via Telegram')
     assert notice['if']=='always()'
     assert "steps.source_fence.outcome == 'failure'" in notice['env']['PIPELINE_OUTCOME']
+
+
+@pytest.mark.parametrize('workflow,accepted', [('run_01beurssign.yml', True), ('a.yml', False)])
+def test_resume_handoff_is_only_valid_for_checkpoint_source(monkeypatch, workflow, accepted):
+    row=dict(source(), path='.github/workflows/'+workflow,
+             display_title='Pipeline resume | 41 | BeursSignalen')
+    monkeypatch.setattr(followup,'urlopen',Mock(return_value=response(row)))
+    if accepted:
+        result=followup.wait_for_source('owner/repo','token',42,1,{workflow})
+        assert result['status']=='source_completed' and not result['release_verified']
+    else:
+        with pytest.raises(ValueError):
+            followup.wait_for_source('owner/repo','token',42,1,{workflow})

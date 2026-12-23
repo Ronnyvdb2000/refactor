@@ -4,6 +4,7 @@ from strats import bot_00cs as engine
 
 MODUS_CFG = {'live': dict(
     bestand_suffix='', strategie='bot_00cs', top_n=20000,
+    day_snapshot_policy='first_observation',
     max_prepared_rows=20000, max_prepared_age_seconds=90*60,
     scan_settings=dict(engine.CS_CFG), start_capital=engine.START_CAPITAL,
     risk_fraction=engine.RISICO_PCT_PER_TRADE,
