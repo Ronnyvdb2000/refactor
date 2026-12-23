@@ -1,0 +1,105 @@
+"""Manual quote pilot: collect once, verify R2 roundtrip in two pure calculators."""
+import argparse
+from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
+import json
+import os
+from pathlib import Path
+import time
+
+import pandas as pd
+
+from common.shared_quotes import Quotes, COLUMNS, canonical, digest, local_history
+
+
+def storage():
+    from common.backtest_storage import store
+    value=store()
+    return Quotes(value.client,value.bucket)
+
+
+def collect(limit):
+    from common.io import bouw_bestandslijst,load_active_tickers_from_file,download_history
+    from common.corporate_events import policy_hash
+    from maintenance.project_r2_combi import identity
+    if os.getenv('GITHUB_REF')!='refs/heads/main':raise ValueError('Pilot publication requires main')
+    if limit not in (0,50,200):raise ValueError('Invalid pilot universe size')
+    started=datetime.now(timezone.utc);timer=time.monotonic()
+    universe=sorted({t for p in bouw_bestandslijst() for t in load_active_tickers_from_file(p)})
+    requested=universe[:limit] if limit else universe
+    if not requested:raise ValueError('No quote universe')
+    cutoff=started.date()-timedelta(days=1)
+    start=(pd.Timestamp(cutoff)+pd.Timedelta(days=1)-pd.DateOffset(years=2)).date().isoformat()
+    end=(cutoff+timedelta(days=1)).isoformat()
+    raw=download_history(requested,start=start,end=end,auto_adjust=True,request_timeout=20)
+    if raw.empty:raise ValueError('Empty provider collection')
+    # Reject invalid values; do not remove a bad last quote to promote older data.
+    frame=raw[COLUMNS].copy().sort_values(['Ticker','Date']).reset_index(drop=True)
+    completed=datetime.now(timezone.utc)
+    objects=storage()
+    key,metrics=objects.publish(frame,requested,cutoff=cutoff,
+        started_at=started.isoformat(),completed_at=completed.isoformat(),identity=identity(),
+        universe_hash=digest(canonical(dict(tickers=requested,corporate_policy=policy_hash()))))
+    target=Path('quote-pilot');target.mkdir(exist_ok=True)
+    frame.to_parquet(target/'baseline.parquet',index=False,compression='zstd')
+    report=dict(manifest_key=key,mode='shadow_only',provider_ticker_demands=len(requested),
+        provider_http_requests=None,collection_seconds=round(time.monotonic()-timer,3),r2=metrics)
+    (target/'collection.json').write_bytes(canonical(report))
+    with open(os.environ['GITHUB_OUTPUT'],'a') as output:output.write('manifest_key='+key+'\n')
+    print(json.dumps(report))
+
+
+def calculate(frame,consumer):
+    from maintenance.source_bot import encode
+    results={}
+    if consumer=='bot_00vcp':
+        from strats.bot_00vcp import clean_history,analyse_ticker
+        for ticker,group in frame.groupby('Ticker'):
+            value=analyse_ticker(ticker,clean_history(group))
+            results[ticker]=encode(asdict(value)) if value is not None else None
+    elif consumer=='bot_00mr-eod':
+        from strats.bot_00mr import clean_prices,add_eod_indicators,generate_mr_signals
+        for ticker,group in frame.groupby('Ticker'):
+            entries,exits=generate_mr_signals(add_eod_indicators(clean_prices(group)),'')
+            results[ticker]=encode(dict(entries=[asdict(x) for x in entries],exits=[asdict(x) for x in exits]))
+    else:raise ValueError('Unsupported quote pilot consumer')
+    return canonical(results)
+
+
+def verify(key,consumer):
+    timer=time.monotonic();objects=storage()
+    fetched,value,metrics=objects.fetch(key,'quote-local')
+    baseline=pd.read_parquet('quote-pilot/baseline.parquet')
+    baseline=baseline.sort_values(['Ticker','Date']).reset_index(drop=True)
+    pd.testing.assert_frame_equal(baseline,fetched,check_exact=True)
+    # Exercise the actual common history-reader hook, with Yahoo forbidden.
+    from unittest.mock import patch
+    from common.io import download_history
+    import yfinance as yf
+    with patch.dict(os.environ,SHARED_QUOTES_PATH='quote-local',SHARED_QUOTES_CONSUMER=consumer):
+        with patch.object(yf,'download',side_effect=AssertionError('No provider access in quote reader')):
+            shared=download_history(value['requested'],period='2y',auto_adjust=True)
+    direct=calculate(baseline,consumer);cached=calculate(shared,consumer)
+    if direct!=cached:raise ValueError('Quote pilot calculation results differ')
+    report=dict(mode='shadow_only',consumer=consumer,manifest_key=key,
+        frame_equal=True,calculations_equal=True,calculation_digest=digest(cached),
+        snapshot_quality=value['quality'],missing=value['missing'],stale=value['stale'],
+        r2=metrics,verify_seconds=round(time.monotonic()-timer,3),
+        limitations='Roundtrip equivalence on one collection, not an independent provider comparison or live selection release')
+    Path('quote-pilot').mkdir(exist_ok=True)
+    Path('quote-pilot/verification-'+consumer+'.json').write_bytes(canonical(report))
+    print(json.dumps(report))
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    sub=parser.add_subparsers(dest='command',required=True)
+    p=sub.add_parser('collect');p.add_argument('--limit',type=int,default=50)
+    p=sub.add_parser('verify');p.add_argument('--manifest-key',required=True)
+    p.add_argument('--consumer',choices=('bot_00vcp','bot_00mr-eod'),required=True)
+    args=parser.parse_args()
+    if args.command=='collect':collect(args.limit)
+    else:verify(args.manifest_key,args.consumer)
+
+
+if __name__=='__main__':main()

@@ -75,7 +75,8 @@ def test_production_routes_are_exclusive_and_r2_never_receives_supabase_secret(f
     data=yaml.load((Path('.github/workflows')/filename).read_text(),Loader=yaml.BaseLoader)
     jobs=data['jobs']
     assert jobs[job]['needs']=='backend'
-    assert jobs[job]['if']=="needs.backend.outputs.backend == 'supabase'"
+    expected='false' if filename=='run_01hoogl_full.yml' else "needs.backend.outputs.backend == 'supabase'"
+    assert jobs[job]['if']==expected
     r2=jobs[job+'-r2']
     assert r2['if']=="needs.backend.outputs.backend == 'r2'"
     assert r2['needs']==(['backend','source-preflight','prepare-r2'] if filename=='refresh_sel_par.yml' else 'backend')

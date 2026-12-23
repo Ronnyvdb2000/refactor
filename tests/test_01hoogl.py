@@ -198,7 +198,15 @@ class Tests(unittest.TestCase):
             job=doc['jobs']['bot-01hoogl-full' if mode == 'full' else 'bot-01hoogl'];step=next((s for s in job['steps'] if 'python -m maintenance.source_bot ' in s.get('run','')), job['steps'][-1])
             expected = 'python -m maintenance.source_bot hoogl --cycle "$SOURCE_CYCLE_ID"' if mode == 'full' else f'python -m strats.bot_01hoogl {mode}'
             self.assertEqual(step['run'], expected)
-            self.assertIn('SUPABASE_DB_URL',step['env']);self.assertIn('EMAIL_PASS',step['env'])
+            if mode == 'full':
+                self.assertIs(job['if'],False)
+                self.assertNotIn('SUPABASE_DB_URL',step['env'])
+                r2=doc['jobs']['bot-01hoogl-full-r2']
+                self.assertEqual(r2['if'],"needs.backend.outputs.backend == 'r2'")
+                self.assertEqual(r2['env']['PROJECT_DB_BACKEND'],'r2')
+            else:
+                self.assertIn('SUPABASE_DB_URL',step['env'])
+            self.assertIn('EMAIL_PASS',step['env'])
             self.assertNotIn('TELEGRAM_TOKEN', step['env'])
             self.assertNotIn('TELEGRAM_CHAT_ID', step['env'])
             self.assertEqual(step['env']['PYTHONUNBUFFERED'],'1')
