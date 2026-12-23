@@ -68,10 +68,11 @@ def test_manual_budget_and_cooldown_are_enforced():
     assert plan(now=NOW.replace(hour=6,minute=0))['status']=='cooldown'
 
 
-def test_controller_automatically_resumes_manual_checkpoint(monkeypatch):
+@pytest.mark.parametrize('title',['BeursSignalen','Pipeline resume | 41 | BeursSignalen'])
+def test_controller_automatically_resumes_manual_checkpoint(monkeypatch,title):
     original=resume.plan
     monkeypatch.setattr(resume,'plan',lambda *a,**k:original(*a,**k,opener=api()))
-    result=control.automatic_plan({'run_01beurssign.yml':['5 20 * * *']},[row()],NOW)
+    result=control.automatic_plan({'run_01beurssign.yml':['5 20 * * *']},[row(display_title=title)],NOW)
     assert result['dispatch']==['run_01beurssign.yml']
     assert result['dispatch_slot'] is None and result['resume_command']=='42'
     opener=Mock(return_value=Mock(status=204,__enter__=lambda s:s,__exit__=lambda *a:None))

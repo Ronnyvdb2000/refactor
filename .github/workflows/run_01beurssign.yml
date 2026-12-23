@@ -3,6 +3,8 @@ permissions:
 
 name: 'Bot 01: FULL Scanner (041-059) BeursSignalen-methodiek nagebouwd (x-lijsten) — dagelijks'
 run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow)
+  || inputs.pipeline_recovery && format('Pipeline recovery | {0} | {1}', inputs.pipeline_recovery, github.workflow)
+  || inputs.resume_run_id && format('Pipeline resume | {0} | {1}', inputs.resume_run_id, github.workflow)
   || github.workflow }}
 concurrency:
   queue: max

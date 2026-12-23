@@ -13,7 +13,7 @@ from test_project_checkpoint import native
 def fake_engine(bot='hoogl'):
     strategy = {'hoogl':'bot_01hoogl','beurssign':'bot_01beurssig','can-slim':'bot_00cs','mr-orb':'bot_00mr_orb'}[bot]
     config=dict(bestand_suffix='x',strategie=strategy,top_n=5)
-    if bot=='mr-orb': config['day_snapshot_policy']='first_observation'
+    if bot in ('mr-orb','can-slim'): config['day_snapshot_policy']='first_observation'
     return SimpleNamespace(MODUS_CFG={'live':config},
         bouw_bestandslijst=lambda suffix:['universe'],label_voor=lambda name:'US',
         load_tickers_from_file=lambda name:['SAFE','NEW'],
@@ -135,6 +135,8 @@ def test_native_atomic_publication_idempotence_and_fresh_replay(native,monkeypat
     journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
     journal.initialize(snapshot['manifest'][MARKER]['sha256'],snapshot['manifest'])
     engine=fake_engine(bot)
+    # Old strict preparations must still abort and roll back every new row.
+    engine.MODUS_CFG['live']['day_snapshot_policy']='strict'
     install(monkeypatch,tmp_path,engine)
     data=envelope(monkeypatch,engine,bot)
     source.PATH.write_text(json.dumps(data))
@@ -222,7 +224,8 @@ def test_source_specific_day_guard_runs_before_any_selection_write(monkeypatch, 
     assert not source.RECEIPT.exists()
 
 
-def test_native_orb_intraday_observations_preserve_first_snapshot_and_replay(native,monkeypatch,tmp_path):
+@pytest.mark.parametrize('bot',['mr-orb','can-slim'])
+def test_native_daily_observations_preserve_first_snapshot_and_replay(native,monkeypatch,tmp_path,bot):
     import psycopg2
     from common.backtest_storage import R2Store,MARKER
     from common import project_checkpoint as checkpoint
@@ -239,19 +242,19 @@ def test_native_orb_intraday_observations_preserve_first_snapshot_and_replay(nat
     snapshot=checkpoint.export_and_verify(source_dsn,local_dsn,objects=objects)
     journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
     journal.initialize(snapshot['manifest'][MARKER]['sha256'],snapshot['manifest'])
-    engine=fake_engine('mr-orb')
+    engine=fake_engine(bot)
     engine.load_tickers_from_file=lambda name:['PAG.L','NEW']
     engine.label_voor=lambda name:'045 Londen'
     install(monkeypatch,tmp_path,engine)
-    data=envelope(monkeypatch,engine,'mr-orb')
+    data=envelope(monkeypatch,engine,bot)
     day=data['payload']['day']
-    morning={**fixture['morning'],'datum':day}
-    afternoon={**fixture['afternoon'],'datum':day}
+    morning={**fixture['morning'],'datum':day,'strategie':engine.MODUS_CFG['live']['strategie']}
+    afternoon={**fixture['afternoon'],'datum':day,'strategie':engine.MODUS_CFG['live']['strategie']}
     data['payload']['rows']=[morning]
     data['sha256']=source.digest(data['payload']);source.PATH.write_text(json.dumps(data))
     clear_runner(local_dsn)
     with prepared(local_dsn,journal,snapshot['manifest'],objects):
-        source.publish('mr-orb')
+        source.publish(bot)
     # A new current-run envelope, not a replay of an old attempt's artifact.
     monkeypatch.setenv('GITHUB_RUN_ID','43')
     data['payload']['identity']=source.identity()
@@ -260,7 +263,7 @@ def test_native_orb_intraday_observations_preserve_first_snapshot_and_replay(nat
     data['sha256']=source.digest(data['payload']);source.PATH.write_text(json.dumps(data))
     clear_runner(local_dsn)
     with prepared(local_dsn,journal,snapshot['manifest'],objects):
-        source.publish('mr-orb')
+        source.publish(bot)
         receipt=json.loads(source.RECEIPT.read_text())
         assert receipt['rows_written']==1 and receipt['rows_retained']==1
         assert receipt['changed_observations_retained']==1
@@ -274,11 +277,11 @@ def test_native_orb_intraday_observations_preserve_first_snapshot_and_replay(nat
             cur.execute("SELECT koers FROM public.selecties WHERE ticker='NEW'")
             assert cur.fetchone()[0]==afternoon['koers']
         # Repeated publication creates no duplicate and preserves both records.
-        source.publish('mr-orb')
+        source.publish(bot)
         assert json.loads(source.RECEIPT.read_text())['rows_written']==0
 
 
-@pytest.mark.parametrize('bot,policy',[('hoogl','first_observation'),('mr-orb','strict')])
+@pytest.mark.parametrize('bot,policy',[('hoogl','first_observation'),('mr-orb','strict'),('can-slim','strict')])
 def test_first_observation_exception_cannot_spread_to_other_sources_or_old_preparations(monkeypatch,tmp_path,bot,policy):
     from unittest.mock import MagicMock
     from common import project_db,db_logger

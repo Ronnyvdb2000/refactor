@@ -28,7 +28,8 @@ def plan(runs, row, slot, until, now, rules, repository, token, sha, *, opener=u
             or row.get('status') != 'completed' or row.get('conclusion') != 'failure'
             or row.get('run_attempt') != 1
             or (not manual and not row.get('display_title', '').startswith(PREFIX + slot.isoformat() + ' | '))
-            or (manual and row.get('display_title', '').startswith('Pipeline '))
+            or (manual and row.get('display_title', '').startswith('Pipeline ')
+                and not row.get('display_title', '').startswith('Pipeline resume | '))
             or moment(row['created_at']).date() != now.date()
             or moment(row['created_at']) > now):
         return result

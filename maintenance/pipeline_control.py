@@ -223,7 +223,8 @@ def automatic_plan(config, runs, now):
               and datetime.fromisoformat(r['created_at'].replace('Z','+00:00')).date() == now.date()]
     if manual:
         row = max(manual, key=lambda r:(r['created_at'],r['id']))
-        if not row.get('display_title','').startswith('Pipeline '):
+        if (not row.get('display_title','').startswith('Pipeline ')
+                or row.get('display_title','').startswith('Pipeline resume | ')):
             from maintenance.hoogland_resume_plan import plan as resume_plan
             resume = resume_plan(runs,row,now.replace(hour=0,minute=0,second=0,microsecond=0),
                 now.replace(hour=0,minute=0,second=0,microsecond=0)+timedelta(days=1),

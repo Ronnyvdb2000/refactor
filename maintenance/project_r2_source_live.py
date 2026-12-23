@@ -150,10 +150,10 @@ def publish(bot):
     started = time.monotonic()
     written = 0
     changed_retained = 0
-    # MR ORB makes multiple intraday observations. Match the ordinary
+    # MR ORB and CAN SLIM can repeat daily observations. Match the ordinary
     # db_logger contract: retain the first daily snapshot, never overwrite it.
     # Other prepared sources remain strict and abort conflicting publication.
-    first_observation = (bot == 'mr-orb' and
+    first_observation = (bot in ('mr-orb', 'can-slim') and
         payload['inputs']['config'].get('day_snapshot_policy') == 'first_observation')
     with connect(connect_timeout=20) as conn, conn.cursor() as cur:
         if hasattr(engine, 'guard_publication'):
