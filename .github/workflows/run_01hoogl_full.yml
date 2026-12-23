@@ -38,9 +38,10 @@ jobs:
           persist-credentials: false
       - id: select
         uses: ./.github/actions/project-backend
+  # Legacy reference only. Re-enabling requires restoring the connection and explicit review.
   bot-01hoogl-full:
     needs: backend
-    if: needs.backend.outputs.backend == 'supabase'
+    if: false
     concurrency:
       group: "refactor-yahoo-full"
       queue: max
