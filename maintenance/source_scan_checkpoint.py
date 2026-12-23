@@ -1,4 +1,4 @@
-"""Same-day Hoogland checkpoints; only verified unpublished runs may resume."""
+"""Same-day source checkpoints; only verified unpublished runs may resume."""
 import argparse
 from datetime import datetime, timedelta, timezone
 import json
@@ -21,8 +21,11 @@ class PreparationPaused(RuntimeError):
     """A saved collection is incomplete and must never be published."""
 
 
-def verified_run(repository, token, run_id, *, now=None, opener=urlopen):
+def verified_run(repository, token, run_id, *, now=None, opener=urlopen, bot="hoogl"):
     """Read GitHub before downloading an artifact; never infer unpublished state."""
+    if bot not in ("hoogl", "beurssign"):
+        raise ValueError("Unsupported checkpoint bot")
+    job_bot = "bot-01hoogl" if bot == "hoogl" else "bot-01beurssig"
     now = now or datetime.now(timezone.utc)
     if identity()['GITHUB_RUN_ATTEMPT'] != '1':
         raise ValueError('Resume requires a new workflow dispatch, not a rerun')
@@ -37,7 +40,7 @@ def verified_run(repository, token, run_id, *, now=None, opener=urlopen):
     run = read(base)
     if (str(run['id']) != str(run_id) or run['head_branch'] != 'main'
             or run['head_sha'] != identity()['GITHUB_SHA']
-            or run['path'] != '.github/workflows/run_01hoogl.yml'
+            or run['path'] != '.github/workflows/run_01' + bot + '.yml'
             or run['event'] != 'workflow_dispatch' or run['status'] != 'completed'
             or run['conclusion'] != 'failure' or run['run_attempt'] != 1
             or moment(run['created_at']).date() != now.date()
@@ -48,25 +51,27 @@ def verified_run(repository, token, run_id, *, now=None, opener=urlopen):
     if jobs['total_count'] != len(jobs['jobs']):
         raise ValueError('Incomplete resume job history')
     by_name = {job['name']: job for job in jobs['jobs']}
-    required = {'prepare-source-r2': 'failure', 'bot-01hoogl-r2': 'skipped',
-                'report-source-r2': 'skipped', 'bot-01hoogl': 'skipped'}
+    required = {'prepare-source-r2': 'failure', job_bot+'-r2': 'skipped',
+                'report-source-r2': 'skipped', job_bot: 'skipped'}
     for name, conclusion in required.items():
         job = by_name.get(name, {})
         if job.get('status') != 'completed' or job.get('conclusion') != conclusion:
             raise ValueError('Resume is forbidden after attempted or uncertain publication/delivery')
     return dict(identity=dict(GITHUB_SHA=run['head_sha'], GITHUB_RUN_ID=str(run_id),
                               GITHUB_RUN_ATTEMPT='1'),
-                artifact_name='source-hoogl-resume-'+str(run_id)+'-1')
+                artifact_name='source-'+bot+'-resume-'+str(run_id)+'-1')
 
 
-def load_checkpoint(path, *, expected_identity, inputs, now=None):
+def load_checkpoint(path, *, expected_identity, inputs, now=None, bot="hoogl"):
+    if bot not in ("hoogl", "beurssign"):
+        raise ValueError("Unsupported checkpoint bot")
     now = now or datetime.now(timezone.utc)
     envelope = json.loads(path.read_text())
     payload = envelope['payload']
     paused = moment(payload['paused_at'])
     after = moment(payload['resume_after'])
     if (envelope['sha256'] != digest(payload) or payload['version'] != 1
-            or payload['bot'] != 'hoogl' or payload['status'] != 'paused'
+            or payload['bot'] != bot or payload['status'] != 'paused'
             or payload['identity'] != expected_identity
             or expected_identity['GITHUB_SHA'] != identity()['GITHUB_SHA']
             or payload['inputs'] != inputs or payload['day'] != str(now.date())
@@ -83,6 +88,10 @@ def load_checkpoint(path, *, expected_identity, inputs, now=None):
             or not isinstance(payload.get('records'), dict)):
         raise ValueError('Invalid checkpoint origin or observation collection')
     allowed = {t for row in inputs['universe'] for t in row['tickers']}
+    if bot == 'beurssign':
+        from strats.bot_01beurssign import is_us_beurs
+        allowed = {json.dumps([t, is_us_beurs(row['file'])])
+                   for row in inputs['universe'] for t in row['tickers']}
     for ticker, row in payload['records'].items():
         if not isinstance(row, dict) or set(row) != {'signal', 'observed_at'}:
             raise ValueError('Invalid checkpoint record')
@@ -92,26 +101,30 @@ def load_checkpoint(path, *, expected_identity, inputs, now=None):
     return payload
 
 
-def save_checkpoint(*, records, inputs, origin, now=None):
+def save_checkpoint(*, records, inputs, origin, now=None, bot="hoogl", path=None):
+    if bot not in ("hoogl", "beurssign"):
+        raise ValueError("Unsupported checkpoint bot")
+    path = path or CHECKPOINT
     now = now or datetime.now(timezone.utc)
-    payload = dict(version=1, bot='hoogl', status='paused', day=str(now.date()),
+    payload = dict(version=1, bot=bot, status='paused', day=str(now.date()),
                    identity=identity(), origin_identity=origin, inputs=inputs, records=records,
                    paused_at=now.isoformat(),
                    resume_after=(now+timedelta(seconds=COOLDOWN_SECONDS)).isoformat())
     envelope = dict(payload=payload, sha256=digest(payload))
-    CHECKPOINT.parent.mkdir(parents=True, exist_ok=True)
-    temporary = CHECKPOINT.with_suffix('.tmp')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix('.tmp')
     temporary.write_text(json.dumps(envelope, allow_nan=False)+'\n')
-    temporary.replace(CHECKPOINT)
+    temporary.replace(path)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run-id', required=True)
+    parser.add_argument('--bot', choices=('hoogl', 'beurssign'), default='hoogl')
     args = parser.parse_args()
     if os.getenv('GITHUB_REF') != 'refs/heads/main':
         raise ValueError('Source resume requires main')
-    context = verified_run(os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'], args.run_id)
+    context = verified_run(os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'], args.run_id, bot=args.bot)
     CONTEXT.parent.mkdir(parents=True, exist_ok=True)
     CONTEXT.write_text(json.dumps(context)+'\n')
     with open(os.environ['GITHUB_OUTPUT'], 'a') as output:

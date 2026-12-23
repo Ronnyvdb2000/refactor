@@ -14,8 +14,8 @@ FEATURE='refresh_sel_par.yml'
 # Failed-jobs retries reuse successful preparation/publication jobs from an old
 # attempt. They cannot safely replay attempt-bound artifacts or notifications.
 PREPARED_SOURCE_WORKFLOWS=frozenset(('run_01hoogl.yml','run_01beurssign.yml','run_00mrORB.yml','run_00cs.yml'))
-# The prepared Hoogland engine rejects cross-day slots before provider IO.
-SAME_DAY_SOURCE_WORKFLOWS=frozenset(('run_01hoogl.yml',))
+# These prepared engines reject cross-day slots before provider IO.
+SAME_DAY_SOURCE_WORKFLOWS=frozenset(('run_01hoogl.yml','run_01beurssign.yml'))
 
 FOLLOWUPS={
     'Parametermodel':'a__parameter_model_production.yml',
@@ -216,6 +216,24 @@ def automatic_plan(config, runs, now):
         result['queue_warning']=[r['id'] for r in runs if r['id'] in {a['id'] for a in active}
             and now-datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))>timedelta(minutes=rules['queue_warning_minutes'])]
         return result
+    # A user-requested BeursSignalen scan can pause before the evening slot.
+    # Resume its exact observations on the same UTC day, without a backdated slot.
+    manual = [r for r in runs if r.get('head_branch') == 'main'
+              and r.get('path') == '.github/workflows/run_01beurssign.yml'
+              and datetime.fromisoformat(r['created_at'].replace('Z','+00:00')).date() == now.date()]
+    if manual:
+        row = max(manual, key=lambda r:(r['created_at'],r['id']))
+        if not row.get('display_title','').startswith('Pipeline '):
+            from maintenance.hoogland_resume_plan import plan as resume_plan
+            resume = resume_plan(runs,row,now.replace(hour=0,minute=0,second=0,microsecond=0),
+                now.replace(hour=0,minute=0,second=0,microsecond=0)+timedelta(days=1),
+                now,rules,os.getenv('GITHUB_REPOSITORY'),os.getenv('GH_TOKEN'),os.getenv('GITHUB_SHA'),
+                bot='beurssign',manual=True)
+            result['checkpoint_recovery'] = resume
+            if resume['status'] == 'ready':
+                result.update(dispatch=['run_01beurssign.yml'], resume_command=resume['resume_run_id'],
+                              reason='BeursSignalen hervatten uit gecontroleerd checkpoint na providerpauze')
+                return result
     from maintenance.source_recovery import plan as recovery_plan
     recovery=recovery_plan(config,runs,now,rules,os.getenv('GITHUB_REPOSITORY'))
     if recovery:
@@ -254,22 +272,23 @@ def automatic_plan(config, runs, now):
             result.update(waiting_for=name,reason='Broncyclus wacht op beschikbare datatijd '+ready_at(slot).isoformat())
             return result
         if row:
-            if name == 'run_01hoogl.yml':
+            if name in ('run_01hoogl.yml','run_01beurssign.yml'):
                 from maintenance.hoogland_resume_plan import plan as resume_plan
                 resume=resume_plan(runs,row,slot,
                     min((t for t in expected_starts(config[name],slot.date()) if t>slot),
                         default=slot+timedelta(days=1)),
-                    now,rules,os.getenv('GITHUB_REPOSITORY'),os.getenv('GH_TOKEN'),os.getenv('GITHUB_SHA'))
+                    now,rules,os.getenv('GITHUB_REPOSITORY'),os.getenv('GH_TOKEN'),os.getenv('GITHUB_SHA'),
+                    **({'bot':'beurssign'} if name == 'run_01beurssign.yml' else {}))
                 result['checkpoint_recovery']=resume
                 if resume['status']=='ready':
                     result.update(dispatch=[name],dispatch_slot=slot.isoformat(),
                                   resume_command=resume['resume_run_id'],
-                                  reason='Hoogland hervatten uit gecontroleerd checkpoint na providerpauze')
+                                  reason=name+' hervatten uit gecontroleerd checkpoint na providerpauze')
                     return result
                 if resume['status']=='cooldown':
                     continue  # Independent sources can advance; this is not a permanent skip.
             attempts=int(row.get('run_attempt',1))
-            if name=='run_01hoogl.yml' and resume['status']=='exhausted':
+            if name in ('run_01hoogl.yml','run_01beurssign.yml') and resume['status']=='exhausted':
                 attempts=resume['attempts']
             # Old pinned code must not be retried after a deployment.
             eligible=name not in rules.get('source_recovery',{}).get('workflows',[]) and name not in PREPARED_SOURCE_WORKFLOWS and row.get('conclusion') in ('failure','timed_out') and bool(os.getenv('GITHUB_SHA')) and row.get('head_sha')==os.getenv('GITHUB_SHA')
@@ -380,10 +399,11 @@ def dispatch(repository, token, filename, allowed, slot=None, recovery=None, res
     if slot is not None:body['inputs']=dict(pipeline_slot=slot)
     if resume is not None:
         import re
-        if (filename!='run_01hoogl.yml' or slot is None or recovery is not None
+        if (filename not in ('run_01hoogl.yml','run_01beurssign.yml')
+                or (filename=='run_01hoogl.yml' and slot is None) or recovery is not None
                 or not re.fullmatch(r'[1-9][0-9]{0,19}',str(resume))):
-            raise ValueError('Invalid Hoogland checkpoint resume command')
-        body['inputs']['resume_run_id']=str(resume)
+            raise ValueError('Invalid source checkpoint resume command')
+        body.setdefault('inputs',{})['resume_run_id']=str(resume)
     if recovery is not None:
         if (slot is not None or filename not in policy().get('source_recovery',{}).get('workflows',[])
                 or type(recovery['origin_run_id']) is not int or recovery['origin_run_id']<=0
