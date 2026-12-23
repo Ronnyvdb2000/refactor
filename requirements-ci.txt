@@ -6,3 +6,6 @@ pytest
 PyYAML
 vaderSentiment==3.3.2
 python-dotenv
+
+# Offline shared quote snapshot/Parquet pilot tests.
+-r requirements-shared-quotes.txt

@@ -1,0 +1,4 @@
+-c requirements-runtime-constraints.txt
+-r requirements-source-bots.txt
+-r requirements-object-storage.txt
+pyarrow==22.0.0

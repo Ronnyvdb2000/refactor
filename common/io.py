@@ -120,6 +120,11 @@ def download_history(tickers: List[str], period: str = "2y",
     Throttling still aborts the whole operation before any subsequent group or
     individual fallback. A partial download never becomes a completed scan.
     """
+    if os.getenv('SHARED_QUOTES_PATH'):
+        from .shared_quotes import local_history
+        return local_history(os.environ['SHARED_QUOTES_PATH'],tickers,period=period,
+            start=start,end=end,auto_adjust=auto_adjust,
+            consumer=os.getenv('SHARED_QUOTES_CONSUMER',''))
     if not tickers:
         return pd.DataFrame()
     size, pause = history_batch_budget()

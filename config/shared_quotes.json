@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "prefix": "market-data/v1",
+  "max_reserved_bytes": 268435456,
+  "max_snapshot_bytes": 67108864,
+  "max_block_bytes": 8388608,
+  "block_tickers": 100,
+  "max_rows": 2000000,
+  "max_age_hours": 12,
+  "enabled_consumers": ["bot_00vcp", "bot_00mr-eod"],
+  "activation": "manual_shadow_pilot"
+}
