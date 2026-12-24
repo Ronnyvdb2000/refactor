@@ -300,3 +300,69 @@ def test_first_observation_exception_cannot_spread_to_other_sources_or_old_prepa
     with pytest.raises(ValueError,match='immutable source'):source.publish(bot)
     write.assert_not_called()
     assert not source.RECEIPT.exists()
+
+
+def test_retained_hoogland_day_does_not_insert_or_report_new_scan(monkeypatch,tmp_path):
+    from unittest.mock import MagicMock
+    from common import project_db,db_logger
+    engine=fake_engine()
+    engine.guard_publication=MagicMock(return_value=dict(status='retained_existing_day',rows_retained=3))
+    install(monkeypatch,tmp_path,engine)
+    data=envelope(monkeypatch,engine)
+    source.PATH.write_text(json.dumps(data))
+    monkeypatch.setattr(project_db,'current_runtime',lambda:object())
+    conn=MagicMock();conn.__enter__.return_value=conn
+    monkeypatch.setattr(project_db,'connect',lambda **kw:conn)
+    write=MagicMock();monkeypatch.setattr(db_logger,'_write_selectie',write)
+    engine.send_telegram_report=MagicMock();engine.send_email=MagicMock()
+    source.publish('hoogl')
+    receipt=json.loads(source.RECEIPT.read_text())
+    assert receipt['rows_written']==0
+    assert receipt['retained_day']['rows_retained']==3
+    write.assert_not_called()
+    source.notify('hoogl')
+    engine.send_telegram_report.assert_not_called();engine.send_email.assert_not_called()
+
+
+def test_native_hoogland_whole_day_retention_and_fresh_journal_replay(native,monkeypatch,tmp_path):
+    import psycopg2
+    from common.backtest_storage import R2Store,MARKER
+    from common import project_checkpoint as checkpoint
+    from common.project_journal import Journal
+    from common.project_runtime import prepared
+    from maintenance.project_r2_hoogland_source import guard_publication
+    from test_project_runtime import FilesS3,clear_runner
+    source_dsn,local_dsn=native
+    with psycopg2.connect(source_dsn) as conn,conn.cursor() as cur:
+        cur.execute('CREATE TABLE public.selecties(id bigserial PRIMARY KEY,ticker text,datum text,'
+                    'strategie text,beurs text,koers real,parameters jsonb,created_at timestamptz DEFAULT now())')
+    objects=R2Store(FilesS3(),'private-test','project/v1/manifests')
+    snapshot=checkpoint.export_and_verify(source_dsn,local_dsn,objects=objects)
+    journal=Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
+    journal.initialize(snapshot['manifest'][MARKER]['sha256'],snapshot['manifest'])
+    engine=fake_engine();engine.guard_publication=guard_publication
+    install(monkeypatch,tmp_path,engine)
+    data=envelope(monkeypatch,engine)
+    available=data['payload']['completed_at']
+    data['payload']['scan_report']=dict(origin_identity=source.identity(),available_at=available)
+    data['payload']['rows'][0]['parameters']=dict(source_origin_run_id='42',source_available_at=available)
+    data['sha256']=source.digest(data['payload']);source.PATH.write_text(json.dumps(data))
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,snapshot['manifest'],objects):source.publish('hoogl')
+    monkeypatch.setenv('GITHUB_RUN_ID','43')
+    data['payload']['identity']=source.identity()
+    row=data['payload']['rows'][0]
+    data['payload']['rows']=[{**row,'ticker':'NEW'},{**row,'koers':99}]
+    data['sha256']=source.digest(data['payload']);source.PATH.write_text(json.dumps(data))
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,snapshot['manifest'],objects):
+        source.publish('hoogl')
+        receipt=json.loads(source.RECEIPT.read_text())
+        assert receipt['rows_written']==0 and receipt['retained_day']['rows_retained']==1
+    clear_runner(local_dsn)
+    with prepared(local_dsn,journal,snapshot['manifest'],objects) as runtime:
+        with runtime.connect() as conn,conn.cursor() as cur:
+            cur.execute('SELECT ticker,koers,parameters FROM public.selecties')
+            rows=cur.fetchall()
+            assert len(rows)==1 and rows[0][0]=='SAFE' and rows[0][1]==pytest.approx(row['koers'])
+            assert rows[0][2]['source_origin_run_id']=='42'

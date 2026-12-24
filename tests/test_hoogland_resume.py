@@ -260,7 +260,7 @@ def test_earlier_queued_run_cannot_reclassify_an_old_source_day(scan, monkeypatc
                                 opener=opener_for(run, job_metadata()))
 
 
-@pytest.mark.parametrize('existing', ['other_decision', 'disjoint', 'partial', 'legacy', 'empty_new_decision'])
+@pytest.mark.parametrize('existing', ['other_decision', 'legacy'])
 def test_day_snapshot_guard_blocks_replacement_and_additions(scan, existing):
     scan.side_effect = [(signal('A'), False), (signal('B'), False)]
     source.prepare('hoogl')
@@ -304,3 +304,18 @@ def test_current_pipeline_slot_keeps_normal_preparation(scan, monkeypatch):
     scan.side_effect = [(signal('A'), False), (signal('B'), False)]
     source.prepare('hoogl')
     assert json.loads(source.PATH.read_text())['payload']['scan_complete'] is True
+
+
+@pytest.mark.parametrize('new_rows', ['same', 'different', 'empty'])
+def test_existing_coherent_whole_day_is_retained_without_merging(scan, new_rows):
+    scan.side_effect = [(signal('A'), False), (signal('B'), False)]
+    source.prepare('hoogl')
+    payload = json.loads(source.PATH.read_text())['payload']
+    available = payload['scan_report']['available_at']
+    cursor = Mock()
+    cursor.fetchall.return_value = [('OLD', payload['day'], 'TEST', '41', available)]
+    rows = payload['rows'] if new_rows == 'same' else ([] if new_rows == 'empty' else [dict(ticker='NEW')])
+    result = adapter.guard_publication(cursor, payload, rows)
+    assert result == dict(status='retained_existing_day', rows_retained=1,
+                         source_origin_run_id='41', source_available_at=available)
+    assert cursor.execute.call_count == 1

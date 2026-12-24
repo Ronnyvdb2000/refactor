@@ -116,4 +116,29 @@ def prepared_report():
 
 
 # Shared whole-day guard; keep the public adapter hook stable.
-from maintenance.source_day_snapshot import guard_publication
+
+
+def guard_publication(cursor, payload, rows):
+    """Retain an earlier coherent whole-day decision; never merge two scans."""
+    from common.source_manifest import moment
+    cursor.execute("SELECT ticker,datum,beurs,parameters->>'source_origin_run_id', "
+                   "parameters->>'source_available_at' FROM public.selecties "
+                   "WHERE strategie=%s AND datum=%s",
+                   (payload['inputs']['config']['strategie'], payload['day']))
+    existing = cursor.fetchall()
+    if not existing:
+        return None
+    provenance = {(origin, available) for _, _, _, origin, available in existing}
+    keys = {(ticker, str(day), exchange) for ticker, day, exchange, _, _ in existing}
+    if len(provenance) != 1 or len(keys) != len(existing):
+        raise ValueError('Existing day snapshot has mixed or duplicate provenance; review required')
+    origin, available = next(iter(provenance))
+    try:
+        if (not origin or not str(origin).isdigit() or not available
+                or moment(available).date().isoformat() != payload['day']
+                or moment(available) > moment(payload['scan_report']['available_at'])):
+            raise ValueError()
+    except (ValueError, TypeError):
+        raise ValueError('Existing day snapshot provenance is unverified; review required') from None
+    return dict(status='retained_existing_day', rows_retained=len(existing),
+                source_origin_run_id=origin, source_available_at=available)

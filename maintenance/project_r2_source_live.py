@@ -155,10 +155,13 @@ def publish(bot):
     # Other prepared sources remain strict and abort conflicting publication.
     first_observation = (bot in ('mr-orb', 'can-slim') and
         payload['inputs']['config'].get('day_snapshot_policy') == 'first_observation')
+    retained_day = None
     with connect(connect_timeout=20) as conn, conn.cursor() as cur:
         if hasattr(engine, 'guard_publication'):
-            engine.guard_publication(cur, payload, rows)
-        for row in rows:
+            retained_day = engine.guard_publication(cur, payload, rows)
+        retain_whole_day = (bot == 'hoogl' and isinstance(retained_day, dict)
+                            and retained_day.get('status') == 'retained_existing_day')
+        for row in ([] if retain_whole_day else rows):
             cur.execute('SELECT (s.koers,s.parameters) IS DISTINCT FROM (r.koers,r.parameters) '
                         'FROM public.selecties s CROSS JOIN LATERAL '
                         'jsonb_populate_record(NULL::public.selecties,%s) r WHERE s.ticker=%s '
@@ -181,6 +184,8 @@ def publish(bot):
                    bot=bot, rows=len(rows), rows_written=written,
                    scan_complete=payload['scan_complete'],
                    publication_seconds=round(time.monotonic()-started,3))
+    if retain_whole_day:
+        receipt.update(publication_outcome='retained_existing_day', retained_day=retained_day)
     if first_observation:
         receipt.update(day_snapshot_policy='first_observation', rows_retained=len(rows)-written,
                        changed_observations_retained=changed_retained)
@@ -198,6 +203,9 @@ def notify(bot):
             or receipt['sha256'] != envelope['sha256'] or receipt['bot'] != bot
             or receipt['rows'] != len(payload['rows'])):
         raise ValueError('Source reporting requires matching durable acknowledgement')
+    if receipt.get('publication_outcome') == 'retained_existing_day':
+        print('Hoogland: existing whole-day selection retained; new scan not published; no new-selection notifications')
+        return
     errors = []
     notice = engine.publication_notice(payload, receipt) if hasattr(engine, 'publication_notice') else ''
     for body in payload['telegram']:
