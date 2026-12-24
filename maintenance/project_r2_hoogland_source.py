@@ -64,12 +64,21 @@ def run_engine(mode, *, store_selection, telegram, email):
             raise ValueError('Checkpoint signal belongs to a different ticker')
         cached[ticker] = signal
     resumed = len(cached)
+    company_cache = None
+    if os.getenv('SHARED_COMPANY_INFO') == '1':
+        from common.backtest_storage import store
+        from common.shared_company_info import CompanyInfo
+        value = store()
+        company_cache = CompanyInfo(value.client, value.bucket)
     limited = False
     def analyse(ticker, cfg, fx_cache):
         nonlocal limited
         if ticker in cached:
             return cached[ticker], False
-        signal, throttled = engine.analyse_met_herpoging(ticker, cfg, fx_cache)
+        options = {}
+        if company_cache is not None:
+            options['info_loader'] = lambda name: company_cache.get(name, lambda: engine.yf.Ticker(name).info or {})
+        signal, throttled = engine.analyse_met_herpoging(ticker, cfg, fx_cache, **options)
         if throttled:
             limited = True
             return None, True
@@ -87,6 +96,16 @@ def run_engine(mode, *, store_selection, telegram, email):
                                     telegram=telegram, email=email, analyse=analyse)
     except RuntimeError as caught:
         error = caught
+    finally:
+        if company_cache is not None:
+            try:
+                company_cache.flush()
+            except Exception as cache_error:
+                # Cache persistence must not discard the source's resumable work.
+                print('Company cache persistence failed: '+type(cache_error).__name__+
+                      '; source checkpoint and publication guards remain active', flush=True)
+            print('Company cache: '+json.dumps(dict(provider='yahoo', metrics=company_cache.metrics,
+                                                    storage=company_cache.storage.metrics)), flush=True)
     completed = datetime.now(timezone.utc)
     if completed.date() != started.date() or inputs(engine) != captured:
         raise ValueError('Hoogland day or inputs changed during collection')
@@ -97,6 +116,9 @@ def run_engine(mode, *, store_selection, telegram, email):
         raise ValueError('Hoogland collection failed; no publication; inspect scan diagnosis') from error
     for row in selections:
         parameters = dict(row.get('parameters') or {})
+        if company_cache is not None and row['ticker'] in company_cache.entries:
+            parameters.update(source_company_info_provider='yahoo',
+                source_company_info_retrieved_at=company_cache.entries[row['ticker']]['retrieved_at'])
         parameters.update(source_observed_at=records[row['ticker']]['observed_at'],
                           source_available_at=completed.isoformat(),
                           source_origin_run_id=origin['GITHUB_RUN_ID'])

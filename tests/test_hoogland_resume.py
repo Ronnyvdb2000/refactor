@@ -319,3 +319,17 @@ def test_existing_coherent_whole_day_is_retained_without_merging(scan, new_rows)
     assert result == dict(status='retained_existing_day', rows_retained=1,
                          source_origin_run_id='41', source_available_at=available)
     assert cursor.execute.call_count == 1
+
+
+def test_optional_company_cache_failure_cannot_discard_yahoo_pause_checkpoint(scan,monkeypatch):
+    from types import SimpleNamespace
+    from common import backtest_storage,shared_company_info
+    cache=Mock()
+    cache.flush.side_effect=RuntimeError('Storage unavailable')
+    cache.metrics={};cache.storage.metrics={}
+    monkeypatch.setattr(backtest_storage,'store',lambda:SimpleNamespace(client=object(),bucket='test'))
+    monkeypatch.setattr(shared_company_info,'CompanyInfo',lambda *args:cache)
+    monkeypatch.setenv('SHARED_COMPANY_INFO','1')
+    saved=pause(scan)
+    assert saved['payload']['records']['A']['signal'] is not None
+    cache.flush.assert_called_once()

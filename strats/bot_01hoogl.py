@@ -130,9 +130,9 @@ def usd_rate(currency, cache):
     return cache[currency]
 
 
-def analyse_ticker(ticker: str, cfg: dict, fx_cache=None) -> Tuple[Optional[HooglSignaal], bool]:
+def analyse_ticker(ticker: str, cfg: dict, fx_cache=None, info_loader=None) -> Tuple[Optional[HooglSignaal], bool]:
     try:
-        info = yf.Ticker(ticker).info or {}
+        info = (info_loader(ticker) if info_loader else yf.Ticker(ticker).info) or {}
         price = finite(info.get("currentPrice"))
         if not price > 0:
             price = finite(info.get("regularMarketPrice"))
@@ -261,12 +261,13 @@ def format_bericht(exchange_name: str, signalen: List[HooglSignaal], alle: List[
 # ============================================================
 
 
-def analyse_met_herpoging(ticker, cfg, fx_cache):
+def analyse_met_herpoging(ticker, cfg, fx_cache, info_loader=None):
     """One retry after throttling; never continue a blocked scan indefinitely."""
     for attempt in range(2):
         try:
             with stop_on_throttle():
-                sig, limited = analyse_ticker(ticker, cfg, fx_cache=fx_cache)
+                options = dict(info_loader=info_loader) if info_loader else {}
+                sig, limited = analyse_ticker(ticker, cfg, fx_cache=fx_cache, **options)
         except YahooRateLimited:
             sig, limited = None, True
         if not limited:
