@@ -88,7 +88,7 @@ class CompanyInfo:
                 and isinstance(clean.get('regularMarketTime'),(int,float))):
             if ticker not in self.entries and len(self.entries)>=MAX_TICKERS:
                 raise ValueError('Company cache ticker budget exhausted')
-            self.entries[ticker]=dict(retrieved_at=now.isoformat(),info=clean)
+            self.entries[ticker]=dict(retrieved_at=self.clock().isoformat(),info=clean)
             self.dirty=True
         return clean
 

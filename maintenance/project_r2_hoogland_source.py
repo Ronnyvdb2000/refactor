@@ -116,6 +116,9 @@ def run_engine(mode, *, store_selection, telegram, email):
         raise ValueError('Hoogland collection failed; no publication; inspect scan diagnosis') from error
     for row in selections:
         parameters = dict(row.get('parameters') or {})
+        if company_cache is not None and row['ticker'] in company_cache.entries:
+            parameters.update(source_company_info_provider='yahoo',
+                source_company_info_retrieved_at=company_cache.entries[row['ticker']]['retrieved_at'])
         parameters.update(source_observed_at=records[row['ticker']]['observed_at'],
                           source_available_at=completed.isoformat(),
                           source_origin_run_id=origin['GITHUB_RUN_ID'])

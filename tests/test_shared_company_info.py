@@ -108,3 +108,13 @@ def test_logged_yahoo_throttle_cannot_poison_cache():
         return INFO
     with pytest.raises(YahooRateLimited):cache.get('RL',provider)
     assert cache.entries=={} and not cache.dirty
+
+
+def test_retrieval_time_is_after_provider_response_not_request_start():
+    now=[NOW]
+    cache=CompanyInfo(Objects(),'bucket',clock=lambda:now[0])
+    def provider():
+        now[0]+=timedelta(seconds=12)
+        return INFO
+    cache.get('RL',provider)
+    assert cache.entries['RL']['retrieved_at']==(NOW+timedelta(seconds=12)).isoformat()
