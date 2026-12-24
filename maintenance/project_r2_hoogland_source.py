@@ -98,7 +98,12 @@ def run_engine(mode, *, store_selection, telegram, email):
         error = caught
     finally:
         if company_cache is not None:
-            company_cache.flush()
+            try:
+                company_cache.flush()
+            except Exception as cache_error:
+                # Cache persistence must not discard the source's resumable work.
+                print('Company cache persistence failed: '+type(cache_error).__name__+
+                      '; source checkpoint and publication guards remain active', flush=True)
             print('Company cache: '+json.dumps(dict(provider='yahoo', metrics=company_cache.metrics,
                                                     storage=company_cache.storage.metrics)), flush=True)
     completed = datetime.now(timezone.utc)
