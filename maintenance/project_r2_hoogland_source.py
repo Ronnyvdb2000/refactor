@@ -64,12 +64,21 @@ def run_engine(mode, *, store_selection, telegram, email):
             raise ValueError('Checkpoint signal belongs to a different ticker')
         cached[ticker] = signal
     resumed = len(cached)
+    company_cache = None
+    if os.getenv('SHARED_COMPANY_INFO') == '1':
+        from common.backtest_storage import store
+        from common.shared_company_info import CompanyInfo
+        value = store()
+        company_cache = CompanyInfo(value.client, value.bucket)
     limited = False
     def analyse(ticker, cfg, fx_cache):
         nonlocal limited
         if ticker in cached:
             return cached[ticker], False
-        signal, throttled = engine.analyse_met_herpoging(ticker, cfg, fx_cache)
+        options = {}
+        if company_cache is not None:
+            options['info_loader'] = lambda name: company_cache.get(name, lambda: engine.yf.Ticker(name).info or {})
+        signal, throttled = engine.analyse_met_herpoging(ticker, cfg, fx_cache, **options)
         if throttled:
             limited = True
             return None, True
@@ -87,6 +96,11 @@ def run_engine(mode, *, store_selection, telegram, email):
                                     telegram=telegram, email=email, analyse=analyse)
     except RuntimeError as caught:
         error = caught
+    finally:
+        if company_cache is not None:
+            company_cache.flush()
+            print('Company cache: '+json.dumps(dict(provider='yahoo', metrics=company_cache.metrics,
+                                                    storage=company_cache.storage.metrics)), flush=True)
     completed = datetime.now(timezone.utc)
     if completed.date() != started.date() or inputs(engine) != captured:
         raise ValueError('Hoogland day or inputs changed during collection')
