@@ -60,3 +60,13 @@ blijft beperkt tot twee tickers; resultaten gelden niet automatisch voor het
 hele universum. Limieten: twee Twelve Data-aanvragen, maximaal vier Finnhub-
 aanvragen en vier Yahoo-functieaanroepen. Dit laatste is geen HTTP-meting.
 De volledige proefbulk blijft privé in R2; het rapport bevat afgeleide controles.
+
+De twee Amerikaanse proefsymbolen gebruiken nu de kalender van hun eigen beurs
+(exchange-calendars, bestaand vastgepind runtimepakket). De bovengrens is de
+laatste echte sessie uiterlijk gisteren UTC: feestdagen en weekends worden
+overgeslagen, verkorte handelsdagen blijven vereist. De tweejaarvergelijking
+rapporteert ook sessies die bij beide aanbieders ontbreken. Ontbrekende echte
+sessies worden niet ingevuld of verwijderd uit de meting. De bestaande router
+probeert de volgende aanbieder en rapporteert resterende tickers afzonderlijk.
+Deze kalenderwijziging betreft de providerproeven; dagelijkse bots zijn hierdoor
+nog niet omgeschakeld. Onbekende beurzen krijgen geen aangenomen US-kalender.

@@ -101,3 +101,29 @@ def test_two_year_overlap_exercises_both_existing_pure_calculators():
     assert result['overlap_rows']==410
     assert result['calculator_outputs_exact']=={'bot_00vcp':True,'bot_00mr-eod':True}
     assert not result['production_approved']
+
+
+def test_calendar_skips_christmas_and_weekend_but_keeps_early_close():
+    from datetime import datetime,timezone
+    from common.provider_sessions import pilot_cutoff,last_session
+    for day in (26,27,28):
+        assert pilot_cutoff(datetime(2026,12,day,3,tzinfo=timezone.utc))==date(2026,12,24)
+    assert last_session('AAPL',date(2026,12,24))==date(2026,12,24)
+    assert last_session('RL',date(2026,12,25))==date(2026,12,24)
+
+
+def test_calendar_detects_real_session_missing_from_both_providers():
+    values=frame().iloc[:1].copy()
+    result=compare_history(values,values.copy(),'AAPL',date(2026,12,27),start=date(2026,12,23))
+    assert result['missing_from_left']==[]
+    for side in ('left','right'):
+        coverage=result['session_coverage'][side]
+        assert coverage['missing_sessions']==['2026-12-24']
+        assert coverage['expected_sessions']==2
+        assert coverage['unexpected_sessions']==[]
+
+
+def test_unknown_exchange_is_not_silently_assumed_us():
+    import pytest
+    from common.provider_sessions import last_session
+    with pytest.raises(KeyError):last_session('ASML.AS',date(2026,12,25))

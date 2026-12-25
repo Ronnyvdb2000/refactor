@@ -9,13 +9,14 @@ import pandas as pd
 from common.free_provider_clients import FreeClient,US_SYMBOLS
 from common.provider_router import ProviderUnavailable
 from common.provider_comparison import compare_history,company_coverage
+from common.provider_sessions import pilot_cutoff
 from common.shared_quotes import COLUMNS,Quotes,canonical,digest
 from common.yahoo import stop_on_throttle,YahooRateLimited
 
 
 def main():
     argparse.ArgumentParser(description=__doc__).parse_args()
-    started=datetime.now(timezone.utc);cutoff=started.date()-timedelta(days=1)
+    started=datetime.now(timezone.utc);cutoff=pilot_cutoff(started)
     start=(pd.Timestamp(cutoff)+pd.Timedelta(days=1)-pd.DateOffset(years=2)).date()
     twelve=FreeClient('twelve_data',os.getenv('TWELVE_DATA_API_KEY',''))
     finnhub=FreeClient('finnhub',os.getenv('FINNHUB_API_KEY',''))
@@ -51,7 +52,7 @@ def main():
                     with stop_on_throttle():info=yf.Ticker(ticker).info or {}
                 except YahooRateLimited:yahoo_stopped=True
             if left is not None and right is not None and not right.empty:
-                report['quotes'][ticker]=compare_history(left,right,ticker,cutoff)
+                report['quotes'][ticker]=compare_history(left,right,ticker,cutoff,start=start)
             else:report['quotes'].setdefault(ticker,dict(status='comparison_unavailable'))
             raw_records[ticker]['finnhub_profile_currency']=profile.get('currency')
             raw_records[ticker]['finnhub_periods']=finnhub.fundamental_context.get(ticker,{})

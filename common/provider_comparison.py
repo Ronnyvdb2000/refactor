@@ -5,7 +5,7 @@ import numpy as np
 from common.shared_quotes import validate_frame
 
 
-def compare_history(left,right,ticker,cutoff):
+def compare_history(left,right,ticker,cutoff,*,start=None):
     validate_frame(left,[ticker],cutoff);validate_frame(right,[ticker],cutoff)
     a=left.set_index('Date');b=right.set_index('Date');common=a.index.intersection(b.index)
     result=dict(left_rows=len(a),right_rows=len(b),overlap_rows=len(common),
@@ -13,6 +13,11 @@ def compare_history(left,right,ticker,cutoff):
         missing_from_right=[str(d.date()) for d in a.index.difference(b.index)],
         left_latest=str(a.index.max().date()),right_latest=str(b.index.max().date()),
         production_approved=False,fields={})
+    if start is not None:
+        from common.provider_sessions import coverage
+        result['session_coverage']={
+            'left':coverage(ticker,a.index,start,cutoff),
+            'right':coverage(ticker,b.index,start,cutoff)}
     for field in ('Open','High','Low','Close','Volume'):
         x=a.loc[common,field].to_numpy(dtype=float);y=b.loc[common,field].to_numpy(dtype=float)
         tolerance=0 if field=='Volume' else 1e-6

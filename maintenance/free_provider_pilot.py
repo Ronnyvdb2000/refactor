@@ -6,11 +6,12 @@ import os
 from pathlib import Path
 from common.free_provider_clients import FreeClient,US_SYMBOLS
 from common.provider_router import route,ProviderUnavailable
+from common.provider_sessions import pilot_cutoff
 
 
 def main():
     argparse.ArgumentParser(description=__doc__).parse_args()
-    now=datetime.now(timezone.utc);cutoff=now.date()-timedelta(days=1)
+    now=datetime.now(timezone.utc);cutoff=pilot_cutoff(now)
     symbols=list(US_SYMBOLS)
     twelve=FreeClient('twelve_data',os.getenv('TWELVE_DATA_API_KEY',''))
     finnhub=FreeClient('finnhub',os.getenv('FINNHUB_API_KEY',''))
