@@ -201,7 +201,7 @@ jobs:
 
   pipeline-followup:
     name: Vraag centrale opvolging aan
-    needs: ["bot-00vcp", "tradingagents-analyse", "backend", "bot-00vcp-r2"]
+    needs: ["prepare-quotes", "bot-00vcp", "tradingagents-analyse", "backend", "bot-00vcp-r2"]
     if: always() && !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (inputs.pipeline_slot != '' || inputs.pipeline_recovery != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
