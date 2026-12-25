@@ -173,3 +173,7 @@ consumenten het nieuwe pakket. Beschadigde verwijzingen blijven fouten;
 het migratiepad accepteert uitsluitend al gecontroleerde oude deeluniversums.
 Overige tickers, Europese markten en Hoogland-bedrijfsgegevens behouden hun
 bestaande route. De nieuwe ophaling blijft gratis.
+
+De uitgebreide set gebruikt een verwijzing die aan de ticker/beurs-configuratie
+is gekoppeld. De oude twee-symbolenverwijzing blijft intact, zodat al gestarte
+workflows op de oude commit hun geldige pakket kunnen blijven lezen.

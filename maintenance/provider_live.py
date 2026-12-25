@@ -10,7 +10,8 @@ from common.shared_quotes import canonical,digest,moment,policy
 from maintenance.shared_quote_pilot import storage,calculate
 from common.provider_universe import live_symbols
 
-POINTER='market-data/v1/provider-bulk/latest.json'
+# Keep old two-symbol deployments isolated while their queued runs finish.
+POINTER='market-data/v1/provider-bulk/latest-'+digest(canonical(live_symbols()))+'.json'
 PATTERN=r'market-data/v1/manifests/[a-f0-9]{64}\.json'
 
 
@@ -53,7 +54,7 @@ def ensure(objects,folder,*,now=None,collector=None):
     result=collector()
     frame,value=materialize(objects,result['manifest_key'],folder,now=now if explicit_now else datetime.now(timezone.utc))
     pointer=dict(version=1,manifest_key=result['manifest_key'],available_at=value['available_at'])
-    objects.reserve(digest(canonical({'purpose':'provider_daily_pointer_v1'})),1024)
+    objects.reserve(digest(canonical({'purpose':'provider_daily_pointer_v1','pointer':POINTER})),1024)
     # Preparation jobs share refactor-yahoo-daily; CAS also rejects outside writers.
     objects.put(POINTER,canonical(pointer),**({'IfMatch':etag} if etag else {'IfNoneMatch':'*'}))
     return dict(manifest_key=result['manifest_key'],reused=False,sources=value['provider_sources'],

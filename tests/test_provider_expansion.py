@@ -127,3 +127,16 @@ def test_credit_reservation_race_reloads_winner_before_spending():
     objects=Racing();assert reserve_credits(Quotes(objects,'test'),32,day)
     key=f'market-data/v1/provider-bulk/credits/{day}.json'
     assert json.loads(objects.data[key])['reserved']==96
+
+
+def test_expanded_pointer_does_not_replace_old_two_symbol_runs(tmp_path):
+    from maintenance.provider_live import POINTER
+    legacy='market-data/v1/provider-bulk/latest.json'
+    assert POINTER!=legacy
+    objects=Objects();mapping=live_symbols()
+    store,key,_=publish(objects,pd.concat([history(t) for t in mapping],ignore_index=True),{t:'yahoo' for t in mapping})
+    old_pointer=canonical({'version':1,'manifest_key':'legacy-unchanged','available_at':NOW.isoformat()})
+    objects.put_object(Bucket='test',Key=legacy,Body=old_pointer)
+    report=ensure(store,tmp_path,now=NOW,collector=lambda:{'manifest_key':key,'calls':{}})
+    assert not report['reused'] and objects.data[legacy]==old_pointer
+    assert json.loads(objects.data[POINTER])['manifest_key']==key
