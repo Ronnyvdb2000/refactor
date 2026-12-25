@@ -118,7 +118,8 @@ def download_history(tickers: List[str], period: str = "2y",
     """Fetch every requested ticker in bounded, paced groups.
 
     Throttling still aborts the whole operation before any subsequent group or
-    individual fallback. A partial download never becomes a completed scan.
+    individual fallback. The reviewed shared subset can separately declare
+    unavailable tickers; it never replaces them with older observations.
     """
     if os.getenv('SHARED_QUOTES_PATH'):
         from .shared_quotes import local_history

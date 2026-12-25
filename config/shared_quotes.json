@@ -7,6 +7,13 @@
   "block_tickers": 100,
   "max_rows": 2000000,
   "max_age_hours": 12,
-  "enabled_consumers": ["bot_00vcp", "bot_00mr-eod"],
-  "activation": "manual_shadow_pilot"
+  "enabled_consumers": [
+    "bot_00vcp",
+    "bot_00mr-eod"
+  ],
+  "activation": "limited_live_subset",
+  "live_subset_tickers": [
+    "AAPL",
+    "RL"
+  ]
 }

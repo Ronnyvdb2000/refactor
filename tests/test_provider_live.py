@@ -69,6 +69,9 @@ def test_live_overlay_reuses_two_tickers_and_only_fetches_remaining(monkeypatch,
 
 
 def test_daily_workflows_prepare_before_writer_and_use_same_subset():
+    from common.shared_quotes import policy
+    assert policy()['activation']=='limited_live_subset'
+    assert policy()['live_subset_tickers']==['AAPL','RL']
     from pathlib import Path
     import yaml
     for name,job,consumer in [('run_00vcp.yml','bot-00vcp-r2','bot_00vcp'),('run_00mrEOD.yml','bot-00mr-eod-r2','bot_00mr-eod')]:
