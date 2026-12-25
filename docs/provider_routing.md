@@ -70,3 +70,27 @@ sessies worden niet ingevuld of verwijderd uit de meting. De bestaande router
 probeert de volgende aanbieder en rapporteert resterende tickers afzonderlijk.
 Deze kalenderwijziging betreft de providerproeven; dagelijkse bots zijn hierdoor
 nog niet omgeschakeld. Onbekende beurzen krijgen geen aangenomen US-kalender.
+
+### Herberekening van verschillen
+
+`provider_impact.yml` leest uitsluitend het vastgelegde, op SHA gecontroleerde
+R2-bewijs uit de tweejaarproef van 25 december. Eén begrensde R2-read; geen
+providerverzoeken, geen R2-writes en geen modelpublicatie. De workflow start
+handmatig of wanneer dit workflowbestand op main wijzigt.
+
+De berekening gebruikt uitsluitend overlappende sessies, vanaf 400 beschikbare
+rijen, en schuift daarna telkens één sessie vooruit. Onvergelijkbare laatste
+sessies worden afzonderlijk gerapporteerd. De uitvoer onderscheidt:
+
+- verschillen in volledige botuitvoer, inclusief prijzen en uitlegteksten;
+- verschillen in VCP-selectie of MR entry/exit-signaal per ticker en datum;
+- veranderingen in VCP-score en booleaanse patroonregels;
+- het afzonderlijke rekenkundige effect van OHLC-prijzen en van volume, door
+  gecontroleerde invoervarianten tegenover dezelfde Yahoo-momentopname te zetten.
+
+De invoervarianten zijn alleen meetinstrumenten en worden nooit als koerspakket
+bewaard of gepubliceerd. Gelijke selectie bewijst geen gelijke stops/prijzen,
+geen gelijke rangschikking over het volledige universum en geen volledige
+uitwisselbaarheid. Dit is een herberekening met prefixes van één opgeslagen
+momentopname, geen historische point-in-time prestatiebacktest. De upstreamoorzaak
+van prijsverschillen wordt niet uit deze rekenproef afgeleid.
