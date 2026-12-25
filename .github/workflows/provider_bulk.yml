@@ -3,7 +3,7 @@ on:
   # One bounded verification when this workflow changes on main.
   push:
     branches: [main]
-    paths: ['.github/workflows/provider_bulk.yml', 'common/provider_quotes.py', 'maintenance/provider_bulk.py']
+    paths: ['.github/workflows/provider_bulk.yml', 'common/provider_quotes.py', 'maintenance/provider_bulk.py', 'maintenance/provider_live.py', 'common/provider_subset.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,11 +36,11 @@ jobs:
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: python -m maintenance.provider_bulk
+        run: python -m maintenance.provider_live prepare --verify-reuse
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: provider-bulk-report-${{ github.run_id }}
-          path: provider-bulk/report.json
+          path: provider-live/report.json
           if-no-files-found: warn
           retention-days: 7

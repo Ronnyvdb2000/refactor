@@ -8,12 +8,12 @@ import pandas as pd
 from common.free_provider_clients import FreeClient,US_SYMBOLS
 from common.provider_sessions import pilot_cutoff
 from common.provider_quotes import collect
-from common.shared_quotes import canonical,digest,local_history
+from common.shared_quotes import canonical,digest,local_history,empty_frame
 from maintenance.shared_quote_pilot import storage,calculate
 
 
-def main():
-    argparse.ArgumentParser(description=__doc__).parse_args()
+def main(*,parse_args=True,allow_empty=False):
+    if parse_args:argparse.ArgumentParser(description=__doc__).parse_args()
     if os.getenv('GITHUB_REF')!='refs/heads/main':raise ValueError('Main branch required')
     started=datetime.now(timezone.utc);cutoff=pilot_cutoff(started)
     client=FreeClient('twelve_data',os.getenv('TWELVE_DATA_API_KEY',''),limit=2)
@@ -24,10 +24,10 @@ def main():
         calls=dict(twelve_data=client.calls,yahoo_functions=len(yahoo_calls)),
         sources={ticker:item['provider'] for ticker,item in result['accepted'].items()})
     try:
-        if not result['accepted']:
+        if not result['accepted'] and not allow_empty:
             report['publication']='no_valid_tickers'
             raise ValueError('No valid provider histories; nothing published')
-        frame=pd.concat([item['package'] for item in result['accepted'].values()],ignore_index=True)
+        frame=(pd.concat([item['package'] for item in result['accepted'].values()],ignore_index=True) if result['accepted'] else empty_frame())
         from maintenance.project_r2_combi import identity
         objects=storage()
         key,metrics=objects.publish(frame,list(US_SYMBOLS),cutoff=cutoff,
@@ -50,6 +50,7 @@ def main():
     finally:
         (target/'report.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
         print(json.dumps(report,allow_nan=False))
+    return report
 
 
 if __name__=='__main__':main()

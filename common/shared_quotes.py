@@ -20,7 +20,8 @@ COLUMNS = ['Date','Ticker','Open','High','Low','Close','Volume']
 def policy():
     value=json.loads((ROOT/'config/shared_quotes.json').read_text())
     if (value['version']!=1 or value['prefix']!=PREFIX
-            or value['activation']!='manual_shadow_pilot'
+            or value['activation'] not in ('manual_shadow_pilot','limited_live_subset')
+            or (value['activation']=='limited_live_subset' and value.get('live_subset_tickers')!=['AAPL','RL'])
             or not 1<=value['max_snapshot_bytes']<=64*1024**2
             or not value['max_snapshot_bytes']<=value['max_reserved_bytes']<=256*1024**2
             or not 1<=value['max_block_bytes']<=8*1024**2
@@ -80,6 +81,10 @@ def validate_frame(frame, requested, cutoff, *, max_rows=None):
     if value_issues(frame)[0].any():
         raise ValueError('Invalid OHLC/volume')
     return frame
+
+
+def empty_frame():
+    return pd.DataFrame({name:pd.Series(dtype=('datetime64[ns]' if name=='Date' else 'object' if name=='Ticker' else 'float64')) for name in COLUMNS})
 
 
 def parquet_bytes(frame):
@@ -180,7 +185,7 @@ class Quotes:
         present=sorted(set(frame.Ticker));missing=sorted(set(requested)-set(present))
         rejected=rejected or {}
         if not set(rejected)<=set(missing):raise ValueError('Rejected tickers cannot have quote rows')
-        if not present:raise ValueError('No valid quotes to publish')
+        if not present and not routed:raise ValueError('No valid quotes to publish')
         if routed:
             from common.provider_quotes import validate_history
             for ticker,group in frame.groupby('Ticker'):
@@ -233,7 +238,7 @@ class Quotes:
             if len(part)!=block['rows'] or sorted(set(part.Ticker))!=block['tickers']:
                 raise ValueError('Quote block coverage mismatch')
             frames.append(part)
-        frame=pd.concat(frames,ignore_index=True).sort_values(['Ticker','Date']).reset_index(drop=True)
+        frame=(pd.concat(frames,ignore_index=True).sort_values(['Ticker','Date']).reset_index(drop=True) if frames else empty_frame())
         validate_frame(frame,value['requested'],value['cutoff'])
         stale={t:str(g.Date.max().date()) for t,g in frame.groupby('Ticker')
                if g.Date.max().date().isoformat()!=value['cutoff']}
@@ -270,8 +275,8 @@ def validate_manifest(value,now):
             or not isinstance(value['identity'],dict) or not value['identity'].get('GITHUB_SHA')
             or not re.fullmatch('[a-f0-9]{64}',value['universe_hash'])
             or value['requested']!=sorted(set(value['requested'])) or not value['requested']
-            or not 1<=len(value['blocks'])<=100
-            or type(value['rows']) is not int or not 0<value['rows']<=cfg['max_rows']):
+            or not (0 if routed else 1)<=len(value['blocks'])<=100
+            or type(value['rows']) is not int or not (0 if routed else 1)<=value['rows']<=cfg['max_rows']):
         raise ValueError('Invalid quote manifest contract')
     if (value.get('value_policy','strict_v0') not in ('strict_v0','float64_8ulp_v1')
             or type(value.get('rounding_rows',0)) is not int

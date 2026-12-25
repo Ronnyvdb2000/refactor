@@ -118,13 +118,25 @@ def download_history(tickers: List[str], period: str = "2y",
     """Fetch every requested ticker in bounded, paced groups.
 
     Throttling still aborts the whole operation before any subsequent group or
-    individual fallback. A partial download never becomes a completed scan.
+    individual fallback. The reviewed shared subset can separately declare
+    unavailable tickers; it never replaces them with older observations.
     """
     if os.getenv('SHARED_QUOTES_PATH'):
         from .shared_quotes import local_history
         return local_history(os.environ['SHARED_QUOTES_PATH'],tickers,period=period,
             start=start,end=end,auto_adjust=auto_adjust,
             consumer=os.getenv('SHARED_QUOTES_CONSUMER',''))
+    if os.getenv('SHARED_QUOTES_SUBSET_PATH'):
+        from .provider_subset import history
+        return history(os.environ['SHARED_QUOTES_SUBSET_PATH'],tickers,period=period,
+            start=start,end=end,auto_adjust=auto_adjust,
+            consumer=os.getenv('SHARED_QUOTES_CONSUMER',''),
+            remaining=lambda names:_download_yahoo_history(names,period,start,end,auto_adjust,
+                request_timeout=request_timeout))
+    return _download_yahoo_history(tickers,period,start,end,auto_adjust,request_timeout=request_timeout)
+
+
+def _download_yahoo_history(tickers,period,start,end,auto_adjust,*,request_timeout=None):
     if not tickers:
         return pd.DataFrame()
     size, pause = history_batch_budget()
