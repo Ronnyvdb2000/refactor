@@ -40,8 +40,24 @@ def collect(tickers,cutoff,free_client,*,yahoo_loader=None):
     from common.active_tickers import filter_active_tickers
     eligible=filter_active_tickers(tickers,source='provider-universe')
     excluded=sorted(set(tickers)-set(eligible))
-    result=route(eligible,[('twelve_data_free',lambda t:free_client.history(t,cutoff,start=history_start(cutoff))),
+    # Prefer the two existing sentinels, covering NASDAQ and NYSE.
+    eligible=[t for t in ('AAPL','RL') if t in eligible]+[t for t in eligible if t not in ('AAPL','RL')]
+    stale_count=0;freshness_guard=False
+    def free(ticker):
+        nonlocal stale_count,freshness_guard
+        if stale_count>=2:
+            freshness_guard=True
+            raise ProviderUnavailable('Conservative free-feed freshness guard')
+        try:frame=free_client.history(ticker,cutoff,start=history_start(cutoff))
+        except ValueError:
+            stale_count=0
+            raise
+        stale=(frame is not None and not frame.empty and frame.Date.max().date()<cutoff)
+        stale_count=stale_count+1 if stale else 0
+        return frame
+    result=route(eligible,[('twelve_data_free',free),
         ('yahoo',yahoo)],lambda t,f:validate_history(t,f,cutoff))
+    result['free_freshness_guard_triggered']=freshness_guard
     result['missing']=sorted(set(result['missing'])|set(excluded))
     result['complete']=not result['missing']
     result['attempts'] += [dict(ticker=t,provider='active_policy',status='excluded') for t in excluded]

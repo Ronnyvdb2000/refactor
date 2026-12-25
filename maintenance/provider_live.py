@@ -58,7 +58,8 @@ def ensure(objects,folder,*,now=None,collector=None):
     # Preparation jobs share refactor-yahoo-daily; CAS also rejects outside writers.
     objects.put(POINTER,canonical(pointer),**({'IfMatch':etag} if etag else {'IfNoneMatch':'*'}))
     return dict(manifest_key=result['manifest_key'],reused=False,sources=value['provider_sources'],
-        missing=value['missing'],rows=len(frame),provider_calls=result['calls'])
+        missing=value['missing'],rows=len(frame),provider_calls=result['calls'],
+        free_freshness_guard_triggered=result.get('free_freshness_guard_triggered',False))
 
 
 def main():

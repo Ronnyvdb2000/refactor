@@ -7,7 +7,7 @@ from common.free_provider_clients import US_SYMBOLS
 from common.provider_universe import live_symbols
 
 
-@lru_cache(maxsize=128)
+@lru_cache(maxsize=256)
 def calendar(ticker, start, end):
     exchange=live_symbols()[ticker]  # Unknown identity must never imply a calendar.
     return xcals.get_calendar(exchange,start=pd.Timestamp(start)-pd.Timedelta(days=14),
