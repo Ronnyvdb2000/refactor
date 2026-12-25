@@ -10,6 +10,12 @@ from common.provider_sessions import calendar
 from common.shared_quotes import Quotes,validate_manifest,local_history
 from test_shared_quotes import Objects
 
+@pytest.fixture(autouse=True)
+def two_symbol_bulk_contract(monkeypatch):
+    from maintenance import provider_bulk
+    monkeypatch.setattr(provider_bulk,'live_symbols',lambda:dict(US_SYMBOLS))
+
+
 CUT=date(2026,12,24)
 NOW=datetime(2026,12,26,3,tzinfo=timezone.utc)
 
@@ -139,9 +145,9 @@ def test_empty_bulk_fails_explicitly_without_storage_publication(monkeypatch,tmp
     monkeypatch.setenv('GITHUB_REF','refs/heads/main')
     monkeypatch.setattr(bulk,'collect',lambda *args,**kwargs:({'complete':False,'missing':['AAPL','RL'],
         'accepted':{},'attempts':[],'disabled_providers':[]},[]))
-    storage=Mock(side_effect=AssertionError('No storage publication'))
-    monkeypatch.setattr(bulk,'storage',storage)
+    objects=Objects()
+    monkeypatch.setattr(bulk,'storage',lambda:Quotes(objects,'test'))
     with pytest.raises(ValueError,match='No valid provider histories'):bulk.main()
     report=json.loads((tmp_path/'provider-bulk/report.json').read_text())
     assert report['publication']=='no_valid_tickers' and not report['complete']
-    storage.assert_not_called()
+    assert not any('/manifests/' in key for key in objects.data)

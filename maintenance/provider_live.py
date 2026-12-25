@@ -1,4 +1,4 @@
-"""Prepare/reuse the daily two-symbol shared package before normal bot jobs."""
+"""Prepare/reuse the daily reviewed US shared package before normal bot jobs."""
 import argparse
 from datetime import datetime,timedelta,timezone
 import json
@@ -8,8 +8,10 @@ import re
 from botocore.exceptions import ClientError
 from common.shared_quotes import canonical,digest,moment,policy
 from maintenance.shared_quote_pilot import storage,calculate
+from common.provider_universe import live_symbols
 
-POINTER='market-data/v1/provider-bulk/latest.json'
+# Keep old two-symbol deployments isolated while their queued runs finish.
+POINTER='market-data/v1/provider-bulk/latest-'+digest(canonical(live_symbols()))+'.json'
 PATTERN=r'market-data/v1/manifests/[a-f0-9]{64}\.json'
 
 
@@ -25,9 +27,10 @@ def read_pointer(objects):
     return value,etag
 
 
-def materialize(objects,key,folder,now):
+def materialize(objects,key,folder,now,*,require_current=True):
     frame,value,_=objects.fetch(key,folder,now=now)
-    if value.get('version')!=2 or set(value['requested'])!={'AAPL','RL'}:
+    if (value.get('version')!=2 or not set(value['requested'])<=set(live_symbols())
+            or (require_current and set(value['requested'])!=set(live_symbols()))):
         raise ValueError('Unreviewed daily shared package')
     return frame,value
 
@@ -40,17 +43,18 @@ def ensure(objects,folder,*,now=None,collector=None):
         available=moment(pointer['available_at'])
         if available>now:raise ValueError('Future shared provider pointer')
         if available.date()==now.date() and now-available<=timedelta(hours=policy()['max_age_hours']):
-            frame,value=materialize(objects,pointer['manifest_key'],folder,now)
+            frame,value=materialize(objects,pointer['manifest_key'],folder,now,require_current=False)
             if value['available_at']!=pointer['available_at']:raise ValueError('Shared pointer time mismatch')
-            return dict(manifest_key=pointer['manifest_key'],reused=True,sources=value['provider_sources'],
-                missing=value['missing'],rows=len(frame),provider_calls=0)
+            if set(value['requested'])==set(live_symbols()):
+                return dict(manifest_key=pointer['manifest_key'],reused=True,sources=value['provider_sources'],
+                    missing=value['missing'],rows=len(frame),provider_calls=0)
     if collector is None:
         from maintenance.provider_bulk import main
         collector=lambda:main(parse_args=False,allow_empty=True)
     result=collector()
     frame,value=materialize(objects,result['manifest_key'],folder,now=now if explicit_now else datetime.now(timezone.utc))
     pointer=dict(version=1,manifest_key=result['manifest_key'],available_at=value['available_at'])
-    objects.reserve(digest(canonical({'purpose':'provider_daily_pointer_v1'})),1024)
+    objects.reserve(digest(canonical({'purpose':'provider_daily_pointer_v1','pointer':POINTER})),1024)
     # Preparation jobs share refactor-yahoo-daily; CAS also rejects outside writers.
     objects.put(POINTER,canonical(pointer),**({'IfMatch':etag} if etag else {'IfNoneMatch':'*'}))
     return dict(manifest_key=result['manifest_key'],reused=False,sources=value['provider_sources'],

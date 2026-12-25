@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "max_symbols": 32,
+  "daily_credits": 128,
+  "symbols": {
+    "A": "NYSE",
+    "AA": "NYSE",
+    "AAPL": "NASDAQ",
+    "ABT": "NYSE",
+    "AIR": "NYSE",
+    "AIT": "NYSE",
+    "AIZ": "NYSE",
+    "ALL": "NYSE",
+    "AMG": "NYSE",
+    "AMP": "NYSE",
+    "ANF": "NYSE",
+    "AOS": "NYSE",
+    "APH": "NYSE",
+    "APO": "NYSE",
+    "ATI": "NYSE",
+    "ATR": "NYSE",
+    "AVNT": "NYSE",
+    "AWI": "NYSE",
+    "BBY": "NYSE",
+    "BLK": "NYSE",
+    "BSX": "NYSE",
+    "BX": "NYSE",
+    "CRM": "NYSE",
+    "DAL": "NYSE",
+    "EFX": "NYSE",
+    "EMR": "NYSE",
+    "EOG": "NYSE",
+    "FCX": "NYSE",
+    "FDX": "NYSE",
+    "GD": "NYSE",
+    "GE": "NYSE",
+    "RL": "NYSE"
+  },
+  "source_lists": [
+    "data/tickers_048x.txt",
+    "data/tickers_057x.txt"
+  ]
+}

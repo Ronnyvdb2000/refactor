@@ -144,3 +144,36 @@ Er worden geen extra automatische berichten verstuurd. De bestaande dagelijkse
 botpublicaties blijven hun normale workflow volgen. Dit is een omschakeling
 voor twee koerssymbolen binnen twee bots, niet voor Hoogland-bedrijfsgegevens
 of het volledige tickeruniversum.
+
+### Uitbreiding naar 32 US-symbolen
+
+De dagelijkse gedeelde set bevat nu 32 symbolen, vastgelegd met verwachte beurs
+in `config/provider_universe.json`. AAPL en RL blijven opgenomen; de 30 extra
+NYSE-kandidaten komen uit de bestaande actieve `tickers_057x.txt`-lijst.
+Twelve Data moet per antwoord dezelfde ticker, beurs, USD en daginterval leveren.
+Bestaande actieve uitsluitingen worden vóór provideraanvragen toegepast.
+De kleine historische en Finnhub-proeven houden hun oorspronkelijke twee
+symbolen en budget van maximaal vier aanvragen.
+
+De dagelijkse route reserveert vóór ophaling maximaal 32 credits per verzameling,
+met een eigen CAS-ledger van maximaal 128 gereserveerde credits per UTC-dag.
+Niet gebruikte reserveringen worden niet teruggegeven; dit is een conservatieve
+bovengrens, geen meting van door de provider gefactureerde credits. Bij een vol
+budget wordt Twelve Data overgeslagen en blijft Yahoo beschikbaar. Een nieuw
+UTC-dagnummer krijgt een nieuwe ledger; deze telt mee in het bestaande R2-budget.
+Aanvragen blijven minimaal 8,1 seconden uit elkaar en stoppen bij een daggrens
+of toegangslimiet. Officiële Basic-limieten: 8 credits/minuut en 800/dag;
+https://twelvedata.com/pricing en https://support.twelvedata.com/en/articles/5615854-credits.
+Andere scripts kunnen hetzelfde account gebruiken; de interne limiet geldt
+alleen voor deze gedeelde route, en serverlimieten blijven leidend.
+
+Een geldig ouder dagpakket met twee symbolen wordt tijdens de uitbreiding één
+keer vervangen door het actuele 32-symbolenpakket. Daarna hergebruiken beide
+consumenten het nieuwe pakket. Beschadigde verwijzingen blijven fouten;
+het migratiepad accepteert uitsluitend al gecontroleerde oude deeluniversums.
+Overige tickers, Europese markten en Hoogland-bedrijfsgegevens behouden hun
+bestaande route. De nieuwe ophaling blijft gratis.
+
+De uitgebreide set gebruikt een verwijzing die aan de ticker/beurs-configuratie
+is gekoppeld. De oude twee-symbolenverwijzing blijft intact, zodat al gestarte
+workflows op de oude commit hun geldige pakket kunnen blijven lezen.
