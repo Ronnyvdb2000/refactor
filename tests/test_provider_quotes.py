@@ -125,3 +125,18 @@ def test_bulk_workflow_publishes_and_reads_real_shared_input(monkeypatch,tmp_pat
     assert all(report['verified'].values()) and report['rows']==1002
     assert report['sources']=={t:'twelve_data_free' for t in US_SYMBOLS}
     assert not (tmp_path/'provider-bulk/materialized').exists()
+
+
+def test_empty_bulk_fails_explicitly_without_storage_publication(monkeypatch,tmp_path):
+    import sys
+    from maintenance import provider_bulk as bulk
+    monkeypatch.chdir(tmp_path);monkeypatch.setattr(sys,'argv',['bulk'])
+    monkeypatch.setenv('GITHUB_REF','refs/heads/main')
+    monkeypatch.setattr(bulk,'collect',lambda *args,**kwargs:({'complete':False,'missing':['AAPL','RL'],
+        'accepted':{},'attempts':[],'disabled_providers':[]},[]))
+    storage=Mock(side_effect=AssertionError('No storage publication'))
+    monkeypatch.setattr(bulk,'storage',storage)
+    with pytest.raises(ValueError,match='No valid provider histories'):bulk.main()
+    report=json.loads((tmp_path/'provider-bulk/report.json').read_text())
+    assert report['publication']=='no_valid_tickers' and not report['complete']
+    storage.assert_not_called()

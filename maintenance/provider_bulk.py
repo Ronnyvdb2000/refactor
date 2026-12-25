@@ -25,7 +25,8 @@ def main():
         sources={ticker:item['provider'] for ticker,item in result['accepted'].items()})
     try:
         if not result['accepted']:
-            report['publication']='no_valid_tickers';return
+            report['publication']='no_valid_tickers'
+            raise ValueError('No valid provider histories; nothing published')
         frame=pd.concat([item['package'] for item in result['accepted'].values()],ignore_index=True)
         from maintenance.project_r2_combi import identity
         objects=storage()
