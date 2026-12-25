@@ -41,12 +41,13 @@ def test_only_incomplete_ticker_falls_back_and_packages_are_never_spliced():
         values=history(ticker)
         return values if ticker=='AAPL' else values.iloc[:-1].copy()
     # Different valid snapshot prices are accepted, without equality checks.
-    def fallback(tickers,**kwargs):return history(tickers[0]).assign(Close=11.2)
+    def fallback(tickers,**kwargs):return history(tickers[0]).assign(Close=11.2).rename_axis('Price',axis=1)
     yahoo=Mock(side_effect=fallback)
     result,calls=collect(['AAPL','RL'],CUT,SimpleNamespace(history=free),yahoo_loader=yahoo)
     assert result['complete'] and calls==['RL'] and yahoo.call_count==1
     assert result['accepted']['AAPL']['provider']=='twelve_data_free'
     assert result['accepted']['RL']['package'].Close.eq(11.2).all()
+    assert result['accepted']['RL']['package'].columns.name is None
     assert result['attempts'][1]['status']=='rejected'
 
 
@@ -103,17 +104,21 @@ def test_partial_manifest_keeps_missing_ticker_explicit(tmp_path):
     assert manifest['provider_sources']=={'AAPL':'yahoo'}
 
 
-def test_bulk_workflow_publishes_and_reads_real_shared_input(monkeypatch,tmp_path):
+@pytest.mark.parametrize('use_yahoo',[False,True])
+def test_bulk_workflow_publishes_and_reads_real_shared_input(monkeypatch,tmp_path,use_yahoo):
     import sys
-    from common import shared_quotes
+    from common import shared_quotes,io
     from maintenance import provider_bulk as bulk,project_r2_combi
     class Clock(datetime):
         @classmethod
         def now(cls,tz=None):return NOW
     class Provider:
         def __init__(self,*args,**kwargs):self.calls=0
-        def history(self,ticker,*args,**kwargs):self.calls+=1;return history(ticker)
+        def history(self,ticker,*args,**kwargs):
+            self.calls+=1
+            return history(ticker).iloc[:-1].copy() if use_yahoo else history(ticker)
     objects=Objects();monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(io,'download_history',lambda tickers,**kwargs:history(tickers[0]).rename_axis('Price',axis=1))
     monkeypatch.setattr(sys,'argv',['bulk']);monkeypatch.setenv('GITHUB_REF','refs/heads/main')
     monkeypatch.setattr(bulk,'datetime',Clock);monkeypatch.setattr(shared_quotes,'datetime',Clock)
     monkeypatch.setattr(bulk,'FreeClient',Provider)
@@ -121,9 +126,9 @@ def test_bulk_workflow_publishes_and_reads_real_shared_input(monkeypatch,tmp_pat
     monkeypatch.setattr(project_r2_combi,'identity',lambda:{'GITHUB_SHA':'code'})
     bulk.main()
     report=json.loads((tmp_path/'provider-bulk/report.json').read_text())
-    assert report['complete'] and report['calls']=={'twelve_data':2,'yahoo_functions':0}
+    assert report['complete'] and report['calls']=={'twelve_data':2,'yahoo_functions':2 if use_yahoo else 0}
     assert all(report['verified'].values()) and report['rows']==1002
-    assert report['sources']=={t:'twelve_data_free' for t in US_SYMBOLS}
+    assert report['sources']=={t:('yahoo' if use_yahoo else 'twelve_data_free') for t in US_SYMBOLS}
     assert not (tmp_path/'provider-bulk/materialized').exists()
 
 

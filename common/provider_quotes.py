@@ -36,7 +36,7 @@ def collect(tickers,cutoff,free_client,*,yahoo_loader=None):
             end=str(cutoff+timedelta(days=1)),auto_adjust=True)
         except YahooRateLimited:raise ProviderUnavailable('Yahoo throttle') from None
         if frame.empty:return None
-        return frame[COLUMNS].copy()
+        return frame[COLUMNS].rename_axis(None,axis=1).copy()
     return route(tickers,[('twelve_data_free',lambda t:free_client.history(t,cutoff,start=history_start(cutoff))),
         ('yahoo',yahoo)],lambda t,f:validate_history(t,f,cutoff)),calls
 
