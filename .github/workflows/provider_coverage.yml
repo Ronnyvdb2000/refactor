@@ -1,5 +1,9 @@
 name: Providers - twee jaar historie en bedrijfsvelden
 on:
+  # One bounded verification when this workflow changes on main.
+  push:
+    branches: [main]
+    paths: ['.github/workflows/provider_coverage.yml']
   workflow_dispatch:
 permissions:
   contents: read
