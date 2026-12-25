@@ -12,7 +12,7 @@ class FreeClient:
         if not 1<=limit<=4:raise ValueError('Pilot call budget exceeds four')
         self.provider,self.key=provider,key
         self.session=session or requests.Session();self.clock,self.pause=clock,pause
-        self.limit=limit;self.calls=0;self.last=None;self.stopped=False;self.last_status=None
+        self.limit=limit;self.calls=0;self.last=None;self.stopped=False;self.last_status=None;self.quote_coverage={}
 
     def get(self,path,params):
         if not self.key or self.stopped or self.calls>=self.limit:
@@ -59,6 +59,11 @@ class FreeClient:
             interval='1day',outputsize=10,end_date=str(cutoff),order='asc',adjust='all'))
         if body is None:return None
         meta=body.get('meta',{})
+        self.quote_coverage[ticker]=dict(
+            symbol_matches=meta.get('symbol')==ticker,
+            exchange_matches=meta.get('exchange')==US_SYMBOLS[ticker],
+            currency_matches=meta.get('currency')=='USD',
+            interval_matches=meta.get('interval')=='1day')
         if (meta.get('symbol')!=ticker or meta.get('currency')!='USD'
                 or meta.get('interval')!='1day' or meta.get('exchange')!=US_SYMBOLS[ticker]):
             raise ValueError('Quote identity/exchange/currency mismatch')
@@ -74,5 +79,7 @@ class FreeClient:
         frame=pd.DataFrame(rows).sort_values('Date').reset_index(drop=True)
         from common.shared_quotes import COLUMNS,validate_frame
         frame=frame[COLUMNS]
+        self.quote_coverage[ticker].update(rows=len(frame),
+            first=str(frame.Date.min().date()),last=str(frame.Date.max().date()))
         validate_frame(frame,[ticker],cutoff)
         return frame

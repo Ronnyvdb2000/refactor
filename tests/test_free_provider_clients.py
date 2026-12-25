@@ -62,7 +62,8 @@ def test_missing_key_and_pilot_budget_prevent_network_calls():
     assert value.calls==1
 
 
-def test_shadow_pilot_skips_yahoo_when_first_provider_covers_both(monkeypatch,tmp_path):
+@pytest.mark.parametrize('missing_ticker',[None,'RL'])
+def test_shadow_pilot_only_sends_missing_tickers_to_yahoo(monkeypatch,tmp_path,missing_ticker):
     import json
     import sys
     from datetime import datetime,timezone
@@ -79,6 +80,7 @@ def test_shadow_pilot_skips_yahoo_when_first_provider_covers_both(monkeypatch,tm
         def fundamentals(self,ticker):self.calls+=1;return {'roeTTM':20}
         def history(self,ticker,cutoff):
             self.calls+=1
+            if ticker==missing_ticker:return None
             return pd.DataFrame([dict(Date=pd.Timestamp('2026-12-24'),Ticker=ticker,
                 Open=10.,High=12.,Low=9.,Close=11.,Volume=100.)])
     objects=Objects()
@@ -86,7 +88,8 @@ def test_shadow_pilot_skips_yahoo_when_first_provider_covers_both(monkeypatch,tm
     monkeypatch.setattr(pilot,'datetime',Clock);monkeypatch.setattr(pilot,'FreeClient',Provider)
     monkeypatch.setenv('FINNHUB_API_KEY','private');monkeypatch.setenv('TWELVE_DATA_API_KEY','private')
     monkeypatch.setattr(backtest_storage,'store',lambda:SimpleNamespace(client=objects,bucket='test'))
-    yahoo=Mock(side_effect=AssertionError('Yahoo must only get missing tickers'))
+    yahoo=Mock(return_value=pd.DataFrame([dict(Date=pd.Timestamp('2026-12-24'),
+        Open=10.,High=12.,Low=9.,Close=11.,Volume=100.,Ticker='RL',extra=123)]))
     monkeypatch.setattr(io,'download_history',yahoo)
     pilot.main()
     report=json.loads((tmp_path/'provider-pilot/report.json').read_text())
@@ -96,4 +99,7 @@ def test_shadow_pilot_skips_yahoo_when_first_provider_covers_both(monkeypatch,tm
     bulk=json.loads(objects.data[report['r2_shadow_bulk']['key']])
     assert not bulk['production_approved'] and set(bulk['quotes'])=={'AAPL','RL'}
     assert bulk['finnhub_unreviewed_fundamentals']['RL']=={'roeTTM':20}
-    yahoo.assert_not_called()
+    if missing_ticker is None:yahoo.assert_not_called()
+    else:
+        assert yahoo.call_count==1 and yahoo.call_args.args[0]==['RL']
+        assert report['accepted']['RL']['provider']=='yahoo'

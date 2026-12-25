@@ -18,6 +18,7 @@ def main():
         'twelve_data':bool(twelve.key),'finnhub':bool(finnhub.key)},'fundamentals':[],
         'production_enabled':False,'mode':'read_only_shadow'}
     raw_fundamentals={}
+    yahoo_coverage={}
     target=Path('provider-pilot');target.mkdir(exist_ok=True)
     try:
         for ticker in symbols:
@@ -39,6 +40,10 @@ def main():
             except YahooRateLimited:
                 raise ProviderUnavailable('Yahoo throttle') from None
             if frame.empty:return None
+            from common.shared_quotes import COLUMNS
+            frame=frame[COLUMNS].copy()
+            yahoo_coverage[ticker]=dict(rows=len(frame),first=str(frame.Date.min().date()),
+                last=str(frame.Date.max().date()))
             return frame
         def no_free_history(ticker):
             # Finnhub free historical OHLC is not approved; do not call a paid endpoint.
@@ -72,6 +77,7 @@ def main():
             storage=objects.metrics,production_approved=False)
         # This small route demonstrates control flow, not two-year history equivalence.
     finally:
+        diagnostics['quote_coverage']={'twelve_data':getattr(twelve,'quote_coverage',{}),'yahoo':yahoo_coverage}
         diagnostics['calls']={'twelve_data':twelve.calls,'finnhub':finnhub.calls}
         diagnostics['last_http_status']={'twelve_data':twelve.last_status,'finnhub':finnhub.last_status}
         (target/'report.json').write_text(json.dumps(diagnostics,indent=2)+'\n')
