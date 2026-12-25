@@ -127,3 +127,23 @@ def test_unknown_exchange_is_not_silently_assumed_us():
     import pytest
     from common.provider_sessions import last_session
     with pytest.raises(KeyError):last_session('ASML.AS',date(2026,12,25))
+
+
+def test_router_falls_back_only_for_incomplete_ticker_and_reports_remaining_gap():
+    from unittest.mock import Mock
+    from common.provider_router import route
+    from common.provider_sessions import validate_quote_sessions
+    # 24 December was open; 25-27 December were closed.
+    full=frame()
+    full=pd.concat([full,pd.DataFrame([dict(Date=pd.Timestamp('2026-12-28'),
+        Ticker='AAPL',Open=11.,High=13.,Low=10.,Close=12.,Volume=200.)])],ignore_index=True)
+    broken=full[full.Date!=pd.Timestamp('2026-12-24')].copy()
+    first=lambda ticker:(full if ticker=='AAPL' else broken).assign(Ticker=ticker)
+    fallback=Mock(side_effect=lambda ticker:full.assign(Ticker=ticker))
+    validate=lambda ticker,data:validate_quote_sessions(ticker,data,date(2026,12,28))
+    result=route(['AAPL','RL'],[('first',first),('fallback',fallback)],validate)
+    assert result['complete'] and fallback.call_args.args==('RL',)
+    assert result['accepted']['AAPL']['provider']=='first'
+    unavailable=route(['AAPL','RL'],[('first',first),('fallback',lambda ticker:None)],validate)
+    assert unavailable['missing']==['RL'] and 'AAPL' in unavailable['accepted']
+    assert unavailable['attempts'][1]['reason']=='Quote session coverage unavailable'

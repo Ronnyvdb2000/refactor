@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from common.free_provider_clients import FreeClient,US_SYMBOLS
 from common.provider_router import route,ProviderUnavailable
-from common.provider_sessions import pilot_cutoff
+from common.provider_sessions import pilot_cutoff,validate_quote_sessions
 
 
 def main():
@@ -52,8 +52,7 @@ def main():
         def validate(ticker,frame):
             from common.shared_quotes import validate_frame
             validate_frame(frame,[ticker],cutoff)
-            if frame.empty or frame.Date.max().date()!=cutoff:
-                raise ValueError('Cutoff coverage unavailable')
+            validate_quote_sessions(ticker,frame,cutoff)
         result=route(symbols,[('twelve_data_free',lambda t:twelve.history(t,cutoff)),
             ('yahoo',yahoo),('finnhub_free_history_unavailable',no_free_history)],validate)
         diagnostics.update(complete=result['complete'],missing=result['missing'],

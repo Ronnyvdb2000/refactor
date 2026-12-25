@@ -29,3 +29,11 @@ def coverage(ticker, dates, start, end):
     return dict(exchange=US_SYMBOLS[ticker],expected_sessions=len(expected),
         missing_sessions=[str(day.date()) for day in expected.difference(actual)],
         unexpected_sessions=[str(day.date()) for day in actual.difference(expected)])
+
+
+def validate_quote_sessions(ticker, frame, cutoff):
+    if frame.empty or frame.Date.max().date()!=cutoff:
+        raise ValueError('Cutoff coverage unavailable')
+    status=coverage(ticker,frame.Date,frame.Date.min().date(),cutoff)
+    if status['missing_sessions'] or status['unexpected_sessions']:
+        raise ValueError('Quote session coverage unavailable')
