@@ -1,0 +1,103 @@
+from datetime import date
+import pandas as pd
+from common.provider_comparison import compare_history,company_coverage
+from test_free_provider_clients import client
+
+
+def frame():
+    return pd.DataFrame([dict(Date=pd.Timestamp('2026-12-23'),Ticker='AAPL',
+        Open=10.,High=12.,Low=9.,Close=11.,Volume=100.),
+        dict(Date=pd.Timestamp('2026-12-24'),Ticker='AAPL',Open=11.,High=13.,Low=10.,Close=12.,Volume=200.)])
+
+
+def test_coverage_reports_missing_latest_day_without_patching_it():
+    right=frame();left=right.iloc[:1].copy()
+    result=compare_history(left,right,'AAPL',date(2026,12,24))
+    assert result['overlap_rows']==1 and result['missing_from_left']==['2026-12-24']
+    assert result['fields']['Close']['different']==0 and not result['production_approved']
+    assert len(left)==1
+
+
+def test_volume_difference_is_not_hidden_by_price_agreement():
+    right=frame();left=right.copy();left.loc[0,'Volume']=95.
+    result=compare_history(left,right,'AAPL',date(2026,12,24))
+    assert result['fields']['Volume']['different']==1
+    assert result['fields']['Close']['different']==0
+
+
+def test_unavailable_forward_fields_and_financial_currency_remain_unverified():
+    result=company_coverage({'roeTTM':20,'bookValuePerShareQuarterly':10},
+        {'currency':'USD'},{'series_latest_periods':{'quarterly:bookValue':'2026-09-30'}},
+        {'currency':'USD','financialCurrency':'USD','forwardEps':3,'mostRecentQuarter':float('nan')})
+    assert result['candidate_fields']['returnOnEquity']==['roeTTM']
+    assert 'forwardEps' in result['missing_or_unreviewed']
+    assert not result['finnhub_financial_currency_verified'] and not result['production_approved']
+    assert result['yahoo_most_recent_quarter'] is None
+
+
+def test_explicit_two_year_request_is_bounded_and_uses_same_adjustment_mode():
+    value=client(body={},status=400)
+    assert value.history('AAPL',date(2026,12,24),start=date(2024,12,25)) is None
+    args=value.session.get.call_args.kwargs['params']
+    assert args['start_date']=='2024-12-25' and args['end_date']=='2026-12-24'
+    assert args['outputsize']==600 and args['adjust']=='all'
+
+
+def test_company_profile_and_period_context_do_not_invent_reporting_currency():
+    value=client('finnhub',{'symbol':'AAPL','metric':{'roeTTM':20},
+        'series':{'quarterly':{'bookValue':[{'period':'2026-09-30','v':10}]}}})
+    value.fundamentals('AAPL')
+    assert value.fundamental_context['AAPL']['series_latest_periods']=={'quarterly:bookValue':'2026-09-30'}
+    value.session.get.return_value.json.return_value={'ticker':'AAPL','currency':'USD'}
+    assert value.profile('AAPL')['currency']=='USD'
+
+
+def test_coverage_workflow_compares_same_window_and_keeps_bulk_private(monkeypatch,tmp_path):
+    import json,sys
+    from datetime import datetime,timezone
+    from types import SimpleNamespace
+    from common import backtest_storage,io
+    from maintenance import provider_coverage as coverage
+    from test_shared_quotes import Objects
+    class Clock(datetime):
+        @classmethod
+        def now(cls,tz=None):return cls(2026,12,25,12,tzinfo=timezone.utc)
+    class Provider:
+        def __init__(self,name,key):
+            self.key=key;self.calls=0;self.last_status=200;self.fundamental_context={}
+        def history(self,ticker,cutoff,*,start):
+            assert str(start)=='2024-12-25'
+            self.calls+=1
+            return frame().iloc[:1].assign(Ticker=ticker)
+        def fundamentals(self,ticker):self.calls+=1;return {'roeTTM':20}
+        def profile(self,ticker):self.calls+=1;return {'ticker':ticker,'currency':'USD'}
+    objects=Objects();monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys,'argv',['coverage']);monkeypatch.setattr(coverage,'datetime',Clock)
+    monkeypatch.setattr(coverage,'FreeClient',Provider)
+    monkeypatch.setattr(backtest_storage,'store',lambda:SimpleNamespace(client=objects,bucket='test'))
+    def history(tickers,**kwargs):
+        assert kwargs['start']=='2024-12-25' and kwargs['end']=='2026-12-25'
+        return frame().assign(Ticker=tickers[0])
+    monkeypatch.setattr(io,'download_history',history)
+    import yfinance as yf
+    monkeypatch.setattr(yf,'Ticker',lambda ticker:SimpleNamespace(info=dict(currency='USD',
+        financialCurrency='USD',returnOnEquity=.2,forwardEps=3)))
+    coverage.main()
+    result=json.loads((tmp_path/'provider-coverage/report.json').read_text())
+    assert result['calls']==dict(twelve_data=2,finnhub=4,yahoo_functions=4)
+    assert result['quotes']['AAPL']['missing_from_left']==['2026-12-24']
+    assert not result['production_enabled'] and not result['companies']['RL']['production_approved']
+    bulk=json.loads(objects.data[result['r2_bulk']['key']])
+    assert not bulk['production_approved'] and 'yahoo_info' in bulk['records']['RL']
+
+
+def test_two_year_overlap_exercises_both_existing_pure_calculators():
+    import numpy as np
+    dates=pd.bdate_range(end='2026-12-24',periods=410)
+    close=100+np.arange(len(dates))*.01+np.sin(np.arange(len(dates))/6)
+    values=pd.DataFrame(dict(Date=dates,Ticker='AAPL',Open=close-.1,High=close+1,
+        Low=close-1,Close=close,Volume=1000000.))
+    result=compare_history(values,values.copy(),'AAPL',date(2026,12,24))
+    assert result['overlap_rows']==410
+    assert result['calculator_outputs_exact']=={'bot_00vcp':True,'bot_00mr-eod':True}
+    assert not result['production_approved']

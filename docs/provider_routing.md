@@ -42,3 +42,21 @@ De proef bewijst nog geen gelijkwaardigheid van twee jaar aangepaste historie,
 volumes of bedrijfsdefinities. Dat wordt niet afgeleid uit een geslaagde
 API-aanvraag. Op feestdagen kan de letterlijke UTC-peildatum ontbreken;
 dat blijft zichtbaar en wordt niet met een fictieve handelsdag gevuld.
+
+## Twee jaar historie en bedrijfsvelden
+
+`provider_coverage.yml` vraagt voor dezelfde twee Amerikaanse tickers expliciet
+twee jaar aangepaste historie op (maximaal 600 bars per Twelve Data-aanvraag).
+De vergelijking meldt afwijkende OHLC-waarden, exact afwijkend volume,
+ontbrekende sessies en de uitkomsten van de bestaande pure VCP/MR EOD-calculators
+op dezelfde overlap. De rapportagetolerantie van 1e-6 voor prijzen wijzigt geen
+koers of opslagvalidator en geeft geen productiegoedkeuring.
+
+Finnhub-metrieken en het gratis bedrijfsprofiel worden naast Yahoo-velddekking,
+verslagdatum en beschikbare periode-informatie gelegd. Een noteringsvaluta
+wordt niet als bewezen verslagvaluta beschouwd. Kandidaatvelden zijn geen
+gecontroleerde vervangers voor forward EPS of analistenaantallen. De proef
+blijft beperkt tot twee tickers; resultaten gelden niet automatisch voor het
+hele universum. Limieten: twee Twelve Data-aanvragen, maximaal vier Finnhub-
+aanvragen en vier Yahoo-functieaanroepen. Dit laatste is geen HTTP-meting.
+De volledige proefbulk blijft privé in R2; het rapport bevat afgeleide controles.

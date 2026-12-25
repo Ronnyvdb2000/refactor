@@ -12,7 +12,7 @@ class FreeClient:
         if not 1<=limit<=4:raise ValueError('Pilot call budget exceeds four')
         self.provider,self.key=provider,key
         self.session=session or requests.Session();self.clock,self.pause=clock,pause
-        self.limit=limit;self.calls=0;self.last=None;self.stopped=False;self.last_status=None;self.quote_coverage={}
+        self.limit=limit;self.calls=0;self.last=None;self.stopped=False;self.last_status=None;self.quote_coverage={};self.fundamental_context={}
 
     def get(self,path,params):
         if not self.key or self.stopped or self.calls>=self.limit:
@@ -49,14 +49,38 @@ class FreeClient:
         if body is None:return None
         if body.get('symbol')!=ticker or not isinstance(body.get('metric'),dict):
             raise ValueError('Fundamentals identity/schema mismatch')
+        periods={}
+        series=body.get('series',{})
+        if isinstance(series,dict):
+            for frequency in ('annual','quarterly'):
+                group=series.get(frequency,{})
+                if not isinstance(group,dict):continue
+                for field,values in group.items():
+                    if not str(field).lower().startswith(('roe','eps','bookvalue')) or not isinstance(values,list):continue
+                    dates=[v.get('period') for v in values if isinstance(v,dict)
+                           and isinstance(v.get('period'),str) and len(v['period'])==10]
+                    if dates:periods[frequency+':'+field]=max(dates)
+        self.fundamental_context[ticker]=dict(series_latest_periods=periods)
         # Return raw metrics only. They are NOT a normalized complete Hoogland package.
         return body['metric']
 
-    def history(self,ticker,cutoff):
+    def profile(self,ticker):
+        if self.provider!='finnhub':raise ValueError('Not a fundamentals provider')
+        if ticker not in US_SYMBOLS:return None
+        body=self.get('/stock/profile2',{'symbol':ticker})
+        if not body:return None
+        if body.get('ticker')!=ticker:raise ValueError('Company profile identity mismatch')
+        return body
+
+    def history(self,ticker,cutoff,*,start=None):
         if self.provider!='twelve_data':raise ValueError('Not a history provider')
         if ticker not in US_SYMBOLS:return None
-        body=self.get('/time_series',dict(symbol=ticker,exchange=US_SYMBOLS[ticker],
-            interval='1day',outputsize=10,end_date=str(cutoff),order='asc',adjust='all'))
+        params=dict(symbol=ticker,exchange=US_SYMBOLS[ticker],interval='1day',
+            outputsize=600 if start is not None else 10,end_date=str(cutoff),order='asc',adjust='all')
+        if start is not None:
+            if start>cutoff:raise ValueError('Invalid history window')
+            params['start_date']=str(start)
+        body=self.get('/time_series',params)
         if body is None:return None
         meta=body.get('meta',{})
         self.quote_coverage[ticker]=dict(
