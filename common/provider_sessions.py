@@ -3,10 +3,11 @@ from datetime import timedelta
 import exchange_calendars as xcals
 import pandas as pd
 from common.free_provider_clients import US_SYMBOLS
+from common.provider_universe import live_symbols
 
 
 def calendar(ticker, start, end):
-    exchange=US_SYMBOLS[ticker]  # Unknown identity must never imply a calendar.
+    exchange=live_symbols()[ticker]  # Unknown identity must never imply a calendar.
     return xcals.get_calendar(exchange,start=pd.Timestamp(start)-pd.Timedelta(days=14),
         end=pd.Timestamp(end)+pd.Timedelta(days=14))
 
@@ -26,7 +27,7 @@ def pilot_cutoff(now):
 def coverage(ticker, dates, start, end):
     expected=calendar(ticker,start,end).sessions_in_range(start,end)
     actual=pd.DatetimeIndex(dates).normalize()
-    return dict(exchange=US_SYMBOLS[ticker],expected_sessions=len(expected),
+    return dict(exchange=live_symbols()[ticker],expected_sessions=len(expected),
         missing_sessions=[str(day.date()) for day in expected.difference(actual)],
         unexpected_sessions=[str(day.date()) for day in actual.difference(expected)])
 

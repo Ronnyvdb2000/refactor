@@ -5,8 +5,9 @@ import json
 import os
 from pathlib import Path
 import pandas as pd
-from common.free_provider_clients import FreeClient,US_SYMBOLS
+from common.free_provider_clients import FreeClient
 from common.provider_sessions import pilot_cutoff
+from common.provider_universe import live_symbols,reserve_credits
 from common.provider_quotes import collect
 from common.shared_quotes import canonical,digest,local_history,empty_frame
 from maintenance.shared_quote_pilot import storage,calculate
@@ -16,10 +17,13 @@ def main(*,parse_args=True,allow_empty=False):
     if parse_args:argparse.ArgumentParser(description=__doc__).parse_args()
     if os.getenv('GITHUB_REF')!='refs/heads/main':raise ValueError('Main branch required')
     started=datetime.now(timezone.utc);cutoff=pilot_cutoff(started)
-    client=FreeClient('twelve_data',os.getenv('TWELVE_DATA_API_KEY',''),limit=2)
-    result,yahoo_calls=collect(list(US_SYMBOLS),cutoff,client)
+    symbols=live_symbols();objects=storage()
+    credit_reserved=reserve_credits(objects,len(symbols),started.date())
+    client=FreeClient('twelve_data',os.getenv('TWELVE_DATA_API_KEY','') if credit_reserved else '',
+        limit=len(symbols),symbols=symbols,request_day=started.date())
+    result,yahoo_calls=collect(list(symbols),cutoff,client)
     target=Path('provider-bulk');target.mkdir(exist_ok=True)
-    report=dict(version=1,cutoff=str(cutoff),daily_bots_enabled=False,complete=result['complete'],
+    report=dict(version=1,credit_reserved=credit_reserved,requested=len(symbols),cutoff=str(cutoff),daily_bots_enabled=False,complete=result['complete'],
         missing=result['missing'],attempts=result['attempts'],disabled_providers=result['disabled_providers'],
         calls=dict(twelve_data=client.calls,yahoo_functions=len(yahoo_calls)),
         sources={ticker:item['provider'] for ticker,item in result['accepted'].items()})
@@ -29,10 +33,9 @@ def main(*,parse_args=True,allow_empty=False):
             raise ValueError('No valid provider histories; nothing published')
         frame=(pd.concat([item['package'] for item in result['accepted'].values()],ignore_index=True) if result['accepted'] else empty_frame())
         from maintenance.project_r2_combi import identity
-        objects=storage()
-        key,metrics=objects.publish(frame,list(US_SYMBOLS),cutoff=cutoff,
+        key,metrics=objects.publish(frame,list(symbols),cutoff=cutoff,
             started_at=started.isoformat(),completed_at=datetime.now(timezone.utc).isoformat(),
-            identity=identity(),universe_hash=digest(canonical(dict(tickers=sorted(US_SYMBOLS),routing_policy='free_first_us_v1'))),
+            identity=identity(),universe_hash=digest(canonical(dict(tickers=sorted(symbols),routing_policy='free_first_us_v1'))),
             provider_sources=report['sources'],rejected={t:'all_sources_missing_or_rejected' for t in result['missing']})
         report.update(manifest_key=key,publication='complete' if result['complete'] else 'explicit_partial',write=metrics)
         fetched,manifest,reads=objects.fetch(key,target/'materialized')

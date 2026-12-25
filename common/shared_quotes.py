@@ -19,9 +19,10 @@ COLUMNS = ['Date','Ticker','Open','High','Low','Close','Volume']
 
 def policy():
     value=json.loads((ROOT/'config/shared_quotes.json').read_text())
+    from common.provider_universe import live_symbols
     if (value['version']!=1 or value['prefix']!=PREFIX
             or value['activation'] not in ('manual_shadow_pilot','limited_live_subset')
-            or (value['activation']=='limited_live_subset' and value.get('live_subset_tickers')!=['AAPL','RL'])
+            or (value['activation']=='limited_live_subset' and value.get('live_subset_tickers')!=sorted(live_symbols()))
             or not 1<=value['max_snapshot_bytes']<=64*1024**2
             or not value['max_snapshot_bytes']<=value['max_reserved_bytes']<=256*1024**2
             or not 1<=value['max_block_bytes']<=8*1024**2

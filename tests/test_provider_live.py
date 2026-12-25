@@ -9,6 +9,15 @@ from test_provider_quotes import history,publish,NOW
 from test_shared_quotes import Objects
 
 
+@pytest.fixture(autouse=True)
+def two_symbol_cache_contract(monkeypatch):
+    from maintenance import provider_live
+    from common import provider_subset
+    from common.free_provider_clients import US_SYMBOLS
+    monkeypatch.setattr(provider_live,'live_symbols',lambda:dict(US_SYMBOLS))
+    monkeypatch.setattr(provider_subset,'live_symbols',lambda:dict(US_SYMBOLS))
+
+
 def package(objects):
     frames=pd.concat([history(t) for t in ('AAPL','RL')],ignore_index=True)
     store,key,_=publish(objects,frames,{'AAPL':'twelve_data_free','RL':'yahoo'})
@@ -71,7 +80,8 @@ def test_live_overlay_reuses_two_tickers_and_only_fetches_remaining(monkeypatch,
 def test_daily_workflows_prepare_before_writer_and_use_same_subset():
     from common.shared_quotes import policy
     assert policy()['activation']=='limited_live_subset'
-    assert policy()['live_subset_tickers']==['AAPL','RL']
+    from common.provider_universe import live_symbols
+    assert policy()['live_subset_tickers']==sorted(live_symbols())
     from pathlib import Path
     import yaml
     for name,job,consumer in [('run_00vcp.yml','bot-00vcp-r2','bot_00vcp'),('run_00mrEOD.yml','bot-00mr-eod-r2','bot_00mr-eod')]:

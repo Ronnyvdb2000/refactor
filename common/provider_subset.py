@@ -4,6 +4,7 @@ from pathlib import Path
 import pandas as pd
 from common.shared_quotes import local_history,validate_manifest,empty_frame,policy
 from datetime import datetime,timezone
+from common.provider_universe import live_symbols
 
 
 def history(folder,tickers,*,period,start,end,auto_adjust,consumer,remaining):
@@ -13,7 +14,7 @@ def history(folder,tickers,*,period,start,end,auto_adjust,consumer,remaining):
         return remaining(tickers)
     value=json.loads((Path(folder)/'manifest.json').read_bytes())
     validate_manifest(value,datetime.now(timezone.utc))
-    if value.get('version')!=2 or set(value['requested'])!={'AAPL','RL'}:
+    if value.get('version')!=2 or set(value['requested'])!=set(live_symbols()):
         raise ValueError('Unreviewed shared subset')
     selected=[t for t in dict.fromkeys(tickers) if t in value['requested']]
     other=[t for t in tickers if t not in value['requested']]

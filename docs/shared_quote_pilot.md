@@ -47,8 +47,8 @@ De eerste productieproef 51428583084 stopte vóór opslag wegens ongeldige OHLC-
 
 Proef 51429733594 wees onder meer A3M.MC, AALB.AS en ACA.PA af door verschillen van enkele binaire float64-stappen tussen High/Low en Open/Close. De gezamenlijke controle laat daarom maximaal acht representatiestappen toe, geschaald op de grootste absolute OHLC-waarde van de rij (minimaal schaal 1). Koerswaarden worden niet afgerond of gewijzigd. Grotere tegenstrijdigheden, ontbrekende waarden en negatieve volumes blijven fouten. Dezelfde functie wordt gebruikt door collector en opslagcontrole. Manifest en diagnose tellen de rijen waarbij uitsluitend dit afrondingsverschil voorkomt; dit is geen Yahoo-repair en veroorzaakt geen extra provideropvraging.
 
-De beperkte dagelijkse route voor AAPL en RL is aangesloten op de R2-jobs van
+De beperkte dagelijkse route voor 32 gecontroleerde US-symbolen is aangesloten op de R2-jobs van
 VCP en MR-EOD. `config/shared_quotes.json` registreert dit expliciet als
-`limited_live_subset`; de toegestane live tickers blijven exact AAPL en RL.
+`limited_live_subset`; de toegestane live tickers staan in `config/provider_universe.json`.
 De overige tickers en de algemene schaduwproeven behouden hun bestaande route.
 Zie `docs/provider_routing.md` voor cache, bronterugval en gedeeltelijke dekking.

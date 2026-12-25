@@ -1,7 +1,7 @@
 """Bounded free-first US history collection; whole-source packages per ticker."""
 from datetime import timedelta
 import pandas as pd
-from common.free_provider_clients import US_SYMBOLS
+from common.provider_universe import live_symbols
 from common.provider_router import route,ProviderUnavailable
 from common.provider_sessions import coverage,last_session
 from common.shared_quotes import COLUMNS,validate_frame
@@ -13,7 +13,7 @@ def history_start(cutoff):
 
 def validate_history(ticker,frame,cutoff):
     cutoff=pd.Timestamp(cutoff).date()
-    if ticker not in US_SYMBOLS:raise ValueError('Unreviewed quote exchange')
+    if ticker not in live_symbols():raise ValueError('Unreviewed quote exchange')
     validate_frame(frame,[ticker],cutoff)
     if frame.empty or frame.Date.max().date()!=cutoff:
         raise ValueError('Cutoff coverage unavailable')
@@ -24,7 +24,7 @@ def validate_history(ticker,frame,cutoff):
 
 def collect(tickers,cutoff,free_client,*,yahoo_loader=None):
     tickers=list(dict.fromkeys(tickers))
-    if not tickers or not set(tickers)<=set(US_SYMBOLS):raise ValueError('Unreviewed quote universe')
+    if not tickers or not set(tickers)<=set(live_symbols()):raise ValueError('Unreviewed quote universe')
     if yahoo_loader is None:
         from common.io import download_history
         yahoo_loader=download_history
@@ -37,13 +37,20 @@ def collect(tickers,cutoff,free_client,*,yahoo_loader=None):
         except YahooRateLimited:raise ProviderUnavailable('Yahoo throttle') from None
         if frame.empty:return None
         return frame[COLUMNS].rename_axis(None,axis=1).copy()
-    return route(tickers,[('twelve_data_free',lambda t:free_client.history(t,cutoff,start=history_start(cutoff))),
-        ('yahoo',yahoo)],lambda t,f:validate_history(t,f,cutoff)),calls
+    from common.active_tickers import filter_active_tickers
+    eligible=filter_active_tickers(tickers,source='provider-universe')
+    excluded=sorted(set(tickers)-set(eligible))
+    result=route(eligible,[('twelve_data_free',lambda t:free_client.history(t,cutoff,start=history_start(cutoff))),
+        ('yahoo',yahoo)],lambda t,f:validate_history(t,f,cutoff))
+    result['missing']=sorted(set(result['missing'])|set(excluded))
+    result['complete']=not result['missing']
+    result['attempts'] += [dict(ticker=t,provider='active_policy',status='excluded') for t in excluded]
+    return result,calls
 
 
 def validate_sources(sources,present,requested):
     if (not isinstance(sources,dict) or set(sources)!=set(present)
-            or not set(requested)<=set(US_SYMBOLS)
+            or not set(requested)<=set(live_symbols())
             or any(source not in ('twelve_data_free','yahoo') for source in sources.values())):
         raise ValueError('Invalid routed quote provenance')
 
