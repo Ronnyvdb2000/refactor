@@ -94,3 +94,28 @@ geen gelijke rangschikking over het volledige universum en geen volledige
 uitwisselbaarheid. Dit is een herberekening met prefixes van één opgeslagen
 momentopname, geen historische point-in-time prestatiebacktest. De upstreamoorzaak
 van prijsverschillen wordt niet uit deze rekenproef afgeleid.
+
+### Eerste bruikbare gedeelde bulk
+
+`provider_bulk.yml` verzamelt twee jaar historie voor de expliciet ondersteunde
+US-symbolen AAPL en RL. Twelve Data komt eerst; alleen een ontbrekend of ongeldig
+heel tickerpakket gaat naar Yahoo. Er is geen vergelijking op identieke prijzen,
+stops of signalen tussen aanbieders. Een derde gratis historische bron is nog
+niet goedgekeurd en wordt niet aangeroepen.
+
+De geaccepteerde tickerpakketten gaan naar dezelfde gedeelde Parquet-koerslaag,
+met hetzelfde R2-reserveringsbudget en dezelfde integriteitscontroles. Manifest
+versie 2 vermeldt de daadwerkelijk gekozen provider per ticker en de begrensde
+routeringsregel `free_first_us_v1`. Deze versie gebruikt de laatste echte
+beurssessie uiterlijk gisteren UTC; gesloten dagen worden overgeslagen en
+verkorte sessies blijven vereist. De complete sessiereeks over twee jaar moet
+per opgenomen ticker aanwezig zijn. Een onopgeloste ticker staat expliciet in
+`missing` en maakt het manifest `partial`; er komen geen oudere vervangingsrijen.
+
+Beide bestaande opt-in consumenten (VCP en MR-EOD) kunnen het gecontroleerde
+manifest lezen. De bulkworkflow controleert hun daadwerkelijke calculators op
+de gepubliceerde en teruggelezen invoer. Dit controleert dat R2-opslag niets aan
+de gekozen invoer verandert, niet dat verschillende providers identieke koersen
+leveren. Bestaande Yahoo-manifesten (versie 1) blijven geldig onder hun bestaande
+contract. Dagelijkse bots gebruiken hiermee nog niet het volledige universum
+via de nieuwe route; de eerste inzet is beperkt tot deze twee US-symbolen.
