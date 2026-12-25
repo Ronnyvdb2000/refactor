@@ -48,3 +48,12 @@ def test_company_validator_rejects_missing_unreviewed_and_mixed_units():
                   dict(package,info=dict(info,financialCurrency='EUR')),
                   dict(package,info=dict(info,forwardEps=None))]:
         with pytest.raises(ValueError):validate_company('A',value,now=now)
+
+
+def test_rejection_reasons_are_useful_but_arbitrary_error_text_is_redacted():
+    def reject(ticker,package):raise ValueError('Cutoff coverage unavailable')
+    result=route(['A'],[('free',lambda t:{})],reject)
+    assert result['attempts'][0]['reason']=='Cutoff coverage unavailable'
+    def private_error(ticker,package):raise ValueError('private-token')
+    result=route(['A'],[('free',lambda t:{})],private_error)
+    assert result['attempts'][0]['reason']=='invalid_package' and 'private-token' not in str(result)

@@ -24,8 +24,13 @@ def route(tickers, providers, validate):
                 # Stop this provider for the entire batch; never rotate keys or retry quota failures.
                 disabled.add(name)
                 attempts.append(dict(ticker=ticker,provider=name,status='unavailable'));break
-            except ValueError:
-                attempts.append(dict(ticker=ticker,provider=name,status='rejected'));continue
+            except ValueError as error:
+                safe_reasons={'Quote identity/exchange/currency mismatch','Invalid quote record',
+                    'Cutoff coverage unavailable','Invalid quote columns/row limit','Unexpected quote schema',
+                    'Invalid quote sessions/tickers/duplicates','Missing/nonfinite quote values',
+                    'Invalid OHLC/volume','Quote history exceeds requested window'}
+                reason=str(error) if str(error) in safe_reasons else 'invalid_package'
+                attempts.append(dict(ticker=ticker,provider=name,status='rejected',reason=reason));continue
             accepted[ticker]=dict(provider=name,package=package)
             remaining.remove(ticker)
             attempts.append(dict(ticker=ticker,provider=name,status='accepted'))
