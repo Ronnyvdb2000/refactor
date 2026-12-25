@@ -1,0 +1,47 @@
+name: Providers - twee jaar historie en bedrijfsvelden
+on:
+  # One bounded verification when this workflow changes on main.
+  push:
+    branches: [main]
+    paths: ['.github/workflows/provider_coverage.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: provider-coverage
+  cancel-in-progress: false
+  queue: max
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: refactor-yahoo-daily
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-shared-quotes.txt
+      - name: Controleer gratis toegang en routering zonder modelpublicatie
+        env:
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.provider_coverage
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: provider-coverage-report-${{ github.run_id }}
+          path: provider-coverage/report.json
+          if-no-files-found: warn
+          retention-days: 7

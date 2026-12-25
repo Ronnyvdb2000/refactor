@@ -26,7 +26,7 @@ def route(tickers, providers, validate):
                 attempts.append(dict(ticker=ticker,provider=name,status='unavailable'));break
             except ValueError as error:
                 safe_reasons={'Quote identity/exchange/currency mismatch','Invalid quote record',
-                    'Cutoff coverage unavailable','Invalid quote columns/row limit','Unexpected quote schema',
+                    'Cutoff coverage unavailable','Quote session coverage unavailable','Invalid quote columns/row limit','Unexpected quote schema',
                     'Invalid quote sessions/tickers/duplicates','Missing/nonfinite quote values',
                     'Invalid OHLC/volume','Quote history exceeds requested window'}
                 reason=str(error) if str(error) in safe_reasons else 'invalid_package'
