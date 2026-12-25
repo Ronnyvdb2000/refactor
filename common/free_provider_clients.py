@@ -1,0 +1,78 @@
+"""Bounded free-tier readers. No paid endpoints, key rotation or automatic retries."""
+import time
+import requests
+from common.provider_router import ProviderUnavailable
+
+US_SYMBOLS={'AAPL':'NASDAQ','RL':'NYSE'}
+
+
+class FreeClient:
+    def __init__(self,provider,key,*,session=None,clock=time.monotonic,pause=time.sleep,limit=4):
+        if provider not in ('finnhub','twelve_data'):raise ValueError('Unknown free provider')
+        if not 1<=limit<=4:raise ValueError('Pilot call budget exceeds four')
+        self.provider,self.key=provider,key
+        self.session=session or requests.Session();self.clock,self.pause=clock,pause
+        self.limit=limit;self.calls=0;self.last=None;self.stopped=False;self.last_status=None
+
+    def get(self,path,params):
+        if not self.key or self.stopped or self.calls>=self.limit:
+            raise ProviderUnavailable('Provider missing, stopped or pilot budget exhausted')
+        interval=8.1 if self.provider=='twelve_data' else 1.1
+        if self.last is not None:self.pause(max(0,interval-(self.clock()-self.last)))
+        base='https://api.twelvedata.com' if self.provider=='twelve_data' else 'https://finnhub.io/api/v1'
+        headers=({'Authorization':'apikey '+self.key} if self.provider=='twelve_data'
+                 else {'X-Finnhub-Token':self.key})
+        self.calls+=1;self.last=self.clock()
+        try:response=self.session.get(base+path,params=params,headers=headers,timeout=20)
+        except requests.RequestException:
+            self.stopped=True;raise ProviderUnavailable('Provider transport unavailable') from None
+        self.last_status=response.status_code
+        if response.status_code in (401,403,429) or response.status_code>=500:
+            self.stopped=True;raise ProviderUnavailable('Provider access/quota/service unavailable')
+        if response.status_code==400:return None
+        if response.status_code!=200:
+            self.stopped=True;raise ProviderUnavailable('Unexpected provider HTTP status')
+        try:body=response.json()
+        except ValueError:raise ValueError('Invalid provider JSON') from None
+        if not isinstance(body,dict):raise ValueError('Invalid provider envelope')
+        if body.get('status')=='error' or body.get('error'):
+            if body.get('code') in (401,403,429):
+                self.last_status=body['code']
+                self.stopped=True;raise ProviderUnavailable('Provider API access/quota unavailable')
+            return None
+        return body
+
+    def fundamentals(self,ticker):
+        if self.provider!='finnhub':raise ValueError('Not a fundamentals provider')
+        if ticker not in US_SYMBOLS:return None
+        body=self.get('/stock/metric',{'symbol':ticker,'metric':'all'})
+        if body is None:return None
+        if body.get('symbol')!=ticker or not isinstance(body.get('metric'),dict):
+            raise ValueError('Fundamentals identity/schema mismatch')
+        # Return raw metrics only. They are NOT a normalized complete Hoogland package.
+        return body['metric']
+
+    def history(self,ticker,cutoff):
+        if self.provider!='twelve_data':raise ValueError('Not a history provider')
+        if ticker not in US_SYMBOLS:return None
+        body=self.get('/time_series',dict(symbol=ticker,exchange=US_SYMBOLS[ticker],
+            interval='1day',outputsize=10,end_date=str(cutoff),order='asc',adjust='all'))
+        if body is None:return None
+        meta=body.get('meta',{})
+        if (meta.get('symbol')!=ticker or meta.get('currency')!='USD'
+                or meta.get('interval')!='1day' or meta.get('exchange')!=US_SYMBOLS[ticker]):
+            raise ValueError('Quote identity/exchange/currency mismatch')
+        import pandas as pd
+        rows=[]
+        for row in body.get('values',[]):
+            try:
+                rows.append(dict(Date=pd.Timestamp(row['datetime']),Ticker=ticker,
+                    **{target:float(row[source]) for source,target in
+                       [('open','Open'),('high','High'),('low','Low'),('close','Close'),('volume','Volume')]}))
+            except (KeyError,TypeError,ValueError):raise ValueError('Invalid quote record') from None
+        if not rows:return None
+        frame=pd.DataFrame(rows).sort_values('Date').reset_index(drop=True)
+        from common.shared_quotes import COLUMNS,validate_frame
+        frame=frame[COLUMNS]
+        validate_frame(frame,[ticker],cutoff)
+        return frame

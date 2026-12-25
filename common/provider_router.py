@@ -52,7 +52,7 @@ def validate_company(ticker,package,*,now=None):
         if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value):
             raise ValueError('Incomplete company package')
     if (info['currentPrice']<=0 or info['marketCap']<=0
-            or not 0<=info['regularMarketTime']<=now.timestamp()
+            or not 0<=now.timestamp()-info['regularMarketTime']<=7*86400
             or not isinstance(info.get('currency'),str) or not info['currency']
             or info.get('financialCurrency')!=info['currency']
             or info['currency'] in ('GBp','GBX','ZAc','ILA')
