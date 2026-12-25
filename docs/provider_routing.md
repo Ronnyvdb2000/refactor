@@ -119,3 +119,28 @@ de gekozen invoer verandert, niet dat verschillende providers identieke koersen
 leveren. Bestaande Yahoo-manifesten (versie 1) blijven geldig onder hun bestaande
 contract. Dagelijkse bots gebruiken hiermee nog niet het volledige universum
 via de nieuwe route; de eerste inzet is beperkt tot deze twee US-symbolen.
+
+### Dagelijkse beperkte omschakeling
+
+De R2-jobs van VCP en MR-EOD bereiden vóór hun databasejob hetzelfde dagpakket
+voor. Een begrensde, voorwaardelijk bijgewerkte R2-pointer verwijst naar het
+gecontroleerde twee-symbolenmanifest. Een tweede voorbereiding op dezelfde
+UTC-dag binnen de geldigheidsduur hergebruikt dit pakket zonder provideraanvragen.
+De bestaande opslaglimiet omvat ook de pointer; ongeldige pointerinhoud of
+integriteit veroorzaakt een fout, geen stille providerherhaling.
+
+`SHARED_QUOTES_SUBSET_PATH` activeert de gedeeltelijke invoer voor deze twee
+consumenten. Alleen AAPL/RL worden uit het pakket gelezen; andere tickers volgen
+de bestaande Yahoo-route. Andere periodes of expliciete datumbereiken behouden
+hun bestaande gedrag. Mislukken beide bronnen voor een beperkte ticker, dan
+staat deze expliciet in `missing` en krijgt hij geen oude koers of nieuwe
+Yahoo-aanvraag vanuit de consument. Ook een volledig onbeschikbare US-subset kan
+als leeg versie-2-manifest met beide tickers in `missing` worden doorgegeven,
+zodat de rest van het universum kan doorgaan. Het oorspronkelijke versie-1-
+contract blijft ongewijzigd. Normale verschillen tussen providers blijven
+geen reden voor afwijzing.
+
+Er worden geen extra automatische berichten verstuurd. De bestaande dagelijkse
+botpublicaties blijven hun normale workflow volgen. Dit is een omschakeling
+voor twee koerssymbolen binnen twee bots, niet voor Hoogland-bedrijfsgegevens
+of het volledige tickeruniversum.

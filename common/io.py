@@ -125,6 +125,17 @@ def download_history(tickers: List[str], period: str = "2y",
         return local_history(os.environ['SHARED_QUOTES_PATH'],tickers,period=period,
             start=start,end=end,auto_adjust=auto_adjust,
             consumer=os.getenv('SHARED_QUOTES_CONSUMER',''))
+    if os.getenv('SHARED_QUOTES_SUBSET_PATH'):
+        from .provider_subset import history
+        return history(os.environ['SHARED_QUOTES_SUBSET_PATH'],tickers,period=period,
+            start=start,end=end,auto_adjust=auto_adjust,
+            consumer=os.getenv('SHARED_QUOTES_CONSUMER',''),
+            remaining=lambda names:_download_yahoo_history(names,period,start,end,auto_adjust,
+                request_timeout=request_timeout))
+    return _download_yahoo_history(tickers,period,start,end,auto_adjust,request_timeout=request_timeout)
+
+
+def _download_yahoo_history(tickers,period,start,end,auto_adjust,*,request_timeout=None):
     if not tickers:
         return pd.DataFrame()
     size, pause = history_batch_budget()
