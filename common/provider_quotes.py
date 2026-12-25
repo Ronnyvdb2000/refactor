@@ -1,0 +1,54 @@
+"""Bounded free-first US history collection; whole-source packages per ticker."""
+from datetime import timedelta
+import pandas as pd
+from common.free_provider_clients import US_SYMBOLS
+from common.provider_router import route,ProviderUnavailable
+from common.provider_sessions import coverage,last_session
+from common.shared_quotes import COLUMNS,validate_frame
+
+
+def history_start(cutoff):
+    return (pd.Timestamp(cutoff)+pd.Timedelta(days=1)-pd.DateOffset(years=2)).date()
+
+
+def validate_history(ticker,frame,cutoff):
+    cutoff=pd.Timestamp(cutoff).date()
+    if ticker not in US_SYMBOLS:raise ValueError('Unreviewed quote exchange')
+    validate_frame(frame,[ticker],cutoff)
+    if frame.empty or frame.Date.max().date()!=cutoff:
+        raise ValueError('Cutoff coverage unavailable')
+    status=coverage(ticker,frame.Date,history_start(cutoff),cutoff)
+    if last_session(ticker,cutoff)!=cutoff or status['missing_sessions'] or status['unexpected_sessions']:
+        raise ValueError('Quote session coverage unavailable')
+
+
+def collect(tickers,cutoff,free_client,*,yahoo_loader=None):
+    tickers=list(dict.fromkeys(tickers))
+    if not tickers or not set(tickers)<=set(US_SYMBOLS):raise ValueError('Unreviewed quote universe')
+    if yahoo_loader is None:
+        from common.io import download_history
+        yahoo_loader=download_history
+    calls=[]
+    def yahoo(ticker):
+        from common.yahoo import YahooRateLimited
+        calls.append(ticker)
+        try:frame=yahoo_loader([ticker],start=str(history_start(cutoff)),
+            end=str(cutoff+timedelta(days=1)),auto_adjust=True)
+        except YahooRateLimited:raise ProviderUnavailable('Yahoo throttle') from None
+        if frame.empty:return None
+        return frame[COLUMNS].copy()
+    return route(tickers,[('twelve_data_free',lambda t:free_client.history(t,cutoff,start=history_start(cutoff))),
+        ('yahoo',yahoo)],lambda t,f:validate_history(t,f,cutoff)),calls
+
+
+def validate_sources(sources,present,requested):
+    if (not isinstance(sources,dict) or set(sources)!=set(present)
+            or not set(requested)<=set(US_SYMBOLS)
+            or any(source not in ('twelve_data_free','yahoo') for source in sources.values())):
+        raise ValueError('Invalid routed quote provenance')
+
+
+def expected_cutoff(day,requested):
+    values={last_session(t,day-timedelta(days=1)) for t in requested}
+    if len(values)!=1:raise ValueError('Distinct exchange cutoffs required')
+    return str(values.pop())

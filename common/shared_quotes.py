@@ -160,14 +160,20 @@ class Quotes:
                 if error.response.get('ResponseMetadata',{}).get('HTTPStatusCode') not in (409,412):raise
         raise RuntimeError('Quote budget concurrently changed; no upload')
 
-    def publish(self,frame,requested,*,cutoff,started_at,completed_at,identity,universe_hash,rejected=None):
+    def publish(self,frame,requested,*,cutoff,started_at,completed_at,identity,universe_hash,rejected=None,provider_sources=None):
         cfg=policy();requested=sorted(set(requested))
         if (not requested or len(requested)>5000
                 or any(not isinstance(t,str) or not t or len(t)>80 for t in requested)):
             raise ValueError('Invalid quote universe')
         started,completed=moment(started_at),moment(completed_at)
+        routed=provider_sources is not None
+        expected=str(completed.date()-timedelta(days=1))
+        if routed:
+            from common.provider_quotes import expected_cutoff,validate_sources
+            validate_sources(provider_sources,set(frame.Ticker),requested)
+            expected=expected_cutoff(completed.date(),requested)
         if (started>completed or started.date()!=completed.date()
-                or str(completed.date()-timedelta(days=1))!=str(cutoff)):
+                or expected!=str(cutoff)):
             raise ValueError('Collection must finish on one UTC day for yesterday cutoff')
         validate_frame(frame,requested,cutoff)
         frame=frame.sort_values(['Ticker','Date']).reset_index(drop=True)
@@ -175,6 +181,10 @@ class Quotes:
         rejected=rejected or {}
         if not set(rejected)<=set(missing):raise ValueError('Rejected tickers cannot have quote rows')
         if not present:raise ValueError('No valid quotes to publish')
+        if routed:
+            from common.provider_quotes import validate_history
+            for ticker,group in frame.groupby('Ticker'):
+                validate_history(ticker,group,cutoff)
         blocks=[];payloads=[]
         for offset in range(0,len(present),cfg['block_tickers']):
             members=present[offset:offset+cfg['block_tickers']]
@@ -192,6 +202,9 @@ class Quotes:
             stale=stale,quality='partial' if missing or stale else 'complete',
             rows=len(frame),blocks=blocks,rounding_rows=int(value_issues(frame)[1].sum()),
             value_policy='float64_8ulp_v1')
+        if routed:
+            value.update(version=2,provider='routed',provider_sources=provider_sources,
+                routing_policy='free_first_us_v1')
         raw=canonical(value);ident=digest(raw)
         if len(raw)>MAX_MANIFEST:raise ValueError('Quote manifest exceeds limit')
         reserved=self.reserve(ident,sum(len(x) for x in payloads)+len(raw))
@@ -229,6 +242,10 @@ class Quotes:
                 or (value.get('value_policy')=='float64_8ulp_v1'
                     and value['rounding_rows']!=int(value_issues(frame)[1].sum()))):
             raise ValueError('Quote manifest coverage mismatch')
+        if value['version']==2:
+            from common.provider_quotes import validate_history
+            for ticker,group in frame.groupby('Ticker'):
+                validate_history(ticker,group,value['cutoff'])
         folder=Path(folder);folder.mkdir(parents=True,exist_ok=True)
         # A local materialization can only be used after full validation.
         (folder/'manifest.json').unlink(missing_ok=True)
@@ -241,7 +258,14 @@ class Quotes:
 
 def validate_manifest(value,now):
     cfg=policy()
-    if (value['version']!=1 or value['provider']!='yahoo' or value['interval']!='1d'
+    routed=value.get('version')==2
+    if routed:
+        from common.provider_quotes import validate_sources
+        present=[t for b in value['blocks'] for t in b['tickers']]
+        validate_sources(value.get('provider_sources'),present,value['requested'])
+        if value.get('routing_policy')!='free_first_us_v1':raise ValueError('Unreviewed quote routing policy')
+    valid_provider=(value.get('version')==1 and value.get('provider')=='yahoo') or (routed and value.get('provider')=='routed')
+    if (not valid_provider or value['interval']!='1d'
             or value['period']!='2y' or value['auto_adjust'] is not True or value['repair'] is not False
             or not isinstance(value['identity'],dict) or not value['identity'].get('GITHUB_SHA')
             or not re.fullmatch('[a-f0-9]{64}',value['universe_hash'])
@@ -254,10 +278,14 @@ def validate_manifest(value,now):
             or not 0<=value.get('rounding_rows',0)<=value['rows']):
         raise ValueError('Invalid quote value policy/count')
     started,available=moment(value['started_at']),moment(value['available_at'])
+    expected=str(now.date()-timedelta(days=1))
+    if routed:
+        from common.provider_quotes import expected_cutoff
+        expected=expected_cutoff(now.date(),value['requested'])
     if (not started<=available<=now or started.date()!=available.date()
             or available.date()!=now.date()
             or now-available>timedelta(hours=cfg['max_age_hours'])
-            or str(now.date()-timedelta(days=1))!=value['cutoff']):
+            or expected!=value['cutoff']):
         raise ValueError('Quote snapshot is stale/future or belongs to another day')
     seen=set();total=0
     for b in value['blocks']:

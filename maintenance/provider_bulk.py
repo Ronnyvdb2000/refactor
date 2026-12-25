@@ -1,0 +1,54 @@
+"""Collect complete two-year free-first US packages into the shared quote layer."""
+import argparse
+from datetime import datetime,timezone
+import json
+import os
+from pathlib import Path
+import pandas as pd
+from common.free_provider_clients import FreeClient,US_SYMBOLS
+from common.provider_sessions import pilot_cutoff
+from common.provider_quotes import collect
+from common.shared_quotes import canonical,digest,local_history
+from maintenance.shared_quote_pilot import storage,calculate
+
+
+def main():
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    if os.getenv('GITHUB_REF')!='refs/heads/main':raise ValueError('Main branch required')
+    started=datetime.now(timezone.utc);cutoff=pilot_cutoff(started)
+    client=FreeClient('twelve_data',os.getenv('TWELVE_DATA_API_KEY',''),limit=2)
+    result,yahoo_calls=collect(list(US_SYMBOLS),cutoff,client)
+    target=Path('provider-bulk');target.mkdir(exist_ok=True)
+    report=dict(version=1,cutoff=str(cutoff),daily_bots_enabled=False,complete=result['complete'],
+        missing=result['missing'],attempts=result['attempts'],disabled_providers=result['disabled_providers'],
+        calls=dict(twelve_data=client.calls,yahoo_functions=len(yahoo_calls)),
+        sources={ticker:item['provider'] for ticker,item in result['accepted'].items()})
+    try:
+        if not result['accepted']:
+            report['publication']='no_valid_tickers';return
+        frame=pd.concat([item['package'] for item in result['accepted'].values()],ignore_index=True)
+        from maintenance.project_r2_combi import identity
+        objects=storage()
+        key,metrics=objects.publish(frame,list(US_SYMBOLS),cutoff=cutoff,
+            started_at=started.isoformat(),completed_at=datetime.now(timezone.utc).isoformat(),
+            identity=identity(),universe_hash=digest(canonical(dict(tickers=sorted(US_SYMBOLS),routing_policy='free_first_us_v1'))),
+            provider_sources=report['sources'],rejected={t:'all_sources_missing_or_rejected' for t in result['missing']})
+        report.update(manifest_key=key,publication='complete' if result['complete'] else 'explicit_partial',write=metrics)
+        fetched,manifest,reads=objects.fetch(key,target/'materialized')
+        pd.testing.assert_frame_equal(frame.sort_values(['Ticker','Date']).reset_index(drop=True),fetched,check_exact=True)
+        verified={}
+        for consumer in ('bot_00vcp','bot_00mr-eod'):
+            shared=local_history(target/'materialized',list(result['accepted']),period='2y',start=None,end=None,
+                auto_adjust=True,consumer=consumer)
+            verified[consumer]=calculate(shared,consumer)==calculate(fetched,consumer)
+        if not all(verified.values()):raise ValueError('Shared provider bulk changed calculator input')
+        report.update(verified=verified,read=reads,rows=len(fetched))
+        # Raw prices stay in R2; the workflow artifact contains derived metadata only.
+        for path in (target/'materialized').glob('*'):path.unlink()
+        (target/'materialized').rmdir()
+    finally:
+        (target/'report.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
+        print(json.dumps(report,allow_nan=False))
+
+
+if __name__=='__main__':main()
