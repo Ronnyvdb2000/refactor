@@ -1,0 +1,44 @@
+# Gratis bronvolgorde: eerste bron → Yahoo → derde bron
+
+De routerkern verwerkt per bron alleen de nog ontbrekende tickers. Een
+geaccepteerd pakket wordt niet vervangen of aangevuld door een volgende bron.
+Een quota- of toegangsfout stopt die bron voor de hele batch; eerdere goede
+pakketten blijven beschikbaar. Programmeerfouten worden niet verborgen.
+
+Voor Hoogland geldt een afzonderlijke complete-pakketcontrole, inclusief
+identiteit, ophaaltijd, numerieke velden, valuta en expliciet gecontroleerde
+velddefinities. Het samenvoegen van losse financiële velden is niet toegestaan.
+De bestaande Hoogland-berekening kan nog steeds onvolledige Yahoo-gegevens
+als onbekend behandelen; deze nieuwe, strengere router is nog niet aangesloten.
+
+Status: geteste routerkern, geen actieve productie-uitwijk. In proef 51580266212 ontbrak de Finnhub-sleutel. Na het instellen van
+beide sleutels controleert de nieuwe workflow de daadwerkelijke toegang. Een provider wordt pas aangesloten nadat zijn
+symbolen, toegang en velddefinities echt gecontroleerd zijn. Finnhub levert
+niet automatisch alle Hoogland-velden en is geen Europese vervanger.
+Koersen krijgen een eigen pakketcontrole; financiële gegevens worden niet
+als koershistorie gebruikt. Geen betaalde of demonstratiebron als vervanging.
+
+## Gratis API-proef na het instellen van sleutels
+
+`free_provider_pilot.yml` controleert AAPL en RL. Finnhub vraagt uitsluitend
+`stock/metric` op: de ruwe bedrijfsgegevens worden niet als volledig
+Hoogland-pakket aangemerkt. Twelve Data vraagt tien aangepaste dagbars op,
+controleert identiteit, beurs, valuta, OHLCV en de laatste afgesloten UTC-dag.
+Alleen ontbrekende of afgekeurde koerspakketten gaan daarna naar Yahoo.
+
+De derde positie voor historische OHLC wordt expliciet als niet beschikbaar
+op het gratis Finnhub-pakket gerapporteerd; er wordt geen betaald endpoint
+geprobeerd. De proef is dus nog geen volledige drie-aanbiedersdekking.
+Elke gratis client heeft maximaal vier aanvragen, verplichte tussenpauzes,
+geen retries en een stop bij authenticatie-, quota- of serviceproblemen.
+Sleutels gaan uitsluitend in headers. Het rapport bevat aantallen, statussen
+en bronkeuzes, geen sleutels of ruwe bedrijfswaarden.
+
+De kleine bulk met bronvermelding wordt privé in dezelfde R2-bucket bewaard
+onder `market-data/v1/provider-pilot/`, met hash/readback en het bestaande
+256 MiB budget. Deze bulk is expliciet `production_approved=false` en heeft
+geen productie-consumentenmanifest. De reguliere bots blijven ongewijzigd.
+De proef bewijst nog geen gelijkwaardigheid van twee jaar aangepaste historie,
+volumes of bedrijfsdefinities. Dat wordt niet afgeleid uit een geslaagde
+API-aanvraag. Op feestdagen kan de letterlijke UTC-peildatum ontbreken;
+dat blijft zichtbaar en wordt niet met een fictieve handelsdag gevuld.
