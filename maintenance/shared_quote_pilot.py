@@ -100,7 +100,6 @@ def calculate(frame,consumer):
                     value=analyse_ticker(ticker,group,threshold)
                     results['signals'][ticker]=encode(asdict(value)) if value is not None else None
     elif consumer=='bot_00xxxV2':
-        import pandas as pd
         from strats.bot_00xxxV2 import clean_history,add_indicators,generate_signals_for_day,today_str
         today=pd.Timestamp(today_str())
         for ticker,group in frame.groupby('Ticker'):
@@ -132,6 +131,29 @@ def calculate(frame,consumer):
                 value=analyse_ticker(ticker,prepare_history(group),met_sentiment=False)
             except DataUnavailable as error:results['issues'][ticker]=str(error)
             else:results['signals'][ticker]=encode(asdict(value)) if value is not None else None
+    elif consumer=='bot_01beurssign':
+        from strats.bot_01beurssign import prepare_history,analyse_prepared_history,MODUS_CFG,today_str,DataUnavailable
+        begin=pd.Timestamp(today_str())-pd.DateOffset(months=6)
+        results={'scope':'technical_only','signals':{},'issues':{}}
+        for ticker,group in frame.groupby('Ticker'):
+            raw=group.loc[group.Date>=begin].drop(columns='Ticker').set_index('Date')
+            try:value=analyse_prepared_history(ticker,prepare_history(raw),MODUS_CFG['live'],False)
+            except DataUnavailable as error:results['issues'][ticker]=str(error)
+            else:results['signals'][ticker]=encode(asdict(value))
+    elif consumer=='bot_01volhunter':
+        from strats.bot_01volhunter import prepare_history,evaluate_history,today_str,DataUnavailable
+        begin=pd.Timestamp(today_str())-pd.DateOffset(months=8)
+        results={'signals':{},'issues':{}}
+        for ticker,group in frame.groupby('Ticker'):
+            try:
+                high_atr,value=evaluate_history(ticker,prepare_history(group.loc[group.Date>=begin]))
+            except DataUnavailable as error:results['issues'][ticker]=str(error)
+            else:results['signals'][ticker]=encode(dict(high_atr=bool(high_atr),signal=asdict(value) if value else None))
+    elif consumer=='bot_00oshaughnessy':
+        from strats.bot_00oshaughnessy import momentum_from_history,OSHAUGHNESSY_CFG
+        results={'scope':'momentum_only','values':{}}
+        for ticker,group in frame.groupby('Ticker'):
+            results['values'][ticker]=encode(momentum_from_history(group.set_index('Date'),OSHAUGHNESSY_CFG['momentum_maanden']))
     elif consumer in QUOTE_ONLY_CONSUMERS:
         # Fundamentals are not present in the shared quote package. Compare the
         # complete price input without manufacturing company or revenue fields.
@@ -142,6 +164,41 @@ def calculate(frame,consumer):
     else:raise ValueError('Unsupported quote pilot consumer')
     return canonical(results)
 
+
+
+DIRECT_DAILY_CONSUMERS=('bot_01beurssign','bot_01volhunter','bot_00oshaughnessy')
+
+
+def calculate_prepared(tickers,consumer):
+    """Exercise native live price adapters, with every Yahoo request forbidden."""
+    from unittest.mock import patch
+    from maintenance.source_bot import encode
+    def forbidden(*args,**kwargs):raise AssertionError('Prepared daily proof requested Yahoo')
+    with patch('yfinance.download',side_effect=forbidden),patch('yfinance.Ticker',side_effect=forbidden):
+        if consumer=='bot_01beurssign':
+            from strats.bot_01beurssign import analyse_ticker,MODUS_CFG,DataUnavailable
+            result={'scope':'technical_only','signals':{},'issues':{}}
+            for ticker in tickers:
+                try:value=analyse_ticker(ticker,MODUS_CFG['live'],False)
+                except DataUnavailable as error:result['issues'][ticker]=str(error)
+                else:result['signals'][ticker]=encode(asdict(value))
+        elif consumer=='bot_01volhunter':
+            from strats.bot_01volhunter import download_batch,evaluate_history,DataUnavailable
+            issues=[];histories=download_batch(tickers,issues=issues)
+            result={'signals':{},'issues':{}}
+            for issue in issues:
+                ticker,separator,reason=issue.partition(': gedeelde koersdata ')
+                if not separator or ticker not in tickers:raise ValueError('Unexpected prepared daily issue')
+                result['issues'][ticker]=reason
+            for ticker,history in histories.items():
+                try:high_atr,value=evaluate_history(ticker,history)
+                except DataUnavailable as error:result['issues'][ticker]=str(error)
+                else:result['signals'][ticker]=encode(dict(high_atr=bool(high_atr),signal=asdict(value) if value else None))
+        elif consumer=='bot_00oshaughnessy':
+            from strats.bot_00oshaughnessy import bereken_momentum_pct,OSHAUGHNESSY_CFG
+            result={'scope':'momentum_only','values':{t:encode(bereken_momentum_pct(t,OSHAUGHNESSY_CFG['momentum_maanden'])) for t in tickers}}
+        else:raise ValueError('Unsupported native daily adapter')
+    return canonical(result)
 
 def verify(key,consumer):
     timer=time.monotonic();objects=storage()

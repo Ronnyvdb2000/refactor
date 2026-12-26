@@ -1,5 +1,6 @@
 """Use the reviewed shared US subset alongside the existing Yahoo universe."""
 import json
+import os
 from pathlib import Path
 import pandas as pd
 from common.shared_quotes import local_history,validate_manifest,empty_frame,policy,CONSUMERS
@@ -30,3 +31,34 @@ def history(folder,tickers,*,period,start,end,auto_adjust,consumer,remaining):
     result=pd.concat(frames,ignore_index=True).sort_values(['Ticker','Date']).reset_index(drop=True)
     result.columns.name=None
     return result
+
+
+def prepared_daily(tickers,consumer,*,start=None,end=None):
+    """Return consumed tickers and a bounded view of the existing 2y package.
+
+    Declared missing tickers are consumed too; never retry/splice their rows.
+    An unsupported older interval uses the original complete-provider route.
+    """
+    folder=os.getenv('SHARED_QUOTES_SUBSET_PATH')
+    if not folder:return [],empty_frame()
+    if os.getenv('SHARED_QUOTES_CONSUMER')!=consumer:
+        raise ValueError('Prepared daily consumer mismatch')
+    selected=[t for t in dict.fromkeys(tickers) if t in live_symbols()]
+    if not selected:return [],empty_frame()
+    def no_provider(_):raise AssertionError('Prepared tickers must not use a provider')
+    frame=history(folder,selected,period='2y',start=None,end=None,
+        auto_adjust=True,consumer=consumer,remaining=no_provider)
+    # history/local_history checked manifest and Parquet checksums before these bounds.
+    value=json.loads((Path(folder)/'manifest.json').read_bytes())
+    from common.provider_quotes import history_start
+    lower=pd.Timestamp(start) if start else pd.Timestamp(history_start(pd.Timestamp(value['cutoff']).date()))
+    upper=pd.Timestamp(end) if end else None
+    if lower.tzinfo is not None or (upper is not None and upper.tzinfo is not None):
+        raise ValueError('Prepared daily range must use local calendar dates')
+    if pd.isna(lower) or (upper is not None and (pd.isna(upper) or upper<=lower)):
+        raise ValueError('Invalid prepared daily range')
+    if lower<pd.Timestamp(history_start(pd.Timestamp(value['cutoff']).date())):
+        return [],empty_frame()
+    frame=frame.loc[frame.Date>=lower]
+    if upper is not None:frame=frame.loc[frame.Date<upper]
+    return selected,frame.reset_index(drop=True)

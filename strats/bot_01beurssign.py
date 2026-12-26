@@ -199,13 +199,20 @@ def _insider_net_shares(ticker: str, dagen: int = 90) -> float:
 
 
 def analyse_ticker(ticker: str, cfg: dict, us_beurs: bool) -> BeursSigSignaal:
-    tk = yf.Ticker(ticker)
-    raw = tk.history(period="6mo", interval="1d", auto_adjust=True)
+    from common.daily_quotes import prepared_daily
+    shared,frame=prepared_daily([ticker],'bot_01beurssign',
+        start=(pd.Timestamp(today_str())-pd.DateOffset(months=6)).date().isoformat())
+    tk=None
+    if shared:
+        raw=frame.drop(columns='Ticker').set_index('Date')
+    else:
+        tk=yf.Ticker(ticker)
+        raw=tk.history(period="6mo", interval="1d", auto_adjust=True)
     data_note = ""
     try:
         hist = prepare_history(raw)
     except DataUnavailable as exc:
-        if not str(exc).startswith("ongeldige laatste koers/volume"):
+        if shared or not str(exc).startswith("ongeldige laatste koers/volume"):
             raise
         print(f"[DATA] {ticker}: {exc}; heraanvraag met Yahoo-repair", flush=True)
         repaired = tk.history(period="6mo", interval="1d", auto_adjust=True, repair=True)
@@ -221,6 +228,11 @@ def analyse_ticker(ticker: str, cfg: dict, us_beurs: bool) -> BeursSigSignaal:
             raise DataUnavailable("Yahoo-repair herstelde de laatste koersdag niet")
         data_note = f"Yahoo-repair gebruikt voor koersdag {hist.index[-1].date()}; providerherstel, niet onafhankelijk geverifieerd"
         print(f"[DATA] {ticker}: {data_note}", flush=True)
+    return analyse_prepared_history(ticker,hist,cfg,us_beurs,data_note=data_note)
+
+
+def analyse_prepared_history(ticker,hist,cfg,us_beurs,*,data_note="",insider_loader=None):
+    """Score validated history; the technical-only proof does not ask insiders."""
     closes = hist["Close"].to_numpy(dtype=float)
     volumes = hist["Volume"].to_numpy(dtype=float)
     price = float(closes[-1])
@@ -260,7 +272,7 @@ def analyse_ticker(ticker: str, cfg: dict, us_beurs: bool) -> BeursSigSignaal:
     insider_label = "— n.v.t. (geen betrouwbare insiderdata buiten VS)"
     if us_beurs:
         max_score = 4
-        insider_net_shares = _insider_net_shares(ticker)
+        insider_net_shares = (insider_loader or _insider_net_shares)(ticker)
         if not math.isnan(insider_net_shares) and insider_net_shares > 0:
             score += 1
             insider_label = f"✓ netto {insider_net_shares:,.0f} aandelen gekocht"

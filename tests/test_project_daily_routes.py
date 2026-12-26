@@ -79,7 +79,8 @@ def test_production_routes_are_exclusive_and_r2_never_receives_supabase_secret(f
     assert jobs[job]['if']==expected
     r2=jobs[job+'-r2']
     assert r2['if']=="needs.backend.outputs.backend == 'r2'"
-    assert r2['needs']==(['backend','source-preflight','prepare-r2'] if filename=='refresh_sel_par.yml' else 'backend')
+    assert r2['needs']==({'refresh_sel_par.yml':['backend','source-preflight','prepare-r2'],
+                           'run_01beurssignfull.yml':['backend','prepare-quotes']}.get(filename,'backend'))
     assert r2['concurrency']['group']=='project-r2-writer'
     assert r2['env']['PROJECT_DB_BACKEND']=='r2'
     assert 'SUPABASE_DB_URL' not in json.dumps(r2)
@@ -109,7 +110,7 @@ def test_all_database_source_workflows_have_exclusive_r2_routes_and_preserve_tim
             r2=jobs[name+'-r2']
             assert job['needs']=='backend'
             expected=['backend','prepare-source-r2'] if filename in ('run_01hoogl.yml','run_01beurssign.yml','run_00mrORB.yml','run_00cs.yml') else 'backend'
-            if filename in ('run_00vcp.yml','run_00mrEOD.yml','run_00db.yml','run_00ultxxxV2.yml','run_00ms.yml','run_01marktsent.yml') or (filename=='run_00supervar.yml' and name=='bot-00super-na'):
+            if filename in ('run_00vcp.yml','run_00mrEOD.yml','run_00db.yml','run_00ultxxxV2.yml','run_00ms.yml','run_01marktsent.yml','run_01volatieledipscan.yml','run_00oshaughnessy.yml','run_01beurssignfull.yml') or (filename=='run_00supervar.yml' and name=='bot-00super-na'):
                 expected=['backend','prepare-quotes']
                 assert jobs['prepare-quotes']['needs']=='backend'
                 assert jobs['prepare-quotes']['if']==r2['if']
@@ -117,6 +118,9 @@ def test_all_database_source_workflows_have_exclusive_r2_routes_and_preserve_tim
                 expected=['backend','prepare-quotes']
                 assert jobs['prepare-quotes']['needs']=='backend'
                 assert jobs['prepare-quotes']['if']=="needs.backend.outputs.backend == 'r2' && inputs.mode != 'backtest'"
+            if filename=='run_01beurssign.yml':
+                assert jobs['prepare-source-r2']['needs']==['backend','prepare-quotes']
+                assert jobs['prepare-quotes']['if']==r2['if']
             assert r2['needs']==expected
             assert "needs.backend.outputs.backend == 'supabase'" in job['if']
             assert "needs.backend.outputs.backend == 'r2'" in r2['if']

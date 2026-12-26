@@ -112,7 +112,7 @@ def test_only_bounded_publication_holds_writer(filename,job):
     assert publish['concurrency']['group']=='project-r2-writer'
     assert publish['needs']==['backend','prepare-source-r2']
     assert report['needs']==job and 'concurrency' not in report
-    if filename=='run_00cs.yml':
+    if filename in ('run_00cs.yml','run_01beurssign.yml'):
         materialize=[s for s in prepare['steps'] if 'provider_live fetch' in s.get('run','')]
         assert len(materialize)==1
         assert set(materialize[0]['env'])=={'SHARED_MANIFEST_KEY','R2_ENDPOINT_URL','R2_BUCKET','R2_ACCESS_KEY_ID','R2_SECRET_ACCESS_KEY'}

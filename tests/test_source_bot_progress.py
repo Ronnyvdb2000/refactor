@@ -217,8 +217,19 @@ def test_full_workflows_explicitly_wake_controller():
     import yaml
     for filename in ('run_01hoogl_full.yml', 'run_01beurssignfull.yml'):
         doc = yaml.load((Path('.github/workflows') / filename).read_text(), Loader=yaml.BaseLoader)
-        workers=[job for name,job in doc['jobs'].items() if name not in ('backend','pipeline-followup')]
+        workers=[job for name,job in doc['jobs'].items() if name.startswith('bot-')]
         assert len(workers)==2
+        if filename=='run_01beurssignfull.yml':
+            failure=doc['jobs']['source-prepare-failed']
+            assert failure['needs']==['backend','prepare-quotes']
+            assert "always()" in failure['if'] and "!cancelled()" in failure['if']
+            assert "needs.backend.result == 'failure'" in failure['if']
+            assert "needs.prepare-quotes.result == 'failure'" in failure['if']
+            assert "refs/heads/main" in failure['if']
+            assert failure['permissions']=={'contents':'read','actions':'write'}
+            assert not any('secrets.' in str(step) for step in failure['steps'])
+            assert sum(step.get('run')=='python -m maintenance.source_bot_dispatch --wake' for step in failure['steps'])==1
+            assert 'source-prepare-failed' in doc['jobs']['pipeline-followup']['needs']
         for job in workers:
             assert job['permissions']['actions'] == 'write'
             wake=[step for step in job['steps']
