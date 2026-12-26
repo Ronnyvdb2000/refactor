@@ -3,3 +3,6 @@
 -r requirements-object-storage.txt
 pyarrow==22.0.0
 exchange-calendars
+# Pure checks for Pairs Trading and the technical part of Marktsentiment.
+statsmodels
+vaderSentiment

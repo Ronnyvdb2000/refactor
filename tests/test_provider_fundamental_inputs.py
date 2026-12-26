@@ -66,4 +66,4 @@ def test_dm_stays_report_only_without_database_runtime_or_credentials():
     assert not any(key.startswith('R2_') or key=='SUPABASE_DB_URL' for key in report.get('env',{}))
     assert 'SUPABASE_DB_URL' not in json.dumps(jobs)
     assert 'prepare-quotes' in jobs['pipeline-followup']['needs']
-    assert set(QUOTE_ONLY_CONSUMERS)=={'bot_00cs','bot_00dm'} and len(CONSUMERS)==8
+    assert set(QUOTE_ONLY_CONSUMERS)=={'bot_00cs','bot_00dm'} and len(CONSUMERS)==10

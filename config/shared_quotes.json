@@ -15,7 +15,9 @@
     "bot_00xxxV2",
     "bot_00ms",
     "bot_00cs",
-    "bot_00dm"
+    "bot_00dm",
+    "bot_01cointegr",
+    "bot_01marktsent"
   ],
   "activation": "limited_live_subset",
   "live_subset_tickers": [
