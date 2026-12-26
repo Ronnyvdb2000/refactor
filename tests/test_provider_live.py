@@ -142,5 +142,8 @@ def test_prepare_cli_proves_reuse_and_live_overlay_without_yahoo(monkeypatch,tmp
     live.main()
     report=json.loads((tmp_path/'provider-live/report.json').read_text())
     assert report['second_prepare_reused'] and all(report['overlay_verified'].values())
+    assert report['verification_scope']['bot_00cs']=='quote_input_only'
+    assert report['verification_scope']['bot_00dm']=='quote_input_only'
+    assert report['verification_scope']['bot_00vcp']=='calculator'
     assert report['rows']==(0 if empty else 1002)
     collect.assert_called_once();download.assert_not_called()

@@ -13,7 +13,9 @@
     "bot_00db",
     "bot_00supervar-na",
     "bot_00xxxV2",
-    "bot_00ms"
+    "bot_00ms",
+    "bot_00cs",
+    "bot_00dm"
   ],
   "activation": "limited_live_subset",
   "live_subset_tickers": [

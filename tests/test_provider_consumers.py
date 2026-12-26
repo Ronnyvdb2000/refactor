@@ -31,7 +31,7 @@ def test_extra_real_calculators_read_shared_input_without_yahoo(frame,tmp_path,m
 
 
 def test_consumer_policy_and_workflows_activate_only_reviewed_routes():
-    assert set(CONSUMERS)=={'bot_00vcp','bot_00mr-eod','bot_00db','bot_00supervar-na','bot_00xxxV2','bot_00ms'}
+    assert set(CONSUMERS)=={'bot_00vcp','bot_00mr-eod','bot_00db','bot_00supervar-na','bot_00xxxV2','bot_00ms','bot_00cs','bot_00dm'}
     policy=json.loads(Path('config/shared_quotes.json').read_text())
     assert set(policy['enabled_consumers'])==set(CONSUMERS)
     for filename,job,consumer in [('run_00db.yml','bot-00db-r2','bot_00db'),

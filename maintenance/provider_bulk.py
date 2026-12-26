@@ -9,7 +9,7 @@ from common.free_provider_clients import FreeClient
 from common.provider_sessions import pilot_cutoff
 from common.provider_universe import live_symbols,reserve_credits
 from common.provider_quotes import collect
-from common.shared_quotes import canonical,digest,local_history,empty_frame,policy
+from common.shared_quotes import canonical,digest,local_history,empty_frame,policy,QUOTE_ONLY_CONSUMERS
 from maintenance.shared_quote_pilot import storage,calculate
 
 
@@ -46,7 +46,8 @@ def main(*,parse_args=True,allow_empty=False):
                 auto_adjust=True,consumer=consumer)
             verified[consumer]=calculate(shared,consumer)==calculate(fetched,consumer)
         if not all(verified.values()):raise ValueError('Shared provider bulk changed calculator input')
-        report.update(verified=verified,read=reads,rows=len(fetched))
+        report.update(verified=verified,read=reads,rows=len(fetched),verification_scope={
+            c:('quote_input_only' if c in QUOTE_ONLY_CONSUMERS else 'calculator') for c in verified})
         # Raw prices stay in R2; the workflow artifact contains derived metadata only.
         for path in (target/'materialized').glob('*'):path.unlink()
         (target/'materialized').rmdir()
