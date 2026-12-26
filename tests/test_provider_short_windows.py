@@ -157,7 +157,7 @@ def test_workflow_routes_keep_writer_boundaries_and_same_budget():
             assert jobs['bot-01beurssig-r2']['needs']==['backend','prepare-source-r2']
         else:assert jobs[job]['concurrency']['group']=='project-r2-writer'
     policy=json.loads(Path('config/provider_universe.json').read_text())
-    assert policy['max_symbols']==64 and policy['daily_credits']==128
+    assert policy['max_symbols']==128 and policy['daily_credits']==128
     consumers=json.loads(Path('config/shared_quotes.json').read_text())['enabled_consumers']
     assert len(consumers)==13
     assert not {'bot_00kr','bot_00mail','bot_01repititief','bot_01hoogl'}&set(consumers)

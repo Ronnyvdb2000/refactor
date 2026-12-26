@@ -15,7 +15,7 @@ from test_provider_quotes import history,publish,NOW
 def test_64_symbol_config_matches_active_source_lists_and_keeps_old_probes_small():
     from common.io import load_active_tickers_from_file
     mapping=live_symbols()
-    assert len(mapping)==64 and mapping['AAPL']=='NASDAQ' and mapping['RL']=='NYSE'
+    assert len(mapping)==128 and mapping['AAPL']=='NASDAQ' and mapping['RL']=='NYSE'
     assert set(mapping)-set(US_SYMBOLS)<=set(load_active_tickers_from_file('data/tickers_057x.txt'))
     default=FreeClient('twelve_data','test')
     assert default.symbols==US_SYMBOLS and default.limit==4
@@ -49,7 +49,7 @@ def test_migration_from_two_to_64_symbols_refreshes_once_then_reuses(tmp_path):
     _,newkey,_=publish(objects,frames,{t:'yahoo' for t in mapping})
     collector=Mock(return_value={'manifest_key':newkey,'calls':{'twelve_data':64,'yahoo_functions':64}})
     report=ensure(store,tmp_path,now=NOW,collector=collector)
-    assert not report['reused'] and report['rows']==64*501 and len(report['sources'])==64
+    assert not report['reused'] and report['rows']==128*501 and len(report['sources'])==128
     second=ensure(store,tmp_path,now=NOW,collector=Mock(side_effect=AssertionError('No recollection')))
     assert second['reused'] and second['manifest_key']==newkey
     collector.assert_called_once()
@@ -167,7 +167,7 @@ def test_old_32_cache_stays_readable_while_new_64_cache_is_prepared(tmp_path):
     objects.put_object(Bucket='test',Key=old_pointer,Body=marker)
     _,new_key,_=publish(objects,pd.concat([history(t) for t in mapping],ignore_index=True),{t:'yahoo' for t in mapping})
     prepared=ensure(store,tmp_path/'new',now=NOW,collector=lambda:{'manifest_key':new_key,'calls':{}})
-    assert prepared['rows']==64*501 and not prepared['reused']
+    assert prepared['rows']==128*501 and not prepared['reused']
     assert objects.data[old_pointer]==marker
     old_rows,old_manifest,_=store.fetch(old_key,tmp_path/'old',now=NOW)
     assert len(old_rows)==32*501 and set(old_manifest['requested'])==set(previous)
@@ -175,7 +175,7 @@ def test_old_32_cache_stays_readable_while_new_64_cache_is_prepared(tmp_path):
 
 def test_live_client_rejects_limit_above_reviewed_64_symbols():
     with pytest.raises(ValueError,match='Unreviewed live request budget'):
-        FreeClient('twelve_data','test',symbols=live_symbols(),limit=65)
+        FreeClient('twelve_data','test',symbols=live_symbols(),limit=129)
 
 
 def test_two_old_free_packages_skip_untested_free_symbols_but_yahoo_still_checks_them():
@@ -204,3 +204,17 @@ def test_invalid_free_package_breaks_consecutive_freshness_streak():
         yahoo_loader=lambda names,**kwargs:history(names[0]))
     assert result['complete'] and not result['free_freshness_guard_triggered']
     assert client.history.call_count==4 and result['accepted']['AA']['provider']=='twelve_data_free'
+
+
+def test_128_symbols_use_the_same_daily_budget_and_preserve_64_cache_contract():
+    objects=Objects();store=Quotes(objects,'test');day=date(2026,12,26)
+    assert reserve_credits(store,128,day)
+    assert not reserve_credits(store,1,day)
+    assert reserve_credits(store,128,day+timedelta(days=1))
+    assert FreeClient('twelve_data','test',symbols=live_symbols(),limit=128).limit==128
+
+
+def test_same_exchange_tickers_share_calendar_without_skipping_identity_checks():
+    from common.provider_sessions import calendar
+    assert calendar('RL',date(2025,1,1),date(2026,1,1)) is calendar('ABT',date(2025,1,1),date(2026,1,1))
+    with pytest.raises(KeyError):calendar('UNKNOWN',date(2025,1,1),date(2026,1,1))

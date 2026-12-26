@@ -109,7 +109,7 @@ def test_workflows_prepare_before_writer_and_retain_news_budget_and_backend_boun
             assert execute['env']['NEWSAPI_KEY']=='${{ secrets.NEWSAPI_KEY }}'
     # Neither the provider budget nor the reviewed universe expands.
     config=json.loads(Path('config/provider_universe.json').read_text())
-    assert config['daily_credits']==128 and config['max_symbols']==64
+    assert config['daily_credits']==128 and config['max_symbols']==128
 
 
 @pytest.mark.parametrize('backend,mode,prepared,cancelled,expected',[

@@ -342,3 +342,19 @@ op een oudere gefaalde Hoogland-bron voor selectiedatum 24 december. De log van
 die bron (`51497231780`) bevestigt `Hoogland paused for Yahoo; checkpoint saved;
 no publication`. De feature-preflight voerde zelf geen koersophaling uit. Nieuwe groene bronruns herstellen geen
 historische beschikbaarheid en bewijzen niet dat Yahoo nooit meer blokkeert.
+
+
+### Uitbreiding naar 128 US-tickers
+
+De dertien aangesloten koersroutes kunnen nu 128 goedgekeurde US-tickers
+hergebruiken. De extra 64 NYSE-symbolen staan in de actieve 057x-bronlijst.
+Het budget blijft 128 gereserveerde gratis credits per UTC-dag: één volledige
+reservering in plaats van twee rondes van 64. Eerdere reserveringen tellen mee;
+bij onvoldoende resterend budget blijft de bestaande Yahoo-terugval gelden.
+De standaard kleine providerproeven blijven op twee symbolen/vier aanvragen.
+
+De universe-hash geeft de grotere set een eigen dagpointer. Oude pakketten en
+pointers blijven intact voor reeds gestarte runs. Opslaglimieten, versheids-,
+kalender- en integriteitscontroles blijven gelijk. Ontbrekende tickers blijven
+zichtbaar; deze configuratie-uitbreiding is pas operationeel bewezen na een
+geslaagde begrensde main-proef.
