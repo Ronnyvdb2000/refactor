@@ -4,6 +4,7 @@ on:
     paths:
       - common/io.py
       - common/shared_quotes.py
+      - common/daily_quotes.py
       - common/provider_*.py
       - common/free_provider_clients.py
       - maintenance/provider_*.py

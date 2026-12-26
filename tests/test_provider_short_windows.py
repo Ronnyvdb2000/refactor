@@ -169,3 +169,29 @@ def test_price_package_is_not_confused_with_usable_technical_data(package,monkey
     objects=Objects();store,key,_=publish(objects,frame,{'AAPL':'yahoo','RL':'yahoo'})
     store.fetch(key,folder,now=NOW);monkeypatch.setenv('SHARED_QUOTES_CONSUMER',consumer)
     assert calculate_prepared(['AAPL','RL'],consumer)==calculate(frame,consumer)
+
+
+@pytest.mark.parametrize('consumer',DIRECT_DAILY_CONSUMERS)
+def test_disabled_adapter_keeps_original_route_without_object_storage_dependencies(package,monkeypatch,consumer):
+    import builtins
+    from strats import bot_01beurssign as beurs,bot_01volhunter as vol,bot_00oshaughnessy as osh
+    folder,frame=package;monkeypatch.delenv('SHARED_QUOTES_SUBSET_PATH')
+    source=frame.loc[frame.Ticker=='AAPL'].drop(columns='Ticker').set_index('Date')
+    ticker=Mock();ticker.history.return_value=source
+    factory=Mock(return_value=ticker);batch=Mock(return_value=source)
+    monkeypatch.setattr(beurs.yf,'Ticker',factory);monkeypatch.setattr(vol.yf,'download',batch)
+    original=builtins.__import__
+    def no_object_dependencies(name,*args,**kwargs):
+        if name.startswith(('common.provider_subset','common.shared_quotes','botocore','boto3')):
+            raise AssertionError('Disabled adapter must not import object storage')
+        return original(name,*args,**kwargs)
+    monkeypatch.setattr(builtins,'__import__',no_object_dependencies)
+    if consumer=='bot_01beurssign':
+        assert beurs.analyse_ticker('AAPL',beurs.MODUS_CFG['live'],False).ticker=='AAPL'
+        assert ticker.history.call_args.kwargs['period']=='6mo'
+    elif consumer=='bot_01volhunter':
+        assert set(vol.download_batch(['AAPL']))=={'AAPL'}
+        assert batch.call_args.kwargs['period']=='8mo'
+    else:
+        assert np.isfinite(osh.bereken_momentum_pct('AAPL',6))
+        assert ticker.history.call_args.kwargs['start']=='2026-06-12'

@@ -199,7 +199,7 @@ def _insider_net_shares(ticker: str, dagen: int = 90) -> float:
 
 
 def analyse_ticker(ticker: str, cfg: dict, us_beurs: bool) -> BeursSigSignaal:
-    from common.provider_subset import prepared_daily
+    from common.daily_quotes import prepared_daily
     shared,frame=prepared_daily([ticker],'bot_01beurssign',
         start=(pd.Timestamp(today_str())-pd.DateOffset(months=6)).date().isoformat())
     tk=None

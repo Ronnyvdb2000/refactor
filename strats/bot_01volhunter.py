@@ -156,7 +156,7 @@ def download_batch(tickers, period="8mo", issues=None, gate=None):
     out, raw = {}, {}
     if not tickers:
         return out
-    from common.provider_subset import prepared_daily
+    from common.daily_quotes import prepared_daily
     shared=[]
     if period=='8mo':
         shared,frame=prepared_daily(tickers,'bot_01volhunter',

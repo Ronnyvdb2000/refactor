@@ -326,7 +326,10 @@ zichtbaar.
 De grenzen blijven 64 US-tickers, maximaal 128 gereserveerde gratis credits per
 UTC-dag en dezelfde private R2-opslag. KR vraagt drie jaar, mail/ultmail vijf jaar,
 seizoenspatronen vijftien jaar en ORB intradaybars; die worden niet verkort om ze
-in dit pakket te laten passen. Graham, Fisher, Greenblatt, Hoogland en Kasstroom
+in dit pakket te laten passen. Zonder ingeschakeld pakket importeert de dunne
+`common.daily_quotes`-adapter geen objectopslagbibliotheken, zodat de bestaande
+providerroute ook in de oude installatieomgeving blijft werken.
+Graham, Fisher, Greenblatt, Hoogland en Kasstroom
 hebben vooral bedrijfsgegevens en soms niet-aangepaste FX-koersen nodig. Deze
 OHLCV-laag vervangt die aanvragen niet.
 

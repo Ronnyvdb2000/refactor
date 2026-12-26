@@ -249,7 +249,7 @@ def bereken_momentum_pct(ticker: str, maanden: int) -> float:
             return float("nan")
         today = pd.Timestamp(today_str())
         anchor = today - pd.DateOffset(months=maanden)
-        from common.provider_subset import prepared_daily
+        from common.daily_quotes import prepared_daily
         begin=(anchor-pd.Timedelta(days=14)).date().isoformat()
         end=(today+pd.Timedelta(days=1)).date().isoformat()
         shared,frame=prepared_daily([ticker],'bot_00oshaughnessy',start=begin,end=end)
