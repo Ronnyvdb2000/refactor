@@ -11,7 +11,10 @@ from common.project_retention import MANAGED
 def digest(plan):
     if plan.get('status') != 'planned' or plan.get('dry_run') is not True:
         raise ValueError('A successful dry-run plan is required')
-    return hashlib.sha256(canonical(plan)).hexdigest()
+    # The total includes mutable lease/fence JSON; acquiring the cleanup lock
+    # changes those bytes without changing a single deletion candidate.
+    reviewed = {key:value for key,value in plan.items() if key != 'inspected_bytes'}
+    return hashlib.sha256(canonical(reviewed)).hexdigest()
 
 
 def apply(objects, build_plan, expected_digest, *, max_objects, max_bytes, namespace="project/v1"):

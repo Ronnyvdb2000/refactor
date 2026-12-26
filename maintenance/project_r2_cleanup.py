@@ -2,9 +2,12 @@
 import argparse
 import json
 import os
+import tempfile
 from pathlib import Path
 
-from common.backtest_storage import store
+from common.backtest_storage import store, R2Store
+from common.project_read_cache import ReadCache
+from common.project_storage_usage import inventory, usage
 from common.project_cleanup import apply, digest
 from common.project_registry_repair import repair
 from maintenance.project_r2_storage_report import report
@@ -19,31 +22,48 @@ def main():
     target = Path('results/project_r2_cleanup.json')
     target.parent.mkdir(exist_ok=True)
     result = dict(status='started', objects_deleted=0)
+    temporary = tempfile.TemporaryDirectory(prefix='project-cleanup-cache-')
+    def phase(name):
+        result['phase'] = name
+        target.write_text(json.dumps(result, indent=2)+'\n')
+        print('Project cleanup phase: '+name, flush=True)
+    def accounting(objects):
+        config = json.loads(Path('config/project_runtime.json').read_text())
+        return usage(inventory(objects), max_bytes=config['max_project_bytes'])
     try:
-        objects = store()
+        base = store()
+        client = ReadCache(base.client, temporary.name)
+        objects = R2Store(client, base.bucket, base.prefix)
+        phase('verify_registry')
         result['repair'] = repair(objects, grace_days=args.grace_days)
         if result['repair']['status'] != 'registry_verified':
             result['status'] = 'blocked'
             raise RuntimeError('Reference proof blocks cleanup')
         # Rebuild under the cleanup lock; reject any change to the reviewed plan.
-        before = report(objects, grace_days=args.grace_days)
+        phase('inventory_before_cleanup')
+        before = dict(storage=accounting(objects), retention=result['repair']['proof'])
         result['before'] = before
         plan = before['retention']
         if plan['status'] != 'planned':
             result['status'] = 'blocked'
             raise RuntimeError('Reference proof blocks cleanup')
+        phase('revalidate_and_delete')
         result['cleanup'] = apply(objects,
             lambda: report(objects, grace_days=args.grace_days)['retention'],
             digest(plan), max_objects=10000, max_bytes=4*1024**3)
         result['objects_deleted'] = result['cleanup']['objects_deleted']
-        result['after'] = report(objects, grace_days=args.grace_days)
+        phase('inventory_after_cleanup')
+        result['after'] = dict(storage=accounting(objects))
+        result['net_bytes_freed'] = before['storage']['project_bytes']-result['after']['storage']['project_bytes']
+        result['local_cache'] = dict(downloads=client.downloads, hits=client.hits, bytes=client.bytes)
         result['status'] = 'completed'
     except Exception as error:
         result.update(status='failed', failure_type=type(error).__name__)
         raise
     finally:
         target.write_text(json.dumps(result, indent=2)+'\n')
-        print(json.dumps(result))
+        print(json.dumps(result), flush=True)
+        temporary.cleanup()
 
 
 if __name__ == '__main__':
