@@ -4,3 +4,6 @@ meta_model_output.log
 __pycache__/
 *.pyc
 .weekly-cache/
+
+# Local materializations and derived central history reports.
+central-history/

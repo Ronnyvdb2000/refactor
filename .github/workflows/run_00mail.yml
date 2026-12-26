@@ -38,7 +38,15 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -c requirements-runtime-constraints.txt yfinance pandas requests python-dotenv numpy
+          pip install -c requirements-runtime-constraints.txt yfinance pandas requests python-dotenv numpy -r requirements-shared-quotes.txt
+
+      - name: Lees de opgeslagen centrale tickerhistorie
+        env:
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.central_history --fetch --consumer bot_00mail
 
       - name: Run Trading Bot
         env:

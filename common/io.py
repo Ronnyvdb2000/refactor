@@ -121,6 +121,16 @@ def download_history(tickers: List[str], period: str = "2y",
     individual fallback. The reviewed shared subset can separately declare
     unavailable tickers; it never replaces them with older observations.
     """
+    if os.getenv('CENTRAL_QUOTES_PATH'):
+        from .central_quote_reader import history
+        return history(tickers, period=period, start=start, end=end, auto_adjust=auto_adjust,
+            remaining=lambda names: _download_existing_history(names, period, start, end,
+                auto_adjust, request_timeout=request_timeout))
+    return _download_existing_history(tickers, period, start, end, auto_adjust,
+                                      request_timeout=request_timeout)
+
+
+def _download_existing_history(tickers, period, start, end, auto_adjust, *, request_timeout=None):
     if os.getenv('SHARED_QUOTES_PATH'):
         from .shared_quotes import local_history
         return local_history(os.environ['SHARED_QUOTES_PATH'],tickers,period=period,

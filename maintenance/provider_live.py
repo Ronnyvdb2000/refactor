@@ -70,7 +70,16 @@ def main():
     objects=storage()
     if args.mode=='fetch':
         if not args.manifest_key:raise ValueError('Missing prepared manifest key')
-        materialize(objects,args.manifest_key,args.folder,datetime.now(timezone.utc));return
+        materialize(objects,args.manifest_key,args.folder,datetime.now(timezone.utc))
+        # Export centrally stored names outside the original US subset as well.
+        # Only this materialization step receives object-storage credentials.
+        from common.central_quote_reader import materialize as central_materialize,consumer_tickers
+        central_folder=Path(args.folder)/'central'
+        central_materialize(central_folder,tickers=consumer_tickers(os.getenv('SHARED_QUOTES_CONSUMER','')))
+        if os.getenv('GITHUB_ENV'):
+            with open(os.environ['GITHUB_ENV'],'a') as output:
+                output.write('CENTRAL_QUOTES_PATH='+str(central_folder.resolve())+'\n')
+        return
     if os.getenv('GITHUB_REF')!='refs/heads/main':raise ValueError('Main branch required')
     report=ensure(objects,args.folder)
     if args.verify_reuse:

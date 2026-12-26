@@ -358,3 +358,14 @@ pointers blijven intact voor reeds gestarte runs. Opslaglimieten, versheids-,
 kalender- en integriteitscontroles blijven gelijk. Ontbrekende tickers blijven
 zichtbaar; deze configuratie-uitbreiding is pas operationeel bewezen na een
 geslaagde begrensde main-proef.
+
+
+### Blijvende historie voor het volledige actieve universum
+
+Naast de dagpakketten bestaat nu een hervatbare centrale historie met een
+langste benodigd venster per ticker: twee, vijf of vijftien jaar. De bestaande
+dertien readers en de langere KR/Mail/Ultmail/seizoensroutes kunnen hiervan
+lokale gecontroleerde invoer lezen; SuperVAR Europa is eveneens gekoppeld.
+De daadwerkelijke dekking groeit pas wanneer de nieuwe collector op main draait.
+Zie [centrale tickerhistorie](central_history.md) voor de opslaggrens,
+correctiecontroles, hervatregels en de resterende providerterugval.

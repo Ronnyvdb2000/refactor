@@ -2,6 +2,17 @@ name: Gedeelde koerslaag - opslag en lezercontroles
 on:
   pull_request:
     paths:
+      - .github/workflows/run_00kr.yml
+      - .github/workflows/run_00mail.yml
+      - .github/workflows/run_00ultmail.yml
+      - .github/workflows/run_00supervar.yml
+      - .github/workflows/run_01repititief.yml
+      - common/central_history.py
+      - common/central_quote_reader.py
+      - maintenance/central_history.py
+      - config/central_history.json
+      - tests/test_central_history.py
+      - .github/workflows/central_history.yml
       - common/io.py
       - common/shared_quotes.py
       - common/daily_quotes.py
@@ -37,4 +48,4 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-shared-quotes.txt pytest PyYAML
-      - run: python -m pytest tests/test_shared_quotes.py tests/test_yahoo_budget.py tests/test_provider*.py -q
+      - run: python -m pytest tests/test_central_history.py tests/test_shared_quotes.py tests/test_yahoo_budget.py tests/test_provider*.py -q
