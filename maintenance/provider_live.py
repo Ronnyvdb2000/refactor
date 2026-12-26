@@ -84,7 +84,7 @@ def main():
         try:
             os.environ['SHARED_QUOTES_SUBSET_PATH']=args.folder
             report['overlay_verified']={}
-            for consumer in ('bot_00vcp','bot_00mr-eod'):
+            for consumer in policy()['enabled_consumers']:
                 os.environ['SHARED_QUOTES_CONSUMER']=consumer
                 actual=download_history(accepted)
                 report['overlay_verified'][consumer]=calculate(actual,consumer)==calculate(frame,consumer)

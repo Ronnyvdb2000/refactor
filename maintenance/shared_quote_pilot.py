@@ -9,7 +9,7 @@ import time
 
 import pandas as pd
 
-from common.shared_quotes import Quotes, COLUMNS, canonical, digest, validate_frame, value_issues
+from common.shared_quotes import Quotes, COLUMNS, canonical, digest, validate_frame, value_issues, CONSUMERS
 
 
 def storage():
@@ -80,6 +80,25 @@ def calculate(frame,consumer):
         for ticker,group in frame.groupby('Ticker'):
             entries,exits=generate_mr_signals(add_eod_indicators(clean_prices(group)),'')
             results[ticker]=encode(dict(entries=[asdict(x) for x in entries],exits=[asdict(x) for x in exits]))
+    elif consumer=='bot_00db':
+        from strats.bot_00db import analyse_ticker
+        for ticker,group in frame.groupby('Ticker'):
+            value=analyse_ticker(ticker,group)
+            results[ticker]=encode(asdict(value)) if value is not None else None
+    elif consumer=='bot_00supervar-na':
+        import numpy as np
+        from strats.bot_00supervar import prepare_universe,add_indicators,compute_rs_ratings,analyse_ticker
+        data,skipped=prepare_universe(frame,sorted(set(frame.Ticker)))
+        results={'skipped':skipped,'signals':{}}
+        if not data.empty:
+            data=add_indicators(data,compute_rs_ratings(data))
+            last=data.sort_values('Date').groupby('Ticker').tail(1)
+            volumes=last['VolPct'].replace([np.inf,-np.inf],np.nan).dropna()
+            if not volumes.empty:
+                threshold=float(volumes.median())
+                for ticker,group in data.groupby('Ticker'):
+                    value=analyse_ticker(ticker,group,threshold)
+                    results['signals'][ticker]=encode(asdict(value)) if value is not None else None
     else:raise ValueError('Unsupported quote pilot consumer')
     return canonical(results)
 
@@ -115,7 +134,7 @@ def main():
     sub=parser.add_subparsers(dest='command',required=True)
     p=sub.add_parser('collect');p.add_argument('--limit',type=int,default=50)
     p=sub.add_parser('verify');p.add_argument('--manifest-key',required=True)
-    p.add_argument('--consumer',choices=('bot_00vcp','bot_00mr-eod'),required=True)
+    p.add_argument('--consumer',choices=CONSUMERS,required=True)
     args=parser.parse_args()
     if args.command=='collect':collect(args.limit)
     else:verify(args.manifest_key,args.consumer)

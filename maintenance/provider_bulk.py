@@ -9,7 +9,7 @@ from common.free_provider_clients import FreeClient
 from common.provider_sessions import pilot_cutoff
 from common.provider_universe import live_symbols,reserve_credits
 from common.provider_quotes import collect
-from common.shared_quotes import canonical,digest,local_history,empty_frame
+from common.shared_quotes import canonical,digest,local_history,empty_frame,policy
 from maintenance.shared_quote_pilot import storage,calculate
 
 
@@ -41,7 +41,7 @@ def main(*,parse_args=True,allow_empty=False):
         fetched,manifest,reads=objects.fetch(key,target/'materialized')
         pd.testing.assert_frame_equal(frame.sort_values(['Ticker','Date']).reset_index(drop=True),fetched,check_exact=True)
         verified={}
-        for consumer in ('bot_00vcp','bot_00mr-eod'):
+        for consumer in policy()['enabled_consumers']:
             shared=local_history(target/'materialized',list(result['accepted']),period='2y',start=None,end=None,
                 auto_adjust=True,consumer=consumer)
             verified[consumer]=calculate(shared,consumer)==calculate(fetched,consumer)
