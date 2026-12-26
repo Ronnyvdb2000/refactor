@@ -99,6 +99,26 @@ def calculate(frame,consumer):
                 for ticker,group in data.groupby('Ticker'):
                     value=analyse_ticker(ticker,group,threshold)
                     results['signals'][ticker]=encode(asdict(value)) if value is not None else None
+    elif consumer=='bot_00xxxV2':
+        import pandas as pd
+        from strats.bot_00xxxV2 import clean_history,add_indicators,generate_signals_for_day,today_str
+        today=pd.Timestamp(today_str())
+        for ticker,group in frame.groupby('Ticker'):
+            data=clean_history(group)
+            if not data.empty:data=data.loc[data.Date<today]
+            results[ticker]=[]
+            if len(data)>=200 and (today-data.Date.iloc[-1]).days<=7:
+                enriched=add_indicators(data)
+                for signal in generate_signals_for_day(enriched,enriched.Date.iloc[-1].date()):
+                    row=asdict(signal);row['date']=signal.date.isoformat()
+                    results[ticker].append(encode(row))
+    elif consumer=='bot_00ms':
+        from strats.bot_00ms import add_indicators,compute_rs_ratings,analyse_ticker
+        if not frame.empty:
+            data=add_indicators(frame,compute_rs_ratings(frame))
+            for ticker,group in data.groupby('Ticker'):
+                value=analyse_ticker(ticker,group)
+                results[ticker]=encode(asdict(value)) if value is not None else None
     else:raise ValueError('Unsupported quote pilot consumer')
     return canonical(results)
 

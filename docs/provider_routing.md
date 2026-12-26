@@ -218,3 +218,25 @@ invoerbehoud na opslag en materialisatie, niet gelijkblijvende rangschikking in
 het volledige live universum. De daadwerkelijke strategielogica, regiogroepering
 en publicaties zijn niet gewijzigd. Resterende tickers en andere periodes blijven
 via de bestaande Yahoo-route lopen. Het gratis reserveringsbudget blijft 128.
+
+### Zes dagelijkse consumenten, ongewijzigd aanvraagbudget
+
+Ook Global Engine (`bot_00xxxV2`) en Minervini/SEPA (`bot_00ms`) gebruiken nu het
+bestaande dagpakket voor de 64 geconfigureerde symbolen. Daarmee delen zes
+R2-routes deze koersinvoer, zonder uitbreiding van het universum of de 128
+creditreserveringen per UTC-dag. Hun voorbereiding en centrale opvolging volgen
+hetzelfde gecontroleerde pad als de vier eerdere consumenten.
+
+De verificatie voert de bestaande Global Engine-indicatoren en dagelijkse
+signaalgenerator uit; signaaldatums worden expliciet als ISO-dag teruggegeven.
+Voor Minervini/SEPA worden de bestaande relatieve-sterkteberekening, indicatoren
+en tickeranalyse uitgevoerd. Benchmark- en marktregimeaanvragen blijven op hun
+bestaande route; die volledige regimes worden niet door de subsetcontrole
+bewezen of vervangen. Een test controleert dat een benchmark naast een gedeeld
+aandeel uitsluitend voor de benchmark naar Yahoo gaat.
+
+De productie-strategielogica, portefeuille-/exitafhandeling, valutagegevens en
+normale meldingen zijn niet gewijzigd. De begrensde live verificatie publiceert
+geen modelselecties en opent geen portefeuilleboek of brokerverbinding. Zij
+controleert gelijkblijvende invoer en calculatoruitvoer na cachehergebruik,
+niet hetzelfde volledige-universumresultaat als een andere provider.

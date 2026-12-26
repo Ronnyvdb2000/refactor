@@ -3,7 +3,7 @@ on:
   # One bounded verification when this workflow changes on main.
   push:
     branches: [main]
-    paths: ['.github/workflows/provider_bulk.yml', 'common/provider_quotes.py', 'maintenance/provider_bulk.py', 'maintenance/provider_live.py', 'common/provider_subset.py', 'common/provider_universe.py', 'config/provider_universe.json']
+    paths: ['.github/workflows/provider_bulk.yml', 'common/provider_quotes.py', 'maintenance/provider_bulk.py', 'maintenance/provider_live.py', 'common/provider_subset.py', 'common/provider_universe.py', 'config/provider_universe.json', 'config/shared_quotes.json', 'common/shared_quotes.py', 'maintenance/shared_quote_pilot.py']
   workflow_dispatch:
 permissions:
   contents: read
