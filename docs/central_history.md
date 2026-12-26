@@ -45,6 +45,10 @@ bepaald aantal uren voltooid is.
   vóór de laatste opgeslagen koers aangevuld. De kleine overlap controleert of
   prijzen en volume nog dezelfde basis hebben. Bij een wijziging volgt een
   volledige herophaling van die ticker; bronnen worden niet aan elkaar geplakt.
+- Oudere ontbrekende sessies krijgen per poging één gerichte herstelophaling:
+  zeven dagen vóór het eerste gat tot hoogstens 31 dagen erna. Overlap bewaakt
+  ook hierbij de koersbasis; bestaande sessies mogen niet verdwijnen. Een
+  aanhoudend gat blijft expliciet.
 - Iedere negentig dagen volgt ook een volledige controle voor correcties buiten
   de overlap. Dit kan niet garanderen dat elke externe correctie onmiddellijk
   zichtbaar wordt. Een antwoord dat bestaande sessies weglaat wordt afgewezen.

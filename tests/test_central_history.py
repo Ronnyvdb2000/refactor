@@ -288,3 +288,18 @@ def test_long_history_workflows_materialize_before_scan_without_passing_keys_to_
         if 'mail' in consumer:
             scan = next(s for s in steps if 'python -m strats.' in s.get('run', ''))
             assert not any(key.startswith('R2_') for key in scan['env'])
+
+
+def test_old_gap_is_repaired_with_bounded_request_without_reloading_entire_history():
+    store = central.History(Objects(), 'bucket')
+    complete = history()
+    gapped = complete[complete.Date != pd.Timestamp('2020-06-15')].reset_index(drop=True)
+    populate(store, frame=gapped)
+    fetch = loader_for(complete)
+    result = update(store, 'AAPL', NOW + timedelta(days=1), fetch)
+    assert result['mode'] == 'incremental' and result['missing_sessions'] == 0
+    assert fetch.call_count == 1
+    assert fetch.call_args.kwargs['start'] == '2020-06-08'
+    assert fetch.call_args.kwargs['end'] == '2020-07-17'
+    actual, _, _ = store.read('AAPL')
+    pd.testing.assert_frame_equal(actual, complete, check_exact=True)

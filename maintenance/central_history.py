@@ -50,16 +50,17 @@ def update(store, ticker, now, loader, *, prior=None, years=15):
     old, meta, etag = prior if prior is not None else store.read(ticker)
     plan = request_plan(old, meta, ticker, now, years)
     cutoff, start, full = plan['cutoff'], plan['start'], plan['full']
-    if plan['reuse']:
+    if plan['reuse'] and not meta['coverage']['missing_sessions']:
         store.checkpoint(ticker, now, 'reused')
         return dict(ticker=ticker, mode='reused', calls=0, rows=len(old))
     # Seven calendar days overlap prove that both pieces still use one adjusted
     # price basis. Any revision (including dividends/splits) reloads the full ticker.
     lower, end = plan['lower'], plan['end']
-    incoming = clean(loader([ticker], start=str(lower), end=str(end), auto_adjust=True,
-                            request_timeout=20), ticker, lower, cutoff)
-    calls = 1
-    if not full:
+    incoming = (old.copy() if plan['reuse'] else
+                clean(loader([ticker], start=str(lower), end=str(end), auto_adjust=True,
+                             request_timeout=20), ticker, lower, cutoff))
+    calls = 0 if plan['reuse'] else 1
+    if not full and not plan['reuse']:
         overlap = old.merge(incoming, on=['Ticker', 'Date'], suffixes=('_old', '_new'))
         if overlap.empty:
             raise ProviderDataUnavailable('No overlap to prove a consistent adjusted price basis')
@@ -78,6 +79,33 @@ def update(store, ticker, now, loader, *, prior=None, years=15):
     if meta and full and (set(old.Date) - set(incoming.Date)):
         raise ProviderDataUnavailable('Full refresh would silently remove existing sessions')
     status = coverage(ticker, incoming, cutoff)
+    # Repair one bounded old gap window per attempt. Suspensions remain explicit;
+    # never manufacture rows or repeatedly download a decade for a single hole.
+    gaps = status['missing_sessions']
+    if not full and gaps and (plan['reuse'] or day(gaps[0]) < lower):
+        repair_start = max(start, day(gaps[0]) - timedelta(days=7))
+        repair_end = min(cutoff, day(gaps[0]) + timedelta(days=31)) + timedelta(days=1)
+        repair = clean(loader([ticker], start=str(repair_start), end=str(repair_end),
+                              auto_adjust=True, request_timeout=20), ticker, repair_start, repair_end - timedelta(days=1))
+        calls += 1
+        overlap = incoming.merge(repair, on=['Ticker', 'Date'], suffixes=('_old', '_new'))
+        if overlap.empty:
+            raise ProviderDataUnavailable('No overlap for historical gap repair')
+        changed = any(not np.allclose(overlap[c + '_old'], overlap[c + '_new'],
+                       rtol=1e-10, atol=1e-12) for c in COLUMNS[2:])
+        if changed:
+            replacement = clean(loader([ticker], start=str(start), end=str(end), auto_adjust=True,
+                                       request_timeout=20), ticker, start, cutoff)
+            calls += 1
+            if set(incoming.Date) - set(replacement.Date):
+                raise ProviderDataUnavailable('Gap refresh would silently remove existing sessions')
+            incoming, full = replacement, True
+        else:
+            selected = (incoming.Date >= pd.Timestamp(repair_start)) & (incoming.Date < pd.Timestamp(repair_end))
+            if set(incoming.loc[selected, 'Date']) - set(repair.Date):
+                raise ProviderDataUnavailable('Gap repair would silently remove an existing session')
+            incoming = pd.concat([incoming[~selected], repair], ignore_index=True).sort_values('Date').reset_index(drop=True)
+        status = coverage(ticker, incoming, cutoff)
     metadata = dict(ticker=ticker, requested_start=str(start), checked_through=str(cutoff),
         full_checked_on=str(now.date()) if full else meta['full_checked_on'], coverage=status)
     store.write(ticker, incoming, metadata, etag, now)
