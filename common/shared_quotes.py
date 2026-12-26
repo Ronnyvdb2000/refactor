@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PREFIX = 'market-data/v1'
 MAX_MANIFEST = 1024 * 1024
 COLUMNS = ['Date','Ticker','Open','High','Low','Close','Volume']
-CONSUMERS = ('bot_00vcp','bot_00mr-eod','bot_00db','bot_00supervar-na','bot_00xxxV2','bot_00ms')
+CONSUMERS = ('bot_00vcp','bot_00mr-eod','bot_00db','bot_00supervar-na','bot_00xxxV2','bot_00ms','bot_00cs','bot_00dm')
+QUOTE_ONLY_CONSUMERS = ('bot_00cs','bot_00dm')
 
 
 def policy():

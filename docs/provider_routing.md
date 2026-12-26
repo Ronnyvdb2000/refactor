@@ -240,3 +240,25 @@ normale meldingen zijn niet gewijzigd. De begrensde live verificatie publiceert
 geen modelselecties en opent geen portefeuilleboek of brokerverbinding. Zij
 controleert gelijkblijvende invoer en calculatoruitvoer na cachehergebruik,
 niet hetzelfde volledige-universumresultaat als een andere provider.
+
+### Acht koersinvoerroutes, met aparte bedrijfsgegevens
+
+CAN SLIM en de rapportageroute van Dual Momentum hergebruiken nu ook de 64
+koerssymbolen. Hun EPS-, institutionele en omzetgegevens worden niet vervangen
+of ingevuld door de gedeelde koerslaag. De strategie- en dataleverancierlogica
+voor die bedrijfsgegevens blijft intact.
+
+Voor CAN SLIM loopt eerst quotevoorbereiding, daarna de bestaande berekening
+buiten de writer, vervolgens de begrensde duurzame publicatie en bestaande
+rapportage. R2-credentials zijn uitsluitend beschikbaar in de aparte
+materialisatiestap; de scanopdracht en jobomgeving krijgen geen R2-sleutels.
+Dual Momentum blijft databasevrije rapportage: er is geen databasebackend of
+schrijfruntime toegevoegd, en de rapportopdracht krijgt geen R2-sleutels.
+
+De live verificatie markeert beide expliciet als `quote_input_only`: zij
+controleert de volledige OHLCV-invoer via een canonieke digest na lezen door
+`common.io`, zonder EPS- of omzetdata te fabriceren of aanvullende company-API's
+te bellen. Dit bewijst de gekoppelde koersroute, niet een volledige fundamentele
+modelrun. De zes eerdere routes behouden hun echte calculatorcontrole. Het
+64-symbolenpakket, de cacheverwijzing en het reserveringsbudget van 128 blijven
+gelijk. Er worden geen nieuwe handmatige volledige scans of meldingen gestart.

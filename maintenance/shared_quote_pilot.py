@@ -9,7 +9,7 @@ import time
 
 import pandas as pd
 
-from common.shared_quotes import Quotes, COLUMNS, canonical, digest, validate_frame, value_issues, CONSUMERS
+from common.shared_quotes import Quotes, COLUMNS, canonical, digest, validate_frame, value_issues, CONSUMERS, QUOTE_ONLY_CONSUMERS
 
 
 def storage():
@@ -119,6 +119,13 @@ def calculate(frame,consumer):
             for ticker,group in data.groupby('Ticker'):
                 value=analyse_ticker(ticker,group)
                 results[ticker]=encode(asdict(value)) if value is not None else None
+    elif consumer in QUOTE_ONLY_CONSUMERS:
+        # Fundamentals are not present in the shared quote package. Compare the
+        # complete price input without manufacturing company or revenue fields.
+        values=frame[COLUMNS].copy()
+        values['Date']=values.Date.dt.strftime('%Y-%m-%d')
+        results=dict(scope='quote_input_only',rows=len(values),
+            sha256=digest(canonical(values.to_dict('records'))))
     else:raise ValueError('Unsupported quote pilot consumer')
     return canonical(results)
 

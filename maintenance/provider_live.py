@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import re
 from botocore.exceptions import ClientError
-from common.shared_quotes import canonical,digest,moment,policy
+from common.shared_quotes import canonical,digest,moment,policy,QUOTE_ONLY_CONSUMERS
 from maintenance.shared_quote_pilot import storage,calculate
 from common.provider_universe import live_symbols
 
@@ -84,6 +84,8 @@ def main():
         try:
             os.environ['SHARED_QUOTES_SUBSET_PATH']=args.folder
             report['overlay_verified']={}
+            report['verification_scope']={c:('quote_input_only' if c in QUOTE_ONLY_CONSUMERS else 'calculator')
+                for c in policy()['enabled_consumers']}
             for consumer in policy()['enabled_consumers']:
                 os.environ['SHARED_QUOTES_CONSUMER']=consumer
                 actual=download_history(accepted)
