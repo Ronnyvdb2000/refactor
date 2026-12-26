@@ -109,10 +109,14 @@ def test_all_database_source_workflows_have_exclusive_r2_routes_and_preserve_tim
             r2=jobs[name+'-r2']
             assert job['needs']=='backend'
             expected=['backend','prepare-source-r2'] if filename in ('run_01hoogl.yml','run_01beurssign.yml','run_00mrORB.yml','run_00cs.yml') else 'backend'
-            if filename in ('run_00vcp.yml','run_00mrEOD.yml','run_00db.yml','run_00ultxxxV2.yml','run_00ms.yml') or (filename=='run_00supervar.yml' and name=='bot-00super-na'):
+            if filename in ('run_00vcp.yml','run_00mrEOD.yml','run_00db.yml','run_00ultxxxV2.yml','run_00ms.yml','run_01marktsent.yml') or (filename=='run_00supervar.yml' and name=='bot-00super-na'):
                 expected=['backend','prepare-quotes']
                 assert jobs['prepare-quotes']['needs']=='backend'
                 assert jobs['prepare-quotes']['if']==r2['if']
+            if filename=='run_01cointr.yml':
+                expected=['backend','prepare-quotes']
+                assert jobs['prepare-quotes']['needs']=='backend'
+                assert jobs['prepare-quotes']['if']=="needs.backend.outputs.backend == 'r2' && inputs.mode != 'backtest'"
             assert r2['needs']==expected
             assert "needs.backend.outputs.backend == 'supabase'" in job['if']
             assert "needs.backend.outputs.backend == 'r2'" in r2['if']
@@ -120,7 +124,12 @@ def test_all_database_source_workflows_have_exclusive_r2_routes_and_preserve_tim
             assert 'secrets.SUPABASE_DB_URL' not in json.dumps([workflow.get('env',{}),r2])
             assert r2['env']['PROJECT_DB_BACKEND']=='r2'
             # Original market-region timing must remain identical on both routes.
-            assert job['if'].replace("'supabase'","'r2'")==r2['if']
+            if filename=='run_01cointr.yml':
+                assert "!cancelled()" in r2['if']
+                assert "inputs.mode == 'backtest' && needs.prepare-quotes.result == 'skipped'" in r2['if']
+                assert "inputs.mode != 'backtest' && needs.prepare-quotes.result == 'success'" in r2['if']
+            else:
+                assert job['if'].replace("'supabase'","'r2'")==r2['if']
 
 
 def test_module_action_executes_arguments_as_data_and_always_stops_local_server():

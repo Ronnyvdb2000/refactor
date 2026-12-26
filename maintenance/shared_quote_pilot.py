@@ -1,4 +1,4 @@
-"""Manual quote pilot: collect once, verify R2 roundtrip in two pure calculators."""
+"""Quote pilot: collect once and verify R2 inputs with explicit per-consumer scope."""
 import argparse
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
@@ -119,6 +119,19 @@ def calculate(frame,consumer):
             for ticker,group in data.groupby('Ticker'):
                 value=analyse_ticker(ticker,group)
                 results[ticker]=encode(asdict(value)) if value is not None else None
+    elif consumer=='bot_01cointegr':
+        from strats.bot_01cointegr import prepare_prices,selecteer_gecointegreerde_paren
+        prices,issues=prepare_prices(frame,sorted(set(frame.Ticker)))
+        signals=selecteer_gecointegreerde_paren(list(prices.columns),prices)
+        results=encode(dict(issues=issues,signals=[asdict(s) for s in signals]))
+    elif consumer=='bot_01marktsent':
+        from strats.bot_01marktsent import prepare_history,analyse_ticker,DataUnavailable
+        results={'scope':'technical_only','issues':{},'signals':{}}
+        for ticker,group in frame.groupby('Ticker'):
+            try:
+                value=analyse_ticker(ticker,prepare_history(group),met_sentiment=False)
+            except DataUnavailable as error:results['issues'][ticker]=str(error)
+            else:results['signals'][ticker]=encode(asdict(value)) if value is not None else None
     elif consumer in QUOTE_ONLY_CONSUMERS:
         # Fundamentals are not present in the shared quote package. Compare the
         # complete price input without manufacturing company or revenue fields.

@@ -262,3 +262,31 @@ te bellen. Dit bewijst de gekoppelde koersroute, niet een volledige fundamentele
 modelrun. De zes eerdere routes behouden hun echte calculatorcontrole. Het
 64-symbolenpakket, de cacheverwijzing en het reserveringsbudget van 128 blijven
 gelijk. Er worden geen nieuwe handmatige volledige scans of meldingen gestart.
+
+### Tien koersroutes: Pairs Trading en Marktsentiment
+
+`bot_01cointegr` en `bot_01marktsent` hergebruiken nu hetzelfde private
+R2-dagpakket voor de 64 goedgekeurde US-tickers. De bestaande batched readers
+blijven actief: uitsluitend namen buiten dit pakket gaan via hun oorspronkelijke
+Yahoo-route. De gedeelde opslag, kalendercontrole en reservering van maximaal
+128 gratis credits per UTC-dag veranderen niet.
+
+Pairs Trading gebruikt het pakket alleen in live-modus. De backtest slaat de
+koersvoorbereiding en materialisatie over en behoudt zijn expliciete historische
+periode. De jobconditie laat die bewuste overgeslagen voorbereiding toe, maar
+laat een mislukte live-voorbereiding of geannuleerde workflow niet door. De
+R2-writer blijft exclusief; de voorbereiding gebruikt de Yahoo-wachtrij buiten
+die writer. De koerscontrole voert de echte voorbereiding en paarselectie met
+correlatievoorfilter, co-integratietoets en FDR uit op de gedeelde subset; dit is
+geen volledige productie-universumscan of bevestiging van nieuwe selecties.
+
+Marktsentiment behoudt de bestaande nieuwsroute, NEWSAPI_KEY en het bestaande
+nieuwsbudget. De pakketcontrole voert de echte technische indicatoren en score
+uit met `met_sentiment=False`; zij vraagt geen nieuws of bedrijfsnamen op en
+rapporteert daarom expliciet `technical_only`. CAN SLIM en Dual Momentum houden
+`quote_input_only`; de andere zeven routes hebben calculatorcontrole. De
+statistische en sentimentbibliotheken staan onder de bestaande runtimeconstraints.
+
+De begrensde main-verificatie controleert alle tien readers op hetzelfde
+koerspakket en controleert afzonderlijk hergebruik zonder nieuwe ophaling. Dit
+start geen volledige botscan, backtest, modeltraining of nieuwe meldingen.
