@@ -212,3 +212,9 @@ def test_128_symbols_use_the_same_daily_budget_and_preserve_64_cache_contract():
     assert not reserve_credits(store,1,day)
     assert reserve_credits(store,128,day+timedelta(days=1))
     assert FreeClient('twelve_data','test',symbols=live_symbols(),limit=128).limit==128
+
+
+def test_same_exchange_tickers_share_calendar_without_skipping_identity_checks():
+    from common.provider_sessions import calendar
+    assert calendar('RL',date(2025,1,1),date(2026,1,1)) is calendar('ABT',date(2025,1,1),date(2026,1,1))
+    with pytest.raises(KeyError):calendar('UNKNOWN',date(2025,1,1),date(2026,1,1))
