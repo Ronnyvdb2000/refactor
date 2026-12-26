@@ -290,3 +290,50 @@ statistische en sentimentbibliotheken staan onder de bestaande runtimeconstraint
 De begrensde main-verificatie controleert alle tien readers op hetzelfde
 koerspakket en controleert afzonderlijk hergebruik zonder nieuwe ophaling. Dit
 start geen volledige botscan, backtest, modeltraining of nieuwe meldingen.
+
+### Dertien koersroutes, inclusief kortere vensters
+
+BeursSignalen (`bot_01beurssign`), Volatiele Dip-Scan (`bot_01volhunter`) en de
+momentumkoersen van O'Shaughnessy (`bot_00oshaughnessy`) hergebruiken nu hetzelfde
+gecontroleerde pakket van twee jaar. De adapter knipt de gevraagde zes of acht
+kalendermaanden, of het expliciete momentumvenster, uit het complete tickerpakket.
+De oorspronkelijke koersen en sessiedatums blijven behouden. Een aanvraag die
+ouder begint dan het pakket gebruikt de oorspronkelijke complete providerroute;
+er worden geen oudere Yahoo-rijen aan een ander providerpakket vastgeplakt.
+
+BeursSignalen is aangesloten in zowel de dagelijkse als de volledige workflow.
+De dagelijkse scan houdt zijn aparte voorbereidings-, publicatie- en rapportjobs;
+alleen de materialisatiestap heeft de R2-sleutels. De insideraanvraag voor US-namen
+blijft een aparte Yahoo-aanvraag. De koersproef controleert daarom de technische
+onderdelen (`technical_only`), zonder insidergegevens te verzinnen.
+O'Shaughnessy deelt uitsluitend momentumkoersen (`momentum_only`), niet de
+VC2-factoren, verslaggegevens of valutaomrekening. De Dip-Scan gebruikt zijn echte
+voorbereiding en technische calculator. Het bestaande stop-/herstelbudget van
+zijn Yahoo-route voor overige namen blijft gelden; al gelezen gedeelde tickers
+blijven beschikbaar wanneer Yahoo daarna blokkeert.
+
+`prepare --verify-reuse` controleert nu ook de drie native readers met zowel
+`yfinance.download` als `yfinance.Ticker` verboden. Het rapport bevat hiervoor
+`adapter_verified`, naast de dertien `overlay_verified`-waarden. Dit is bewijs van
+koershergebruik en de vermelde berekeningsscope, niet van een volledige
+productiescan, beschikbare bedrijfsgegevens of nieuw gepubliceerde selecties.
+Ook een op zichzelf geldig koerspakket kan voor een strategie onbruikbaar zijn,
+bijvoorbeeld wegens nul handelsvolume; die uitkomst blijft als databeperking
+zichtbaar.
+
+De grenzen blijven 64 US-tickers, maximaal 128 gereserveerde gratis credits per
+UTC-dag en dezelfde private R2-opslag. KR vraagt drie jaar, mail/ultmail vijf jaar,
+seizoenspatronen vijftien jaar en ORB intradaybars; die worden niet verkort om ze
+in dit pakket te laten passen. Graham, Fisher, Greenblatt, Hoogland en Kasstroom
+hebben vooral bedrijfsgegevens en soms niet-aangepaste FX-koersen nodig. Deze
+OHLCV-laag vervangt die aanvragen niet.
+
+Controle op 26 december 2026: in de voorbereidingslogs van Hoogland-run
+`51853125049`, BeursSignalen-run `51846110977` en O'Shaughnessy-run `51907791514`
+stonden geen expliciete Yahoo-rate-limitmeldingen. Dat bewijst geen volledige
+providerdekking: O'Shaughnessy meldde 414 onbruikbare/ontbrekende datasets en een
+404 voor ING.AS. De laatst gecontroleerde feature-preflight `51849717055` stopte
+op een oudere gefaalde Hoogland-bron voor selectiedatum 24 december. De log van
+die bron (`51497231780`) bevestigt `Hoogland paused for Yahoo; checkpoint saved;
+no publication`. De feature-preflight voerde zelf geen koersophaling uit. Nieuwe groene bronruns herstellen geen
+historische beschikbaarheid en bewijzen niet dat Yahoo nooit meer blokkeert.

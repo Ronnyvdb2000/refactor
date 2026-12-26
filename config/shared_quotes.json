@@ -17,7 +17,10 @@
     "bot_00cs",
     "bot_00dm",
     "bot_01cointegr",
-    "bot_01marktsent"
+    "bot_01marktsent",
+    "bot_01beurssign",
+    "bot_01volhunter",
+    "bot_00oshaughnessy"
   ],
   "activation": "limited_live_subset",
   "live_subset_tickers": [

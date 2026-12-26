@@ -249,9 +249,24 @@ def bereken_momentum_pct(ticker: str, maanden: int) -> float:
             return float("nan")
         today = pd.Timestamp(today_str())
         anchor = today - pd.DateOffset(months=maanden)
-        hist = yf.Ticker(ticker).history(
-            start=(anchor - pd.Timedelta(days=14)).date().isoformat(),
-            end=(today + pd.Timedelta(days=1)).date().isoformat(), auto_adjust=True)
+        from common.provider_subset import prepared_daily
+        begin=(anchor-pd.Timedelta(days=14)).date().isoformat()
+        end=(today+pd.Timedelta(days=1)).date().isoformat()
+        shared,frame=prepared_daily([ticker],'bot_00oshaughnessy',start=begin,end=end)
+        if shared:hist=frame.drop(columns='Ticker').set_index('Date')
+        else:hist=yf.Ticker(ticker).history(start=begin,end=end,auto_adjust=True)
+        return momentum_from_history(hist,maanden,today=today)
+    except Exception as exc:
+        print(f"[WARN] {ticker}: momentum niet beschikbaar ({type(exc).__name__}: {exc})")
+        return float("nan")
+
+
+def momentum_from_history(hist,maanden,*,today=None):
+    """Compute momentum using complete prepared history, without company requests."""
+    try:
+        if not isinstance(maanden,int) or maanden<=0:return float('nan')
+        today=pd.Timestamp(today if today is not None else today_str())
+        anchor=today-pd.DateOffset(months=maanden)
         if hist is None or hist.empty or "Close" not in hist:
             return float("nan")
         close = pd.to_numeric(hist["Close"], errors="coerce").copy()
@@ -270,7 +285,7 @@ def bereken_momentum_pct(ticker: str, maanden: int) -> float:
         start, end = float(start_quotes.iloc[-1]), float(close.iloc[-1])
         return (end / start - 1) * 100
     except Exception as exc:
-        print(f"[WARN] {ticker}: momentum niet beschikbaar ({type(exc).__name__}: {exc})")
+        print(f"[WARN] momentum niet beschikbaar ({type(exc).__name__}: {exc})")
         return float("nan")
 
 @dataclass

@@ -147,5 +147,9 @@ def test_prepare_cli_proves_reuse_and_live_overlay_without_yahoo(monkeypatch,tmp
     assert report['verification_scope']['bot_01cointegr']=='calculator'
     assert report['verification_scope']['bot_01marktsent']=='technical_only'
     assert report['verification_scope']['bot_00vcp']=='calculator'
+    assert report['verification_scope']['bot_01beurssign']=='technical_only'
+    assert report['verification_scope']['bot_00oshaughnessy']=='momentum_only'
+    assert set(report['adapter_verified'])=={'bot_01beurssign','bot_01volhunter','bot_00oshaughnessy'}
+    assert all(report['adapter_verified'].values())
     assert report['rows']==(0 if empty else 1002)
     collect.assert_called_once();download.assert_not_called()

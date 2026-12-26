@@ -15,14 +15,15 @@ ROOT = Path(__file__).resolve().parents[1]
 PREFIX = 'market-data/v1'
 MAX_MANIFEST = 1024 * 1024
 COLUMNS = ['Date','Ticker','Open','High','Low','Close','Volume']
-CONSUMERS = ('bot_00vcp','bot_00mr-eod','bot_00db','bot_00supervar-na','bot_00xxxV2','bot_00ms','bot_00cs','bot_00dm','bot_01cointegr','bot_01marktsent')
+CONSUMERS = ('bot_00vcp','bot_00mr-eod','bot_00db','bot_00supervar-na','bot_00xxxV2','bot_00ms','bot_00cs','bot_00dm','bot_01cointegr','bot_01marktsent','bot_01beurssign','bot_01volhunter','bot_00oshaughnessy')
 QUOTE_ONLY_CONSUMERS = ('bot_00cs','bot_00dm')
 
 
 def verification_scope(consumer):
     if consumer not in CONSUMERS:raise ValueError('Unsupported quote consumer')
     if consumer in QUOTE_ONLY_CONSUMERS:return 'quote_input_only'
-    if consumer=='bot_01marktsent':return 'technical_only'
+    if consumer in ('bot_01marktsent','bot_01beurssign'):return 'technical_only'
+    if consumer=='bot_00oshaughnessy':return 'momentum_only'
     return 'calculator'
 
 

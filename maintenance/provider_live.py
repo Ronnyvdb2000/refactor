@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from botocore.exceptions import ClientError
 from common.shared_quotes import canonical,digest,moment,policy,verification_scope
-from maintenance.shared_quote_pilot import storage,calculate
+from maintenance.shared_quote_pilot import storage,calculate,calculate_prepared,DIRECT_DAILY_CONSUMERS
 from common.provider_universe import live_symbols
 
 # Keep old two-symbol deployments isolated while their queued runs finish.
@@ -84,13 +84,18 @@ def main():
         try:
             os.environ['SHARED_QUOTES_SUBSET_PATH']=args.folder
             report['overlay_verified']={}
+            report['adapter_verified']={}
             report['verification_scope']={c:verification_scope(c)
                 for c in policy()['enabled_consumers']}
             for consumer in policy()['enabled_consumers']:
                 os.environ['SHARED_QUOTES_CONSUMER']=consumer
                 actual=download_history(accepted)
-                report['overlay_verified'][consumer]=calculate(actual,consumer)==calculate(frame,consumer)
+                baseline=calculate(frame,consumer)
+                report['overlay_verified'][consumer]=calculate(actual,consumer)==baseline
+                if consumer in DIRECT_DAILY_CONSUMERS:
+                    report['adapter_verified'][consumer]=calculate_prepared(accepted,consumer)==baseline
             if not all(report['overlay_verified'].values()):raise ValueError('Live shared overlay differs')
+            if not all(report['adapter_verified'].values()):raise ValueError('Native daily adapter differs')
         finally:
             for key,val in old.items():
                 if val is None:os.environ.pop(key,None)

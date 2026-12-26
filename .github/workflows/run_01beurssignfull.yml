@@ -74,11 +74,39 @@ jobs:
         run: python -m maintenance.source_bot_dispatch --wake
         env:
           GH_TOKEN: ${{ github.token }}
+  prepare-quotes:
+    needs: backend
+    if: needs.backend.outputs.backend == 'r2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: refactor-yahoo-daily
+      cancel-in-progress: false
+      queue: max
+    outputs:
+      manifest_key: ${{ steps.prepare.outputs.manifest_key }}
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      with:
+        python-version: '3.11'
+    - run: python -m pip install -r requirements-shared-quotes.txt
+    - id: prepare
+      env:
+        TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      run: python -m maintenance.provider_live prepare
   bot-01beurssig-full-r2:
     permissions:
       contents: read
       actions: write
-    needs: backend
+    needs: [backend, prepare-quotes]
     if: needs.backend.outputs.backend == 'r2'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -88,6 +116,8 @@ jobs:
       queue: max
     env:
       PROJECT_DB_BACKEND: r2
+      SHARED_QUOTES_SUBSET_PATH: shared-provider-quotes
+      SHARED_QUOTES_CONSUMER: bot_01beurssign
       PYTHONUNBUFFERED: '1'
       SOURCE_CYCLE_ID: ${{ inputs.cycle_id }}
       EMAIL_USER: ${{ secrets.EMAIL_USER }}
@@ -102,9 +132,17 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
-      - run: python -m pip install -r requirements-source-bots.txt -r requirements-object-storage.txt
+      - run: python -m pip install -r requirements-source-bots.txt -r requirements-object-storage.txt -r requirements-shared-quotes.txt
       - name: Controleer Yahoo-repair dependency
         run: python -c "from sklearn.cluster import DBSCAN"
+      - name: Materialiseer het voorbereide gedeelde koerspakket
+        env:
+          SHARED_MANIFEST_KEY: ${{ needs.prepare-quotes.outputs.manifest_key }}
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -m maintenance.provider_live fetch --manifest-key "$SHARED_MANIFEST_KEY"
       - name: Run beurssign inside the durable R2 context
         env:
           R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
@@ -132,7 +170,7 @@ jobs:
 
   pipeline-followup:
     name: Vraag centrale opvolging aan
-    needs: ["backend", "bot-01beurssig-full", "bot-01beurssig-full-r2"]
+    needs: ["prepare-quotes", "backend", "bot-01beurssig-full", "bot-01beurssig-full-r2"]
     if: always() && !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (inputs.pipeline_slot != '' || inputs.pipeline_recovery != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 5

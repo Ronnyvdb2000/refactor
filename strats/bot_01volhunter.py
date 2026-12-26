@@ -156,6 +156,19 @@ def download_batch(tickers, period="8mo", issues=None, gate=None):
     out, raw = {}, {}
     if not tickers:
         return out
+    from common.provider_subset import prepared_daily
+    shared=[]
+    if period=='8mo':
+        shared,frame=prepared_daily(tickers,'bot_01volhunter',
+            start=(pd.Timestamp(today_str())-pd.DateOffset(months=8)).date().isoformat())
+        for ticker in shared:
+            try:
+                check_gate(gate)
+                out[ticker]=prepare_history(frame.loc[frame.Ticker==ticker].drop(columns='Ticker'))
+            except ProviderStop:return out
+            except DataUnavailable as exc:issues.append(f"{ticker}: gedeelde koersdata {exc}")
+    tickers=[t for t in tickers if t not in shared]
+    if not tickers:return out
     try:
         data = yahoo_request(lambda: yf.download(tickers, auto_adjust=True, group_by="ticker",
                               progress=False, threads=False, period=period, timeout=15), gate)

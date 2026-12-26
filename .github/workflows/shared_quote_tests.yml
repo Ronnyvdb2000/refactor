@@ -4,6 +4,13 @@ on:
     paths:
       - common/io.py
       - common/shared_quotes.py
+      - common/provider_*.py
+      - common/free_provider_clients.py
+      - maintenance/provider_*.py
+      - tests/test_provider*.py
+      - strats/bot_01beurssign.py
+      - strats/bot_01volhunter.py
+      - strats/bot_00oshaughnessy.py
       - config/shared_quotes.json
       - maintenance/shared_quote_pilot.py
       - requirements-shared-quotes.txt
@@ -29,4 +36,4 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-shared-quotes.txt pytest PyYAML
-      - run: python -m pytest tests/test_shared_quotes.py tests/test_yahoo_budget.py -q
+      - run: python -m pytest tests/test_shared_quotes.py tests/test_yahoo_budget.py tests/test_provider*.py -q
