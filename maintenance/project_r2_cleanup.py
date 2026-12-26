@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import tempfile
+import time
 from pathlib import Path
 
 from common.backtest_storage import store, R2Store
@@ -10,7 +11,21 @@ from common.project_read_cache import ReadCache
 from common.project_storage_usage import inventory, usage
 from common.project_cleanup import apply, digest
 from common.project_registry_repair import repair
+from common.project_lease import LeaseBusy, LeaseLost
 from maintenance.project_r2_storage_report import report
+
+
+def repair_when_available(objects, *, grace_days, notify, wait_seconds=960):
+    deadline = time.monotonic()+wait_seconds
+    while True:
+        try:
+            return repair(objects, grace_days=grace_days)
+        except LeaseBusy:
+            remaining = deadline-time.monotonic()
+            if remaining <= 0:
+                raise
+            notify('waiting_for_writer_lease')
+            time.sleep(min(30, remaining))
 
 
 def main():
@@ -35,7 +50,7 @@ def main():
         client = ReadCache(base.client, temporary.name)
         objects = R2Store(client, base.bucket, base.prefix)
         phase('verify_registry')
-        result['repair'] = repair(objects, grace_days=args.grace_days)
+        result['repair'] = repair_when_available(objects, grace_days=args.grace_days, notify=phase)
         if result['repair']['status'] != 'registry_verified':
             result['status'] = 'blocked'
             raise RuntimeError('Reference proof blocks cleanup')
@@ -57,7 +72,7 @@ def main():
         result['net_bytes_freed'] = before['storage']['project_bytes']-result['after']['storage']['project_bytes']
         result['local_cache'] = dict(downloads=client.downloads, hits=client.hits, bytes=client.bytes)
         result['status'] = 'completed'
-    except Exception as error:
+    except (Exception, LeaseLost) as error:
         result.update(status='failed', failure_type=type(error).__name__)
         raise
     finally:

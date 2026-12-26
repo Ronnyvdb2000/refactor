@@ -120,3 +120,32 @@ def test_production_entrypoint_repairs_deletes_and_measures_actual_remaining_sto
     assert result['after']['storage']['project_bytes'] < result['before']['storage']['project_bytes']
     assert result['local_cache']['hits'] > 0
     assert journal.read()[0] == registry['verified_head']
+
+
+def test_busy_lease_is_retried_without_forcing_or_repeating_a_delete(monkeypatch):
+    from maintenance import project_r2_cleanup as command
+    from common.project_lease import LeaseBusy
+    calls = Mock(side_effect=[LeaseBusy('still owned'), dict(status='registry_verified')])
+    monkeypatch.setattr(command, 'repair', calls)
+    sleep = Mock(); monkeypatch.setattr(command.time, 'sleep', sleep)
+    notice = Mock()
+    result = command.repair_when_available(object(), grace_days=7, notify=notice)
+    assert result['status'] == 'registry_verified' and calls.call_count == 2
+    sleep.assert_called_once()
+    notice.assert_called_once_with('waiting_for_writer_lease')
+
+
+def test_busy_lease_wait_is_bounded_and_other_fatal_leases_are_not_retried(monkeypatch):
+    from maintenance import project_r2_cleanup as command
+    from common.project_lease import LeaseBusy, LeaseLost
+    monkeypatch.setattr(command, 'repair', Mock(side_effect=LeaseBusy('busy')))
+    monkeypatch.setattr(command.time, 'monotonic', Mock(side_effect=[0, 1000]))
+    sleep = Mock(); monkeypatch.setattr(command.time, 'sleep', sleep)
+    with pytest.raises(LeaseBusy):
+        command.repair_when_available(object(), grace_days=7, notify=Mock())
+    sleep.assert_not_called()
+    monkeypatch.setattr(command.time, 'monotonic', lambda:0)
+    monkeypatch.setattr(command, 'repair', Mock(side_effect=LeaseLost('barrier active')))
+    with pytest.raises(LeaseLost):
+        command.repair_when_available(object(), grace_days=7, notify=Mock())
+    sleep.assert_not_called()
