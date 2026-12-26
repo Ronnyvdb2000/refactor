@@ -127,7 +127,7 @@ jobs:
     needs: backend
     if: needs.backend.outputs.backend == 'r2' && (github.event.schedule == '15 13 * * 1-5' || (github.event_name == 'workflow_dispatch' && (inputs.region == 'both' || inputs.region == 'namerika')))
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     concurrency:
       group: refactor-yahoo-daily
       cancel-in-progress: false

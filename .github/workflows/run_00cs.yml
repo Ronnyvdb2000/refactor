@@ -63,7 +63,7 @@ jobs:
     needs: backend
     if: needs.backend.outputs.backend == 'r2'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     concurrency:
       group: refactor-yahoo-daily
       cancel-in-progress: false
