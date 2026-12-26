@@ -102,6 +102,24 @@ jobs:
         R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       run: python -m maintenance.provider_live prepare
+  source-prepare-failed:
+    name: Meld mislukte bronvoorbereiding aan de controller
+    needs: [backend, prepare-quotes]
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && (needs.backend.result == 'failure' || needs.prepare-quotes.result == 'failure') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - name: Vraag broncontrole na mislukte voorbereiding aan
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: python -m maintenance.source_bot_dispatch --wake
   bot-01beurssig-full-r2:
     permissions:
       contents: read
@@ -170,7 +188,7 @@ jobs:
 
   pipeline-followup:
     name: Vraag centrale opvolging aan
-    needs: ["prepare-quotes", "backend", "bot-01beurssig-full", "bot-01beurssig-full-r2"]
+    needs: ["source-prepare-failed", "prepare-quotes", "backend", "bot-01beurssig-full", "bot-01beurssig-full-r2"]
     if: always() && !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (inputs.pipeline_slot != '' || inputs.pipeline_recovery != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 5

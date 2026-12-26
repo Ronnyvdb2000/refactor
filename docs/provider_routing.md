@@ -303,7 +303,9 @@ er worden geen oudere Yahoo-rijen aan een ander providerpakket vastgeplakt.
 
 BeursSignalen is aangesloten in zowel de dagelijkse als de volledige workflow.
 De dagelijkse scan houdt zijn aparte voorbereidings-, publicatie- en rapportjobs;
-alleen de materialisatiestap heeft de R2-sleutels. De insideraanvraag voor US-namen
+alleen de materialisatiestap heeft de R2-sleutels. De volledige workflow wekt de
+broncontroller ook bij een mislukte backend-/koersvoorbereiding, via een aparte
+job zonder R2-sleutels. De insideraanvraag voor US-namen
 blijft een aparte Yahoo-aanvraag. De koersproef controleert daarom de technische
 onderdelen (`technical_only`), zonder insidergegevens te verzinnen.
 O'Shaughnessy deelt uitsluitend momentumkoersen (`momentum_only`), niet de
