@@ -13,6 +13,7 @@ permissions:
 concurrency:
   group: project-r2-storage-report
   cancel-in-progress: false
+  queue: max
 jobs:
   report:
     if: github.ref == 'refs/heads/main'
