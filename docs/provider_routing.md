@@ -177,3 +177,26 @@ bestaande route. De nieuwe ophaling blijft gratis.
 De uitgebreide set gebruikt een verwijzing die aan de ticker/beurs-configuratie
 is gekoppeld. De oude twee-symbolenverwijzing blijft intact, zodat al gestarte
 workflows op de oude commit hun geldige pakket kunnen blijven lezen.
+
+### Uitbreiding naar 64 US-symbolen
+
+De gedeelde dagelijkse set is verder uitgebreid naar 64 symbolen. De bestaande
+32 blijven behouden; 32 extra NYSE-symbolen zijn uit de huidige actieve
+`tickers_057x.txt`-lijst geselecteerd. Configuratie en antwoordidentiteit bepalen
+nog steeds welke beurs en valuta geldig zijn. Beide bestaande consumenten
+hergebruiken hetzelfde volledige pakket.
+
+De interne creditgrens blijft 128 per UTC-dag, gedeeld met oudere 32-symbolenruns.
+Een volledige collectie reserveert maximaal 64 credits; de vier-aanvragenlimiet
+van de kleine probes verandert niet. De kalendercache is begrensd op 256 vensters,
+passend bij deze uitbreiding. Bestaande opslaglimieten blijven gelijk.
+
+Om niet tientallen verouderde pakketten op te vragen, gaat Twelve Data eerst
+langs de beschikbare bestaande sentinels AAPL en RL. Na twee opeenvolgende
+antwoorden zonder de vereiste slotdag gaat de rest van die collectie naar Yahoo.
+Deze conservatieve keuze beweert niet dat de niet-bevraagde symbolen eveneens
+onvolledig zijn: Yahoo valideert ze afzonderlijk. De keuze wordt als
+`free_freshness_guard_triggered` gerapporteerd en geldt uitsluitend voor die
+collectie. Bij een volgende collectie kan de gratis bron opnieuw worden gebruikt.
+Alle creditreserveringen blijven conservatief behouden, ook wanneer minder
+verzoeken nodig waren. Oude 32-symbolencaches blijven afzonderlijk leesbaar.

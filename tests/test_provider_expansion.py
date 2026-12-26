@@ -12,22 +12,22 @@ from test_shared_quotes import Objects
 from test_provider_quotes import history,publish,NOW
 
 
-def test_32_symbol_config_matches_active_source_lists_and_keeps_old_probes_small():
+def test_64_symbol_config_matches_active_source_lists_and_keeps_old_probes_small():
     from common.io import load_active_tickers_from_file
     mapping=live_symbols()
-    assert len(mapping)==32 and mapping['AAPL']=='NASDAQ' and mapping['RL']=='NYSE'
+    assert len(mapping)==64 and mapping['AAPL']=='NASDAQ' and mapping['RL']=='NYSE'
     assert set(mapping)-set(US_SYMBOLS)<=set(load_active_tickers_from_file('data/tickers_057x.txt'))
     default=FreeClient('twelve_data','test')
     assert default.symbols==US_SYMBOLS and default.limit==4
-    expanded=FreeClient('twelve_data','test',symbols=mapping,limit=32)
-    assert expanded.limit==32
-    with pytest.raises(ValueError):FreeClient('twelve_data','test',limit=32)
+    expanded=FreeClient('twelve_data','test',symbols=mapping,limit=64)
+    assert expanded.limit==64
+    with pytest.raises(ValueError):FreeClient('twelve_data','test',limit=64)
     with pytest.raises(ValueError):FreeClient('twelve_data','test',symbols={'FAKE':'NYSE'},limit=1)
 
 
 def test_free_credit_limit_is_atomic_conservative_and_resets_per_utc_day():
     objects=Objects();store=Quotes(objects,'test');day=date(2026,12,25)
-    assert all(reserve_credits(store,32,day) for _ in range(4))
+    assert all(reserve_credits(store,64,day) for _ in range(2))
     assert not reserve_credits(store,1,day)
     assert reserve_credits(store,32,day+timedelta(days=1))
     assert json.loads(objects.data[f'market-data/v1/provider-bulk/credits/{day}.json'])['reserved']==128
@@ -40,16 +40,16 @@ def test_corrupt_credit_ledger_never_grants_api_budget():
     with pytest.raises(ValueError,match='Invalid provider credit ledger'):reserve_credits(store,32,day)
 
 
-def test_migration_from_two_to_32_symbols_refreshes_once_then_reuses(tmp_path):
+def test_migration_from_two_to_64_symbols_refreshes_once_then_reuses(tmp_path):
     from maintenance.provider_live import POINTER
     mapping=live_symbols();objects=Objects()
     store,oldkey,_=publish(objects,pd.concat([history(t) for t in US_SYMBOLS],ignore_index=True),{'AAPL':'yahoo','RL':'yahoo'})
     objects.put_object(Bucket='test',Key=POINTER,Body=canonical(dict(version=1,manifest_key=oldkey,available_at=NOW.isoformat())))
     frames=pd.concat([history(t) for t in mapping],ignore_index=True)
     _,newkey,_=publish(objects,frames,{t:'yahoo' for t in mapping})
-    collector=Mock(return_value={'manifest_key':newkey,'calls':{'twelve_data':32,'yahoo_functions':32}})
+    collector=Mock(return_value={'manifest_key':newkey,'calls':{'twelve_data':64,'yahoo_functions':64}})
     report=ensure(store,tmp_path,now=NOW,collector=collector)
-    assert not report['reused'] and report['rows']==32*501 and len(report['sources'])==32
+    assert not report['reused'] and report['rows']==64*501 and len(report['sources'])==64
     second=ensure(store,tmp_path,now=NOW,collector=Mock(side_effect=AssertionError('No recollection')))
     assert second['reused'] and second['manifest_key']==newkey
     collector.assert_called_once()
@@ -140,3 +140,67 @@ def test_expanded_pointer_does_not_replace_old_two_symbol_runs(tmp_path):
     report=ensure(store,tmp_path,now=NOW,collector=lambda:{'manifest_key':key,'calls':{}})
     assert not report['reused'] and objects.data[legacy]==old_pointer
     assert json.loads(objects.data[POINTER])['manifest_key']==key
+
+
+def test_64_reservation_shares_existing_128_budget_with_older_32_runs():
+    objects=Objects();store=Quotes(objects,'test');day=date(2026,12,25)
+    assert reserve_credits(store,32,day)
+    assert reserve_credits(store,64,day)
+    assert not reserve_credits(store,64,day)
+    assert reserve_credits(store,32,day)
+    assert not reserve_credits(store,1,day)
+    key=f'market-data/v1/provider-bulk/credits/{day}.json'
+    assert json.loads(objects.data[key])['reserved']==128
+
+
+def test_old_32_cache_stays_readable_while_new_64_cache_is_prepared(tmp_path):
+    from maintenance.provider_live import POINTER
+    from common.shared_quotes import digest
+    previous={t:('NASDAQ' if t=='AAPL' else 'NYSE') for t in
+        'A AA AAPL ABT AIR AIT AIZ ALL AMG AMP ANF AOS APH APO ATI ATR AVNT AWI BBY BLK BSX BX CRM DAL EFX EMR EOG FCX FDX GD GE RL'.split()}
+    mapping=live_symbols();assert len(previous)==32 and set(previous.items())<=set(mapping.items())
+    old_pointer='market-data/v1/provider-bulk/latest-'+digest(canonical(previous))+'.json'
+    assert old_pointer!=POINTER
+    objects=Objects()
+    store,old_key,_=publish(objects,pd.concat([history(t) for t in previous],ignore_index=True),{t:'yahoo' for t in previous})
+    marker=canonical(dict(version=1,manifest_key=old_key,available_at=NOW.isoformat()))
+    objects.put_object(Bucket='test',Key=old_pointer,Body=marker)
+    _,new_key,_=publish(objects,pd.concat([history(t) for t in mapping],ignore_index=True),{t:'yahoo' for t in mapping})
+    prepared=ensure(store,tmp_path/'new',now=NOW,collector=lambda:{'manifest_key':new_key,'calls':{}})
+    assert prepared['rows']==64*501 and not prepared['reused']
+    assert objects.data[old_pointer]==marker
+    old_rows,old_manifest,_=store.fetch(old_key,tmp_path/'old',now=NOW)
+    assert len(old_rows)==32*501 and set(old_manifest['requested'])==set(previous)
+
+
+def test_live_client_rejects_limit_above_reviewed_64_symbols():
+    with pytest.raises(ValueError,match='Unreviewed live request budget'):
+        FreeClient('twelve_data','test',symbols=live_symbols(),limit=65)
+
+
+def test_two_old_free_packages_skip_untested_free_symbols_but_yahoo_still_checks_them():
+    client=Mock();client.history.side_effect=lambda t,*args,**kwargs:history(t).iloc[:-1]
+    fallback=Mock(side_effect=lambda names,**kwargs:history(names[0]))
+    result,calls=collect(['ABT','RL','AAPL'],date(2026,12,24),client,yahoo_loader=fallback)
+    assert result['complete'] and result['free_freshness_guard_triggered']
+    assert [c.args[0] for c in client.history.call_args_list]==['AAPL','RL']
+    assert set(calls)=={'ABT','AAPL','RL'}
+    assert result['accepted']['ABT']['provider']=='yahoo'
+    # This is a conservative fallback choice, not a claim that ABT's free data is absent.
+    client.history.side_effect=lambda t,*args,**kwargs:history(t)
+    recovered,_=collect(['ABT','RL','AAPL'],date(2026,12,24),client,yahoo_loader=Mock(side_effect=AssertionError('No Yahoo needed')))
+    assert recovered['complete'] and not recovered['free_freshness_guard_triggered']
+    assert all(v['provider']=='twelve_data_free' for v in recovered['accepted'].values())
+
+
+def test_invalid_free_package_breaks_consecutive_freshness_streak():
+    client=Mock()
+    def data(ticker,*args,**kwargs):
+        if ticker=='RL':raise ValueError('Invalid OHLC/volume')
+        values=history(ticker)
+        return values if ticker=='AA' else values.iloc[:-1]
+    client.history.side_effect=data
+    result,_=collect(['AAPL','RL','A','AA'],date(2026,12,24),client,
+        yahoo_loader=lambda names,**kwargs:history(names[0]))
+    assert result['complete'] and not result['free_freshness_guard_triggered']
+    assert client.history.call_count==4 and result['accepted']['AA']['provider']=='twelve_data_free'

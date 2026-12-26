@@ -23,7 +23,7 @@ def main(*,parse_args=True,allow_empty=False):
         limit=len(symbols),symbols=symbols,request_day=started.date())
     result,yahoo_calls=collect(list(symbols),cutoff,client)
     target=Path('provider-bulk');target.mkdir(exist_ok=True)
-    report=dict(version=1,credit_reserved=credit_reserved,requested=len(symbols),cutoff=str(cutoff),daily_bots_enabled=False,complete=result['complete'],
+    report=dict(version=1,free_freshness_guard_triggered=result.get('free_freshness_guard_triggered',False),credit_reserved=credit_reserved,requested=len(symbols),cutoff=str(cutoff),daily_bots_enabled=False,complete=result['complete'],
         missing=result['missing'],attempts=result['attempts'],disabled_providers=result['disabled_providers'],
         calls=dict(twelve_data=client.calls,yahoo_functions=len(yahoo_calls)),
         sources={ticker:item['provider'] for ticker,item in result['accepted'].items()})
