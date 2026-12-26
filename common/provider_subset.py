@@ -2,13 +2,13 @@
 import json
 from pathlib import Path
 import pandas as pd
-from common.shared_quotes import local_history,validate_manifest,empty_frame,policy
+from common.shared_quotes import local_history,validate_manifest,empty_frame,policy,CONSUMERS
 from datetime import datetime,timezone
 from common.provider_universe import live_symbols
 
 
 def history(folder,tickers,*,period,start,end,auto_adjust,consumer,remaining):
-    if consumer not in ('bot_00vcp','bot_00mr-eod'):raise ValueError('Unreviewed subset consumer')
+    if consumer not in CONSUMERS:raise ValueError('Unreviewed subset consumer')
     if policy()['activation']!='limited_live_subset':raise ValueError('Daily shared subset is not enabled')
     if period!='2y' or start or end or auto_adjust is not True:
         return remaining(tickers)

@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PREFIX = 'market-data/v1'
 MAX_MANIFEST = 1024 * 1024
 COLUMNS = ['Date','Ticker','Open','High','Low','Close','Volume']
+CONSUMERS = ('bot_00vcp','bot_00mr-eod','bot_00db','bot_00supervar-na')
 
 
 def policy():
@@ -29,7 +30,7 @@ def policy():
             or not 1<=value['block_tickers']<=100
             or not 1<=value['max_rows']<=2000000
             or not 1<=value['max_age_hours']<=12
-            or set(value['enabled_consumers'])!={'bot_00vcp','bot_00mr-eod'}):
+            or set(value['enabled_consumers'])!=set(CONSUMERS)):
         raise ValueError('Invalid reviewed quote policy')
     return value
 

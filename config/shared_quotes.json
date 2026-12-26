@@ -9,7 +9,9 @@
   "max_age_hours": 12,
   "enabled_consumers": [
     "bot_00vcp",
-    "bot_00mr-eod"
+    "bot_00mr-eod",
+    "bot_00db",
+    "bot_00supervar-na"
   ],
   "activation": "limited_live_subset",
   "live_subset_tickers": [

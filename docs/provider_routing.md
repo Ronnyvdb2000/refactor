@@ -200,3 +200,21 @@ onvolledig zijn: Yahoo valideert ze afzonderlijk. De keuze wordt als
 collectie. Bij een volgende collectie kan de gratis bron opnieuw worden gebruikt.
 Alle creditreserveringen blijven conservatief behouden, ook wanneer minder
 verzoeken nodig waren. Oude 32-symbolencaches blijven afzonderlijk leesbaar.
+
+### Vier dagelijkse consumenten op dezelfde set
+
+Naast VCP en MR-EOD gebruiken nu ook Darvas Box (`bot_00db`) en de Noord-Amerika-
+route van SuperVAR (`bot_00supervar-na`) de bestaande 64-symbolenset. Er zijn geen
+nieuwe tickers, API-credits of cachekopieën nodig door deze uitbreiding. Iedere
+R2-route bereidt het gecontroleerde pakket vóór de databasewriter voor en leest
+hetzelfde onveranderlijke manifest. De Europese SuperVAR-job houdt zijn bestaande
+voorwaarden en ophaalroute; de voorbereiding volgt precies de Noord-Amerika-
+voorwaarden, ook bij handmatige regiokeuze.
+
+De live verificatie gebruikt de echte Darvas-analyse en de SuperVAR-functies voor
+opschonen, relatieve sterkte, indicatoren, volatiliteitsdrempel en analyse. Het
+vergelijkingsuniversum van deze controle is het gedeelde pakket zelf. Dit bewijst
+invoerbehoud na opslag en materialisatie, niet gelijkblijvende rangschikking in
+het volledige live universum. De daadwerkelijke strategielogica, regiogroepering
+en publicaties zijn niet gewijzigd. Resterende tickers en andere periodes blijven
+via de bestaande Yahoo-route lopen. Het gratis reserveringsbudget blijft 128.
