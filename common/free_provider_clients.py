@@ -16,7 +16,7 @@ class FreeClient:
         else:
             from common.provider_universe import live_symbols
             if (provider!='twelve_data' or not isinstance(symbols,dict) or not symbols or not set(symbols.items())<=set(live_symbols().items())
-                    or not 1<=limit<=len(symbols)<=64):raise ValueError('Unreviewed live request budget')
+                    or not 1<=limit<=len(symbols)<=128):raise ValueError('Unreviewed live request budget')
             self.symbols=dict(symbols)
         self.request_day=request_day
         self.provider,self.key=provider,key
