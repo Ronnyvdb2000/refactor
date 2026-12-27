@@ -364,7 +364,30 @@ De algemene runnerproef is eveneens geslaagd; zie
 [het bootstraprapport](project_r2_bootstrap_report_20261130.md). De proef is daarna
 weer gepauzeerd; de echte dagelijkse workflows zijn niet omgezet.
 
-### Retentie en gecontroleerde compaction in voorbereiding
+### Actieve opslagretentie (27 december 2026)
+
+`project_r2_cleanup.yml` voert dagelijks en handmatig een volledige
+verwijzingencontrole uit. De herstelgeschiedenis bewaart minimaal het actuele
+checkpoint, een tweede geverifieerd herstelpunt en de checkpoints van de laatste
+zeven dagen. Oudere herstelroots en bijbehorende herstelheads mogen pas uit de
+registry verdwijnen nadat dezelfde volledige controle slaagt. Verwijzingen uit
+publieke snapshotrijen, journalen en onafhankelijke probes blijven oudere
+checkpoints en objecten beschermen, ook na afloop van deze hersteltermijn.
+
+Iedere uitvoering verwijdert maximaal 1000 bewezen ongebruikte objecten, de
+grootste eerst, met een afzonderlijke leeftijdsgrens van standaard zeven dagen.
+Het rapport vermeldt hoeveel beoordeelde kandidaten overblijven voor een volgende
+uitvoering. De volledige kandidatenlijst blijft onderdeel van de controlehash;
+de beperkte batch omzeilt geen hercontrole, schrijverslot of verwijderbarrière.
+Iedere verwijdering krijgt een echte remote afwezigheidscontrole. Bij een
+onzekere verwijdering blijft de bestaande permanente blokkade gelden.
+
+De controle gebruikt acht netwerklezers, maximaal 6 GiB tijdelijke lokale cache
+en een begrensd leesbudget van 16 GiB voor gecomprimeerde plus uitgepakte bytes.
+Dit leesbudget verhoogt de opslaggrens van 4 GiB niet. De eerdere uitvoering
+bereikte de oude controlegrens van 8 GiB voordat verwijdering kon beginnen.
+
+### Historiek: retentie en gecontroleerde compaction in voorbereiding
 
 `common/project_retention.py` is uitsluitend een leesbare dry-run-planner. Hij
 volgt behouden checkpoints, gepinde heads, transacties en gedeelde grote waarden;

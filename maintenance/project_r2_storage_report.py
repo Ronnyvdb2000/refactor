@@ -12,13 +12,13 @@ from common.project_storage_usage import inventory,usage,require_capacity
 from maintenance.project_r2_run import DEFAULT_MAX_PROJECT_BYTES
 
 
-def report(objects, *, max_bytes=DEFAULT_MAX_PROJECT_BYTES, grace_days=7):
+def report(objects, *, max_bytes=DEFAULT_MAX_PROJECT_BYTES, grace_days=7, now=None):
     entries = inventory(objects)
     accounting = usage(entries,max_bytes=max_bytes)
     journal = Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
     checkpoints = R2Store(objects.client,objects.bucket,'project/v1/manifests')
     _,registry,etag = _registry_read(journal)
-    retention = plan(journal,checkpoints,registry,entries,datetime.now(timezone.utc),
+    retention = plan(journal,checkpoints,registry,entries,now or datetime.now(timezone.utc),
                      grace_days=grace_days)
     # A changed registry invalidates the plan just as a changed head does.
     if _registry_read(journal)[2] != etag:

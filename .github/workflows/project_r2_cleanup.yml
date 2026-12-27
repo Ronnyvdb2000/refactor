@@ -3,10 +3,12 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/project_r2_cleanup.yml']
+  schedule:
+    - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
       grace_days:
-        description: Bewaartermijn in dagen voor de dry-run (1 tot 365)
+        description: Minimumleeftijd voor ongebruikte objecten (1 tot 365 dagen)
         type: string
         default: '7'
 permissions:
@@ -19,7 +21,7 @@ jobs:
   report:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -32,12 +34,13 @@ jobs:
       - name: Wacht op de schrijver, controleer verwijzingen en ruim bewezen oude wezen op
         env:
           PROJECT_RETENTION_WORKERS: '8'
+          PROJECT_RETENTION_READ_BUDGET: '17179869184' # 16 GiB compressed + decoded reads; not storage
           GRACE_DAYS: ${{ inputs.grace_days || '7' }}
           R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: python -m maintenance.project_r2_cleanup --grace-days "$GRACE_DAYS"
+        run: python -m maintenance.project_r2_cleanup --grace-days "$GRACE_DAYS" --recovery-days 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()  # het rapport blijft ook bewaard als de opslaggrens bereikt is
         with:

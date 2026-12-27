@@ -10,7 +10,7 @@ from common.project_retention import plan
 from common.project_storage_usage import inventory
 
 
-def repair(objects, *, now=None, grace_days=7):
+def repair(objects, *, now=None, grace_days=7, recovery_days=None):
     now = now or datetime.now(timezone.utc)
     journal = Journal(R2Store(objects.client, objects.bucket, 'project/v1/transactions'))
     checkpoints = R2Store(objects.client, objects.bucket, 'project/v1/manifests')
@@ -24,13 +24,19 @@ def repair(objects, *, now=None, grace_days=7):
             roots[head['checkpoint']] = head['checkpoint_reference']
         candidate.update(complete=True, verified_head=head,
                          retained_checkpoints=list(roots.values()))
-        # Preserve every existing root and pin. The planner verifies checkpoint
-        # provenance, all journal row references and independent probe roots.
-        proof = plan(journal, checkpoints, candidate, inventory(objects), now, grace_days=grace_days)
+        entries = inventory(objects)
+        rotation = None
+        if recovery_days is not None:
+            from common.project_recovery_retention import rotate
+            candidate, rotation = rotate(candidate, head, entries, now, recovery_days)
+        # Expiring a recovery root does not authorize deletion. Model row
+        # provenance, complete journals and independent probes are still roots.
+        proof = plan(journal, checkpoints, candidate, entries, now, grace_days=grace_days)
         if proof['status'] != 'planned':
             return dict(status='repair_blocked', proof=proof, registry_changed=False, objects_deleted=0)
         if journal.read() != boundary or _registry_read(journal)[2] != etag:
             raise ValueError('Project changed during registry repair')
         candidate['verified_at'] = now.isoformat()
         _registry_write(journal, key, candidate, etag)
-        return dict(status='registry_verified', proof=proof, registry_changed=True, objects_deleted=0)
+        return dict(status='registry_verified', proof=proof, registry_changed=True,
+                    objects_deleted=0, recovery_rotation=rotation, planned_at=now.isoformat())
