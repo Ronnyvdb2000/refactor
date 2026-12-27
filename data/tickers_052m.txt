@@ -1,65 +1,78 @@
 # MASTERLIJST 052 — Oslo
-# Laatste update: 29/11/2026
+# Laatste update: 27/12/2026
 # Nitro Criteria: ROE>3% | Debt<150 (niet voor financials/nutsbedrijven/vastgoed) | Marge>2% | Vol 20%-80% | Omzet>€500,000
 # Trend (EMA200) is enkel informatief en geen filter.
 # Kolommen: ticker | opname | ROE | Debt | Marge | Vol | Omzet | Trend | status [| weken_buiten] [| verwijderd]
 # --------------------------------------------------------------------------------
+AKER.OL          | opname:2026-07-19 | ROE:45.1% | Debt:63.6 | Marge:69.3% | Vol:35.8% | Omzet:110,610,030 | Trend:onder | actief
+AKRBP.OL         | opname:2026-07-19 | ROE:17.7% | Debt:79.3 | Marge:16.1% | Vol:36.4% | Omzet:432,171,329 | Trend:onder | actief
+AKSO.OL          | opname:2026-07-19 | ROE:31.4% | Debt:29.4 | Marge:5.5% | Vol:30.4% | Omzet:25,274,097 | Trend:onder | actief
+AKVA.OL          | opname:2026-07-19 | ROE:15.3% | Debt:120.4 | Marge:4.9% | Vol:23.8% | Omzet:1,073,822 | Trend:boven | actief
+APR.OL           | opname:2026-08-22 | ROE:11.2% | Debt:10.2 | Marge:7.3% | Vol:54.6% | Omzet:4,333,702 | Trend:onder | actief
+ARR.OL           | opname:2026-08-22 | ROE:10.1% | Debt:8.5 | Marge:4.6% | Vol:50.0% | Omzet:2,342,513 | Trend:boven | actief
+ATEA.OL          | opname:2026-12-27 | ROE:29.4% | Debt:83.0 | Marge:3.0% | Vol:23.6% | Omzet:16,202,833 | Trend:boven | actief
+AUSS.OL          | opname:2026-12-27 | ROE:4.9% | Debt:61.3 | Marge:2.4% | Vol:22.1% | Omzet:12,347,648 | Trend:boven | actief
+AUTO.OL          | opname:2026-07-19 | ROE:10.6% | Debt:11.3 | Marge:23.3% | Vol:54.3% | Omzet:76,810,119 | Trend:boven | actief
+AZT.OL           | opname:2026-12-27 | ROE:4.1% | Debt:5.1 | Marge:10.2% | Vol:45.0% | Omzet:1,277,679 | Trend:boven | actief
+B2I.OL           | opname:2026-12-27 | ROE:14.5% | Debt:206.5 | Marge:26.4% | Vol:30.4% | Omzet:17,208,307 | Trend:boven | actief
+BAKKA.OL         | opname:2026-08-22 | ROE:8.6% | Debt:48.6 | Marge:12.5% | Vol:29.0% | Omzet:50,153,483 | Trend:onder | actief
+BONHR.OL         | opname:2026-08-22 | ROE:14.1% | Debt:55.9 | Marge:8.4% | Vol:23.1% | Omzet:8,017,079 | Trend:boven | actief
+BOUV.OL          | opname:2026-08-22 | ROE:89.0% | Debt:91.1 | Marge:8.3% | Vol:31.4% | Omzet:7,594,857 | Trend:boven | actief
+BRG.OL           | opname:2026-12-27 | ROE:4.3% | Debt:36.4 | Marge:3.4% | Vol:25.7% | Omzet:17,691,742 | Trend:boven | actief
+BWE.OL           | opname:2026-07-19 | ROE:7.7% | Debt:128.2 | Marge:11.1% | Vol:43.1% | Omzet:7,501,010 | Trend:onder | actief
+BWLPG.OL         | opname:2026-07-19 | ROE:38.4% | Debt:39.0 | Marge:18.9% | Vol:39.2% | Omzet:73,646,034 | Trend:boven | actief
 CADLR.OL         | opname:2026-07-19 | ROE:18.7% | Debt:94.8 | Marge:39.9% | Vol:34.9% | Omzet:34,658,526 | Trend:? | actief
+CLOUD.OL         | opname:2026-12-27 | ROE:3.2% | Debt:63.8 | Marge:14.2% | Vol:26.1% | Omzet:3,415,224 | Trend:boven | actief
+DELIA.OL         | opname:2026-12-27 | ROE:17.0% | Debt:44.7 | Marge:7.1% | Vol:74.2% | Omzet:5,532,238 | Trend:onder | actief
+DNO.OL           | opname:2026-08-16 | ROE:14.2% | Debt:89.7 | Marge:7.0% | Vol:37.6% | Omzet:61,876,110 | Trend:boven | actief
+DOFG.OL          | opname:2026-08-22 | ROE:23.4% | Debt:76.8 | Marge:21.1% | Vol:27.2% | Omzet:50,125,107 | Trend:boven | actief
+ELO.OL           | opname:2026-08-22 | ROE:20.4% | Debt:119.8 | Marge:6.1% | Vol:35.0% | Omzet:13,353,090 | Trend:boven | actief
+ENDUR.OL         | opname:2026-12-27 | ROE:9.7% | Debt:63.7 | Marge:3.0% | Vol:27.3% | Omzet:14,021,255 | Trend:boven | actief
+EQNR.OL          | opname:2026-07-19 | ROE:27.6% | Debt:65.9 | Marge:9.8% | Vol:40.1% | Omzet:1,228,724,779 | Trend:boven | actief
 FRO.OL           | opname:2026-07-19 | ROE:35.0% | Debt:92.6 | Marge:40.2% | Vol:41.2% | Omzet:342,532,716 | Trend:? | actief
+GOD.OL           | opname:2026-08-22 | ROE:13.2% | Debt:21.9 | Marge:5.3% | Vol:36.5% | Omzet:1,165,307 | Trend:boven | actief
+HAFNI.OL         | opname:2026-07-19 | ROE:27.3% | Debt:31.7 | Marge:26.6% | Vol:40.4% | Omzet:72,037,066 | Trend:boven | actief
+HAUTO.OL         | opname:2026-07-19 | ROE:27.3% | Debt:61.6 | Marge:24.6% | Vol:36.1% | Omzet:74,749,942 | Trend:boven | actief
+KCC.OL           | opname:2026-08-22 | ROE:18.7% | Debt:95.6 | Marge:22.8% | Vol:29.4% | Omzet:13,465,634 | Trend:boven | actief
+KIT.OL           | opname:2026-08-16 | ROE:25.7% | Debt:35.5 | Marge:7.1% | Vol:43.0% | Omzet:71,582,293 | Trend:boven | actief
+KOA.OL           | opname:2026-07-19 | ROE:10.3% | Debt:94.7 | Marge:2.7% | Vol:26.8% | Omzet:4,335,249 | Trend:boven | actief
+KOG.OL           | opname:2026-08-16 | ROE:32.7% | Debt:24.0 | Marge:18.1% | Vol:45.6% | Omzet:450,046,751 | Trend:boven | actief
+LINK.OL          | opname:2026-11-22 | ROE:4.4% | Debt:52.6 | Marge:3.6% | Vol:43.2% | Omzet:40,068,591 | Trend:onder | actief
+LSG.OL           | opname:2026-12-27 | ROE:4.0% | Debt:74.0 | Marge:2.3% | Vol:22.6% | Omzet:25,524,126 | Trend:boven | actief
+MEDI.OL          | opname:2026-07-19 | ROE:40.8% | Debt:5.8 | Marge:22.4% | Vol:32.6% | Omzet:5,732,065 | Trend:boven | actief
+MOWI.OL          | opname:2026-08-22 | ROE:16.9% | Debt:81.9 | Marge:11.1% | Vol:23.0% | Omzet:230,470,557 | Trend:boven | actief
+MPCC.OL          | opname:2026-07-19 | ROE:19.6% | Debt:39.3 | Marge:42.3% | Vol:31.5% | Omzet:39,473,544 | Trend:onder | actief
+MULTI.OL         | opname:2026-08-22 | ROE:18.4% | Debt:122.7 | Marge:3.7% | Vol:26.6% | Omzet:2,182,615 | Trend:onder | actief
+NHY.OL           | opname:2026-08-09 | ROE:12.0% | Debt:30.8 | Marge:6.3% | Vol:32.7% | Omzet:356,376,039 | Trend:onder | actief
+NOD.OL           | opname:2026-08-09 | ROE:8.3% | Debt:20.4 | Marge:7.1% | Vol:42.6% | Omzet:148,740,392 | Trend:boven | actief
+NORBT.OL         | opname:2026-08-22 | ROE:38.0% | Debt:87.5 | Marge:15.6% | Vol:40.2% | Omzet:30,950,135 | Trend:boven | actief
+NORCO.OL         | opname:2026-08-22 | ROE:20.0% | Debt:80.7 | Marge:4.7% | Vol:24.1% | Omzet:13,248,059 | Trend:boven | actief
+ODF.OL           | opname:2026-07-26 | ROE:16.4% | Debt:109.7 | Marge:13.7% | Vol:32.6% | Omzet:5,527,447 | Trend:boven | actief
+ODL.OL           | opname:2026-08-22 | ROE:15.4% | Debt:65.8 | Marge:19.8% | Vol:27.8% | Omzet:29,652,006 | Trend:boven | actief
+ORK.OL           | opname:2026-08-22 | ROE:14.7% | Debt:54.0 | Marge:9.9% | Vol:21.4% | Omzet:171,798,093 | Trend:boven | actief
+PARB.OL          | opname:2026-12-27 | ROE:4.8% | Debt:n.v.t. | Marge:47.9% | Vol:25.7% | Omzet:7,085,426 | Trend:onder | actief
+PEXIP.OL         | opname:2026-07-19 | ROE:23.9% | Debt:2.6 | Marge:22.3% | Vol:33.6% | Omzet:15,500,299 | Trend:boven | actief
+PNOR.OL          | opname:2026-12-27 | ROE:40.5% | Debt:0.0 | Marge:24.4% | Vol:41.8% | Omzet:4,911,149 | Trend:boven | actief
+PROT.OL          | opname:2026-08-22 | ROE:33.5% | Debt:28.2 | Marge:16.3% | Vol:24.8% | Omzet:59,799,265 | Trend:boven | actief
+SALM.OL          | opname:2026-08-22 | ROE:16.6% | Debt:100.6 | Marge:10.6% | Vol:30.4% | Omzet:120,396,958 | Trend:onder | actief
+SBO.OL           | opname:2026-12-27 | ROE:10.8% | Debt:163.5 | Marge:6.0% | Vol:21.2% | Omzet:1,214,682 | Trend:onder | actief
+SCANA.OL         | opname:2026-12-27 | ROE:6.0% | Debt:69.0 | Marge:2.4% | Vol:28.0% | Omzet:1,403,273 | Trend:onder | actief
+SMOP.OL          | opname:2026-07-19 | ROE:34.3% | Debt:18.3 | Marge:9.7% | Vol:56.2% | Omzet:11,674,688 | Trend:boven | actief
+SNI.OL           | opname:2026-07-19 | ROE:9.6% | Debt:89.2 | Marge:8.3% | Vol:32.1% | Omzet:15,337,565 | Trend:boven | actief
+SNTIA.OL         | opname:2026-08-22 | ROE:41.7% | Debt:11.8 | Marge:5.0% | Vol:22.6% | Omzet:12,067,792 | Trend:boven | actief
+SOFF.OL          | opname:2026-07-19 | ROE:40.5% | Debt:91.3 | Marge:50.1% | Vol:31.0% | Omzet:7,664,377 | Trend:boven | actief
+SOMA.OL          | opname:2026-08-16 | ROE:33.2% | Debt:69.0 | Marge:43.4% | Vol:26.9% | Omzet:5,037,056 | Trend:boven | actief
 SUBC.OL          | opname:2026-07-19 | ROE:14.2% | Debt:19.5 | Marge:8.2% | Vol:31.5% | Omzet:100,452,731 | Trend:? | actief
-AKER.OL          | opname:2026-07-19 | ROE:45.1% | Debt:63.6 | Marge:69.3% | Vol:32.9% | Omzet:101,060,158 | Trend:? | zwakker | weken_buiten:2
-AKRBP.OL         | opname:2026-07-19 | ROE:12.1% | Debt:83.4 | Marge:11.9% | Vol:34.0% | Omzet:386,892,703 | Trend:? | zwakker | weken_buiten:2
-AKSO.OL          | opname:2026-07-19 | ROE:35.7% | Debt:32.6 | Marge:5.5% | Vol:31.4% | Omzet:25,847,362 | Trend:? | zwakker | weken_buiten:2
-AKVA.OL          | opname:2026-07-19 | ROE:15.7% | Debt:118.2 | Marge:4.8% | Vol:35.4% | Omzet:861,098 | Trend:? | zwakker | weken_buiten:2
-AUTO.OL          | opname:2026-07-19 | ROE:10.6% | Debt:11.9 | Marge:24.3% | Vol:55.3% | Omzet:70,957,952 | Trend:? | zwakker | weken_buiten:2
-BEWI.OL          | opname:2026-08-23 | ROE:-4.6% | Debt:108.6 | Marge:4.4% | Vol:35.3% | Omzet:2,331,291 | Trend:? | zwakker | weken_buiten:2
-BOUV.OL          | opname:2026-08-22 | ROE:89.0% | Debt:91.1 | Marge:8.3% | Vol:31.3% | Omzet:7,843,741 | Trend:boven | zwakker | weken_buiten:1
-BWE.OL           | opname:2026-07-19 | ROE:9.5% | Debt:106.9 | Marge:12.2% | Vol:43.7% | Omzet:6,258,558 | Trend:? | zwakker | weken_buiten:2
-BWLPG.OL         | opname:2026-07-19 | ROE:25.5% | Debt:45.4 | Marge:12.6% | Vol:39.3% | Omzet:74,840,133 | Trend:? | zwakker | weken_buiten:2
-DNO.OL           | opname:2026-08-16 | ROE:8.6% | Debt:83.2 | Marge:5.0% | Vol:36.8% | Omzet:59,021,711 | Trend:? | zwakker | weken_buiten:2
-EQNR.OL          | opname:2026-07-19 | ROE:21.3% | Debt:75.2 | Marge:8.0% | Vol:38.8% | Omzet:1,162,170,890 | Trend:? | zwakker | weken_buiten:2
-GOD.OL           | opname:2026-08-22 | ROE:13.2% | Debt:21.9 | Marge:5.3% | Vol:36.9% | Omzet:992,753 | Trend:boven | zwakker | weken_buiten:1
-HAFNI.OL         | opname:2026-07-19 | ROE:26.6% | Debt:33.4 | Marge:24.7% | Vol:36.9% | Omzet:67,876,010 | Trend:? | zwakker | weken_buiten:2
-HAUTO.OL         | opname:2026-07-19 | ROE:34.2% | Debt:76.5 | Marge:29.0% | Vol:35.8% | Omzet:74,674,525 | Trend:? | zwakker | weken_buiten:2
-KIT.OL           | opname:2026-08-16 | ROE:23.8% | Debt:37.3 | Marge:7.0% | Vol:42.1% | Omzet:66,114,391 | Trend:? | zwakker | weken_buiten:2
-LINK.OL          | opname:2026-11-22 | ROE:4.4% | Debt:52.6 | Marge:3.6% | Vol:42.7% | Omzet:40,129,238 | Trend:onder | zwakker | weken_buiten:1
-MEDI.OL          | opname:2026-07-19 | ROE:41.6% | Debt:8.5 | Marge:22.0% | Vol:35.4% | Omzet:4,679,784 | Trend:? | zwakker | weken_buiten:2
-MPCC.OL          | opname:2026-07-19 | ROE:22.3% | Debt:43.6 | Marge:42.9% | Vol:31.2% | Omzet:39,927,024 | Trend:? | zwakker | weken_buiten:2
-NOD.OL           | opname:2026-08-09 | ROE:5.0% | Debt:23.0 | Marge:4.2% | Vol:40.5% | Omzet:140,833,798 | Trend:? | zwakker | weken_buiten:2
-ODF.OL           | opname:2026-07-26 | ROE:16.8% | Debt:103.8 | Marge:14.4% | Vol:32.8% | Omzet:5,615,603 | Trend:? | zwakker | weken_buiten:2
+TEL.OL           | opname:2026-08-22 | ROE:32.9% | Debt:110.1 | Marge:25.0% | Vol:24.3% | Omzet:244,246,332 | Trend:boven | actief
+TGS.OL           | opname:2026-08-02 | ROE:3.7% | Debt:37.5 | Marge:5.4% | Vol:40.6% | Omzet:59,902,085 | Trend:boven | actief
+TOM.OL           | opname:2026-08-22 | ROE:15.8% | Debt:101.5 | Marge:6.2% | Vol:41.5% | Omzet:78,995,814 | Trend:onder | actief
+WAWI.OL          | opname:2026-07-19 | ROE:21.1% | Debt:75.1 | Marge:12.1% | Vol:32.9% | Omzet:63,272,971 | Trend:boven | actief
+WWI.OL           | opname:2026-11-22 | ROE:15.2% | Debt:11.2 | Marge:42.8% | Vol:26.5% | Omzet:15,746,109 | Trend:boven | actief
+YAR.OL           | opname:2026-07-19 | ROE:15.9% | Debt:41.1 | Marge:8.4% | Vol:33.8% | Omzet:252,834,827 | Trend:onder | actief
+ZAP.OL           | opname:2026-07-19 | ROE:20.7% | Debt:7.9 | Marge:7.4% | Vol:53.2% | Omzet:20,346,952 | Trend:boven | actief
 ODFB.OL          | opname:2026-07-26 | ROE:16.2% | Debt:106.3 | Marge:13.9% | Vol:30.1% | Omzet:2,115,148 | Trend:? | zwakker | weken_buiten:2
-ODL.OL           | opname:2026-08-22 | ROE:15.4% | Debt:65.8 | Marge:19.8% | Vol:27.2% | Omzet:29,190,634 | Trend:boven | zwakker | weken_buiten:1
-PEXIP.OL         | opname:2026-07-19 | ROE:22.0% | Debt:3.0 | Marge:21.2% | Vol:36.1% | Omzet:15,864,756 | Trend:? | zwakker | weken_buiten:2
-SMOP.OL          | opname:2026-07-19 | ROE:26.5% | Debt:22.1 | Marge:7.7% | Vol:55.6% | Omzet:10,086,075 | Trend:? | zwakker | weken_buiten:2
-SNI.OL           | opname:2026-07-19 | ROE:9.6% | Debt:89.2 | Marge:8.3% | Vol:31.4% | Omzet:16,956,258 | Trend:? | zwakker | weken_buiten:2
-SOFF.OL          | opname:2026-07-19 | ROE:35.2% | Debt:105.6 | Marge:43.6% | Vol:30.3% | Omzet:7,372,796 | Trend:? | zwakker | weken_buiten:2
-TGS.OL           | opname:2026-08-02 | ROE:5.0% | Debt:41.2 | Marge:7.2% | Vol:39.9% | Omzet:57,482,577 | Trend:? | zwakker | weken_buiten:2
-WAWI.OL          | opname:2026-07-19 | ROE:21.9% | Debt:71.9 | Marge:13.5% | Vol:33.3% | Omzet:62,325,226 | Trend:? | zwakker | weken_buiten:2
-WWI.OL           | opname:2026-11-22 | ROE:15.2% | Debt:11.2 | Marge:42.8% | Vol:26.2% | Omzet:15,327,449 | Trend:boven | zwakker | weken_buiten:1
-ZAP.OL           | opname:2026-07-19 | ROE:20.7% | Debt:7.9 | Marge:7.4% | Vol:52.7% | Omzet:18,503,037 | Trend:boven | zwakker | weken_buiten:1
-APR.OL           | opname:2026-08-22 | ROE:18.3% | Debt:10.6 | Marge:11.5% | Vol:51.9% | Omzet:9,980,060 | Trend:? | verwijderd | verwijderd:2026-09-06
-ARR.OL           | opname:2026-08-22 | ROE:11.4% | Debt:9.9 | Marge:4.9% | Vol:46.5% | Omzet:2,313,588 | Trend:? | verwijderd | verwijderd:2026-09-13
-BAKKA.OL         | opname:2026-08-22 | ROE:7.6% | Debt:47.0 | Marge:10.9% | Vol:29.2% | Omzet:48,885,474 | Trend:? | verwijderd | verwijderd:2026-09-06
-BONHR.OL         | opname:2026-08-22 | ROE:14.0% | Debt:64.3 | Marge:8.0% | Vol:24.1% | Omzet:7,377,496 | Trend:? | verwijderd | verwijderd:2026-09-06
-BWO.OL           | opname:2026-07-26 | ROE:-2.5% | Debt:136.3 | Marge:-5.9% | Vol:33.6% | Omzet:5,953,470 | Trend:? | verwijderd | verwijderd:2026-09-13
-DOFG.OL          | opname:2026-08-22 | ROE:23.3% | Debt:82.0 | Marge:21.8% | Vol:25.9% | Omzet:44,470,310 | Trend:? | verwijderd | verwijderd:2026-09-06
-ELO.OL           | opname:2026-08-22 | ROE:19.5% | Debt:125.1 | Marge:5.6% | Vol:35.0% | Omzet:13,126,165 | Trend:? | verwijderd | verwijderd:2026-09-06
-GJF.OL           | opname:2026-08-22 | ROE:27.2% | Debt:23.0 | Marge:14.2% | Vol:19.0% | Omzet:88,986,452 | Trend:? | verwijderd | verwijderd:2026-09-06
-IWS.OL           | opname:2026-08-22 | ROE:13.6% | Debt:86.6 | Marge:16.8% | Vol:28.1% | Omzet:405,147 | Trend:? | verwijderd | verwijderd:2026-09-06
-KCC.OL           | opname:2026-08-22 | ROE:16.0% | Debt:90.3 | Marge:21.1% | Vol:28.4% | Omzet:9,512,835 | Trend:? | verwijderd | verwijderd:2026-09-06
-KOA.OL           | opname:2026-07-19 | ROE:7.9% | Debt:98.9 | Marge:2.1% | Vol:31.2% | Omzet:4,835,732 | Trend:? | verwijderd | verwijderd:2026-11-01
-KOG.OL           | opname:2026-08-16 | ROE:32.6% | Debt:24.1 | Marge:20.5% | Vol:45.9% | Omzet:426,749,461 | Trend:? | verwijderd | verwijderd:2026-11-01
-MOWI.OL          | opname:2026-08-22 | ROE:15.5% | Debt:82.9 | Marge:10.4% | Vol:22.5% | Omzet:221,455,100 | Trend:? | verwijderd | verwijderd:2026-09-06
-MULTI.OL         | opname:2026-08-22 | ROE:22.8% | Debt:118.8 | Marge:4.7% | Vol:25.6% | Omzet:2,142,774 | Trend:? | verwijderd | verwijderd:2026-09-06
-NHY.OL           | opname:2026-08-09 | ROE:9.4% | Debt:32.0 | Marge:4.8% | Vol:32.2% | Omzet:350,887,424 | Trend:? | verwijderd | verwijderd:2026-10-11
-NORBT.OL         | opname:2026-08-22 | ROE:38.2% | Debt:59.5 | Marge:15.8% | Vol:37.0% | Omzet:29,130,265 | Trend:? | verwijderd | verwijderd:2026-09-06
-NORCO.OL         | opname:2026-08-22 | ROE:22.4% | Debt:81.7 | Marge:4.9% | Vol:23.7% | Omzet:13,076,146 | Trend:? | verwijderd | verwijderd:2026-09-06
-ORK.OL           | opname:2026-08-22 | ROE:15.1% | Debt:49.4 | Marge:9.6% | Vol:21.2% | Omzet:163,467,100 | Trend:? | verwijderd | verwijderd:2026-09-06
-PROT.OL          | opname:2026-08-22 | ROE:30.6% | Debt:31.6 | Marge:14.5% | Vol:25.8% | Omzet:63,401,045 | Trend:? | verwijderd | verwijderd:2026-09-06
-SALM.OL          | opname:2026-08-22 | ROE:11.9% | Debt:111.5 | Marge:7.3% | Vol:29.0% | Omzet:118,202,204 | Trend:? | verwijderd | verwijderd:2026-09-06
-SNTIA.OL         | opname:2026-08-22 | ROE:44.1% | Debt:12.2 | Marge:4.9% | Vol:21.9% | Omzet:10,713,714 | Trend:? | verwijderd | verwijderd:2026-09-06
-SOMA.OL          | opname:2026-08-16 | ROE:28.4% | Debt:69.8 | Marge:39.7% | Vol:27.2% | Omzet:4,883,774 | Trend:? | verwijderd | verwijderd:2026-11-01
-TEL.OL           | opname:2026-08-22 | ROE:25.0% | Debt:128.1 | Marge:15.7% | Vol:23.8% | Omzet:237,664,743 | Trend:? | verwijderd | verwijderd:2026-09-06
-TOM.OL           | opname:2026-08-22 | ROE:14.8% | Debt:115.7 | Marge:5.8% | Vol:41.1% | Omzet:71,423,681 | Trend:? | verwijderd | verwijderd:2026-09-06
-VISTN.OL         | opname:2026-08-22 | ROE:22.9% | Debt:5.1 | Marge:16.3% | Vol:24.4% | Omzet:377,045 | Trend:? | verwijderd | verwijderd:2026-09-06
-YAR.OL           | opname:2026-07-19 | ROE:17.9% | Debt:41.7 | Marge:9.3% | Vol:33.5% | Omzet:248,556,410 | Trend:? | verwijderd | verwijderd:2026-11-01
+BEWI.OL          | opname:2026-08-23 | ROE:-1.3% | Debt:105.8 | Marge:-1.8% | Vol:36.9% | Omzet:2,228,881 | Trend:onder | verwijderd | verwijderd:2026-12-27
+BWO.OL           | opname:2026-07-26 | ROE:-0.8% | Debt:129.7 | Marge:-1.7% | Vol:30.8% | Omzet:5,966,509 | Trend:boven | verwijderd | verwijderd:2026-09-13
+GJF.OL           | opname:2026-08-22 | ROE:27.2% | Debt:25.8 | Marge:15.4% | Vol:19.4% | Omzet:90,893,073 | Trend:boven | verwijderd | verwijderd:2026-09-06
+IWS.OL           | opname:2026-08-22 | ROE:15.0% | Debt:92.3 | Marge:17.0% | Vol:29.0% | Omzet:365,373 | Trend:boven | verwijderd | verwijderd:2026-09-06
+VISTN.OL         | opname:2026-08-22 | ROE:19.5% | Debt:0.8 | Marge:14.5% | Vol:24.2% | Omzet:311,268 | Trend:onder | verwijderd | verwijderd:2026-09-06

@@ -1,5 +1,5 @@
 # MASTERLIJST 051 — Warschau
-# Laatste update: 29/11/2026
+# Laatste update: 27/12/2026
 # Nitro Criteria: ROE>3% | Debt<150 (niet voor financials/nutsbedrijven/vastgoed) | Marge>2% | Vol 20%-80% | Omzet>€500,000
 # Trend (EMA200) is enkel informatief en geen filter.
 # Kolommen: ticker | opname | ROE | Debt | Marge | Vol | Omzet | Trend | status [| weken_buiten] [| verwijderd]
@@ -17,11 +17,14 @@ CRJ.WA           | opname:2026-08-09 | ROE:32.8% | Debt:41.3 | Marge:68.5% | Vol
 DAD.WA           | opname:2026-07-19 | ROE:15.1% | Debt:126.1 | Marge:4.0% | Vol:40.9% | Omzet:714,556 | Trend:? | actief
 ELT.WA           | opname:2026-07-19 | ROE:18.9% | Debt:8.7 | Marge:4.6% | Vol:35.2% | Omzet:1,061,492 | Trend:? | actief
 GPP.WA           | opname:2026-07-19 | ROE:44.9% | Debt:26.5 | Marge:29.0% | Vol:32.7% | Omzet:2,166,675 | Trend:? | actief
+GPW.WA           | opname:2026-12-27 | ROE:20.9% | Debt:151.1 | Marge:37.9% | Vol:31.3% | Omzet:8,707,373 | Trend:boven | actief
 KGH.WA           | opname:2026-07-19 | ROE:20.1% | Debt:17.0 | Marge:17.5% | Vol:53.5% | Omzet:261,825,043 | Trend:? | actief
 LBW.WA           | opname:2026-07-19 | ROE:24.0% | Debt:42.1 | Marge:20.4% | Vol:54.3% | Omzet:5,666,723 | Trend:? | actief
+LPP.WA           | opname:2026-09-20 | ROE:55.7% | Debt:121.8 | Marge:12.2% | Vol:37.6% | Omzet:89,368,248 | Trend:boven | actief
 MOL.WA           | opname:2026-08-02 | ROE:9.9% | Debt:24.0 | Marge:4.2% | Vol:30.5% | Omzet:1,609,251 | Trend:? | actief
 MRB.WA           | opname:2026-08-02 | ROE:9.2% | Debt:51.9 | Marge:3.6% | Vol:30.2% | Omzet:1,834,164 | Trend:? | actief
 PAS.WA           | opname:2026-07-19 | ROE:51.5% | Debt:13.9 | Marge:8.3% | Vol:53.1% | Omzet:620,043 | Trend:? | actief
+PGE.WA           | opname:2026-09-20 | ROE:22.4% | Debt:32.7 | Marge:15.7% | Vol:43.2% | Omzet:42,424,672 | Trend:boven | actief
 PKN.WA           | opname:2026-07-19 | ROE:8.7% | Debt:27.3 | Marge:4.4% | Vol:33.3% | Omzet:222,746,741 | Trend:? | actief
 PXM.WA           | opname:2026-08-09 | ROE:18.5% | Debt:14.4 | Marge:3.1% | Vol:54.8% | Omzet:7,941,425 | Trend:? | actief
 RBW.WA           | opname:2026-07-19 | ROE:42.9% | Debt:27.1 | Marge:5.4% | Vol:34.6% | Omzet:6,795,409 | Trend:? | actief
@@ -29,11 +32,9 @@ TEN.WA           | opname:2026-07-26 | ROE:25.0% | Debt:2.3 | Marge:17.3% | Vol:
 TOR.WA           | opname:2026-07-19 | ROE:13.9% | Debt:12.2 | Marge:4.1% | Vol:31.9% | Omzet:1,230,850 | Trend:? | actief
 VOX.WA           | opname:2026-08-09 | ROE:25.7% | Debt:43.8 | Marge:18.2% | Vol:36.4% | Omzet:1,095,141 | Trend:? | actief
 VRC.WA           | opname:2026-07-26 | ROE:21.4% | Debt:17.9 | Marge:18.9% | Vol:36.8% | Omzet:1,515,781 | Trend:? | actief
-LPP.WA           | opname:2026-09-20 | ROE:38.3% | Debt:148.2 | Marge:7.9% | Vol:35.7% | Omzet:84,328,618 | Trend:? | zwakker | weken_buiten:2
-PGE.WA           | opname:2026-09-20 | ROE:18.0% | Debt:32.6 | Marge:12.1% | Vol:44.3% | Omzet:38,056,605 | Trend:? | zwakker | weken_buiten:2
+XTB.WA           | opname:2026-07-19 | ROE:61.8% | Debt:9.6 | Marge:43.1% | Vol:43.9% | Omzet:63,743,070 | Trend:onder | actief
 QRS.WA           | opname:2026-07-26 | ROE:45.0% | Debt:2.8 | Marge:30.1% | Vol:30.3% | Omzet:465,067 | Trend:? | zwakker | weken_buiten:2
 TOA.WA           | opname:2026-07-19 | ROE:15.6% | Debt:9.2 | Marge:9.2% | Vol:30.0% | Omzet:711,403 | Trend:? | zwakker | weken_buiten:1
 TPE.WA           | opname:2026-07-26 | ROE:15.5% | Debt:58.9 | Marge:9.2% | Vol:45.6% | Omzet:31,583,086 | Trend:? | zwakker | weken_buiten:2
 TRK.WA           | opname:2026-07-26 | ROE:20.4% | Debt:39.2 | Marge:3.7% | Vol:44.6% | Omzet:837,345 | Trend:? | zwakker | weken_buiten:2
-XTB.WA           | opname:2026-07-19 | ROE:58.3% | Debt:10.7 | Marge:41.3% | Vol:37.7% | Omzet:53,513,171 | Trend:? | zwakker | weken_buiten:2
-VRG.WA           | opname:2026-08-22 | ROE:9.4% | Debt:46.8 | Marge:6.7% | Vol:26.4% | Omzet:303,772 | Trend:? | verwijderd | verwijderd:2026-09-06
+VRG.WA           | opname:2026-08-22 | ROE:9.7% | Debt:55.2 | Marge:6.6% | Vol:26.5% | Omzet:297,338 | Trend:boven | verwijderd | verwijderd:2026-09-06

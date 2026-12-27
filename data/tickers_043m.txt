@@ -1,228 +1,232 @@
 # MASTERLIJST 043 — Frankfurt
-# Laatste update: 29/11/2026
+# Laatste update: 27/12/2026
 # Nitro Criteria: ROE>3% | Debt<150 (niet voor financials/nutsbedrijven/vastgoed) | Marge>2% | Vol 20%-80% | Omzet>€500,000
 # Trend (EMA200) is enkel informatief en geen filter.
 # Kolommen: ticker | opname | ROE | Debt | Marge | Vol | Omzet | Trend | status [| weken_buiten] [| verwijderd]
 # --------------------------------------------------------------------------------
-1N8.DE           | opname:2026-08-22 | ROE:21.3% | Debt:6.9 | Marge:43.6% | Vol:48.6% | Omzet:616,180 | Trend:onder | actief
-1SXP.DE          | opname:2026-08-16 | ROE:14.7% | Debt:30.9 | Marge:13.4% | Vol:34.8% | Omzet:1,528,210 | Trend:onder | actief
-1YD.DE           | opname:2026-08-16 | ROE:44.2% | Debt:59.6 | Marge:42.9% | Vol:47.9% | Omzet:3,156,965 | Trend:onder | actief
-2FE.DE           | opname:2026-08-16 | ROE:43.8% | Debt:79.7 | Marge:22.5% | Vol:30.4% | Omzet:1,021,634 | Trend:boven | actief
-2GB.DE           | opname:2026-08-16 | ROE:8.2% | Debt:8.2 | Marge:3.4% | Vol:61.9% | Omzet:2,457,108 | Trend:onder | actief
-2PP.DE           | opname:2026-08-16 | ROE:23.8% | Debt:73.1 | Marge:13.8% | Vol:41.8% | Omzet:1,291,175 | Trend:boven | actief
-3V64.DE          | opname:2026-08-22 | ROE:63.5% | Debt:63.6 | Marge:51.2% | Vol:22.1% | Omzet:568,995 | Trend:boven | actief
-4S0.DE           | opname:2026-08-16 | ROE:11.8% | Debt:64.3 | Marge:9.4% | Vol:66.3% | Omzet:2,047,720 | Trend:onder | actief
-5AP.DE           | opname:2026-08-16 | ROE:2.4% | Debt:9.5 | Marge:3.7% | Vol:53.2% | Omzet:1,053,622 | Trend:boven | actief
-7DZ.DE           | opname:2026-08-22 | ROE:15.5% | Debt:12.6 | Marge:10.5% | Vol:29.8% | Omzet:1,026,411 | Trend:boven | actief
-8TRA.DE          | opname:2026-08-16 | ROE:16.2% | Debt:142.9 | Marge:6.9% | Vol:32.7% | Omzet:5,433,178 | Trend:boven | actief
-ABEA.DE          | opname:2026-08-16 | ROE:44.3% | Debt:22.2 | Marge:50.0% | Vol:33.2% | Omzet:8,923,862 | Trend:onder | actief
-ABEC.DE          | opname:2026-08-16 | ROE:44.3% | Debt:22.2 | Marge:50.0% | Vol:32.6% | Omzet:2,499,725 | Trend:onder | actief
-ABR0.DE          | opname:2026-08-16 | ROE:27.0% | Debt:12.5 | Marge:30.3% | Vol:46.2% | Omzet:1,952,637 | Trend:onder | actief
-ACT.DE           | opname:2026-11-22 | ROE:27.7% | Debt:33.2 | Marge:11.4% | Vol:44.4% | Omzet:3,445,895 | Trend:onder | actief
-ADB.DE           | opname:2026-08-22 | ROE:61.9% | Debt:57.7 | Marge:28.0% | Vol:43.2% | Omzet:1,018,789 | Trend:onder | actief
-ADS.DE           | opname:2026-05-08 | ROE:26.3% | Debt:89.8 | Marge:6.1% | Vol:32.7% | Omzet:104,127,232 | Trend:boven | actief
-AHLA.DE          | opname:2026-11-22 | ROE:9.7% | Debt:21.6 | Marge:11.0% | Vol:42.2% | Omzet:3,361,480 | Trend:onder | actief
-AIR.DE           | opname:2026-05-08 | ROE:23.5% | Debt:51.5 | Marge:8.0% | Vol:30.9% | Omzet:51,119,039 | Trend:boven | actief
-AIXA.DE          | opname:2026-05-08 | ROE:8.5% | Debt:34.7 | Marge:14.8% | Vol:72.5% | Omzet:28,949,783 | Trend:onder | actief
-AMD.DE           | opname:2026-08-16 | ROE:12.0% | Debt:13.5 | Marge:16.8% | Vol:70.7% | Omzet:12,987,844 | Trend:onder | actief
-AMZ.DE           | opname:2026-08-16 | ROE:27.4% | Debt:49.7 | Marge:16.9% | Vol:35.8% | Omzet:8,108,428 | Trend:boven | actief
-AP2.DE           | opname:2026-08-16 | ROE:43.4% | Debt:25.0 | Marge:29.3% | Vol:63.4% | Omzet:941,297 | Trend:onder | actief
-APC.DE           | opname:2026-08-22 | ROE:142.3% | Debt:84.3 | Marge:27.6% | Vol:26.5% | Omzet:6,090,786 | Trend:boven | actief
-ASME.DE          | opname:2026-08-16 | ROE:65.6% | Debt:8.9 | Marge:34.1% | Vol:46.0% | Omzet:7,394,473 | Trend:onder | actief
+1N8.DE           | opname:2026-08-22 | ROE:21.3% | Debt:6.9 | Marge:43.6% | Vol:48.9% | Omzet:635,189 | Trend:onder | actief
+1SXP.DE          | opname:2026-08-16 | ROE:15.4% | Debt:26.6 | Marge:14.1% | Vol:36.4% | Omzet:1,538,493 | Trend:boven | actief
+1YD.DE           | opname:2026-08-16 | ROE:46.9% | Debt:51.9 | Marge:42.7% | Vol:48.9% | Omzet:3,268,961 | Trend:boven | actief
+2FE.DE           | opname:2026-08-16 | ROE:43.8% | Debt:79.7 | Marge:22.5% | Vol:30.2% | Omzet:947,039 | Trend:boven | actief
+2GB.DE           | opname:2026-08-16 | ROE:8.2% | Debt:8.2 | Marge:3.4% | Vol:61.7% | Omzet:2,472,014 | Trend:onder | actief
+2PP.DE           | opname:2026-08-16 | ROE:23.8% | Debt:73.1 | Marge:13.8% | Vol:42.1% | Omzet:1,250,481 | Trend:boven | actief
+3V64.DE          | opname:2026-08-22 | ROE:63.5% | Debt:63.6 | Marge:51.2% | Vol:21.9% | Omzet:580,659 | Trend:boven | actief
+4S0.DE           | opname:2026-08-16 | ROE:11.8% | Debt:64.3 | Marge:9.4% | Vol:66.0% | Omzet:2,139,940 | Trend:onder | actief
+5AP.DE           | opname:2026-08-16 | ROE:2.4% | Debt:9.5 | Marge:3.7% | Vol:59.2% | Omzet:1,120,909 | Trend:boven | actief
+7DZ.DE           | opname:2026-08-22 | ROE:15.5% | Debt:12.6 | Marge:10.5% | Vol:30.4% | Omzet:1,025,392 | Trend:boven | actief
+8TRA.DE          | opname:2026-08-16 | ROE:16.2% | Debt:142.9 | Marge:6.9% | Vol:33.4% | Omzet:5,420,066 | Trend:boven | actief
+ABEA.DE          | opname:2026-08-16 | ROE:44.3% | Debt:22.2 | Marge:50.0% | Vol:34.6% | Omzet:8,589,268 | Trend:onder | actief
+ABEC.DE          | opname:2026-08-16 | ROE:44.3% | Debt:22.2 | Marge:50.0% | Vol:34.0% | Omzet:2,368,924 | Trend:onder | actief
+ABR0.DE          | opname:2026-08-16 | ROE:27.0% | Debt:12.5 | Marge:30.3% | Vol:45.9% | Omzet:1,807,186 | Trend:onder | actief
+ACT.DE           | opname:2026-11-22 | ROE:27.7% | Debt:33.2 | Marge:11.4% | Vol:43.4% | Omzet:3,236,157 | Trend:onder | actief
+ADB.DE           | opname:2026-08-22 | ROE:61.3% | Debt:53.8 | Marge:27.4% | Vol:43.2% | Omzet:1,012,647 | Trend:onder | actief
+ADS.DE           | opname:2026-05-08 | ROE:26.3% | Debt:89.8 | Marge:6.1% | Vol:32.8% | Omzet:104,912,599 | Trend:boven | actief
+AHLA.DE          | opname:2026-11-22 | ROE:9.7% | Debt:21.6 | Marge:11.0% | Vol:42.1% | Omzet:3,272,287 | Trend:onder | actief
+AIR.DE           | opname:2026-05-08 | ROE:23.5% | Debt:51.5 | Marge:8.0% | Vol:31.1% | Omzet:50,865,455 | Trend:boven | actief
+AIXA.DE          | opname:2026-05-08 | ROE:8.5% | Debt:34.7 | Marge:14.8% | Vol:72.7% | Omzet:29,740,024 | Trend:onder | actief
+AMD.DE           | opname:2026-08-16 | ROE:12.0% | Debt:13.5 | Marge:16.8% | Vol:73.8% | Omzet:13,445,731 | Trend:boven | actief
+AMZ.DE           | opname:2026-08-16 | ROE:27.4% | Debt:49.7 | Marge:16.9% | Vol:36.2% | Omzet:8,086,518 | Trend:boven | actief
+AP2.DE           | opname:2026-08-16 | ROE:43.4% | Debt:28.0 | Marge:29.3% | Vol:65.3% | Omzet:950,649 | Trend:onder | actief
+APC.DE           | opname:2026-08-22 | ROE:142.3% | Debt:84.3 | Marge:27.6% | Vol:26.6% | Omzet:6,147,294 | Trend:boven | actief
+ASME.DE          | opname:2026-08-16 | ROE:65.6% | Debt:8.9 | Marge:34.1% | Vol:46.6% | Omzet:7,591,819 | Trend:onder | actief
 ASML.AS          | opname:2025-01-15 | ROE:42% | Debt:12.0 | Marge:28% | Vol:31% | Omzet:? | Trend:? | actief
-AT1.DE           | opname:2026-05-08 | ROE:3.8% | Debt:97.0 | Marge:29.5% | Vol:40.2% | Omzet:6,534,405 | Trend:onder | actief
-BAS.DE           | opname:2026-11-22 | ROE:6.1% | Debt:59.9 | Marge:9.1% | Vol:24.7% | Omzet:116,381,045 | Trend:boven | actief
-BC8.DE           | opname:2026-08-16 | ROE:12.2% | Debt:48.9 | Marge:3.7% | Vol:38.7% | Omzet:8,367,185 | Trend:onder | actief
-BCY.DE           | opname:2026-11-22 | ROE:10.5% | Debt:n.v.t. | Marge:28.2% | Vol:30.5% | Omzet:2,607,773 | Trend:onder | actief
-BEI.DE           | opname:2026-05-03 | ROE:10.9% | Debt:122.1 | Marge:9.8% | Vol:31.2% | Omzet:32,366,257 | Trend:boven | actief
-BFSA.DE          | opname:2026-05-08 | ROE:11.5% | Debt:95.6 | Marge:7.4% | Vol:34.8% | Omzet:2,453,839 | Trend:boven | actief
-BMT.DE           | opname:2026-08-22 | ROE:13.4% | Debt:72.2 | Marge:25.0% | Vol:25.5% | Omzet:3,810,091 | Trend:boven | actief
-BMW.DE           | opname:2026-05-08 | ROE:6.3% | Debt:120.7 | Marge:4.8% | Vol:28.4% | Omzet:88,830,438 | Trend:onder | actief
-BNP.DE           | opname:2026-11-22 | ROE:10.9% | Debt:n.v.t. | Marge:26.6% | Vol:27.7% | Omzet:804,494 | Trend:boven | actief
-BNR.DE           | opname:2026-11-22 | ROE:8.7% | Debt:84.2 | Marge:2.4% | Vol:29.0% | Omzet:17,866,218 | Trend:onder | actief
-BPE5.DE          | opname:2026-11-22 | ROE:13.4% | Debt:87.5 | Marge:3.8% | Vol:31.4% | Omzet:9,183,101 | Trend:boven | actief
-BSD2.DE          | opname:2026-11-22 | ROE:13.1% | Debt:n.v.t. | Marge:32.6% | Vol:32.0% | Omzet:610,946 | Trend:onder | actief
-BSL.DE           | opname:2026-05-08 | ROE:25.3% | Debt:31.9 | Marge:13.7% | Vol:58.9% | Omzet:803,437 | Trend:boven | actief
-BSP.DE           | opname:2026-08-16 | ROE:18.6% | Debt:73.0 | Marge:7.2% | Vol:32.2% | Omzet:2,762,423 | Trend:boven | actief
-CBK.DE           | opname:2026-11-22 | ROE:10.3% | Debt:n.v.t. | Marge:28.1% | Vol:34.2% | Omzet:102,010,977 | Trend:onder | actief
-CHV.DE           | opname:2026-08-22 | ROE:13.9% | Debt:16.8 | Marge:11.9% | Vol:27.7% | Omzet:701,975 | Trend:boven | actief
-CIS.DE           | opname:2026-08-16 | ROE:30.4% | Debt:61.0 | Marge:22.3% | Vol:37.1% | Omzet:695,566 | Trend:onder | actief
-COK.DE           | opname:2026-11-22 | ROE:6.5% | Debt:53.3 | Marge:2.0% | Vol:33.7% | Omzet:2,021,518 | Trend:onder | actief
-CON.DE           | opname:2026-11-22 | ROE:18.7% | Debt:141.7 | Marge:4.6% | Vol:30.9% | Omzet:28,853,037 | Trend:boven | actief
-CRIN.DE          | opname:2026-11-22 | ROE:16.1% | Debt:n.v.t. | Marge:45.1% | Vol:32.0% | Omzet:601,041 | Trend:boven | actief
-CWC.DE           | opname:2026-05-17 | ROE:12.5% | Debt:8.5 | Marge:9.1% | Vol:22.6% | Omzet:970,179 | Trend:boven | actief
-DB1.DE           | opname:2026-05-03 | ROE:20.3% | Debt:72.2 | Marge:27.4% | Vol:22.3% | Omzet:103,053,384 | Trend:boven | actief
-DBK.DE           | opname:2026-11-22 | ROE:9.0% | Debt:n.v.t. | Marge:22.7% | Vol:33.7% | Omzet:164,159,456 | Trend:onder | actief
-DEZ.DE           | opname:2026-05-08 | ROE:6.9% | Debt:38.5 | Marge:3.3% | Vol:50.8% | Omzet:8,692,669 | Trend:onder | actief
-DHL.DE           | opname:2026-05-08 | ROE:17.9% | Debt:118.0 | Marge:4.3% | Vol:25.7% | Omzet:91,349,118 | Trend:boven | actief
-DR0.DE           | opname:2026-08-16 | ROE:68.3% | Debt:63.7 | Marge:77.6% | Vol:51.7% | Omzet:1,420,525 | Trend:onder | actief
-DRW3.DE          | opname:2026-08-16 | ROE:10.5% | Debt:21.2 | Marge:4.7% | Vol:41.7% | Omzet:1,773,370 | Trend:boven | actief
-DTG.DE           | opname:2026-11-22 | ROE:6.2% | Debt:122.3 | Marge:6.0% | Vol:29.0% | Omzet:45,863,890 | Trend:boven | actief
-DWNI.DE          | opname:2026-05-08 | ROE:11.0% | Debt:51.3 | Marge:99.6% | Vol:24.6% | Omzet:2,068,729 | Trend:onder | actief
-EKT.DE           | opname:2026-11-22 | ROE:5.6% | Debt:397.1 | Marge:6.0% | Vol:48.0% | Omzet:929,866 | Trend:onder | actief
-ELG.DE           | opname:2026-08-16 | ROE:19.3% | Debt:17.0 | Marge:17.7% | Vol:53.5% | Omzet:4,933,501 | Trend:onder | actief
-ENR.DE           | opname:2026-05-08 | ROE:36.9% | Debt:25.4 | Marge:8.6% | Vol:52.2% | Omzet:350,508,985 | Trend:onder | actief
-EOAN.DE          | opname:2026-11-22 | ROE:19.1% | Debt:150.2 | Marge:5.8% | Vol:22.9% | Omzet:73,409,153 | Trend:boven | actief
-EUZ.DE           | opname:2026-08-22 | ROE:21.1% | Debt:13.6 | Marge:17.2% | Vol:31.4% | Omzet:1,597,092 | Trend:boven | actief
-EVD.DE           | opname:2026-05-03 | ROE:27.9% | Debt:9.3 | Marge:9.2% | Vol:42.0% | Omzet:15,620,908 | Trend:boven | actief
-F3C.DE           | opname:2026-08-23 | ROE:10.0% | Debt:11.9 | Marge:8.5% | Vol:44.9% | Omzet:1,098,114 | Trend:boven | actief
-FB2A.DE          | opname:2026-08-22 | ROE:32.3% | Debt:42.2 | Marge:31.1% | Vol:43.4% | Omzet:6,017,475 | Trend:boven | actief
-FME.DE           | opname:2026-05-08 | ROE:7.8% | Debt:79.2 | Marge:4.2% | Vol:29.5% | Omzet:34,676,965 | Trend:onder | actief
-FMV.DE           | opname:2026-08-16 | ROE:14.4% | Debt:9.7 | Marge:22.6% | Vol:74.4% | Omzet:1,838,864 | Trend:onder | actief
-FNTN.DE          | opname:2026-05-03 | ROE:15.1% | Debt:55.7 | Marge:7.4% | Vol:26.2% | Omzet:10,213,891 | Trend:boven | actief
-FOO.DE           | opname:2026-08-16 | ROE:19.4% | Debt:110.4 | Marge:22.0% | Vol:50.1% | Omzet:1,442,684 | Trend:onder | actief
-FPE.DE           | opname:2026-08-22 | ROE:17.7% | Debt:6.6 | Marge:9.0% | Vol:20.5% | Omzet:1,309,750 | Trend:boven | actief
-FPE3.DE          | opname:2026-08-22 | ROE:17.7% | Debt:6.6 | Marge:9.0% | Vol:23.7% | Omzet:4,327,976 | Trend:boven | actief
-FRE.DE           | opname:2026-05-08 | ROE:8.3% | Debt:57.0 | Marge:6.6% | Vol:25.3% | Omzet:44,789,879 | Trend:boven | actief
-G1A.DE           | opname:2026-05-03 | ROE:18.0% | Debt:10.7 | Marge:7.7% | Vol:22.9% | Omzet:22,275,345 | Trend:boven | actief
-G24.DE           | opname:2026-08-22 | ROE:19.1% | Debt:53.8 | Marge:34.3% | Vol:34.8% | Omzet:25,574,886 | Trend:boven | actief
-GBF.DE           | opname:2026-11-22 | ROE:13.2% | Debt:36.5 | Marge:3.2% | Vol:42.4% | Omzet:9,491,873 | Trend:onder | actief
-GFT.DE           | opname:2026-05-08 | ROE:14.4% | Debt:37.5 | Marge:4.2% | Vol:52.3% | Omzet:1,638,445 | Trend:boven | actief
-GLJ.DE           | opname:2026-11-22 | ROE:5.5% | Debt:477.4 | Marge:10.4% | Vol:32.2% | Omzet:1,095,436 | Trend:onder | actief
-GLW.DE           | opname:2026-08-23 | ROE:17.9% | Debt:64.2 | Marge:12.1% | Vol:75.7% | Omzet:526,004 | Trend:onder | actief
-GS71.DE          | opname:2026-08-22 | ROE:28.3% | Debt:129.6 | Marge:13.0% | Vol:24.8% | Omzet:1,463,895 | Trend:boven | actief
-GYC.DE           | opname:2026-08-22 | ROE:6.1% | Debt:62.4 | Marge:51.0% | Vol:32.7% | Omzet:1,576,348 | Trend:onder | actief
-HBC1.DE          | opname:2026-11-22 | ROE:14.2% | Debt:n.v.t. | Marge:41.2% | Vol:27.7% | Omzet:2,875,821 | Trend:onder | actief
-HBH.DE           | opname:2026-11-22 | ROE:6.6% | Debt:77.1 | Marge:2.1% | Vol:23.5% | Omzet:1,191,049 | Trend:boven | actief
-HEI.DE           | opname:2026-05-03 | ROE:11.7% | Debt:50.4 | Marge:9.2% | Vol:37.1% | Omzet:76,688,829 | Trend:boven | actief
-HEN3.DE          | opname:2026-05-10 | ROE:9.4% | Debt:32.2 | Marge:9.4% | Vol:20.7% | Omzet:30,583,807 | Trend:boven | actief
-HLAG.DE          | opname:2026-11-22 | ROE:4.3% | Debt:37.8 | Marge:4.0% | Vol:39.5% | Omzet:2,106,227 | Trend:onder | actief
-HMI.DE           | opname:2026-08-22 | ROE:25.5% | Debt:12.0 | Marge:28.0% | Vol:33.8% | Omzet:505,341 | Trend:onder | actief
-HYQ.DE           | opname:2026-08-22 | ROE:8.0% | Debt:40.7 | Marge:4.9% | Vol:53.4% | Omzet:2,036,038 | Trend:onder | actief
-IFX.DE           | opname:2026-05-08 | ROE:8.5% | Debt:39.4 | Marge:9.2% | Vol:57.5% | Omzet:256,040,215 | Trend:onder | actief
-INH.DE           | opname:2026-08-16 | ROE:14.5% | Debt:96.2 | Marge:5.6% | Vol:31.9% | Omzet:1,337,850 | Trend:boven | actief
-INN1.DE          | opname:2026-11-22 | ROE:17.8% | Debt:n.v.t. | Marge:34.4% | Vol:25.7% | Omzet:1,279,593 | Trend:onder | actief
-JEN.DE           | opname:2026-05-08 | ROE:10.0% | Debt:40.7 | Marge:9.1% | Vol:55.1% | Omzet:6,205,324 | Trend:onder | actief
-JNJ.DE           | opname:2026-08-22 | ROE:20.0% | Debt:54.8 | Marge:16.2% | Vol:23.4% | Omzet:602,449 | Trend:boven | actief
-KBX.DE           | opname:2026-05-08 | ROE:19.8% | Debt:69.6 | Marge:7.6% | Vol:28.9% | Omzet:17,270,878 | Trend:onder | actief
-KGX.DE           | opname:2026-11-22 | ROE:6.1% | Debt:118.2 | Marge:3.2% | Vol:44.0% | Omzet:16,044,579 | Trend:onder | actief
+AT1.DE           | opname:2026-05-08 | ROE:3.8% | Debt:97.0 | Marge:29.5% | Vol:41.4% | Omzet:6,441,059 | Trend:onder | actief
+BAS.DE           | opname:2026-11-22 | ROE:6.1% | Debt:59.9 | Marge:9.1% | Vol:24.4% | Omzet:116,578,727 | Trend:boven | actief
+BC8.DE           | opname:2026-08-16 | ROE:12.2% | Debt:48.9 | Marge:3.7% | Vol:39.1% | Omzet:8,226,578 | Trend:boven | actief
+BCY.DE           | opname:2026-11-22 | ROE:10.5% | Debt:n.v.t. | Marge:28.2% | Vol:30.9% | Omzet:2,605,244 | Trend:onder | actief
+BEI.DE           | opname:2026-05-03 | ROE:10.9% | Debt:122.1 | Marge:9.8% | Vol:31.2% | Omzet:32,657,932 | Trend:onder | actief
+BFSA.DE          | opname:2026-05-08 | ROE:11.5% | Debt:95.6 | Marge:7.4% | Vol:35.1% | Omzet:2,734,504 | Trend:boven | actief
+BMT.DE           | opname:2026-08-22 | ROE:13.4% | Debt:72.2 | Marge:25.0% | Vol:25.1% | Omzet:3,737,133 | Trend:boven | actief
+BMW.DE           | opname:2026-05-08 | ROE:6.3% | Debt:120.7 | Marge:4.8% | Vol:28.6% | Omzet:89,764,324 | Trend:onder | actief
+BNP.DE           | opname:2026-11-22 | ROE:10.9% | Debt:n.v.t. | Marge:26.6% | Vol:27.8% | Omzet:782,658 | Trend:boven | actief
+BNR.DE           | opname:2026-11-22 | ROE:8.7% | Debt:84.2 | Marge:2.4% | Vol:28.8% | Omzet:17,978,227 | Trend:onder | actief
+BPE5.DE          | opname:2026-11-22 | ROE:13.4% | Debt:87.5 | Marge:3.8% | Vol:32.0% | Omzet:9,174,737 | Trend:boven | actief
+BSD2.DE          | opname:2026-11-22 | ROE:13.1% | Debt:n.v.t. | Marge:32.6% | Vol:32.1% | Omzet:634,930 | Trend:onder | actief
+BSL.DE           | opname:2026-05-08 | ROE:25.3% | Debt:31.9 | Marge:13.7% | Vol:59.4% | Omzet:857,489 | Trend:boven | actief
+BSP.DE           | opname:2026-08-16 | ROE:18.6% | Debt:73.0 | Marge:7.2% | Vol:32.3% | Omzet:2,699,284 | Trend:boven | actief
+CBK.DE           | opname:2026-11-22 | ROE:10.3% | Debt:n.v.t. | Marge:28.1% | Vol:34.3% | Omzet:106,134,305 | Trend:onder | actief
+CHV.DE           | opname:2026-08-22 | ROE:13.9% | Debt:16.8 | Marge:11.9% | Vol:28.5% | Omzet:723,179 | Trend:boven | actief
+CIS.DE           | opname:2026-08-16 | ROE:30.4% | Debt:61.0 | Marge:22.3% | Vol:39.6% | Omzet:723,175 | Trend:boven | actief
+COK.DE           | opname:2026-11-22 | ROE:6.5% | Debt:53.3 | Marge:2.0% | Vol:33.4% | Omzet:2,014,526 | Trend:onder | actief
+CON.DE           | opname:2026-11-22 | ROE:18.7% | Debt:141.7 | Marge:4.6% | Vol:31.0% | Omzet:29,602,230 | Trend:boven | actief
+CRIN.DE          | opname:2026-11-22 | ROE:16.1% | Debt:n.v.t. | Marge:45.1% | Vol:32.5% | Omzet:633,608 | Trend:boven | actief
+CWC.DE           | opname:2026-05-17 | ROE:12.5% | Debt:8.5 | Marge:9.1% | Vol:22.9% | Omzet:1,007,442 | Trend:boven | actief
+DB1.DE           | opname:2026-05-03 | ROE:20.3% | Debt:72.2 | Marge:27.4% | Vol:22.6% | Omzet:105,796,243 | Trend:boven | actief
+DBK.DE           | opname:2026-11-22 | ROE:9.0% | Debt:n.v.t. | Marge:22.7% | Vol:33.9% | Omzet:167,478,282 | Trend:onder | actief
+DEZ.DE           | opname:2026-05-08 | ROE:6.9% | Debt:38.5 | Marge:3.3% | Vol:50.8% | Omzet:9,075,500 | Trend:onder | actief
+DHL.DE           | opname:2026-05-08 | ROE:17.9% | Debt:118.0 | Marge:4.3% | Vol:26.1% | Omzet:94,641,358 | Trend:boven | actief
+DR0.DE           | opname:2026-08-16 | ROE:68.3% | Debt:63.7 | Marge:77.6% | Vol:51.9% | Omzet:1,436,533 | Trend:onder | actief
+DRW3.DE          | opname:2026-08-16 | ROE:10.5% | Debt:21.2 | Marge:4.7% | Vol:42.1% | Omzet:1,914,266 | Trend:boven | actief
+DTG.DE           | opname:2026-11-22 | ROE:6.2% | Debt:122.3 | Marge:6.0% | Vol:29.1% | Omzet:47,444,994 | Trend:boven | actief
+DWNI.DE          | opname:2026-05-08 | ROE:11.0% | Debt:51.3 | Marge:99.6% | Vol:25.1% | Omzet:1,927,554 | Trend:onder | actief
+EKT.DE           | opname:2026-11-22 | ROE:5.6% | Debt:397.1 | Marge:6.0% | Vol:49.4% | Omzet:923,972 | Trend:onder | actief
+ELG.DE           | opname:2026-08-16 | ROE:19.3% | Debt:17.0 | Marge:17.7% | Vol:53.6% | Omzet:4,984,470 | Trend:onder | actief
+ENR.DE           | opname:2026-05-08 | ROE:36.9% | Debt:25.4 | Marge:8.6% | Vol:52.4% | Omzet:355,285,013 | Trend:onder | actief
+EOAN.DE          | opname:2026-11-22 | ROE:19.1% | Debt:150.2 | Marge:5.8% | Vol:22.4% | Omzet:74,069,720 | Trend:boven | actief
+EUZ.DE           | opname:2026-08-22 | ROE:21.1% | Debt:13.6 | Marge:17.2% | Vol:31.5% | Omzet:1,602,855 | Trend:boven | actief
+EVD.DE           | opname:2026-05-03 | ROE:27.9% | Debt:9.3 | Marge:9.2% | Vol:42.4% | Omzet:15,745,557 | Trend:boven | actief
+F3C.DE           | opname:2026-08-23 | ROE:10.0% | Debt:11.9 | Marge:8.5% | Vol:46.3% | Omzet:1,149,133 | Trend:boven | actief
+FB2A.DE          | opname:2026-08-22 | ROE:32.3% | Debt:42.2 | Marge:31.1% | Vol:44.0% | Omzet:5,893,135 | Trend:boven | actief
+FME.DE           | opname:2026-05-08 | ROE:7.8% | Debt:79.2 | Marge:4.2% | Vol:29.8% | Omzet:35,660,063 | Trend:boven | actief
+FMV.DE           | opname:2026-08-16 | ROE:14.4% | Debt:9.7 | Marge:22.6% | Vol:73.7% | Omzet:1,746,726 | Trend:onder | actief
+FNTN.DE          | opname:2026-05-03 | ROE:15.1% | Debt:55.7 | Marge:7.4% | Vol:26.4% | Omzet:10,421,529 | Trend:boven | actief
+FOO.DE           | opname:2026-08-16 | ROE:19.0% | Debt:103.2 | Marge:21.2% | Vol:51.2% | Omzet:1,432,728 | Trend:onder | actief
+FPE.DE           | opname:2026-08-22 | ROE:17.7% | Debt:6.6 | Marge:9.0% | Vol:20.4% | Omzet:1,303,957 | Trend:boven | actief
+FPE3.DE          | opname:2026-08-22 | ROE:17.7% | Debt:6.6 | Marge:9.0% | Vol:23.4% | Omzet:4,390,913 | Trend:boven | actief
+FRE.DE           | opname:2026-05-08 | ROE:8.3% | Debt:57.0 | Marge:6.6% | Vol:25.4% | Omzet:45,964,963 | Trend:boven | actief
+G1A.DE           | opname:2026-05-03 | ROE:18.0% | Debt:10.7 | Marge:7.7% | Vol:22.4% | Omzet:23,261,749 | Trend:boven | actief
+G24.DE           | opname:2026-08-22 | ROE:19.1% | Debt:53.8 | Marge:34.3% | Vol:35.0% | Omzet:26,090,637 | Trend:boven | actief
+GBF.DE           | opname:2026-11-22 | ROE:13.2% | Debt:36.5 | Marge:3.2% | Vol:42.1% | Omzet:9,391,629 | Trend:onder | actief
+GFT.DE           | opname:2026-05-08 | ROE:14.4% | Debt:37.5 | Marge:4.2% | Vol:52.2% | Omzet:1,664,540 | Trend:boven | actief
+GLJ.DE           | opname:2026-11-22 | ROE:5.5% | Debt:477.4 | Marge:10.4% | Vol:32.5% | Omzet:1,142,681 | Trend:onder | actief
+GLW.DE           | opname:2026-08-23 | ROE:17.9% | Debt:64.2 | Marge:12.1% | Vol:77.0% | Omzet:526,618 | Trend:onder | actief
+GS71.DE          | opname:2026-08-22 | ROE:28.3% | Debt:129.6 | Marge:13.0% | Vol:25.1% | Omzet:1,332,562 | Trend:boven | actief
+GYC.DE           | opname:2026-08-22 | ROE:6.1% | Debt:62.4 | Marge:51.0% | Vol:33.7% | Omzet:1,532,361 | Trend:boven | actief
+HBC1.DE          | opname:2026-11-22 | ROE:14.2% | Debt:n.v.t. | Marge:41.2% | Vol:27.9% | Omzet:2,883,701 | Trend:onder | actief
+HBH.DE           | opname:2026-11-22 | ROE:6.4% | Debt:76.4 | Marge:2.1% | Vol:22.8% | Omzet:1,203,477 | Trend:boven | actief
+HEI.DE           | opname:2026-05-03 | ROE:11.7% | Debt:50.4 | Marge:9.2% | Vol:37.8% | Omzet:77,911,361 | Trend:onder | actief
+HEN3.DE          | opname:2026-05-10 | ROE:9.4% | Debt:32.2 | Marge:9.4% | Vol:20.6% | Omzet:31,767,068 | Trend:boven | actief
+HLAG.DE          | opname:2026-11-22 | ROE:4.3% | Debt:37.8 | Marge:4.0% | Vol:39.8% | Omzet:2,092,280 | Trend:boven | actief
+HMI.DE           | opname:2026-08-22 | ROE:25.5% | Debt:12.0 | Marge:28.0% | Vol:34.0% | Omzet:522,269 | Trend:onder | actief
+HNR1.DE          | opname:2026-05-03 | ROE:21.4% | Debt:28.1 | Marge:12.2% | Vol:20.0% | Omzet:38,382,900 | Trend:boven | actief
+HYQ.DE           | opname:2026-08-22 | ROE:8.0% | Debt:40.7 | Marge:4.9% | Vol:53.4% | Omzet:2,005,327 | Trend:boven | actief
+IFX.DE           | opname:2026-05-08 | ROE:8.5% | Debt:39.4 | Marge:9.2% | Vol:58.0% | Omzet:261,440,783 | Trend:onder | actief
+INH.DE           | opname:2026-08-16 | ROE:14.5% | Debt:96.2 | Marge:5.6% | Vol:32.1% | Omzet:1,372,978 | Trend:boven | actief
+INN1.DE          | opname:2026-11-22 | ROE:17.8% | Debt:n.v.t. | Marge:34.4% | Vol:26.1% | Omzet:1,291,590 | Trend:onder | actief
+JEN.DE           | opname:2026-05-08 | ROE:10.0% | Debt:40.7 | Marge:9.1% | Vol:55.8% | Omzet:6,351,375 | Trend:boven | actief
+JNJ.DE           | opname:2026-08-22 | ROE:20.0% | Debt:54.8 | Marge:16.2% | Vol:23.6% | Omzet:613,083 | Trend:boven | actief
+KBX.DE           | opname:2026-05-08 | ROE:19.8% | Debt:69.6 | Marge:7.6% | Vol:28.8% | Omzet:17,384,065 | Trend:boven | actief
+KGX.DE           | opname:2026-11-22 | ROE:6.1% | Debt:118.2 | Marge:3.2% | Vol:44.5% | Omzet:16,051,783 | Trend:onder | actief
 KPN.AS           | opname:2025-03-02 | ROE:19% | Debt:44.0 | Marge:14% | Vol:24% | Omzet:? | Trend:? | actief
-KRN.DE           | opname:2026-05-08 | ROE:14.2% | Debt:3.3 | Marge:5.4% | Vol:25.3% | Omzet:3,798,740 | Trend:onder | actief
-KSB3.DE          | opname:2026-05-08 | ROE:11.6% | Debt:4.5 | Marge:4.3% | Vol:39.6% | Omzet:1,599,920 | Trend:onder | actief
-KTN.DE           | opname:2026-05-03 | ROE:10.8% | Debt:59.1 | Marge:5.4% | Vol:33.7% | Omzet:3,942,719 | Trend:onder | actief
-KWS.DE           | opname:2026-05-03 | ROE:8.0% | Debt:21.4 | Marge:8.1% | Vol:24.2% | Omzet:1,069,650 | Trend:onder | actief
-LAR0.DE          | opname:2026-11-22 | ROE:70.1% | Debt:26.9 | Marge:32.3% | Vol:67.8% | Omzet:619,492 | Trend:onder | actief
-LEG.DE           | opname:2026-05-08 | ROE:8.2% | Debt:107.3 | Marge:48.0% | Vol:27.7% | Omzet:20,144,931 | Trend:boven | actief
-LHA.DE           | opname:2026-11-22 | ROE:7.7% | Debt:106.5 | Marge:2.3% | Vol:38.2% | Omzet:41,010,340 | Trend:boven | actief
-LLY.DE           | opname:2026-11-01 | ROE:86.0% | Debt:122.9 | Marge:31.9% | Vol:34.0% | Omzet:1,390,791 | Trend:boven | actief
-MBB.DE           | opname:2026-08-22 | ROE:15.3% | Debt:5.9 | Marge:4.2% | Vol:34.9% | Omzet:763,897 | Trend:boven | actief
-MBG.DE           | opname:2026-11-22 | ROE:5.9% | Debt:102.7 | Marge:4.2% | Vol:26.2% | Omzet:118,158,801 | Trend:onder | actief
-MLP.DE           | opname:2026-05-08 | ROE:11.8% | Debt:0.0 | Marge:6.1% | Vol:24.3% | Omzet:608,225 | Trend:boven | actief
-MOH.DE           | opname:2026-08-22 | ROE:16.6% | Debt:53.3 | Marge:13.7% | Vol:27.3% | Omzet:1,960,488 | Trend:onder | actief
-MRK.DE           | opname:2026-05-08 | ROE:6.4% | Debt:38.1 | Marge:8.9% | Vol:26.5% | Omzet:39,776,934 | Trend:boven | actief
-MSF.DE           | opname:2026-05-03 | ROE:34.2% | Debt:28.5 | Marge:41.2% | Vol:34.0% | Omzet:13,011,741 | Trend:boven | actief
-MTE.DE           | opname:2026-08-16 | ROE:88.3% | Debt:3.7 | Marge:63.8% | Vol:78.5% | Omzet:14,247,240 | Trend:onder | actief
-MTX.DE           | opname:2026-05-03 | ROE:21.1% | Debt:55.6 | Marge:9.7% | Vol:35.5% | Omzet:52,465,396 | Trend:boven | actief
-MUM.DE           | opname:2026-05-03 | ROE:44.2% | Debt:75.4 | Marge:13.0% | Vol:26.5% | Omzet:629,611 | Trend:onder | actief
-MUV2.DE          | opname:2026-05-03 | ROE:20.1% | Debt:22.4 | Marge:10.4% | Vol:20.2% | Omzet:147,919,131 | Trend:boven | actief
-MUX.DE           | opname:2026-11-22 | ROE:82.0% | Debt:46.2 | Marge:18.1% | Vol:35.5% | Omzet:1,497,827 | Trend:onder | actief
-NDA.DE           | opname:2026-05-08 | ROE:18.3% | Debt:12.5 | Marge:4.5% | Vol:43.9% | Omzet:28,709,157 | Trend:onder | actief
-NDX1.DE          | opname:2026-05-08 | ROE:37.0% | Debt:32.7 | Marge:5.8% | Vol:47.5% | Omzet:23,198,488 | Trend:onder | actief
-NEM.DE           | opname:2026-08-22 | ROE:13.3% | Debt:25.2 | Marge:17.8% | Vol:50.2% | Omzet:17,088,858 | Trend:onder | actief
-NFC.DE           | opname:2026-08-22 | ROE:53.5% | Debt:59.9 | Marge:29.7% | Vol:35.3% | Omzet:1,994,313 | Trend:onder | actief
-NKE.DE           | opname:2026-08-22 | ROE:21.6% | Debt:73.1 | Marge:6.7% | Vol:35.1% | Omzet:1,728,417 | Trend:onder | actief
-NMM.DE           | opname:2026-08-16 | ROE:27.3% | Debt:15.6 | Marge:34.7% | Vol:46.6% | Omzet:980,460 | Trend:boven | actief
-NNGF.DE          | opname:2026-08-22 | ROE:10.3% | Debt:132.1 | Marge:21.1% | Vol:22.5% | Omzet:1,634,451 | Trend:boven | actief
-NOA3.DE          | opname:2026-08-16 | ROE:3.9% | Debt:15.8 | Marge:3.8% | Vol:58.1% | Omzet:6,239,475 | Trend:onder | actief
-NOV.DE           | opname:2026-08-16 | ROE:58.4% | Debt:61.7 | Marge:33.9% | Vol:53.1% | Omzet:8,841,542 | Trend:boven | actief
-NVD.DE           | opname:2026-08-16 | ROE:117.4% | Debt:14.3 | Marge:62.5% | Vol:44.0% | Omzet:27,494,037 | Trend:onder | actief
-OMV.DE           | opname:2026-08-22 | ROE:11.4% | Debt:35.9 | Marge:11.3% | Vol:23.5% | Omzet:511,416 | Trend:boven | actief
-P911.DE          | opname:2026-11-01 | ROE:8.7% | Debt:49.1 | Marge:6.3% | Vol:29.8% | Omzet:24,244,008 | Trend:boven | actief
-PFE.DE           | opname:2026-11-22 | ROE:4.5% | Debt:71.0 | Marge:6.3% | Vol:21.5% | Omzet:988,862 | Trend:boven | actief
-PFSE.DE          | opname:2026-08-16 | ROE:34.8% | Debt:20.7 | Marge:13.7% | Vol:49.2% | Omzet:2,875,263 | Trend:onder | actief
-PRG.DE           | opname:2026-05-03 | ROE:29.6% | Debt:70.3 | Marge:18.2% | Vol:22.0% | Omzet:537,735 | Trend:boven | actief
-QCI.DE           | opname:2026-08-22 | ROE:52.8% | Debt:52.6 | Marge:31.6% | Vol:59.4% | Omzet:928,281 | Trend:boven | actief
-QIA.DE           | opname:2026-05-03 | ROE:10.8% | Debt:47.4 | Marge:18.2% | Vol:32.0% | Omzet:27,063,946 | Trend:boven | actief
-R3NK.DE          | opname:2026-08-22 | ROE:15.7% | Debt:115.2 | Marge:4.9% | Vol:48.2% | Omzet:28,743,977 | Trend:onder | actief
-R6C0.DE          | opname:2026-08-22 | ROE:17.4% | Debt:38.1 | Marge:10.2% | Vol:23.5% | Omzet:2,741,588 | Trend:boven | actief
-RAA.DE           | opname:2026-05-03 | ROE:30.5% | Debt:2.3 | Marge:20.7% | Vol:29.7% | Omzet:8,147,782 | Trend:onder | actief
-RHM.DE           | opname:2026-05-03 | ROE:26.7% | Debt:57.5 | Marge:7.0% | Vol:50.0% | Omzet:292,068,783 | Trend:onder | actief
-RIO1.DE          | opname:2026-08-22 | ROE:19.3% | Debt:31.9 | Marge:19.6% | Vol:28.8% | Omzet:4,858,214 | Trend:onder | actief
-RWE.DE           | opname:2026-05-08 | ROE:2.7% | Debt:53.9 | Marge:4.0% | Vol:25.2% | Omzet:87,984,165 | Trend:boven | actief
-RYSD.DE          | opname:2026-11-22 | ROE:14.6% | Debt:n.v.t. | Marge:36.9% | Vol:31.0% | Omzet:860,171 | Trend:onder | actief
-S92.DE           | opname:2026-11-22 | ROE:14.3% | Debt:19.5 | Marge:4.0% | Vol:67.6% | Omzet:6,242,536 | Trend:onder | actief
-SAP.DE           | opname:2026-05-03 | ROE:18.2% | Debt:22.8 | Marge:20.4% | Vol:41.5% | Omzet:442,466,541 | Trend:boven | actief
-SDF.DE           | opname:2026-08-16 | ROE:19.4% | Debt:15.9 | Marge:23.7% | Vol:36.6% | Omzet:17,183,310 | Trend:onder | actief
-SGM.DE           | opname:2026-08-16 | ROE:3.0% | Debt:18.7 | Marge:3.8% | Vol:59.5% | Omzet:940,473 | Trend:onder | actief
-SIE.DE           | opname:2026-05-03 | ROE:13.0% | Debt:61.8 | Marge:10.2% | Vol:32.9% | Omzet:285,392,044 | Trend:onder | actief
-SMHN.DE          | opname:2026-05-08 | ROE:5.1% | Debt:14.7 | Marge:3.9% | Vol:67.8% | Omzet:7,490,811 | Trend:onder | actief
-SND.DE           | opname:2026-08-16 | ROE:18.6% | Debt:84.1 | Marge:11.3% | Vol:36.8% | Omzet:1,459,211 | Trend:onder | actief
-SNW.DE           | opname:2026-11-22 | ROE:5.7% | Debt:27.1 | Marge:8.2% | Vol:25.5% | Omzet:1,323,348 | Trend:boven | actief
-SPG.DE           | opname:2026-08-16 | ROE:17.1% | Debt:71.8 | Marge:16.8% | Vol:32.8% | Omzet:854,676 | Trend:? | actief
-SRT.DE           | opname:2026-08-16 | ROE:7.9% | Debt:94.4 | Marge:6.0% | Vol:39.3% | Omzet:692,975 | Trend:? | actief
-SRT3.DE          | opname:2026-05-24 | ROE:7.9% | Debt:94.4 | Marge:6.0% | Vol:39.5% | Omzet:23,549,576 | Trend:? | actief
-TKMS.DE          | opname:2026-08-16 | ROE:6.5% | Debt:3.6 | Marge:3.3% | Vol:58.4% | Omzet:15,869,411 | Trend:? | actief
-TL0.DE           | opname:2026-11-01 | ROE:3.8% | Debt:18.3 | Marge:3.1% | Vol:45.6% | Omzet:10,216,106 | Trend:boven | actief
-UNH.DE           | opname:2026-08-16 | ROE:15.8% | Debt:70.4 | Marge:3.5% | Vol:35.7% | Omzet:593,024 | Trend:? | actief
-VWSB.DE          | opname:2026-08-16 | ROE:30.9% | Debt:89.2 | Marge:5.4% | Vol:44.0% | Omzet:825,238 | Trend:? | actief
-WAC.DE           | opname:2026-08-16 | ROE:7.8% | Debt:21.1 | Marge:4.9% | Vol:47.7% | Omzet:1,218,804 | Trend:? | actief
-XK4.DE           | opname:2026-11-22 | ROE:42.8% | Debt:0.0 | Marge:9.6% | Vol:54.1% | Omzet:946,698 | Trend:boven | actief
-YSN.DE           | opname:2026-10-04 | ROE:23.2% | Debt:19.0 | Marge:7.0% | Vol:49.7% | Omzet:1,058,180 | Trend:onder | actief
+KRN.DE           | opname:2026-05-08 | ROE:14.2% | Debt:3.3 | Marge:5.4% | Vol:25.6% | Omzet:3,830,655 | Trend:onder | actief
+KSB3.DE          | opname:2026-05-08 | ROE:11.6% | Debt:4.5 | Marge:4.3% | Vol:39.8% | Omzet:1,658,573 | Trend:onder | actief
+KTN.DE           | opname:2026-05-03 | ROE:10.8% | Debt:59.1 | Marge:5.4% | Vol:33.5% | Omzet:3,762,259 | Trend:onder | actief
+KWS.DE           | opname:2026-05-03 | ROE:8.0% | Debt:21.4 | Marge:8.1% | Vol:25.0% | Omzet:1,099,652 | Trend:onder | actief
+LAR0.DE          | opname:2026-11-22 | ROE:70.1% | Debt:26.9 | Marge:32.3% | Vol:69.3% | Omzet:628,378 | Trend:onder | actief
+LEG.DE           | opname:2026-05-08 | ROE:8.2% | Debt:107.3 | Marge:48.0% | Vol:27.9% | Omzet:20,781,464 | Trend:boven | actief
+LHA.DE           | opname:2026-11-22 | ROE:7.7% | Debt:106.5 | Marge:2.3% | Vol:38.3% | Omzet:41,167,471 | Trend:boven | actief
+LLY.DE           | opname:2026-11-01 | ROE:86.0% | Debt:122.9 | Marge:31.9% | Vol:33.8% | Omzet:1,375,022 | Trend:boven | actief
+MBB.DE           | opname:2026-08-22 | ROE:15.3% | Debt:5.9 | Marge:4.2% | Vol:34.0% | Omzet:767,060 | Trend:boven | actief
+MBG.DE           | opname:2026-11-22 | ROE:5.9% | Debt:102.7 | Marge:4.2% | Vol:26.3% | Omzet:117,797,250 | Trend:onder | actief
+MLP.DE           | opname:2026-05-08 | ROE:11.8% | Debt:0.0 | Marge:6.1% | Vol:24.3% | Omzet:636,553 | Trend:boven | actief
+MOH.DE           | opname:2026-08-22 | ROE:16.6% | Debt:53.3 | Marge:13.7% | Vol:27.7% | Omzet:1,998,735 | Trend:onder | actief
+MRK.DE           | opname:2026-05-08 | ROE:6.4% | Debt:38.1 | Marge:8.9% | Vol:26.4% | Omzet:40,924,401 | Trend:boven | actief
+MSF.DE           | opname:2026-05-03 | ROE:34.2% | Debt:28.5 | Marge:41.2% | Vol:34.7% | Omzet:13,157,797 | Trend:boven | actief
+MTE.DE           | opname:2026-08-16 | ROE:104.5% | Debt:2.6 | Marge:69.3% | Vol:79.7% | Omzet:15,411,921 | Trend:boven | actief
+MTX.DE           | opname:2026-05-03 | ROE:21.1% | Debt:55.6 | Marge:9.7% | Vol:38.1% | Omzet:56,172,015 | Trend:onder | actief
+MUM.DE           | opname:2026-05-03 | ROE:44.2% | Debt:75.4 | Marge:13.0% | Vol:26.5% | Omzet:624,219 | Trend:boven | actief
+MUV2.DE          | opname:2026-05-03 | ROE:20.1% | Debt:22.4 | Marge:10.4% | Vol:20.4% | Omzet:150,355,499 | Trend:boven | actief
+MUX.DE           | opname:2026-11-22 | ROE:82.0% | Debt:46.2 | Marge:18.1% | Vol:35.7% | Omzet:1,519,904 | Trend:boven | actief
+NDA.DE           | opname:2026-05-08 | ROE:20.5% | Debt:10.4 | Marge:4.6% | Vol:43.6% | Omzet:28,406,205 | Trend:onder | actief
+NDX1.DE          | opname:2026-05-08 | ROE:37.0% | Debt:32.7 | Marge:5.8% | Vol:47.1% | Omzet:23,644,592 | Trend:boven | actief
+NEM.DE           | opname:2026-08-22 | ROE:13.3% | Debt:25.2 | Marge:17.8% | Vol:51.0% | Omzet:17,057,890 | Trend:onder | actief
+NFC.DE           | opname:2026-08-22 | ROE:53.5% | Debt:59.9 | Marge:29.7% | Vol:35.3% | Omzet:1,938,251 | Trend:onder | actief
+NKE.DE           | opname:2026-08-22 | ROE:19.2% | Debt:63.6 | Marge:6.4% | Vol:33.5% | Omzet:1,736,016 | Trend:onder | actief
+NMM.DE           | opname:2026-08-16 | ROE:27.3% | Debt:15.6 | Marge:34.7% | Vol:46.6% | Omzet:964,236 | Trend:boven | actief
+NNGF.DE          | opname:2026-08-22 | ROE:10.3% | Debt:132.1 | Marge:21.1% | Vol:22.5% | Omzet:1,643,589 | Trend:boven | actief
+NOA3.DE          | opname:2026-08-16 | ROE:3.9% | Debt:15.8 | Marge:3.8% | Vol:59.3% | Omzet:6,320,892 | Trend:onder | actief
+NOV.DE           | opname:2026-08-16 | ROE:58.4% | Debt:61.7 | Marge:33.9% | Vol:52.1% | Omzet:8,693,312 | Trend:boven | actief
+NVD.DE           | opname:2026-08-16 | ROE:117.4% | Debt:14.5 | Marge:62.5% | Vol:47.7% | Omzet:29,794,964 | Trend:onder | actief
+P911.DE          | opname:2026-11-01 | ROE:8.7% | Debt:49.1 | Marge:6.3% | Vol:29.9% | Omzet:24,184,373 | Trend:boven | actief
+PFE.DE           | opname:2026-11-22 | ROE:4.5% | Debt:71.0 | Marge:6.3% | Vol:21.7% | Omzet:961,059 | Trend:boven | actief
+PFSE.DE          | opname:2026-08-16 | ROE:34.8% | Debt:20.7 | Marge:13.7% | Vol:47.8% | Omzet:2,790,003 | Trend:onder | actief
+PRG.DE           | opname:2026-05-03 | ROE:29.6% | Debt:70.3 | Marge:18.2% | Vol:21.4% | Omzet:526,044 | Trend:boven | actief
+QCI.DE           | opname:2026-08-22 | ROE:52.8% | Debt:52.6 | Marge:31.6% | Vol:60.8% | Omzet:914,674 | Trend:boven | actief
+QIA.DE           | opname:2026-05-03 | ROE:10.8% | Debt:47.4 | Marge:18.2% | Vol:31.8% | Omzet:28,073,300 | Trend:boven | actief
+R3NK.DE          | opname:2026-08-22 | ROE:15.7% | Debt:115.2 | Marge:4.9% | Vol:48.1% | Omzet:27,265,828 | Trend:onder | actief
+R6C0.DE          | opname:2026-08-22 | ROE:17.4% | Debt:38.1 | Marge:10.2% | Vol:24.5% | Omzet:2,751,271 | Trend:boven | actief
+RAA.DE           | opname:2026-05-03 | ROE:30.5% | Debt:2.3 | Marge:20.7% | Vol:29.4% | Omzet:8,175,103 | Trend:boven | actief
+RHM.DE           | opname:2026-05-03 | ROE:26.7% | Debt:57.5 | Marge:7.0% | Vol:50.3% | Omzet:281,921,611 | Trend:onder | actief
+RIO1.DE          | opname:2026-08-22 | ROE:19.3% | Debt:31.9 | Marge:19.6% | Vol:29.0% | Omzet:4,752,317 | Trend:onder | actief
+RWE.DE           | opname:2026-05-08 | ROE:2.7% | Debt:53.9 | Marge:4.0% | Vol:25.4% | Omzet:88,834,736 | Trend:boven | actief
+RYSD.DE          | opname:2026-11-22 | ROE:14.6% | Debt:n.v.t. | Marge:36.9% | Vol:31.1% | Omzet:858,730 | Trend:onder | actief
+S92.DE           | opname:2026-11-22 | ROE:14.3% | Debt:19.5 | Marge:4.0% | Vol:67.1% | Omzet:6,324,396 | Trend:boven | actief
+SAP.DE           | opname:2026-05-03 | ROE:18.2% | Debt:22.8 | Marge:20.4% | Vol:41.9% | Omzet:455,426,050 | Trend:boven | actief
+SDF.DE           | opname:2026-08-16 | ROE:19.4% | Debt:15.9 | Marge:23.7% | Vol:36.6% | Omzet:17,334,624 | Trend:onder | actief
+SGM.DE           | opname:2026-08-16 | ROE:3.0% | Debt:18.7 | Marge:3.8% | Vol:60.9% | Omzet:949,738 | Trend:boven | actief
+SHL.DE           | opname:2026-05-03 | ROE:11.8% | Debt:74.0 | Marge:9.4% | Vol:23.0% | Omzet:40,968,766 | Trend:boven | actief
+SIE.DE           | opname:2026-05-03 | ROE:13.0% | Debt:61.8 | Marge:10.2% | Vol:33.4% | Omzet:288,902,222 | Trend:boven | actief
+SLYG.DE          | opname:2026-08-22 | ROE:28.6% | Debt:6.7 | Marge:17.3% | Vol:34.4% | Omzet:504,832 | Trend:boven | actief
+SMHN.DE          | opname:2026-05-08 | ROE:5.1% | Debt:14.7 | Marge:3.9% | Vol:67.8% | Omzet:7,552,458 | Trend:onder | actief
+SND.DE           | opname:2026-08-16 | ROE:18.6% | Debt:84.1 | Marge:11.3% | Vol:36.8% | Omzet:1,557,467 | Trend:onder | actief
+SNW.DE           | opname:2026-11-22 | ROE:5.7% | Debt:27.1 | Marge:8.2% | Vol:25.3% | Omzet:1,546,276 | Trend:boven | actief
+SPG.DE           | opname:2026-08-16 | ROE:17.1% | Debt:71.8 | Marge:16.8% | Vol:32.6% | Omzet:1,018,642 | Trend:boven | actief
+SRT.DE           | opname:2026-08-16 | ROE:7.9% | Debt:94.4 | Marge:6.0% | Vol:39.2% | Omzet:781,048 | Trend:boven | actief
+SRT3.DE          | opname:2026-05-24 | ROE:7.9% | Debt:94.4 | Marge:6.0% | Vol:39.1% | Omzet:23,611,660 | Trend:boven | actief
+STM.DE           | opname:2026-08-22 | ROE:4.0% | Debt:107.8 | Marge:2.1% | Vol:46.8% | Omzet:1,291,574 | Trend:onder | actief
+SY1.DE           | opname:2026-12-27 | ROE:6.7% | Debt:60.6 | Marge:5.0% | Vol:27.5% | Omzet:32,220,466 | Trend:boven | actief
+TKMS.DE          | opname:2026-08-16 | ROE:10.1% | Debt:3.4 | Marge:3.9% | Vol:57.0% | Omzet:15,714,217 | Trend:boven | actief
+TL0.DE           | opname:2026-11-01 | ROE:3.8% | Debt:18.3 | Marge:3.1% | Vol:46.9% | Omzet:9,739,844 | Trend:boven | actief
+TLX.DE           | opname:2026-05-08 | ROE:20.1% | Debt:0.0 | Marge:5.8% | Vol:21.4% | Omzet:14,392,714 | Trend:boven | actief
+TOTB.DE          | opname:2026-08-22 | ROE:17.8% | Debt:46.1 | Marge:10.5% | Vol:24.5% | Omzet:1,594,048 | Trend:boven | actief
+TUI1.DE          | opname:2026-12-27 | ROE:22.9% | Debt:121.9 | Marge:2.3% | Vol:37.1% | Omzet:25,633,906 | Trend:onder | actief
+UNH.DE           | opname:2026-08-16 | ROE:15.8% | Debt:70.4 | Marge:3.5% | Vol:37.6% | Omzet:536,779 | Trend:boven | actief
+UT8.DE           | opname:2026-08-22 | ROE:12.3% | Debt:61.2 | Marge:6.1% | Vol:34.0% | Omzet:523,833 | Trend:onder | actief
+UTDI.DE          | opname:2026-05-17 | ROE:7.9% | Debt:63.8 | Marge:5.0% | Vol:31.2% | Omzet:4,339,359 | Trend:boven | actief
+VBK.DE           | opname:2026-12-27 | ROE:13.0% | Debt:21.9 | Marge:5.3% | Vol:67.0% | Omzet:4,481,275 | Trend:onder | actief
+VH2.DE           | opname:2026-08-22 | ROE:46.0% | Debt:7.0 | Marge:16.6% | Vol:49.6% | Omzet:3,672,816 | Trend:boven | actief
+VNA.DE           | opname:2026-05-10 | ROE:6.6% | Debt:133.0 | Marge:29.5% | Vol:29.3% | Omzet:69,767,576 | Trend:onder | actief
+VOS.DE           | opname:2026-12-27 | ROE:5.9% | Debt:87.5 | Marge:2.6% | Vol:36.2% | Omzet:1,671,601 | Trend:onder | actief
+VWSB.DE          | opname:2026-08-16 | ROE:29.6% | Debt:86.2 | Marge:5.4% | Vol:47.1% | Omzet:795,483 | Trend:onder | actief
+WAC.DE           | opname:2026-08-16 | ROE:7.8% | Debt:17.9 | Marge:4.9% | Vol:39.5% | Omzet:1,136,986 | Trend:onder | actief
+XK4.DE           | opname:2026-11-22 | ROE:42.8% | Debt:0.0 | Marge:9.6% | Vol:52.7% | Omzet:890,989 | Trend:boven | actief
+YSN.DE           | opname:2026-10-04 | ROE:23.2% | Debt:19.0 | Marge:7.0% | Vol:54.1% | Omzet:1,650,106 | Trend:boven | actief
 ING.AS           | opname:2025-02-10 | ROE:16% | Debt:58.0 | Marge:11% | Vol:38% | Omzet:? | Trend:? | zwakker | weken_buiten:1
-UU2.DE           | opname:2026-08-22 | ROE:12.3% | Debt:23.2 | Marge:24.1% | Vol:26.8% | Omzet:244,271 | Trend:? | zwakker | weken_buiten:1
-1INN.DE          | opname:2026-08-16 | ROE:156.5% | Debt:30.4 | Marge:41.9% | Vol:88.7% | Omzet:731,636 | Trend:onder | verwijderd | verwijderd:2026-09-06
-1TY.DE           | opname:2026-08-22 | ROE:17.8% | Debt:31.1 | Marge:85.5% | Vol:37.3% | Omzet:307,172 | Trend:onder | verwijderd | verwijderd:2026-09-06
-5UR.DE           | opname:2026-08-22 | ROE:12.8% | Debt:54.8 | Marge:8.8% | Vol:25.4% | Omzet:146,066 | Trend:boven | verwijderd | verwijderd:2026-09-06
-639.DE           | opname:2026-08-22 | ROE:35.8% | Debt:5.2 | Marge:15.7% | Vol:46.4% | Omzet:372,058 | Trend:boven | verwijderd | verwijderd:2026-09-06
-690D.DE          | opname:2026-08-22 | ROE:14.0% | Debt:33.5 | Marge:5.9% | Vol:18.1% | Omzet:191,442 | Trend:onder | verwijderd | verwijderd:2026-09-06
-AAG.DE           | opname:2026-08-22 | ROE:6.0% | Debt:2.0 | Marge:7.0% | Vol:39.4% | Omzet:391,521 | Trend:boven | verwijderd | verwijderd:2026-09-06
-ABJ.DE           | opname:2026-08-22 | ROE:31.3% | Debt:50.8 | Marge:13.6% | Vol:32.1% | Omzet:390,819 | Trend:onder | verwijderd | verwijderd:2026-09-06
-AIL.DE           | opname:2026-08-22 | ROE:14.0% | Debt:63.3 | Marge:13.1% | Vol:20.4% | Omzet:208,405 | Trend:boven | verwijderd | verwijderd:2026-09-06
-ALV.DE           | opname:2026-05-03 | ROE:19.4% | Debt:0.0 | Marge:9.8% | Vol:18.7% | Omzet:220,818,942 | Trend:boven | verwijderd | verwijderd:2026-05-17
+OMV.DE           | opname:2026-08-22 | ROE:11.4% | Debt:35.9 | Marge:11.3% | Vol:24.1% | Omzet:497,624 | Trend:boven | zwakker | weken_buiten:1
+UU2.DE           | opname:2026-08-22 | ROE:11.6% | Debt:22.1 | Marge:24.2% | Vol:28.9% | Omzet:226,679 | Trend:boven | zwakker | weken_buiten:2
+1INN.DE          | opname:2026-08-16 | ROE:117.9% | Debt:19.7 | Marge:41.4% | Vol:93.8% | Omzet:751,951 | Trend:onder | verwijderd | verwijderd:2026-09-06
+1TY.DE           | opname:2026-08-22 | ROE:17.8% | Debt:31.1 | Marge:85.5% | Vol:37.7% | Omzet:322,069 | Trend:onder | verwijderd | verwijderd:2026-09-06
+5UR.DE           | opname:2026-08-22 | ROE:12.8% | Debt:54.8 | Marge:8.8% | Vol:25.7% | Omzet:149,020 | Trend:boven | verwijderd | verwijderd:2026-09-06
+639.DE           | opname:2026-08-22 | ROE:35.8% | Debt:5.2 | Marge:15.7% | Vol:46.1% | Omzet:367,571 | Trend:boven | verwijderd | verwijderd:2026-09-06
+690D.DE          | opname:2026-08-22 | ROE:14.0% | Debt:33.5 | Marge:5.9% | Vol:18.1% | Omzet:187,061 | Trend:onder | verwijderd | verwijderd:2026-09-06
+AAG.DE           | opname:2026-08-22 | ROE:6.0% | Debt:2.0 | Marge:7.0% | Vol:39.2% | Omzet:406,710 | Trend:boven | verwijderd | verwijderd:2026-09-06
+ABJ.DE           | opname:2026-08-22 | ROE:31.3% | Debt:50.8 | Marge:13.6% | Vol:32.6% | Omzet:404,317 | Trend:onder | verwijderd | verwijderd:2026-09-06
+AIL.DE           | opname:2026-08-22 | ROE:14.0% | Debt:63.3 | Marge:13.1% | Vol:20.7% | Omzet:214,090 | Trend:boven | verwijderd | verwijderd:2026-09-06
+ALV.DE           | opname:2026-05-03 | ROE:19.4% | Debt:0.0 | Marge:9.8% | Vol:18.9% | Omzet:228,844,899 | Trend:boven | verwijderd | verwijderd:2026-05-17
 AOF.DE           | opname:2026-08-16 | ROE:66.1% | Debt:6.4 | Marge:25.6% | Vol:44.4% | Omzet:2,143,375 | Trend:boven | verwijderd | verwijderd:2026-09-06
-ARRD.DE          | opname:2026-08-16 | ROE:1.8% | Debt:24.2 | Marge:1.6% | Vol:43.4% | Omzet:1,193,799 | Trend:onder | verwijderd | verwijderd:2026-11-01
-BOSS.DE          | opname:2026-05-08 | ROE:13.5% | Debt:59.9 | Marge:5.1% | Vol:17.7% | Omzet:14,133,889 | Trend:boven | verwijderd | verwijderd:2026-09-06
-BSI.DE           | opname:2026-08-22 | ROE:56.8% | Debt:53.7 | Marge:32.9% | Vol:58.5% | Omzet:271,466 | Trend:onder | verwijderd | verwijderd:2026-09-06
-BSN.DE           | opname:2026-08-22 | ROE:12.2% | Debt:98.5 | Marge:7.1% | Vol:23.6% | Omzet:216,565 | Trend:boven | verwijderd | verwijderd:2026-09-06
-CCC3.DE          | opname:2026-08-22 | ROE:40.6% | Debt:107.4 | Marge:28.7% | Vol:18.9% | Omzet:751,724 | Trend:boven | verwijderd | verwijderd:2026-09-06
-CEK.DE           | opname:2026-08-22 | ROE:18.4% | Debt:20.8 | Marge:9.9% | Vol:53.5% | Omzet:183,146 | Trend:onder | verwijderd | verwijderd:2026-09-06
-DEQ.DE           | opname:2026-05-03 | ROE:11.1% | Debt:95.5 | Marge:76.2% | Vol:24.4% | Omzet:182,341 | Trend:onder | verwijderd | verwijderd:2026-06-28
-DRW8.DE          | opname:2026-08-22 | ROE:10.5% | Debt:21.2 | Marge:4.7% | Vol:39.9% | Omzet:232,918 | Trend:boven | verwijderd | verwijderd:2026-09-06
+ARRD.DE          | opname:2026-08-16 | ROE:1.8% | Debt:24.2 | Marge:1.6% | Vol:43.8% | Omzet:1,168,868 | Trend:boven | verwijderd | verwijderd:2026-11-01
+BOSS.DE          | opname:2026-05-08 | ROE:13.5% | Debt:59.9 | Marge:5.1% | Vol:14.1% | Omzet:13,258,623 | Trend:boven | verwijderd | verwijderd:2026-09-06
+BSI.DE           | opname:2026-08-22 | ROE:56.8% | Debt:53.7 | Marge:32.9% | Vol:59.0% | Omzet:277,256 | Trend:onder | verwijderd | verwijderd:2026-09-06
+BSN.DE           | opname:2026-08-22 | ROE:12.2% | Debt:98.5 | Marge:7.1% | Vol:23.9% | Omzet:235,770 | Trend:boven | verwijderd | verwijderd:2026-09-06
+CCC3.DE          | opname:2026-08-22 | ROE:40.6% | Debt:107.4 | Marge:28.7% | Vol:19.0% | Omzet:769,447 | Trend:boven | verwijderd | verwijderd:2026-09-06
+CEK.DE           | opname:2026-08-22 | ROE:18.4% | Debt:20.8 | Marge:9.9% | Vol:41.3% | Omzet:157,856 | Trend:onder | verwijderd | verwijderd:2026-09-06
+DEQ.DE           | opname:2026-05-03 | ROE:11.1% | Debt:95.5 | Marge:76.2% | Vol:24.9% | Omzet:180,242 | Trend:onder | verwijderd | verwijderd:2026-06-28
+DRW8.DE          | opname:2026-08-22 | ROE:10.5% | Debt:21.2 | Marge:4.7% | Vol:39.1% | Omzet:243,574 | Trend:boven | verwijderd | verwijderd:2026-09-06
 DWS.DE           | opname:2026-05-03 | ROE:14.0% | Debt:2.2 | Marge:21.2% | Vol:28.0% | Omzet:5,851,615 | Trend:boven | verwijderd | verwijderd:2026-09-06
-EIN.DE           | opname:2026-08-22 | ROE:15.2% | Debt:19.2 | Marge:6.4% | Vol:26.2% | Omzet:295,651 | Trend:onder | verwijderd | verwijderd:2026-09-06
-EJT1.DE          | opname:2026-08-16 | ROE:0.5% | Debt:71.8 | Marge:0.2% | Vol:36.8% | Omzet:448,308 | Trend:boven | verwijderd | verwijderd:2026-08-30
-ENI.DE           | opname:2026-08-22 | ROE:13.1% | Debt:69.2 | Marge:7.9% | Vol:29.3% | Omzet:346,795 | Trend:boven | verwijderd | verwijderd:2026-09-06
+EIN.DE           | opname:2026-08-22 | ROE:15.2% | Debt:19.2 | Marge:6.4% | Vol:25.6% | Omzet:292,175 | Trend:boven | verwijderd | verwijderd:2026-09-06
+EJT1.DE          | opname:2026-08-16 | ROE:0.5% | Debt:72.2 | Marge:0.2% | Vol:36.3% | Omzet:422,358 | Trend:boven | verwijderd | verwijderd:2026-08-30
+ENI.DE           | opname:2026-08-22 | ROE:13.1% | Debt:69.2 | Marge:7.9% | Vol:30.0% | Omzet:344,026 | Trend:boven | verwijderd | verwijderd:2026-09-06
 FIE.DE           | opname:2026-05-03 | ROE:20.1% | Debt:80.5 | Marge:8.5% | Vol:25.1% | Omzet:2,799,099 | Trend:boven | verwijderd | verwijderd:2026-09-06
-FPMB.DE          | opname:2026-08-22 | ROE:15.7% | Debt:30.8 | Marge:13.0% | Vol:49.9% | Omzet:399,194 | Trend:onder | verwijderd | verwijderd:2026-09-06
-FQT.DE           | opname:2026-08-22 | ROE:26.9% | Debt:27.8 | Marge:6.4% | Vol:51.4% | Omzet:224,911 | Trend:onder | verwijderd | verwijderd:2026-09-06
-GOB.DE           | opname:2026-08-22 | ROE:11.0% | Debt:66.3 | Marge:5.8% | Vol:33.0% | Omzet:252,204 | Trend:onder | verwijderd | verwijderd:2026-09-06
-GS2C.DE          | opname:2026-08-22 | ROE:15.8% | Debt:70.6 | Marge:25.2% | Vol:37.1% | Omzet:207,046 | Trend:boven | verwijderd | verwijderd:2026-09-06
-HEN.DE           | opname:2026-08-22 | ROE:9.4% | Debt:32.2 | Marge:9.4% | Vol:19.7% | Omzet:6,790,078 | Trend:boven | verwijderd | verwijderd:2026-09-06
-HNR1.DE          | opname:2026-05-03 | ROE:21.4% | Debt:28.1 | Marge:12.2% | Vol:20.0% | Omzet:36,897,118 | Trend:boven | verwijderd | verwijderd:2026-09-06
-ITU.DE           | opname:2026-08-22 | ROE:25.6% | Debt:42.3 | Marge:22.0% | Vol:57.2% | Omzet:342,429 | Trend:onder | verwijderd | verwijderd:2026-09-06
-IVU.DE           | opname:2026-05-03 | ROE:18.4% | Debt:20.5 | Marge:10.0% | Vol:27.4% | Omzet:245,255 | Trend:boven | verwijderd | verwijderd:2026-09-06
-IXX.DE           | opname:2026-08-22 | ROE:11.6% | Debt:33.5 | Marge:4.7% | Vol:40.0% | Omzet:304,029 | Trend:onder | verwijderd | verwijderd:2026-09-06
-KIN2.DE          | opname:2026-08-22 | ROE:35.3% | Debt:7.5 | Marge:37.6% | Vol:52.6% | Omzet:177,782 | Trend:onder | verwijderd | verwijderd:2026-09-06
-KLA.DE           | opname:2026-08-22 | ROE:91.4% | Debt:91.9 | Marge:36.2% | Vol:61.8% | Omzet:380,608 | Trend:onder | verwijderd | verwijderd:2026-09-06
-KSB.DE           | opname:2026-06-07 | ROE:11.6% | Debt:4.5 | Marge:4.3% | Vol:41.6% | Omzet:166,049 | Trend:onder | verwijderd | verwijderd:2026-09-06
-LOR.DE           | opname:2026-08-22 | ROE:19.4% | Debt:49.3 | Marge:13.9% | Vol:25.3% | Omzet:378,229 | Trend:boven | verwijderd | verwijderd:2026-09-06
-LUS1.DE          | opname:2026-08-22 | ROE:61.7% | Debt:101.5 | Marge:4.9% | Vol:45.3% | Omzet:242,222 | Trend:onder | verwijderd | verwijderd:2026-09-06
+FPMB.DE          | opname:2026-08-22 | ROE:15.7% | Debt:30.8 | Marge:13.0% | Vol:49.8% | Omzet:400,063 | Trend:onder | verwijderd | verwijderd:2026-09-06
+FQT.DE           | opname:2026-08-22 | ROE:26.9% | Debt:27.8 | Marge:6.4% | Vol:51.0% | Omzet:228,274 | Trend:boven | verwijderd | verwijderd:2026-09-06
+GOB.DE           | opname:2026-08-22 | ROE:11.0% | Debt:66.3 | Marge:5.8% | Vol:32.9% | Omzet:247,977 | Trend:onder | verwijderd | verwijderd:2026-09-06
+GS2C.DE          | opname:2026-08-22 | ROE:13.1% | Debt:38.6 | Marge:24.4% | Vol:38.5% | Omzet:202,798 | Trend:onder | verwijderd | verwijderd:2026-09-06
+HEN.DE           | opname:2026-08-22 | ROE:9.4% | Debt:32.2 | Marge:9.4% | Vol:19.6% | Omzet:7,063,588 | Trend:boven | verwijderd | verwijderd:2026-09-06
+ITU.DE           | opname:2026-08-22 | ROE:25.6% | Debt:42.3 | Marge:22.0% | Vol:58.3% | Omzet:346,046 | Trend:onder | verwijderd | verwijderd:2026-09-06
+IVU.DE           | opname:2026-05-03 | ROE:18.4% | Debt:20.5 | Marge:10.0% | Vol:27.9% | Omzet:253,456 | Trend:boven | verwijderd | verwijderd:2026-09-06
+IXX.DE           | opname:2026-08-22 | ROE:11.6% | Debt:33.5 | Marge:4.7% | Vol:39.4% | Omzet:319,989 | Trend:onder | verwijderd | verwijderd:2026-09-06
+KIN2.DE          | opname:2026-08-22 | ROE:35.3% | Debt:7.5 | Marge:37.6% | Vol:52.5% | Omzet:167,644 | Trend:onder | verwijderd | verwijderd:2026-09-06
+KLA.DE           | opname:2026-08-22 | ROE:91.4% | Debt:91.9 | Marge:36.2% | Vol:63.8% | Omzet:377,462 | Trend:onder | verwijderd | verwijderd:2026-09-06
+KSB.DE           | opname:2026-06-07 | ROE:11.6% | Debt:4.5 | Marge:4.3% | Vol:41.3% | Omzet:166,660 | Trend:onder | verwijderd | verwijderd:2026-09-06
+LOR.DE           | opname:2026-08-22 | ROE:19.4% | Debt:49.3 | Marge:13.9% | Vol:25.3% | Omzet:392,484 | Trend:boven | verwijderd | verwijderd:2026-09-06
+LUS1.DE          | opname:2026-08-22 | ROE:61.7% | Debt:101.5 | Marge:4.9% | Vol:45.4% | Omzet:244,510 | Trend:onder | verwijderd | verwijderd:2026-09-06
 MOV.DE           | opname:2026-05-03 | ROE:18.1% | Debt:33.9 | Marge:20.0% | Vol:44.3% | Omzet:31,962 | Trend:? | verwijderd | verwijderd:2026-05-10
-MZX.DE           | opname:2026-05-03 | ROE:13.3% | Debt:18.8 | Marge:9.0% | Vol:25.9% | Omzet:21,485 | Trend:onder | verwijderd | verwijderd:2026-05-10
-NKT.DE           | opname:2026-05-03 | ROE:12.9% | Debt:10.6 | Marge:7.8% | Vol:36.5% | Omzet:35,123 | Trend:onder | verwijderd | verwijderd:2026-05-10
-NOT.DE           | opname:2026-08-22 | ROE:24.3% | Debt:128.6 | Marge:17.5% | Vol:24.3% | Omzet:410,476 | Trend:boven | verwijderd | verwijderd:2026-09-13
-OPC.DE           | opname:2026-08-22 | ROE:13.2% | Debt:28.8 | Marge:33.0% | Vol:41.2% | Omzet:392,992 | Trend:boven | verwijderd | verwijderd:2026-09-13
-PHI1.DE          | opname:2026-08-22 | ROE:8.6% | Debt:70.1 | Marge:5.4% | Vol:28.4% | Omzet:188,532 | Trend:boven | verwijderd | verwijderd:2026-09-13
-PTX.DE           | opname:2026-08-16 | ROE:40.9% | Debt:198.6 | Marge:50.3% | Vol:59.3% | Omzet:5,250,063 | Trend:boven | verwijderd | verwijderd:2026-11-28
-REP.DE           | opname:2026-05-08 | ROE:21.1% | Debt:42.5 | Marge:9.4% | Vol:35.1% | Omzet:459,901 | Trend:boven | verwijderd | verwijderd:2026-09-13
-SEJ1.DE          | opname:2026-08-22 | ROE:27.5% | Debt:33.7 | Marge:11.6% | Vol:36.6% | Omzet:173,259 | Trend:onder | verwijderd | verwijderd:2026-10-04
-SHL.DE           | opname:2026-05-03 | ROE:12.1% | Debt:78.3 | Marge:9.6% | Vol:24.8% | Omzet:42,937,257 | Trend:? | verwijderd | verwijderd:2026-10-04
-SII.DE           | opname:2026-08-22 | ROE:23.5% | Debt:20.4 | Marge:64.7% | Vol:46.9% | Omzet:331,359 | Trend:? | verwijderd | verwijderd:2026-10-04
-SLYG.DE          | opname:2026-08-22 | ROE:28.6% | Debt:6.7 | Marge:17.3% | Vol:35.1% | Omzet:481,041 | Trend:boven | verwijderd | verwijderd:2026-10-04
-SQU.DE           | opname:2026-08-22 | ROE:16.3% | Debt:120.7 | Marge:6.7% | Vol:23.4% | Omzet:315,299 | Trend:? | verwijderd | verwijderd:2026-10-18
-STM.DE           | opname:2026-08-22 | ROE:8.4% | Debt:102.2 | Marge:4.7% | Vol:41.5% | Omzet:1,367,375 | Trend:? | verwijderd | verwijderd:2026-10-18
-SYK.DE           | opname:2026-08-22 | ROE:16.0% | Debt:60.4 | Marge:13.8% | Vol:54.9% | Omzet:204,237 | Trend:? | verwijderd | verwijderd:2026-10-18
-TII.DE           | opname:2026-08-22 | ROE:39.7% | Debt:70.7 | Marge:34.3% | Vol:40.0% | Omzet:175,931 | Trend:? | verwijderd | verwijderd:2026-10-18
-TLX.DE           | opname:2026-05-08 | ROE:20.4% | Debt:40.4 | Marge:6.1% | Vol:21.3% | Omzet:13,593,928 | Trend:? | verwijderd | verwijderd:2026-10-18
-TN8.DE           | opname:2026-08-22 | ROE:13.4% | Debt:75.4 | Marge:14.9% | Vol:31.9% | Omzet:169,210 | Trend:? | verwijderd | verwijderd:2026-10-18
-TNIE.DE          | opname:2026-08-16 | ROE:-3.9% | Debt:11.8 | Marge:-1.9% | Vol:35.1% | Omzet:1,836,100 | Trend:? | verwijderd | verwijderd:2026-10-04
-TOTB.DE          | opname:2026-08-22 | ROE:17.8% | Debt:46.0 | Marge:10.5% | Vol:23.2% | Omzet:1,571,956 | Trend:? | verwijderd | verwijderd:2026-10-18
-TT8.DE           | opname:2026-08-22 | ROE:15.4% | Debt:16.9 | Marge:13.6% | Vol:62.2% | Omzet:435,986 | Trend:? | verwijderd | verwijderd:2026-11-01
-TTR1.DE          | opname:2026-08-22 | ROE:10.7% | Debt:22.9 | Marge:4.8% | Vol:44.6% | Omzet:267,180 | Trend:onder | verwijderd | verwijderd:2026-11-01
-UT8.DE           | opname:2026-08-22 | ROE:37.2% | Debt:51.9 | Marge:17.3% | Vol:33.3% | Omzet:544,600 | Trend:? | verwijderd | verwijderd:2026-11-01
-UTDI.DE          | opname:2026-05-17 | ROE:8.1% | Debt:91.3 | Marge:5.0% | Vol:31.5% | Omzet:4,551,108 | Trend:? | verwijderd | verwijderd:2026-11-01
-VH2.DE           | opname:2026-08-22 | ROE:44.4% | Debt:8.2 | Marge:14.6% | Vol:49.2% | Omzet:3,676,416 | Trend:? | verwijderd | verwijderd:2026-11-01
-VNA.DE           | opname:2026-05-10 | ROE:14.6% | Debt:135.1 | Marge:64.8% | Vol:29.1% | Omzet:69,093,512 | Trend:? | verwijderd | verwijderd:2026-07-19
-WDP.DE           | opname:2026-08-22 | ROE:8.0% | Debt:39.4 | Marge:8.7% | Vol:26.1% | Omzet:217,541 | Trend:? | verwijderd | verwijderd:2026-11-01
-WEW.DE           | opname:2026-08-22 | ROE:44.1% | Debt:52.4 | Marge:6.5% | Vol:47.7% | Omzet:328,903 | Trend:boven | verwijderd | verwijderd:2026-11-01
+MZX.DE           | opname:2026-05-03 | ROE:13.3% | Debt:18.8 | Marge:9.0% | Vol:25.3% | Omzet:20,742 | Trend:onder | verwijderd | verwijderd:2026-05-10
+NKT.DE           | opname:2026-05-03 | ROE:12.9% | Debt:10.6 | Marge:7.8% | Vol:36.5% | Omzet:33,842 | Trend:onder | verwijderd | verwijderd:2026-05-10
+NOT.DE           | opname:2026-08-22 | ROE:24.3% | Debt:128.6 | Marge:17.5% | Vol:24.6% | Omzet:428,433 | Trend:boven | verwijderd | verwijderd:2026-09-13
+OPC.DE           | opname:2026-08-22 | ROE:13.2% | Debt:28.8 | Marge:33.0% | Vol:41.8% | Omzet:388,694 | Trend:boven | verwijderd | verwijderd:2026-09-13
+PHI1.DE          | opname:2026-08-22 | ROE:8.6% | Debt:70.1 | Marge:5.4% | Vol:28.0% | Omzet:182,624 | Trend:boven | verwijderd | verwijderd:2026-09-13
+PTX.DE           | opname:2026-08-16 | ROE:40.9% | Debt:198.6 | Marge:50.3% | Vol:59.9% | Omzet:5,158,483 | Trend:boven | verwijderd | verwijderd:2026-11-28
+REP.DE           | opname:2026-05-08 | ROE:21.1% | Debt:42.5 | Marge:9.4% | Vol:35.8% | Omzet:463,384 | Trend:boven | verwijderd | verwijderd:2026-09-13
+SEJ1.DE          | opname:2026-08-22 | ROE:27.5% | Debt:33.7 | Marge:11.6% | Vol:36.8% | Omzet:176,088 | Trend:boven | verwijderd | verwijderd:2026-10-04
+SII.DE           | opname:2026-08-22 | ROE:23.1% | Debt:16.0 | Marge:60.4% | Vol:49.6% | Omzet:318,282 | Trend:boven | verwijderd | verwijderd:2026-10-04
+SQU.DE           | opname:2026-08-22 | ROE:16.3% | Debt:120.7 | Marge:6.7% | Vol:23.8% | Omzet:367,954 | Trend:onder | verwijderd | verwijderd:2026-10-18
+SYK.DE           | opname:2026-08-22 | ROE:16.0% | Debt:65.8 | Marge:13.8% | Vol:32.5% | Omzet:172,529 | Trend:onder | verwijderd | verwijderd:2026-10-18
+TII.DE           | opname:2026-08-22 | ROE:39.7% | Debt:70.7 | Marge:34.3% | Vol:45.8% | Omzet:166,591 | Trend:boven | verwijderd | verwijderd:2026-10-18
+TN8.DE           | opname:2026-08-22 | ROE:13.4% | Debt:75.4 | Marge:14.9% | Vol:32.5% | Omzet:179,005 | Trend:boven | verwijderd | verwijderd:2026-10-18
+TNIE.DE          | opname:2026-08-16 | ROE:-3.9% | Debt:11.8 | Marge:-1.9% | Vol:35.0% | Omzet:2,186,829 | Trend:boven | verwijderd | verwijderd:2026-10-04
+TT8.DE           | opname:2026-08-22 | ROE:12.4% | Debt:21.5 | Marge:11.0% | Vol:67.1% | Omzet:420,390 | Trend:onder | verwijderd | verwijderd:2026-11-01
+TTR1.DE          | opname:2026-08-22 | ROE:10.7% | Debt:22.9 | Marge:4.8% | Vol:45.0% | Omzet:260,321 | Trend:onder | verwijderd | verwijderd:2026-11-01
+WDP.DE           | opname:2026-08-22 | ROE:9.1% | Debt:40.3 | Marge:9.7% | Vol:25.6% | Omzet:229,535 | Trend:boven | verwijderd | verwijderd:2026-11-01
+WEW.DE           | opname:2026-08-22 | ROE:44.1% | Debt:52.4 | Marge:6.5% | Vol:48.7% | Omzet:326,915 | Trend:boven | verwijderd | verwijderd:2026-11-01
 ABN.AS           | opname:2025-01-20 | ROE:? | Debt:? | Marge:? | Vol:? | Omzet:? | Trend:? | ?
