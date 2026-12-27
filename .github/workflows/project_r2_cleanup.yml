@@ -2,7 +2,7 @@ name: Project R2 - verwijzingen herstellen en veilig opruimen
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/project_r2_cleanup.yml']
+    paths: ['.github/workflows/project_r2_cleanup.yml', 'common/project_retention.py']
   schedule:
     - cron: '17 2 * * *'
   workflow_dispatch:
