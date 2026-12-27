@@ -113,3 +113,13 @@ De workflow bewaart uitsluitend afgeleide metadata in
 namen, reserveringen en stopreden. Koersbulk blijft privé in R2. Na samenvoegen
 moeten die live rapporten bevestigen hoeveel tickers werkelijk zijn opgeslagen,
 hoe snel de vulling vordert en of de opslaggrens voldoende is.
+
+## Ongeldige bronregels blokkeren niet de volledige collector
+
+De productieverzamelaar zondert syntactisch ongeldige tickerregels af en bewaart
+bronbestand, ticker en reden in `central-history/universe-rejections.json` bij
+het Actions-artifact. Geldige tickers blijven verwerkt worden; afgewezen regels
+worden niet naar Yahoo gestuurd. Dit is geen bewijs dat overige symbolen bestaan
+of volledige koersdekking hebben. De standaard planning-API blijft strikt tenzij
+de aanroeper expliciet een afwijzingsregister meegeeft. Opslagbudget en
+providerlimieten blijven ongewijzigd.
