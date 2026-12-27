@@ -255,3 +255,19 @@ def test_probe_orphans_need_thirty_days_and_existing_reference_proof():
     assert orphan in plan(journal,checkpoints,registry,entries,now)['candidates']
     assert not plan(journal,checkpoints,{**registry,'complete':False},entries,now)['candidates']
     assert orphan in client.values
+
+
+def test_old_probe_value_referenced_by_retained_checkpoint_is_never_candidate():
+    client, checkpoints, journal, registry, now = setup()
+    values=R2Store(client,'private-test','project/v1/probes/42/values')
+    protected=values.write(dict(evidence='required'))
+    source=checkpoints.read(registry['retained_checkpoints'][0])
+    source['reference_inventory']=dict(version=1,scope='public_snapshot_rows',rows=0,
+        paths=[protected[MARKER]['key']],checkpoints=[],requires_resolution=True)
+    registry['retained_checkpoints'].append(checkpoints.write(source))
+    entries=inventory(client, now)
+    for row in entries:
+        row['LastModified']=now-timedelta(days=31)
+    result=plan(journal,checkpoints,registry,entries,now)
+    assert result['status']=='planned'
+    assert protected[MARKER]['key'] not in result['candidates']
