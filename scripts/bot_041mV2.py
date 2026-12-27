@@ -40,6 +40,8 @@ from __future__ import annotations
 import os
 import time
 import logging
+import json
+from pathlib import Path
 import requests
 import numpy as np
 import pandas as pd
@@ -293,7 +295,18 @@ def voeg_toe_aan_bron(g: str, tickers) -> int:
     with open(pad, encoding="utf-8") as f:
         tekst = f.read()
     aanwezig = {normaliseer_ticker(g, t) for t in _parse_tickers(tekst)}
-    nieuw = sorted({normaliseer_ticker(g, t.upper()) for t in tickers} - aanwezig)
+    kandidaten = {normaliseer_ticker(g, t.upper()) for t in tickers}
+    if g == '054':
+        # A reviewed exchange universe must not be repopulated from an old
+        # retry cache containing aliases, delisted names or parser garbage.
+        snapshot = Path(__file__).resolve().parents[1] / 'docs/controles/helsinki_universum_20261115.json'
+        toegelaten = {row['ticker'] for row in json.loads(snapshot.read_text())}
+        afgewezen = kandidaten - toegelaten
+        if afgewezen:
+            print(json.dumps(dict(status='unreviewed_helsinki_retry_rejected',
+                                  tickers=sorted(afgewezen))), flush=True)
+        kandidaten &= toegelaten
+    nieuw = sorted(kandidaten - aanwezig)
     if not nieuw:
         return 0
     basis = tekst.rstrip().rstrip(",")

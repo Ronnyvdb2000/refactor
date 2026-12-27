@@ -77,3 +77,14 @@ def test_helsinki_source_matches_complete_official_snapshot():
     # Een officiële notering blijft meetellen, ook zonder Yahoo-koersdata.
     assert 'KESKOBN0126.HE' in official.ticker.tolist()
     assert not {'캐피탈.HE', 'OYJ.HE', 'ALMA2.HE'} & set(official.ticker)
+
+
+def test_helsinki_retry_cache_cannot_reintroduce_unreviewed_symbols(tmp_path, monkeypatch, capsys):
+    from scripts import bot_041mV2 as mra
+    source = tmp_path / 'helsinki.txt'
+    source.write_text('KCR.HE')
+    monkeypatch.setattr(mra, 'pad_bron', lambda code: str(source))
+    assert mra.voeg_toe_aan_bron('054', ['캐피탈.HE', 'OYJ.HE', 'ALMA2.HE', 'NOKIA.HE']) == 1
+    assert set(mra._parse_tickers(source.read_text())) == {'KCR.HE', 'NOKIA.HE'}
+    assert 'unreviewed_helsinki_retry_rejected' in capsys.readouterr().out
+    assert mra.voeg_toe_aan_bron('054', ['NOKIA.HE']) == 0

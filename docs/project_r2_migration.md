@@ -386,12 +386,17 @@ registry verdwijnen nadat dezelfde volledige controle slaagt. Verwijzingen uit
 publieke snapshotrijen, journalen en onafhankelijke probes blijven oudere
 checkpoints en objecten beschermen, ook na afloop van deze hersteltermijn.
 
-Iedere uitvoering verwijdert maximaal 1000 bewezen ongebruikte objecten, de
-grootste eerst, met een afzonderlijke leeftijdsgrens van standaard zeven dagen.
+Iedere uitvoering verwerkt maximaal drie batches van elk 10.000 bewezen
+ongebruikte objecten, samen maximaal 4 GiB. De grootste objecten gaan eerst,
+met een afzonderlijke leeftijdsgrens van standaard zeven dagen. Iedere batch
+krijgt een nieuwe volledige verwijzingencontrole en hercontrole onder het schrijverslot.
 Het rapport vermeldt hoeveel beoordeelde kandidaten overblijven voor een volgende
 uitvoering. De volledige kandidatenlijst blijft onderdeel van de controlehash;
 de beperkte batch omzeilt geen hercontrole, schrijverslot of verwijderbarrière.
-Iedere verwijdering krijgt een echte remote afwezigheidscontrole. Bij een
+Iedere verwijdering krijgt een echte remote afwezigheidscontrole. Na maximaal
+twee uur batchverwerking stopt de collector tussen bevestigde verwijderingen
+en geeft de schrijfbarrière normaal vrij; het rapport telt uitsluitend werkelijk
+bevestigde verwijderingen. Resterende kandidaten blijven staan. Bij een
 onzekere verwijdering blijft de bestaande permanente blokkade gelden.
 
 De controle gebruikt acht netwerklezers, maximaal 6 GiB tijdelijke lokale cache
