@@ -366,6 +366,18 @@ weer gepauzeerd; de echte dagelijkse workflows zijn niet omgezet.
 
 ### Actieve opslagretentie (27 december 2026)
 
+Vier oudere manifests missen hun oorspronkelijke verwijzingeninventaris.
+De opruimworkflow herstelt uitsluitend deze expliciet opgesomde back-ups in een
+nieuwe lokale verificatiedatabase, controleert dump-hash, schema en alle openbare
+rijvingerafdrukken en bouwt daar de ontbrekende inventaris op. Het resultaat wordt
+als afzonderlijk onveranderlijk bewijs opgeslagen en via de conditioneel
+bijgewerkte registry aan de oorspronkelijke manifest-hash gekoppeld. De oude
+manifest- en dumpbytes veranderen niet. Dit markeert de verwijzingenregistry
+niet compleet en slaat geen verwijderingscontrole over. Latere uitvoeringen
+hergebruiken alleen bewijs dat nog exact aan dezelfde snapshotmetadata gebonden is.
+Een nog onbekend ontbrekend rapport blokkeert voortaan meteen, voordat de hele
+bijbehorende dump en transactiegeschiedenis worden gelezen.
+
 `project_r2_cleanup.yml` voert dagelijks en handmatig een volledige
 verwijzingencontrole uit. De herstelgeschiedenis bewaart minimaal het actuele
 checkpoint, een tweede geverifieerd herstelpunt en de checkpoints van de laatste

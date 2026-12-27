@@ -12,12 +12,12 @@ from common.backtest_storage import MAX_COMPRESSED, MAX_RAW, canonical
 from common.project_checkpoint import validate_reference
 from common.project_provenance import ReferenceInventory
 
-IMMUTABLE = re.compile(r'project/v1(?:/probes/[0-9]+)?/(manifests|transactions|values)/([0-9a-f]{2})/([0-9a-f]{64})\.json\.gz')
+IMMUTABLE = re.compile(r'project/v1(?:/probes/[0-9]+)?/(manifests|transactions|values|provenance)/([0-9a-f]{2})/([0-9a-f]{64})\.json\.gz')
 DUMP = re.compile(r'project/v1/dumps/([0-9a-f]{64})\.dump')
 
 
 class ReferenceGraph:
-    def __init__(self, objects, inventory, *, max_objects=100000, max_read_bytes=None):
+    def __init__(self, objects, inventory, *, max_objects=100000, max_read_bytes=None, checkpoint_audits=None):
         self.workers = int(os.getenv('PROJECT_RETENTION_WORKERS', '1'))
         if not 1 <= self.workers <= 8:raise ValueError('Invalid reference worker limit')
         configured_budget = (int(os.getenv('PROJECT_RETENTION_READ_BUDGET', str(8*1024**3)))
@@ -35,6 +35,11 @@ class ReferenceGraph:
         self.unaudited = set()
         self.verified = set()
         self.queue = []
+        self.checkpoint_audits = {} if checkpoint_audits is None else checkpoint_audits
+
+    def manifest_audit(self, key, manifest):
+        from common.project_checkpoint_audit import reference_inventory
+        return reference_inventory(self.objects, key, manifest, self.checkpoint_audits)
 
     def add(self, key):
         if key not in self.reachable:self.queue.append(key)
@@ -117,7 +122,7 @@ class ReferenceGraph:
                     match, dump = IMMUTABLE.fullmatch(key), DUMP.fullmatch(key)
                     if not match and not dump:
                         self.unresolved.add(key)
-                        continue
+                        return self
                     if key not in self.inventory:
                         raise ValueError('Referenced project object is absent from inventory')
                     if len(self.reachable) >= self.max_objects:
@@ -139,9 +144,10 @@ class ReferenceGraph:
                         if (dump_ref['key'] not in self.inventory
                                 or self.inventory[dump_ref['key']]['Size'] != dump_ref['bytes']):
                             raise ValueError('Referenced checkpoint dump size differs')
-                        audit = value.get('reference_inventory')
-                        if not valid_audit(audit,value.get('tables',{})):
+                        audit = self.manifest_audit(key, value)
+                        if audit is None:
                             self.unaudited.add(key)
+                            return self
                         else:self.audit_references(audit)
                     # Include references in manifests outside public rows, row-value
                     # parts and previous transaction links, including JSON text fields.

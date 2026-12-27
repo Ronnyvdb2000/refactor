@@ -34,12 +34,12 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
             raise ValueError('Invalid inventory metadata')
         if entry['Key'] in objects:raise ValueError('Duplicate inventory entry')
         objects[entry['Key']] = entry
-    graph = ReferenceGraph(checkpoints,objects)
+    graph = ReferenceGraph(checkpoints,objects,checkpoint_audits=registry.get('checkpoint_audits', {}))
     root_hashes = set()
     for reference in roots:
         value = checkpoints.read(reference)
         if value.get('phase') != 'shadow_verified':raise ValueError('Retention root must be verified')
-        if not valid_audit(value.get('reference_inventory'), value.get('tables', {})):
+        if graph.manifest_audit(reference[MARKER]['key'], value) is None:
             return dict(status='blocked_checkpoint_provenance', dry_run=True, candidates=[],
                         unaudited_checkpoints=[reference[MARKER]['key']], unresolved_references=[])
         root_hashes.add(reference[MARKER]['sha256'])
@@ -58,6 +58,10 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
             graph.observe(probe_registry)
             probe_boundaries.append((probe,boundary,registry_etag))
     graph.resolve()
+    if graph.unaudited or graph.unresolved:
+        return dict(status='blocked_checkpoint_provenance',dry_run=True,candidates=[],
+                    unaudited_checkpoints=sorted(graph.unaudited),
+                    unresolved_references=sorted(graph.unresolved))
     visited = {}
     visited_lock = RLock()
     def trace(head):
