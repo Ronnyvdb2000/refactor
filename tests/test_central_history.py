@@ -303,3 +303,16 @@ def test_old_gap_is_repaired_with_bounded_request_without_reloading_entire_histo
     assert fetch.call_args.kwargs['end'] == '2020-07-17'
     actual, _, _ = store.read('AAPL')
     pd.testing.assert_frame_equal(actual, complete, check_exact=True)
+
+
+def test_invalid_source_rows_are_explicitly_quarantined_without_losing_valid_tickers(tmp_path):
+    (tmp_path / 'data').mkdir()
+    (tmp_path / 'data/tickers_054a.txt').write_text('AAPL, 캐피탈.HE, KCR.HE')
+    (tmp_path / 'data/tickers_048x.txt').write_text('AAPL, MSFT')
+    with pytest.raises(ValueError, match='Invalid ticker'):
+        central.universe_requirements(root=tmp_path)
+    rejected = []
+    assert central.universe_requirements(root=tmp_path, rejected=rejected) == {
+        'AAPL': 15, 'KCR.HE': 2, 'MSFT': 15}
+    assert rejected == [dict(source='tickers_054a.txt', ticker='캐피탈.HE',
+                             reason='invalid_ticker_syntax')]

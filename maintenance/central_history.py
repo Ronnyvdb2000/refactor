@@ -210,10 +210,15 @@ def main():
                 output.write('CENTRAL_QUOTES_PATH=' + str(Path(args.folder).resolve()) + '\n')
         print(json.dumps(report))
         return
-    requirements = universe_requirements()
+    rejected = []
+    requirements = universe_requirements(rejected=rejected)
     tickers = list(requirements)
     target = Path('central-history')
     target.mkdir(exist_ok=True)
+    (target / 'universe-rejections.json').write_text(
+        json.dumps(dict(rejected=rejected, count=len(rejected)), indent=2) + '\n')
+    if rejected:
+        print(json.dumps(dict(status='invalid_universe_rows_quarantined', count=len(rejected))), flush=True)
     if args.plan:
         report = dict(version=1, universe=len(tickers), history_years=configuration()['history_years'],
                       tickers=tickers, policy=configuration(),

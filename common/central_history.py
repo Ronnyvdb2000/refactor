@@ -39,7 +39,7 @@ def configuration():
     return cfg
 
 
-def universe_requirements(*, root=ROOT, on_date=None):
+def universe_requirements(*, root=ROOT, on_date=None, rejected=None):
     """Use each source's longest live requirement; archive/status files are excluded."""
     from common.io import load_tickers_from_file
     from common.active_tickers import filter_active_tickers
@@ -56,7 +56,10 @@ def universe_requirements(*, root=ROOT, on_date=None):
             if ticker.startswith('FILE CREATION TIME'):
                 continue
             if not re.fullmatch(r'[A-Z0-9^][A-Z0-9.^=_-]{0,79}', ticker):
-                raise ValueError('Invalid ticker in central universe')
+                if rejected is None:
+                    raise ValueError(f'Invalid ticker in central universe: {path.name}: {ticker}')
+                rejected.append(dict(source=path.name, ticker=ticker, reason='invalid_ticker_syntax'))
+                continue
             depths[ticker] = max(depths.get(ticker, 0), years)
     active = filter_active_tickers(sorted(depths), on_date=on_date, source='central-history')
     return {t: depths[t] for t in active}
