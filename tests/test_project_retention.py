@@ -217,3 +217,18 @@ def test_independent_immutable_objects_are_actually_read_in_parallel(monkeypatch
     for key in keys:graph.add(key)
     graph.resolve()
     assert graph.reachable == keys and not graph.unresolved
+
+
+def test_legacy_root_stops_before_downloading_large_dumps(monkeypatch):
+    client, checkpoints, journal, registry, now = setup()
+    root = checkpoints.read(registry['retained_checkpoints'][0])
+    root.pop('reference_inventory')
+    registry['retained_checkpoints'][0] = checkpoints.write(root)
+    original = client.get_object
+    def no_dump(**kwargs):
+        assert '/dumps/' not in kwargs['Key']
+        return original(**kwargs)
+    client.get_object = no_dump
+    result = plan(journal, checkpoints, registry, inventory(client, now), now)
+    assert result['status'] == 'blocked_checkpoint_provenance'
+    assert result['candidates'] == []

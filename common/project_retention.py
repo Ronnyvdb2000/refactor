@@ -9,7 +9,7 @@ from common.backtest_storage import canonical
 
 from common.backtest_storage import MARKER,R2Store
 from common.project_journal import Journal
-from common.project_references import ReferenceGraph
+from common.project_references import ReferenceGraph, valid_audit
 
 MANAGED = re.compile(r'project/v1/(?:(?:manifests|transactions|values)/[0-9a-f]{2}/[0-9a-f]{64}\.json\.gz|dumps/[0-9a-f]{64}\.dump)')
 
@@ -39,6 +39,9 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
     for reference in roots:
         value = checkpoints.read(reference)
         if value.get('phase') != 'shadow_verified':raise ValueError('Retention root must be verified')
+        if not valid_audit(value.get('reference_inventory'), value.get('tables', {})):
+            return dict(status='blocked_checkpoint_provenance', dry_run=True, candidates=[],
+                        unaudited_checkpoints=[reference[MARKER]['key']], unresolved_references=[])
         root_hashes.add(reference[MARKER]['sha256'])
         graph.add(reference[MARKER]['key'])
     # Probe heads and their recovery registries share global dumps/manifests.
