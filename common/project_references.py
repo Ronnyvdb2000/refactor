@@ -17,14 +17,18 @@ DUMP = re.compile(r'project/v1/dumps/([0-9a-f]{64})\.dump')
 
 
 class ReferenceGraph:
-    def __init__(self, objects, inventory, *, max_objects=100000, max_read_bytes=8*1024**3):
+    def __init__(self, objects, inventory, *, max_objects=100000, max_read_bytes=None):
         self.workers = int(os.getenv('PROJECT_RETENTION_WORKERS', '1'))
         if not 1 <= self.workers <= 8:raise ValueError('Invalid reference worker limit')
+        configured_budget = (int(os.getenv('PROJECT_RETENTION_READ_BUDGET', str(8*1024**3)))
+                             if max_read_bytes is None else max_read_bytes)
+        if type(configured_budget) is not int or not 1 <= configured_budget <= 32*1024**3:
+            raise ValueError('Invalid reference read budget')
         self._counter_lock = RLock()
         self.objects = objects
         self.inventory = inventory
         self.max_objects = max_objects
-        self.max_read_bytes = max_read_bytes
+        self.max_read_bytes = configured_budget
         self.read_bytes = 0
         self.reachable = set()
         self.unresolved = set()
