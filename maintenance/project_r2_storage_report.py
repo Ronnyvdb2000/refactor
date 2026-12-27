@@ -8,11 +8,13 @@ from common.backtest_storage import R2Store,store
 from common.project_compaction import _registry_read
 from common.project_journal import Journal
 from common.project_retention import plan
+from common.project_storage_details import details
 from common.project_storage_usage import inventory,usage,require_capacity
 from maintenance.project_r2_run import DEFAULT_MAX_PROJECT_BYTES
 
 
 def report(objects, *, max_bytes=DEFAULT_MAX_PROJECT_BYTES, grace_days=7, now=None):
+    now = now or datetime.now(timezone.utc)
     entries = inventory(objects)
     accounting = usage(entries,max_bytes=max_bytes)
     journal = Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
@@ -23,7 +25,8 @@ def report(objects, *, max_bytes=DEFAULT_MAX_PROJECT_BYTES, grace_days=7, now=No
     # A changed registry invalidates the plan just as a changed head does.
     if _registry_read(journal)[2] != etag:
         retention = dict(status='blocked_registry_changed',dry_run=True,candidates=[])
-    return dict(storage=accounting,retention=retention,objects_deleted=0)
+    return dict(storage=accounting,retention=retention,objects_deleted=0,
+                details=details(entries, retention, now))
 
 
 def main():
