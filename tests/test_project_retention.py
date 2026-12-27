@@ -232,3 +232,26 @@ def test_legacy_root_stops_before_downloading_large_dumps(monkeypatch):
     result = plan(journal, checkpoints, registry, inventory(client, now), now)
     assert result['status'] == 'blocked_checkpoint_provenance'
     assert result['candidates'] == []
+
+
+def test_probe_cleanup_scope_never_includes_mutable_heads_or_registries():
+    from common.project_retention import MANAGED
+    prefix='project/v1/probes/42/'
+    assert MANAGED.fullmatch(prefix+'values/aa/'+'a'*64+'.json.gz')
+    assert MANAGED.fullmatch(prefix+'transactions/aa/'+'a'*64+'.json.gz')
+    for key in ('head.json','retention.json','lease.json','completed.json'):
+        assert not MANAGED.fullmatch(prefix+key)
+
+
+def test_probe_orphans_need_thirty_days_and_existing_reference_proof():
+    client, checkpoints, journal, registry, now = setup()
+    orphan='project/v1/probes/42/values/ff/'+'f'*64+'.json.gz'
+    client.put_object(Bucket='private-test', Key=orphan, Body=b'orphan')
+    entries=inventory(client, now)
+    assert orphan not in plan(journal,checkpoints,registry,entries,now)['candidates']
+    for row in entries:
+        if row['Key']==orphan:
+            row['LastModified']=now-timedelta(days=31)
+    assert orphan in plan(journal,checkpoints,registry,entries,now)['candidates']
+    assert not plan(journal,checkpoints,{**registry,'complete':False},entries,now)['candidates']
+    assert orphan in client.values

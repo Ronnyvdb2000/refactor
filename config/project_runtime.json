@@ -15,5 +15,6 @@
   "production_activation": "approved",
   "cutover_run_id": "47170397564",
   "compact_after_recovery_changes": 100000,
-  "compact_after_recovery_seconds": 120
+  "compact_after_recovery_seconds": 120,
+  "compact_min_transactions_for_time": 100
 }

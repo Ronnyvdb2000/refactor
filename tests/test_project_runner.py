@@ -225,3 +225,14 @@ def test_inspection_reports_due_checkpoint_without_extending_writer(monkeypatch,
     plan = json.loads(Path('results/project_r2_checkpoint_plan.json').read_text())
     assert plan['status'] == 'due'
     assert plan['reasons'] == ['recovery_changes']
+
+
+def test_time_trigger_waits_for_meaningful_chain_but_volume_and_manual_remain():
+    from maintenance.project_r2_run import checkpoint_reasons
+    head = dict(sequence=2, checkpoint='a'*64)
+    metrics = dict(status='completed', checkpoint='a'*64, seconds=200, changes=10)
+    limits = dict(compact_after_recovery_seconds=120, compact_min_transactions_for_time=100)
+    assert checkpoint_reasons(head, metrics, threshold=1000, recovery_limits=limits) == []
+    assert checkpoint_reasons({**head, 'sequence':100}, metrics, threshold=1000, recovery_limits=limits) == ['recovery_seconds']
+    assert checkpoint_reasons(head, metrics, threshold=1000, recovery_limits=limits, force=True) == ['manual']
+    assert 'transactions' in checkpoint_reasons({**head, 'sequence':1000}, metrics, threshold=1000, recovery_limits=limits)

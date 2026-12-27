@@ -66,7 +66,7 @@ def execute(module, arguments, local_dsn):
 
 def checkpoint_limits(config):
     limits = {}
-    for key in ('compact_after_recovery_changes', 'compact_after_recovery_seconds'):
+    for key in ('compact_after_recovery_changes', 'compact_after_recovery_seconds', 'compact_min_transactions_for_time'):
         value = config.get(key, 0)
         if type(value) is not int or value < 0:
             raise ValueError(key + ' must be a nonnegative integer (zero disables)')
@@ -91,6 +91,8 @@ def checkpoint_reasons(head, metrics, *, threshold, recovery_limits=None, force=
                     and publication_metrics.get('status') == 'confirmed'
                     and publication_metrics.get('checkpoint') == head['checkpoint']):
                 workload += publication_metrics.get('changes', 0)
+            if metric == 'seconds' and head['sequence'] < (recovery_limits or {}).get('compact_min_transactions_for_time', 0):
+                continue
             if limit and workload >= limit:
                 reasons.append('journal_changes' if metric == 'changes' and metrics.get(metric, 0) < limit else reason)
     return reasons

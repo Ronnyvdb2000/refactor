@@ -11,7 +11,7 @@ from common.backtest_storage import MARKER,R2Store
 from common.project_journal import Journal
 from common.project_references import ReferenceGraph, valid_audit
 
-MANAGED = re.compile(r'project/v1/(?:(?:manifests|transactions|values)/[0-9a-f]{2}/[0-9a-f]{64}\.json\.gz|dumps/[0-9a-f]{64}\.dump)')
+MANAGED = re.compile(r'project/v1/(?:(?:manifests|transactions|values)/[0-9a-f]{2}/[0-9a-f]{64}\.json\.gz|dumps/[0-9a-f]{64}\.dump|probes/[0-9]+/(?:transactions|values)/[0-9a-f]{2}/[0-9a-f]{64}\.json\.gz)')
 
 
 def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
@@ -116,7 +116,8 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
     reachable = graph.reachable
     cutoff = now-timedelta(days=grace_days)
     candidates = sorted(key for key,entry in objects.items() if MANAGED.fullmatch(key)
-                        and key not in reachable and entry['LastModified']<=cutoff)
+                        and key not in reachable and entry['LastModified']<=cutoff
+                        and ('/probes/' not in key or entry['LastModified']<=now-timedelta(days=30)))
     if any(probe.read() != boundary or _registry_read(probe)[2] != etag
            for probe,boundary,etag in probe_boundaries):
         return dict(status='blocked_probe_changed',dry_run=True,candidates=[])
