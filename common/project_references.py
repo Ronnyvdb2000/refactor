@@ -4,6 +4,9 @@ import hashlib
 import io
 import json
 import re
+import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import RLock
 
 from common.backtest_storage import MAX_COMPRESSED, MAX_RAW, canonical
 from common.project_checkpoint import validate_reference
@@ -15,6 +18,9 @@ DUMP = re.compile(r'project/v1/dumps/([0-9a-f]{64})\.dump')
 
 class ReferenceGraph:
     def __init__(self, objects, inventory, *, max_objects=100000, max_read_bytes=8*1024**3):
+        self.workers = int(os.getenv('PROJECT_RETENTION_WORKERS', '1'))
+        if not 1 <= self.workers <= 8:raise ValueError('Invalid reference worker limit')
+        self._counter_lock = RLock()
         self.objects = objects
         self.inventory = inventory
         self.max_objects = max_objects
@@ -39,6 +45,12 @@ class ReferenceGraph:
         for digest in audit['checkpoints']:
             self.add(f'project/v1/manifests/{digest[:2]}/{digest}.json.gz')
 
+    def _account(self, size):
+        with self._counter_lock:
+            self.read_bytes += size
+            if self.read_bytes > self.max_read_bytes:
+                raise ValueError('Project reference read budget exceeded')
+
     def _read(self, key, limit):
         response = self.objects.client.get_object(Bucket=self.objects.bucket,Key=key)
         body = response['Body']
@@ -49,7 +61,7 @@ class ReferenceGraph:
                 chunk = body.read(min(1024**2,limit-count+1))
                 if not chunk:break
                 count += len(chunk)
-                self.read_bytes += len(chunk)
+                self._account(len(chunk))
                 if count > limit or self.read_bytes > self.max_read_bytes:
                     raise ValueError('Project reference read budget exceeded')
                 chunks.append(chunk)
@@ -69,7 +81,7 @@ class ReferenceGraph:
                 chunk = body.read(1024**2)
                 if not chunk:break
                 count += len(chunk)
-                self.read_bytes += len(chunk)
+                self._account(len(chunk))
                 if count > self.inventory[key]['Size'] or self.read_bytes > self.max_read_bytes:
                     raise ValueError('Project reference read budget exceeded')
                 sha.update(chunk)
@@ -77,49 +89,59 @@ class ReferenceGraph:
         if count != self.inventory[key]['Size'] or sha.hexdigest() != digest:
             raise ValueError('Referenced checkpoint dump integrity differs')
 
+    def _load(self, key):
+        match, dump = IMMUTABLE.fullmatch(key), DUMP.fullmatch(key)
+        if dump:
+            self._dump(key,dump[1])
+            return None
+        if match[2] != match[3][:2]:raise ValueError('Invalid project object shard')
+        packed = self._read(key,MAX_COMPRESSED)
+        with gzip.GzipFile(fileobj=io.BytesIO(packed)) as stream:
+            raw = stream.read(MAX_RAW+1)
+        self._account(len(raw))
+        if len(raw) > MAX_RAW or hashlib.sha256(raw).hexdigest() != match[3]:
+            raise ValueError('Referenced project object integrity differs')
+        return raw  # Parse one object at a time on the graph owner thread.
+
     def resolve(self):
-        while self.queue:
-            key = self.queue.pop()
-            if key in self.reachable:continue
-            match, dump = IMMUTABLE.fullmatch(key),DUMP.fullmatch(key)
-            if not match and not dump:
-                self.unresolved.add(key)
-                continue
-            if key not in self.inventory:
-                raise ValueError('Referenced project object is absent from inventory')
-            if len(self.reachable) >= self.max_objects:
-                raise ValueError('Project reference object budget exceeded')
-            self.reachable.add(key)
-            if dump:
-                self._dump(key,dump[1])
-                continue
-            if match[2] != match[3][:2]:raise ValueError('Invalid project object shard')
-            packed = self._read(key,MAX_COMPRESSED)
-            with gzip.GzipFile(fileobj=io.BytesIO(packed)) as stream:
-                raw = stream.read(MAX_RAW+1)
-            self.read_bytes += len(raw)
-            if self.read_bytes > self.max_read_bytes:
-                raise ValueError('Project reference read budget exceeded')
-            if len(raw) > MAX_RAW or hashlib.sha256(raw).hexdigest() != match[3]:
-                raise ValueError('Referenced project object integrity differs')
-            value = json.loads(raw)
-            if not isinstance(value,dict):raise ValueError('Project object must be a JSON object')
-            if match[1] == 'manifests':
-                if value.get('version') != 1 or value.get('phase') not in ('unverified','shadow_verified'):
-                    raise ValueError('Unknown referenced checkpoint manifest')
-                if value['phase'] == 'shadow_verified':self.verified.add(key)
-                validate_reference(value['dump'])
-                dump_ref = value['dump']
-                if (dump_ref['key'] not in self.inventory
-                        or self.inventory[dump_ref['key']]['Size'] != dump_ref['bytes']):
-                    raise ValueError('Referenced checkpoint dump size differs')
-                audit = value.get('reference_inventory')
-                if not valid_audit(audit,value.get('tables',{})):
-                    self.unaudited.add(key)
-                else:self.audit_references(audit)
-            # Include references in manifests outside public rows, row-value
-            # parts and previous transaction links, including JSON text fields.
-            self.observe(value)
+        with ThreadPoolExecutor(max_workers=self.workers) as pool:
+            while self.queue:
+                batch = []
+                while self.queue and len(batch) < self.workers:
+                    key = self.queue.pop(0)
+                    if key in self.reachable:continue
+                    match, dump = IMMUTABLE.fullmatch(key), DUMP.fullmatch(key)
+                    if not match and not dump:
+                        self.unresolved.add(key)
+                        continue
+                    if key not in self.inventory:
+                        raise ValueError('Referenced project object is absent from inventory')
+                    if len(self.reachable) >= self.max_objects:
+                        raise ValueError('Project reference object budget exceeded')
+                    self.reachable.add(key)
+                    batch.append(key)
+                values = pool.map(self._load, batch) if self.workers > 1 else map(self._load, batch)
+                for key, value in zip(batch, values):
+                    if value is None:continue
+                    value = json.loads(value)
+                    if not isinstance(value,dict):raise ValueError('Project object must be a JSON object')
+                    match = IMMUTABLE.fullmatch(key)
+                    if match[1] == 'manifests':
+                        if value.get('version') != 1 or value.get('phase') not in ('unverified','shadow_verified'):
+                            raise ValueError('Unknown referenced checkpoint manifest')
+                        if value['phase'] == 'shadow_verified':self.verified.add(key)
+                        validate_reference(value['dump'])
+                        dump_ref = value['dump']
+                        if (dump_ref['key'] not in self.inventory
+                                or self.inventory[dump_ref['key']]['Size'] != dump_ref['bytes']):
+                            raise ValueError('Referenced checkpoint dump size differs')
+                        audit = value.get('reference_inventory')
+                        if not valid_audit(audit,value.get('tables',{})):
+                            self.unaudited.add(key)
+                        else:self.audit_references(audit)
+                    # Include references in manifests outside public rows, row-value
+                    # parts and previous transaction links, including JSON text fields.
+                    self.observe(value)
         return self
 
 

@@ -149,3 +149,15 @@ def test_busy_lease_wait_is_bounded_and_other_fatal_leases_are_not_retried(monke
     with pytest.raises(LeaseLost):
         command.repair_when_available(object(), grace_days=7, notify=Mock())
     sleep.assert_not_called()
+
+
+def test_concurrent_reads_share_one_cache_entry_and_respect_the_total_quota(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    client = backend(); cache = ReadCache(client, tmp_path, max_bytes=3)
+    def read(_):
+        response = cache.get_object(Bucket='bucket', Key=KEY)
+        try:return response['Body'].read()
+        finally:response['Body'].close()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        assert list(pool.map(read, range(16))) == [b'abc']*16
+    assert client.get_object.call_count == 1 and cache.bytes == 3

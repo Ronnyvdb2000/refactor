@@ -174,3 +174,46 @@ def test_bulk_transaction_batches_and_embedded_references_are_not_cleanup_candid
     result=plan(journal,checkpoints,registry,inventory(client,now),now)
     assert result['candidates']==[]
     assert result['status']=='planned'
+
+
+def test_parallel_reference_and_journal_checks_match_serial_with_overlapping_pins(monkeypatch):
+    client, checkpoints, journal, registry, now = setup()
+    older = journal.read()[0]
+    current = journal.append(*journal.read(), str(uuid4()), dict(changes=[], sequences=[]))
+    registry.update(verified_head=current[0], pinned_heads=[older, older])
+    listed = inventory(client, now)
+    monkeypatch.setenv('PROJECT_RETENTION_WORKERS', '1')
+    serial = plan(journal, checkpoints, registry, listed, now)
+    monkeypatch.setenv('PROJECT_RETENTION_WORKERS', '8')
+    parallel = plan(journal, checkpoints, registry, listed, now)
+    assert parallel == serial and parallel['status'] == 'planned'
+
+
+def test_parallel_validation_rejects_corruption_and_missing_objects(monkeypatch):
+    monkeypatch.setenv('PROJECT_RETENTION_WORKERS', '8')
+    client, checkpoints, journal, registry, now = setup()
+    root = checkpoints.read(registry['retained_checkpoints'][0])
+    client.values[root['dump']['key']] = (b'bad', 'bad')
+    with pytest.raises(ValueError):
+        plan(journal, checkpoints, registry, inventory(client, now), now)
+
+
+def test_independent_immutable_objects_are_actually_read_in_parallel(monkeypatch):
+    from threading import Barrier
+    from common.project_references import ReferenceGraph
+    monkeypatch.setenv('PROJECT_RETENTION_WORKERS', '2')
+    client = MemoryS3()
+    values = R2Store(client, 'test', 'project/v1/values')
+    refs = [values.write(dict(number=n)) for n in (1, 2)]
+    keys = {ref[MARKER]['key'] for ref in refs}
+    original = client.get_object
+    barrier = Barrier(2, timeout=5)
+    def read(**kwargs):
+        if kwargs['Key'] in keys:barrier.wait()
+        return original(**kwargs)
+    client.get_object = read
+    objects = {key:dict(Size=len(client.values[key][0])) for key in keys}
+    graph = ReferenceGraph(values, objects)
+    for key in keys:graph.add(key)
+    graph.resolve()
+    assert graph.reachable == keys and not graph.unresolved
