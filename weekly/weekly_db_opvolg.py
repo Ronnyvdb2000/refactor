@@ -10,23 +10,8 @@ import psycopg2
 
 logger = logging.getLogger(__name__)
 
-_DB_URL_ENV = "SUPABASE_DB_URL"
-
-
 def _get_connection():
-    db_url = os.environ.get(_DB_URL_ENV, "")
-    db_url = db_url.strip().strip('"').strip("'")
-    if not db_url:
-        raise RuntimeError(
-            f"Omgevingsvariabele {_DB_URL_ENV} ontbreekt. "
-            f"Voeg ze toe als GitHub Actions secret en geef ze door aan de workflow."
-        )
-    if not (db_url.startswith("postgresql://") or db_url.startswith("postgres://")):
-        raise RuntimeError(
-            f"{_DB_URL_ENV} lijkt geen geldige connectiestring: moet beginnen "
-            f"met 'postgresql://' of 'postgres://'."
-        )
-    return project_connect(db_url, connect_timeout=15)
+    return project_connect(connect_timeout=15)
 
 
 def _sanitize(value):

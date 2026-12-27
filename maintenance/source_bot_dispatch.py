@@ -12,15 +12,18 @@ from maintenance.source_bot import BOTS
 def dispatch(conn, repository, token, sha, opener=urlopen):
     with conn.cursor() as cur:
         # Reserve a dispatch window transactionally before contacting GitHub.
-        cur.execute("SELECT cycle_id,bot FROM public.source_bot_cycles WHERE status='paused' AND next_allowed_at<=now() AND source_sha=%s AND NOT EXISTS (SELECT 1 FROM public.source_bot_cycles b WHERE b.detail LIKE 'Yahoo-limiet%%' AND b.next_allowed_at>now()) AND NOT (detail='Hervatting aangevraagd' AND updated_at > now()-interval '30 minutes') ORDER BY updated_at FOR UPDATE SKIP LOCKED LIMIT 1", (sha,))
+        cur.execute("SELECT cycle_id,bot,source_sha FROM public.source_bot_cycles WHERE status='paused' AND next_allowed_at<=now() AND (source_sha=%s OR bot='hoogl') AND NOT EXISTS (SELECT 1 FROM public.source_bot_cycles b WHERE b.detail LIKE 'Yahoo-limiet%%' AND b.next_allowed_at>now()) AND NOT (detail='Hervatting aangevraagd' AND updated_at > now()-interval '30 minutes') ORDER BY updated_at FOR UPDATE SKIP LOCKED LIMIT 1", (sha,))
         row = cur.fetchone()
         if not row:
             return False
-        cycle, bot = row
+        cycle, bot, source_sha = row
         cur.execute("UPDATE public.source_bot_cycles SET detail='Hervatting aangevraagd',updated_at=now() WHERE cycle_id=%s", (cycle,))
     conn.commit()
+    inputs = {'cycle_id': cycle}
+    if bot == 'hoogl':
+        inputs['source_sha'] = source_sha
     request = Request(f'https://api.github.com/repos/{repository}/actions/workflows/{BOTS[bot][1]}/dispatches',
-                      data=json.dumps({'ref': 'main', 'inputs': {'cycle_id': cycle}}).encode(),
+                      data=json.dumps({'ref': 'main', 'inputs': inputs}).encode(),
                       headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
                                'Content-Type': 'application/json'}, method='POST')
     with opener(request, timeout=30) as response:

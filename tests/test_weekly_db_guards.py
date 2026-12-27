@@ -67,3 +67,14 @@ def test_upserts_and_asof_query_in_postgres(monkeypatch,tmp_path):
                           text=True,capture_output=True,timeout=30)
     assert result.returncode==0,result.stderr
     assert 'ERROR:' not in result.stderr,result.stderr
+
+
+def test_weekly_storage_uses_bound_r2_runtime_with_keyword_dsn(monkeypatch):
+    from types import SimpleNamespace
+    from common.project_db import runtime_session
+    monkeypatch.setenv('PROJECT_DB_BACKEND', 'r2')
+    monkeypatch.setenv('SUPABASE_DB_URL', "host=127.0.0.1 dbname=project_r2_verify")
+    calls = []
+    with runtime_session(SimpleNamespace(connect=lambda **kw: calls.append(kw) or 'local')):
+        assert db._get_connection() == 'local'
+    assert calls == [dict(connect_timeout=15)]
