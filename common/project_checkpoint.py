@@ -278,7 +278,7 @@ def verify_restore(path, dsn, expected, schema, *, sequences=None, reference_inv
 
 @coordinated_write
 def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_backend='supabase', objects=None,
-                      observer=None):
+                      observer=None, purpose='snapshot_export'):
     if source_backend not in ('supabase','r2'):
         raise ValueError('Unknown checkpoint source backend')
     validate_local(local_dsn)
@@ -334,6 +334,9 @@ def export_and_verify(source_dsn, local_dsn, *, include_internal=False, source_b
                         tables=tables, schema=schema, source_sha=os.getenv('GITHUB_SHA', 'local'),
                         source_run=os.getenv('GITHUB_RUN_ID', 'local'),
                         production_backend=source_backend, source_modified=False)
+        from common.project_snapshot_origin import origin
+        manifest['creation'] = origin(os.environ, source_backend=source_backend,
+                                      include_internal=include_internal, purpose=purpose)
         manifest['reference_inventory'] = references.report()
         manifest['database_locale'] = locale
         if observed is not None:manifest['observed_queries'] = observed

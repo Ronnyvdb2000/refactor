@@ -83,7 +83,7 @@ def compact(local_dsn,journal,lease,previous_reference,checkpoint_objects):
         # Pass the store explicitly below; do not replace global connector state.
         report = project_checkpoint.export_and_verify(
             local_dsn,make_dsn(local_dsn,dbname='project_r2_compact_verify'),
-            include_internal=True,source_backend='r2',objects=checkpoint_objects)
+            include_internal=True,source_backend='r2',objects=checkpoint_objects,purpose='r2_compaction')
         reference = report['manifest']
         lease.require()
         if journal.read() != expected:raise ValueError('Project head moved during compaction')
