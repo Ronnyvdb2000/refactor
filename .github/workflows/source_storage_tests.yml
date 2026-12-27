@@ -1,0 +1,46 @@
+name: Bronhervatting en weekopslag - regressietests
+on:
+  pull_request:
+    paths:
+      - weekly/weekly_db_opvolg.py
+      - maintenance/source_bot_dispatch.py
+      - maintenance/source_resume_version.py
+      - tests/test_source_bot_progress.py
+      - tests/test_source_resume_version.py
+      - tests/test_weekly_db_guards.py
+      - .github/workflows/run_01hoogl_full.yml
+      - .github/workflows/source_storage_tests.yml
+permissions:
+  contents: read
+jobs:
+  source-storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-test-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+    env:
+      SOURCE_BOT_TEST_DB_URL: postgresql://postgres:local-test-only@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-source-bots.txt -r requirements-object-storage.txt pytest PyYAML
+      - name: Bereid geisoleerde testrollen voor
+        run: |
+          python - <<'PY'
+          import os, psycopg2
+          with psycopg2.connect(os.environ['SOURCE_BOT_TEST_DB_URL']) as conn:
+              with conn.cursor() as cur:
+                  cur.execute('CREATE ROLE anon; CREATE ROLE authenticated')
+          PY
+      - run: python -m pytest tests/test_source_bot_progress.py tests/test_source_resume_version.py tests/test_weekly_db_guards.py tests/test_weekly_selection_storage.py tests/test_weekly_review.py -q

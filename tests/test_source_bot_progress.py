@@ -287,3 +287,18 @@ def test_existing_same_day_strategy_rows_block_publication(database, monkeypatch
     with pytest.raises(RuntimeError, match='Bestaande selecties'):
         collect(database, 'hoogl', 'cycle', module, delay=0)
     module.run_engine.assert_not_called()
+
+
+def test_hoogland_controller_pins_original_commit_after_main_moves(database):
+    from unittest.mock import MagicMock
+    import json
+    from maintenance.source_bot_dispatch import dispatch
+    seed_cycle(database, 'frozen', 'hoogl')
+    seed_cycle(database, 'other', 'beurssign')
+    opener = MagicMock()
+    opener.return_value.__enter__.return_value.status = 204
+    assert dispatch(database, 'owner/repo', 'unused', 'new-main', opener)
+    request = opener.call_args.args[0]
+    assert json.loads(request.data) == {
+        'ref': 'main', 'inputs': {'cycle_id': 'frozen', 'source_sha': 'abc'}}
+    assert not dispatch(database, 'owner/repo', 'unused', 'new-main', opener)
