@@ -39,3 +39,26 @@ def test_reference_read_budget_stays_bounded_and_explicit_test_limits_win(monkey
     monkeypatch.setenv('PROJECT_RETENTION_READ_BUDGET', str(33*1024**3))
     with pytest.raises(ValueError, match='Invalid reference read budget'):
         ReferenceGraph(None, {})
+
+
+def test_revalidation_uses_reviewed_age_boundary_without_skipping_head_checks(monkeypatch):
+    from datetime import timedelta
+    from common.backtest_storage import canonical
+    from maintenance import project_r2_storage_report as storage
+    from test_project_retention import setup, inventory
+    client, objects, journal, registry, now = setup()
+    client.put_object(Bucket=objects.bucket, Key='project/v1/retention.json', Body=canonical(registry))
+    orphan = 'project/v1/values/ff/'+'f'*64+'.json.gz'
+    client.put_object(Bucket=objects.bucket, Key=orphan, Body=b'orphan')
+    entries = inventory(client, now)
+    for entry in entries:
+        if entry['Key'] == orphan:
+            entry['LastModified'] = now-timedelta(days=7)+timedelta(minutes=1)
+    monkeypatch.setattr(storage, 'inventory', lambda objects: entries)
+    first = storage.report(objects, now=now)['retention']
+    later = storage.report(objects, now=now+timedelta(minutes=2))['retention']
+    assert orphan not in first['candidates'] and orphan in later['candidates']
+    assert digest(storage.report(objects, now=now)['retention']) == digest(first)
+    registry['verified_head'] = {}
+    client.put_object(Bucket=objects.bucket, Key='project/v1/retention.json', Body=canonical(registry))
+    assert storage.report(objects, now=now)['retention']['status'] == 'blocked_unverified_head'

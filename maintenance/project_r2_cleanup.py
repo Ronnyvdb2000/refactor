@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
 
 from common.backtest_storage import store, R2Store
@@ -57,6 +58,7 @@ def main():
         if result['repair']['status'] != 'registry_verified':
             result['status'] = 'blocked'
             raise RuntimeError('Reference proof blocks cleanup')
+        proof_time = datetime.fromisoformat(result['repair']['planned_at'])
         # Rebuild under the cleanup lock; reject any change to the reviewed plan.
         phase('inventory_before_cleanup')
         before = dict(storage=accounting(objects), retention=result['repair']['proof'])
@@ -69,7 +71,7 @@ def main():
         batch = select(plan, inventory(objects))
         result['reviewed_batch'] = batch
         def revalidate_batch():
-            fresh = report(objects, grace_days=args.grace_days)['retention']
+            fresh = report(objects, grace_days=args.grace_days, now=proof_time)['retention']
             return select(fresh, inventory(objects))
         result['cleanup'] = apply(objects,
             revalidate_batch, digest(batch), max_objects=1000, max_bytes=4*1024**3)

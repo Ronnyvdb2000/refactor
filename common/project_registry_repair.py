@@ -39,4 +39,4 @@ def repair(objects, *, now=None, grace_days=7, recovery_days=None):
         candidate['verified_at'] = now.isoformat()
         _registry_write(journal, key, candidate, etag)
         return dict(status='registry_verified', proof=proof, registry_changed=True,
-                    objects_deleted=0, recovery_rotation=rotation)
+                    objects_deleted=0, recovery_rotation=rotation, planned_at=now.isoformat())
