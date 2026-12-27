@@ -12,6 +12,10 @@ on:
       - .github/workflows/source_storage_tests.yml
 permissions:
   contents: read
+concurrency:
+  group: source-storage-tests-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
 jobs:
   source-storage:
     runs-on: ubuntu-24.04
