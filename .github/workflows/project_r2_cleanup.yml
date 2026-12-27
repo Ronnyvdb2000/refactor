@@ -39,7 +39,7 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: python -m maintenance.project_r2_audit_legacy
-      - name: Wacht op de schrijver, controleer verwijzingen en ruim bewezen oude wezen op
+      - name: Ruim maximaal drie bewezen batches op en bevestig elke verwijdering
         env:
           PROJECT_RETENTION_WORKERS: '8'
           PROJECT_RETENTION_READ_BUDGET: '17179869184' # 16 GiB compressed + decoded reads; not storage

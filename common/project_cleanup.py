@@ -17,7 +17,7 @@ def digest(plan):
     return hashlib.sha256(canonical(reviewed)).hexdigest()
 
 
-def apply(objects, build_plan, expected_digest, *, max_objects, max_bytes, namespace="project/v1"):
+def apply(objects, build_plan, expected_digest, *, max_objects, max_bytes, namespace="project/v1", stop_requested=None):
     """Rebuild under the lock, compare the reviewed plan, then delete serially.
 
     Any uncertain DELETE or absent readback leaves the nonexpiring barrier in
@@ -43,6 +43,10 @@ def apply(objects, build_plan, expected_digest, *, max_objects, max_bytes, names
         maintenance.begin_purge()
         deleted = 0
         for key in keys:
+            # Stop only between confirmed deletions, then release the barrier
+            # normally. An uncertain delete still propagates without retry.
+            if stop_requested is not None and stop_requested():
+                break
             maintenance.require(collector=True)
             # Never retry this call after an uncertain response. A stale request
             # could otherwise delete newly recreated content at the same key.
@@ -56,5 +60,7 @@ def apply(objects, build_plan, expected_digest, *, max_objects, max_bytes, names
                 response['Body'].close()
                 raise RuntimeError('Project object remains after deletion')
             deleted += 1
+            if deleted % 100 == 0 or deleted == len(keys):
+                print(f'Project cleanup deleted and verified absent: {deleted}/{len(keys)}', flush=True)
         maintenance.finish_purge()
         return dict(status='cleanup_completed',objects_deleted=deleted,plan_digest=expected_digest)

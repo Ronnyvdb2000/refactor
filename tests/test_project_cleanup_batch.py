@@ -62,3 +62,87 @@ def test_revalidation_uses_reviewed_age_boundary_without_skipping_head_checks(mo
     registry['verified_head'] = {}
     client.put_object(Bucket=objects.bucket, Key='project/v1/retention.json', Body=canonical(registry))
     assert storage.report(objects, now=now)['retention']['status'] == 'blocked_unverified_head'
+
+
+def test_drain_rebuilds_after_each_batch_and_stops_at_the_object_bound(monkeypatch):
+    from maintenance import project_r2_cleanup as runner
+    from test_project_cleanup import environment, KEY
+    objects, _ = environment()
+    second = KEY.replace('f'*64, 'e'*64)
+    objects.client.put_object(Bucket=objects.bucket, Key=second, Body=b'second')
+    def entries(_):
+        return [dict(Key=k, Size=len(v[0])) for k,v in objects.client.values.items()
+                if k in (KEY, second)]
+    monkeypatch.setattr(runner, 'inventory', entries)
+    def plan():
+        rows = entries(objects)
+        return dict(status='planned', dry_run=True, candidates=[r['Key'] for r in rows],
+                    candidate_bytes=sum(r['Size'] for r in rows))
+    progress = []
+    first = runner.drain(objects, plan, max_objects=1, max_batches=1,
+                         progress=lambda count, batches, left: progress.append((count, left)))
+    assert first['objects_deleted'] == 1 and first['remaining_candidates'] == 1
+    assert progress == [(1, 1)]
+    second_run = runner.drain(objects, plan, max_objects=1)
+    assert second_run['objects_deleted'] == 1 and second_run['remaining_candidates'] == 0
+    assert len(objects.client.deleted) == 2
+    assert runner.drain(objects, plan)['objects_deleted'] == 0
+
+
+def test_drain_finishes_multiple_batches_without_repeating_deletes(monkeypatch):
+    from maintenance import project_r2_cleanup as runner
+    from test_project_cleanup import environment, KEY
+    objects, _ = environment()
+    second = KEY.replace('f'*64, 'e'*64)
+    objects.client.put_object(Bucket=objects.bucket, Key=second, Body=b'second')
+    def entries(_):
+        return [dict(Key=k, Size=len(v[0])) for k,v in objects.client.values.items()
+                if k in (KEY, second)]
+    monkeypatch.setattr(runner, 'inventory', entries)
+    def plan():
+        rows = entries(objects)
+        return dict(status='planned', dry_run=True, candidates=[r['Key'] for r in rows],
+                    candidate_bytes=sum(r['Size'] for r in rows))
+    result = runner.drain(objects, plan, max_objects=1)
+    assert result['objects_deleted'] == 2 and result['remaining_candidates'] == 0
+    assert len(result['batches']) == 2 and len(set(objects.client.deleted)) == 2
+
+
+def test_drain_stops_after_uncertain_delete_without_retry_or_false_progress(monkeypatch):
+    from maintenance import project_r2_cleanup as runner
+    from common.project_maintenance import read_fence
+    from test_project_cleanup import environment, KEY
+    objects, _ = environment()
+    second = KEY.replace('f'*64, 'e'*64)
+    objects.client.put_object(Bucket=objects.bucket, Key=second, Body=b'second')
+    def entries(_):
+        return [dict(Key=k, Size=len(v[0])) for k,v in objects.client.values.items()
+                if k in (KEY, second)]
+    monkeypatch.setattr(runner, 'inventory', entries)
+    def plan():
+        rows = entries(objects)
+        return dict(status='planned', dry_run=True, candidates=[r['Key'] for r in rows],
+                    candidate_bytes=sum(r['Size'] for r in rows))
+    confirmed = []
+    def progress(count, batches, left):
+        confirmed.append(count)
+        objects.client.failure = 'after'
+    with pytest.raises(OSError, match='uncertain'):
+        runner.drain(objects, plan, max_objects=1, progress=progress)
+    assert confirmed == [1] and len(objects.client.deleted) == 2
+    assert read_fence(objects)[0]['active'] is True
+
+
+def test_cleanup_can_stop_between_confirmed_deletes_and_release_fence():
+    from common.project_cleanup import apply, digest
+    from common.project_maintenance import read_fence
+    from test_project_cleanup import environment, KEY
+    objects, _ = environment()
+    second = KEY.replace('f'*64, 'e'*64)
+    objects.client.put_object(Bucket=objects.bucket, Key=second, Body=b'second')
+    plan = dict(status='planned', dry_run=True, candidates=[KEY, second], candidate_bytes=12)
+    result = apply(objects, lambda:plan, digest(plan), max_objects=2, max_bytes=12,
+                   stop_requested=lambda: bool(objects.client.deleted))
+    assert result['objects_deleted'] == 1 and objects.client.deleted == [KEY]
+    assert second in objects.client.values
+    assert read_fence(objects)[0]['active'] is False

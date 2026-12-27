@@ -12,11 +12,15 @@ from test_shared_quotes import Objects
 from test_provider_quotes import history,publish,NOW
 
 
-def test_64_symbol_config_matches_active_source_lists_and_keeps_old_probes_small():
-    from common.io import load_active_tickers_from_file
+def test_reviewed_provider_symbols_match_source_universe_and_keep_old_probes_small():
+    from common.io import load_tickers_from_file
     mapping=live_symbols()
     assert len(mapping)==128 and mapping['AAPL']=='NASDAQ' and mapping['RL']=='NYSE'
-    assert set(mapping)-set(US_SYMBOLS)<=set(load_active_tickers_from_file('data/tickers_057x.txt'))
+    # Weekly x-selections change with strategy eligibility; the reviewed
+    # provider universe remains reusable by every consumer.
+    sources = set(load_tickers_from_file('data/tickers_057a.txt'))
+    sources.update(load_tickers_from_file('data/tickers_048a.txt'))
+    assert set(mapping) <= sources
     default=FreeClient('twelve_data','test')
     assert default.symbols==US_SYMBOLS and default.limit==4
     expanded=FreeClient('twelve_data','test',symbols=mapping,limit=64)
