@@ -2,10 +2,14 @@
 from datetime import timedelta
 import re
 from uuid import UUID
+from threading import RLock
+from concurrent.futures import ThreadPoolExecutor
+from common.project_provenance import ReferenceInventory
+from common.backtest_storage import canonical
 
 from common.backtest_storage import MARKER,R2Store
 from common.project_journal import Journal
-from common.project_references import ReferenceGraph
+from common.project_references import ReferenceGraph, valid_audit
 
 MANAGED = re.compile(r'project/v1/(?:(?:manifests|transactions|values)/[0-9a-f]{2}/[0-9a-f]{64}\.json\.gz|dumps/[0-9a-f]{64}\.dump)')
 
@@ -35,6 +39,9 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
     for reference in roots:
         value = checkpoints.read(reference)
         if value.get('phase') != 'shadow_verified':raise ValueError('Retention root must be verified')
+        if not valid_audit(value.get('reference_inventory'), value.get('tables', {})):
+            return dict(status='blocked_checkpoint_provenance', dry_run=True, candidates=[],
+                        unaudited_checkpoints=[reference[MARKER]['key']], unresolved_references=[])
         root_hashes.add(reference[MARKER]['sha256'])
         graph.add(reference[MARKER]['key'])
     # Probe heads and their recovery registries share global dumps/manifests.
@@ -52,10 +59,14 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
             probe_boundaries.append((probe,boundary,registry_etag))
     graph.resolve()
     visited = {}
-    for head in [current[0],*registry.get('pinned_heads',[])]:
+    visited_lock = RLock()
+    def trace(head):
         Journal.validate(head)
         if head['checkpoint'] not in root_hashes:
             raise ValueError('A pinned transaction lacks its retained checkpoint')
+        reader = journal if graph.workers == 1 else Journal(journal.objects)
+        scan = ReferenceInventory()
+        keys = []
         node,identities = head,set()
         count = 0
         while node['sequence']:
@@ -63,10 +74,12 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
             if count>100000:raise ValueError('Checkpoint compaction required before retention')
             key = node['transaction'][MARKER]['key']
             boundary = (node['checkpoint'],node['sequence'])
-            if key in visited:
-                if visited[key] != boundary:raise ValueError('Conflicting journal reference')
-                break
-            record = journal.transaction(node,hydrate=False)
+            with visited_lock:
+                if key in visited:
+                    if visited[key] != boundary:raise ValueError('Conflicting journal reference')
+                    break
+                visited[key] = boundary
+            record = reader.transaction(node,hydrate=False)
             identity = record['id']
             if str(UUID(identity)) != identity or identity in identities:
                 raise ValueError('Invalid transaction identity')
@@ -75,16 +88,22 @@ def plan(journal, checkpoints, registry, inventory, now, *, grace_days=7):
             if 'encoding' in payload:
                 # Follow the immutable batches and row-value references, then
                 # verify their decoded rows without materializing a bulk record.
-                graph.observe(payload)
-                for change in journal.rows.iter_changes(payload):graph.observe(change)
+                scan.observe(canonical(payload).decode())
+                for change in reader.rows.iter_changes(payload):scan.observe(canonical(change).decode())
             elif set(payload) != {'changes','sequences'}:
                 raise ValueError('Unknown transaction payload')
-            else:graph.observe(payload)
-            graph.add(key)
-            visited[key] = boundary
+            else:scan.observe(canonical(payload).decode())
+            keys.append(key)
             node = dict(version=1,checkpoint=node['checkpoint'],sequence=node['sequence']-1,
                         transaction=record['previous'])
             Journal.validate(node)
+        return keys, scan.report()
+    heads = [current[0], *registry.get('pinned_heads', [])]
+    with ThreadPoolExecutor(max_workers=graph.workers) as pool:
+        traces = pool.map(trace, heads) if graph.workers > 1 else map(trace, heads)
+        for keys, audit in traces:
+            for key in keys:graph.add(key)
+            graph.audit_references(audit)
     graph.resolve()
     if graph.unaudited or graph.unresolved:
         return dict(status='blocked_checkpoint_provenance',dry_run=True,candidates=[],
