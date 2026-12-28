@@ -16,7 +16,9 @@ def test_float_roundtrip():
 
 
 @pytest.fixture
-def database():
+def database(monkeypatch):
+    # Engine tests use the original source set; pause behavior is tested below.
+    monkeypatch.setattr('maintenance.source_bot_dispatch.load_source_suspensions', lambda: [])
     url = os.getenv('SOURCE_BOT_TEST_DB_URL')
     if not url:
         pytest.skip('native PostgreSQL test URL required')
@@ -302,3 +304,21 @@ def test_hoogland_controller_pins_original_commit_after_main_moves(database):
     assert json.loads(request.data) == {
         'ref': 'main', 'inputs': {'cycle_id': 'frozen', 'source_sha': 'abc'}}
     assert not dispatch(database, 'owner/repo', 'unused', 'new-main', opener)
+
+
+def test_suspended_cycle_is_preserved_and_other_bot_can_resume(database, monkeypatch):
+    from unittest.mock import MagicMock
+    import json
+    from maintenance.source_bot_dispatch import dispatch
+    monkeypatch.setattr('maintenance.source_bot_dispatch.load_source_suspensions',
+                        lambda: [dict(workflow='run_01hoogl_full.yml')])
+    seed_cycle(database, 'keep-progress', 'hoogl')
+    seed_cycle(database, 'resume-other', 'beurssign')
+    opener = MagicMock()
+    opener.return_value.__enter__.return_value.status = 204
+    assert dispatch(database, 'owner/repo', 'unused', 'abc', opener)
+    assert json.loads(opener.call_args.args[0].data)['inputs']['cycle_id'] == 'resume-other'
+    assert not dispatch(database, 'owner/repo', 'unused', 'abc', opener)
+    with database.cursor() as cur:
+        cur.execute("SELECT status,processed,total,detail FROM public.source_bot_cycles WHERE cycle_id='keep-progress'")
+        assert cur.fetchone() == ('paused', 0, 100, 'Batch afgerond')

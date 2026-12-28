@@ -52,7 +52,8 @@ def main():
         minutes=int(os.getenv('SOURCE_WAIT') or '0')
         # A manual repair drains current writers; it must not wait for missing
         # scans which the central planner deliberately defers for that repair.
-        require_all=os.getenv('GITHUB_EVENT_NAME')!='workflow_dispatch'
+        require_all=(os.getenv('GITHUB_EVENT_NAME')!='workflow_dispatch'
+                     or bool(getattr(sources(), 'suspended_sources', [])))
         report['require_all_sources']=require_all
         report['sources']=wait(os.environ['GITHUB_REPOSITORY'],os.environ['GH_TOKEN'],cutoff,minutes,
                                require_all=require_all)

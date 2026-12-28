@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "policy_id": "temporary-source-pause-20261228",
+  "suspended_sources": [
+    {
+      "workflow": "run_01hoogl_full.yml",
+      "reason": "Tijdelijk gepauzeerd op verzoek van de eigenaar; volledige broncyclus niet afgerond."
+    },
+    {
+      "workflow": "weekly_run.yml",
+      "reason": "Tijdelijk gepauzeerd op verzoek van de eigenaar tijdens herstel van de featureketen."
+    }
+  ]
+}

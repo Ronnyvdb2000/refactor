@@ -14,6 +14,7 @@ DAY = date(2026, 11, 25)
 @pytest.fixture(autouse=True)
 def ready_context_file(tmp_path,monkeypatch):
     # This fixture models the Nov 25 release, independent of the test run date.
+    monkeypatch.setattr(refresh, 'sources', lambda: {})
     now = datetime(2026, 11, 26, 8, 15, tzinfo=timezone.utc)
     class Clock(datetime):
         @classmethod

@@ -26,6 +26,22 @@ def released(ctx=None):
                 run_manifest=ctx,manifest_hash=manifest_hash(ctx),bronruns=dict(missing=[],active=[],failed_sources=[]))
 
 
+def test_source_pause_is_bound_to_exact_stored_feature_release():
+    from common.run_manifest import source_coverage, validate_stored
+    ctx = context()
+    value = released(ctx)
+    value['bronruns']['suspended_sources'] = [dict(
+        workflow='run_01hoogl_full.yml', reason='operator pause', policy_id='test-pause')]
+    ctx['readiness']['source_coverage'] = source_coverage(value['bronruns'])
+    value['manifest_hash'] = manifest_hash(ctx)
+    assert validate_stored(value, ctx) is value
+    changed = deepcopy(ctx)
+    changed['readiness']['source_coverage'].pop('suspended_sources')
+    changed['readiness']['source_coverage']['status'] = 'complete'
+    with pytest.raises(RuntimeError):
+        validate_stored(value, changed)
+
+
 def connection(value, *, locked=True):
     conn=MagicMock();cur=conn.cursor.return_value.__enter__.return_value
     cur.fetchone.side_effect=[(locked,),(value,)];cur.rowcount=1
