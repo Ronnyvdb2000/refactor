@@ -260,8 +260,8 @@ def _run():
     args = parser.parse_args()
     # An operator pause narrows the reviewed source set; it must not also
     # authorize unrelated gaps via the legacy manual-repair partial mode.
-    args.require_sources = args.require_sources or bool(
-        getattr(sources(), 'suspended_sources', []))
+    args.require_sources = args.require_sources or (
+        not args.stage_only and bool(getattr(sources(), 'suspended_sources', [])))
     if args.wait_minutes<0 or args.max_tickers<1:
         parser.error('Wachttijd moet >=0 zijn en max-tickers moet positief zijn')
     if args.seed_only and not args.stage_only:
