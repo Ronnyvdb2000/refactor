@@ -50,6 +50,7 @@ def expected_starts(crons, cutoff):
 def readiness(config, runs, cutoff):
     from common.pipeline_cycle import matches
     missing, active, failures, recovered = [], [], [], []
+    pending_full = {}
     day_start = datetime(cutoff.year, cutoff.month, cutoff.day, tzinfo=timezone.utc)
     day_end = day_start + timedelta(days=1)
     for name, crons in config.items():
@@ -71,9 +72,21 @@ def readiness(config, runs, cutoff):
             created = datetime.fromisoformat(run['created_at'].replace('Z', '+00:00'))
             next_starts=expected_starts(crons,cutoff+timedelta(days=1))
             cycle_end=min(next_starts) if next_starts else day_end+timedelta(hours=4,minutes=45)
-            if created>=cycle_end:
+            if created>=cycle_end and not any(matches(run, due, until) for due, until in slots):
                 continue  # Next selection day's scans do not belong to this batch.
             if created < day_start:
+                # A paused, never-published old Full collection cannot contribute
+                # to this closed day: publication gets its actual decision date.
+                # Keep its incompleteness visible; do not make an unscheduled day
+                # wait for future observations. Running/publishing/uncertain scans
+                # and scheduled Full days retain their existing strict gates.
+                if (not slots and run.get('source_collection_only') is True
+                        and name in ('run_01hoogl_full.yml', 'run_01beurssignfull.yml')):
+                    pending_full[run['source_cycle_id']] = dict(
+                        workflow=name, cycle_id=run['source_cycle_id'],
+                        origin_run_id=run['source_origin_run_id'], status='paused_unpublished',
+                        policy='paused_full_outside_scheduled_day_v1')
+                    continue
                 # An older still-active source also blocks; completed old runs don't.
                 if run['status'] == 'completed':
                     continue
@@ -98,6 +111,8 @@ def readiness(config, runs, cutoff):
                 else:
                     failures.append(failure)
     report = {'missing': missing, 'active': active, 'failed_sources': failures}
+    if pending_full:
+        report['pending_full_cycles'] = [pending_full[key] for key in sorted(pending_full)]
     suspended = getattr(config, 'suspended_sources', [])
     if suspended:
         report['suspended_sources'] = suspended

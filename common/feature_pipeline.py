@@ -82,9 +82,11 @@ def source_coverage_notice(context):
     failed = [x.get('workflow', str(x)) if isinstance(x, dict) else str(x)
               for x in coverage['failed_sources']]
     suspended = [x['workflow'] for x in coverage.get('suspended_sources', [])]
+    pending = [x['workflow'] for x in coverage.get('pending_full_cycles', [])]
     return ('Gedeeltelijke brondekking — ontbrekend: ' + ', '.join(missing)
             + '; mislukt: ' + ', '.join(failed)
-            + ('; tijdelijk gepauzeerd: ' + ', '.join(suspended) if suspended else '') + '.\n')
+            + ('; tijdelijk gepauzeerd: ' + ', '.join(suspended) if suspended else '')
+            + ('; onafgeronde Full-verzameling buiten deze selectiedag: ' + ', '.join(pending) if pending else '') + '.\n')
 
 
 def context_summary(context):
