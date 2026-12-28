@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
+import shutil
 import time
 
 from maintenance.sel_par_prepared import frame_data, save_ticker
@@ -98,7 +99,7 @@ def prepared_batches(items, fetch, workers, budget):
                 time.sleep(0.3)
 
 
-def prepare_inputs(conn, cutoff, root, *, workers=2, retry_delays=()):
+def prepare_inputs(conn, cutoff, root, *, workers=2, retry_delays=(), reuse_root=None):
     import yfinance as yf
     from common.yahoo import stop_on_throttle, YahooRateLimited, is_rate_limit
     from maintenance.sel_par_direct import enrichment_plan, closed_history, DataUnavailable
@@ -112,6 +113,8 @@ def prepare_inputs(conn, cutoff, root, *, workers=2, retry_delays=()):
     budget = iter(retry_delays)
     rows, grouped = enrichment_plan(conn, cutoff)
     root = Path(root)
+    if reuse_root and Path(reuse_root).resolve() == root.resolve():
+        raise ValueError('Reuse source must be separate from preparation output')
     root.mkdir(parents=True, exist_ok=True)
     (root/'manifest.json').unlink(missing_ok=True)
     report = dict(version=1, status='running', cutoff=str(cutoff), tickers={},
@@ -120,6 +123,26 @@ def prepare_inputs(conn, cutoff, root, *, workers=2, retry_delays=()):
     report['tickers_pending'] = len(grouped)
     # Match the existing per-run writer budget and retain partial progress.
     grouped = dict(list(grouped.items())[:2000])
+    if reuse_root:
+        from maintenance.sel_par_prepared import PreparedInputs
+        cache = PreparedInputs(reuse_root, cutoff)
+        cache.require_tickers(grouped)
+        # Preserve provider observation times and the original 24-hour expiry.
+        # Validation and writer checks remain identical to newly fetched input.
+        for ticker, selections in grouped.items():
+            try:
+                cache.load(ticker, selections)
+            except DataUnavailable:
+                pass  # An explicitly unavailable ticker remains unavailable.
+            entry = cache.manifest['tickers'][ticker]
+            shutil.copyfile(cache.root / entry['file'], root / entry['file'])
+            report['tickers'][ticker] = dict(entry)
+        report.update(status='completed', created_at=cache.manifest['created_at'],
+                      reused_preparation=dict(snapshot_head=cache.manifest.get('snapshot_head'),
+                                              tickers=len(grouped)))
+        (root/'manifest.json').write_text(json.dumps(report, indent=2)+'\n')
+        print(f'Reused {len(grouped)} verified provider inputs; no provider requests', flush=True)
+        return report
     if grouped:
         start = (date.fromisoformat(min(str(r['datum']) for r in rows))-timedelta(days=550)).isoformat()
         end = (cutoff+timedelta(days=1)).isoformat()
@@ -179,6 +202,25 @@ def prepare_inputs(conn, cutoff, root, *, workers=2, retry_delays=()):
     return report
 
 
+def check_preparation_sources(conn, cutoff):
+    """Stop before provider work when durable cycles contradict GitHub success."""
+    from maintenance.refresh_sel_par import (sources, get_runs, durable_source_runs,
+                                              readiness, require_source_coverage)
+    from common.run_manifest import source_coverage
+    config = sources()
+    rows = get_runs(os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'], cutoff)
+    report = readiness(config, durable_source_runs(rows, cutoff, connection=conn), cutoff)
+    path = Path('results/sel_par_prepare_sources.json')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(dict(selection_cutoff=str(cutoff), r2_writer_requested=False,
+                                    sources=report), indent=2)+'\n')
+    print(json.dumps(dict(status='durable_source_check_before_providers', **report)), flush=True)
+    source_coverage(report)  # Active collection/publication always blocks.
+    require_source_coverage(report, os.getenv('GITHUB_EVENT_NAME') != 'workflow_dispatch'
+                            or bool(getattr(config, 'suspended_sources', [])))
+    return report
+
+
 def main():
     import psycopg2
     from common.backtest_storage import R2Store, store, MARKER
@@ -207,6 +249,7 @@ def main():
     # Seed only this disposable planning database. No runtime, journal append,
     # fence, lease, feature release or notification is enabled here.
     with closing(psycopg2.connect(dsn)) as conn:
+        check_preparation_sources(conn, cutoff)
         with conn:
             with conn.cursor() as cur:
                 from maintenance.sel_par_seed import seed_selections
@@ -214,7 +257,8 @@ def main():
                 cur.execute((ROOT/'maintenance/sql/20261122_sel_par_selection_snapshots.sql').read_text())
         report = prepare_inputs(conn, cutoff, 'prepared-inputs',
                                 workers=int(os.getenv('SEL_PAR_PREPARE_WORKERS', '1')),
-                                retry_delays=PROVIDER_RETRY_DELAYS)
+                                retry_delays=PROVIDER_RETRY_DELAYS,
+                                reuse_root=os.getenv('SEL_PAR_REUSE_INPUTS') or None)
     report.update(snapshot_head=boundary[0], restore_seconds=round(restore_seconds,3),
                   provider_seconds=round(time.monotonic()-provider_started,3))
     Path('results/sel_par_prepare.json').write_text(json.dumps(report,indent=2)+'\n')

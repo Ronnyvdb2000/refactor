@@ -54,6 +54,63 @@ def test_no_fundamental_fallback_when_current_head_needs_more(tmp_path):
         PreparedInputs(tmp_path, DAY).load('TEST', [{'datum':'2026-12-04'}])
 
 
+def test_reuse_keeps_original_expiry_and_never_fetches_providers(tmp_path, monkeypatch):
+    import yfinance
+    from maintenance import prepare_sel_par as prepare, sel_par_direct as direct
+    source, target = tmp_path/'source', tmp_path/'target'
+    source.mkdir()
+    manifest = artifact(source)
+    observed = datetime.now(timezone.utc)-timedelta(hours=12)
+    manifest['created_at'] = observed.isoformat()
+    (source/'manifest.json').write_text(json.dumps(manifest))
+    rows = [dict(ticker='TEST', datum='2026-12-04')]
+    monkeypatch.setattr(direct, 'enrichment_plan', lambda *args: (rows, {'TEST': rows}))
+    monkeypatch.setattr(yfinance, 'Ticker', lambda *args: pytest.fail('unexpected provider request'))
+    result = prepare.prepare_inputs(None, DAY, target, reuse_root=source)
+    assert result['created_at'] == manifest['created_at']
+    assert result['reused_preparation']['tickers'] == 1
+    assert (target/manifest['tickers']['TEST']['file']).read_bytes() == (source/manifest['tickers']['TEST']['file']).read_bytes()
+    assert PreparedInputs(target, DAY).load('TEST', rows)['observed_at'] == '2026-12-06T00:00:00+00:00'
+
+
+def test_reuse_rejects_new_head_work_before_any_provider_request(tmp_path, monkeypatch):
+    import yfinance
+    from maintenance import prepare_sel_par as prepare, sel_par_direct as direct
+    source = tmp_path/'source'
+    source.mkdir()
+    artifact(source)
+    monkeypatch.setattr(direct, 'enrichment_plan', lambda *args: ([], {'NEW': []}))
+    monkeypatch.setattr(yfinance, 'Ticker', lambda *args: pytest.fail('unexpected provider request'))
+    with pytest.raises(ValueError, match='unprepared tickers'):
+        prepare.prepare_inputs(None, DAY, tmp_path/'target', reuse_root=source)
+    assert not (tmp_path/'target/manifest.json').exists()
+
+
+def test_durable_source_check_uses_restored_connection_before_providers(tmp_path, monkeypatch):
+    from maintenance import prepare_sel_par as prepare, refresh_sel_par as refresh
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('GITHUB_REPOSITORY', 'owner/repo')
+    monkeypatch.setenv('GH_TOKEN', 'unused')
+    monkeypatch.setattr(refresh, 'sources', lambda: {'run_01beurssignfull.yml': ['0 20 * * *']})
+    monkeypatch.setattr(refresh, 'get_runs', lambda *args: [dict(
+        id=123, path='.github/workflows/run_01beurssignfull.yml',
+        created_at='2026-12-04T20:05:00Z', head_branch='main',
+        event='workflow_dispatch', status='completed', conclusion='success')])
+    conn = MagicMock()
+    conn.__enter__.return_value = conn
+    conn.cursor.return_value.__enter__.return_value.fetchall.return_value = [dict(
+        cycle_id='beurssign:123', bot='beurssign', origin_run_id='123', attempts=[],
+        status='paused', first_seen='2026-12-04T20:05:00+00:00',
+        updated_at='2026-12-04T20:05:00+00:00', manifest=None, manifest_hash=None)]
+    monkeypatch.setattr('common.project_db.connect', lambda **kwargs: pytest.fail('unexpected production runtime'))
+    with pytest.raises(ValueError, match='Bronruns zijn nog bezig'):
+        prepare.check_preparation_sources(conn, DAY)
+    report = json.loads(Path('results/sel_par_prepare_sources.json').read_text())
+    assert report['sources']['active'][0]['id'] == 123
+    assert report['r2_writer_requested'] is False
+    conn.close.assert_not_called()
+
+
 @pytest.mark.parametrize('change', ['cutoff', 'status', 'age', 'hash', 'path'])
 def test_stale_incomplete_or_corrupt_artifact_fails_closed(tmp_path, change):
     manifest = artifact(tmp_path)

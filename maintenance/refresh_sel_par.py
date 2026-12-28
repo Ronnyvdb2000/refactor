@@ -3,7 +3,7 @@
 Only the research tables are written; TradingAgents Bridge is excluded.
 """
 import argparse
-from contextlib import closing
+from contextlib import closing, nullcontext
 from datetime import date, datetime, timedelta, timezone
 import json
 import os
@@ -130,11 +130,14 @@ def get_runs(repository, token, cutoff):
     raise RuntimeError('Meer dan 3000 runs; broncontrole is niet volledig')
 
 
-def durable_source_runs(runs, cutoff):
+def durable_source_runs(runs, cutoff, *, connection=None):
     """A batch is not a completed, temporally available source snapshot."""
     from common.project_db import connect
     from common.source_manifest import project_source_runs
-    with closing(connect(connect_timeout=30)) as conn, conn:
+    # Preparation already restored a private read-only snapshot. Reuse that
+    # connection instead of requesting a production runtime/writer.
+    scope = closing(connect(connect_timeout=30)) if connection is None else nullcontext(connection)
+    with scope as conn, conn:
         from psycopg2.extras import RealDictCursor
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("SELECT c.cycle_id,c.bot,c.origin_run_id,c.status,c.updated_at, "
