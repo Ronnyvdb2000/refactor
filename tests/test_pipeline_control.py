@@ -160,6 +160,8 @@ def test_preflight_failure_cannot_publish_start_output(monkeypatch,tmp_path):
 
 @pytest.mark.parametrize('event,require_all', [('workflow_dispatch',False),('schedule',True)])
 def test_preflight_passes_fixed_start_time_and_cutoff_to_worker(monkeypatch,tmp_path,event,require_all):
+    # Legacy manual-repair behavior without an explicit operator pause.
+    monkeypatch.setattr(preflight, 'sources', lambda: {})
     monkeypatch.chdir(tmp_path)
     for key,value in dict(GITHUB_REPOSITORY='owner/repo',GH_TOKEN='unused',SOURCE_WAIT='120',
                           GITHUB_OUTPUT=str(tmp_path/'output')).items():monkeypatch.setenv(key,value)
