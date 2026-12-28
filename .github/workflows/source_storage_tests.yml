@@ -4,6 +4,9 @@ on:
     paths:
       - weekly/weekly_db_opvolg.py
       - maintenance/source_bot_dispatch.py
+      - common/source_policy.py
+      - config/source_suspensions.json
+      - tests/test_source_policy.py
       - maintenance/source_resume_version.py
       - tests/test_source_bot_progress.py
       - tests/test_source_resume_version.py
@@ -47,4 +50,4 @@ jobs:
               with conn.cursor() as cur:
                   cur.execute('CREATE ROLE anon; CREATE ROLE authenticated')
           PY
-      - run: python -m pytest tests/test_source_bot_progress.py tests/test_source_resume_version.py tests/test_weekly_db_guards.py tests/test_weekly_selection_storage.py tests/test_weekly_review.py -q
+      - run: python -m pytest tests/test_source_bot_progress.py tests/test_source_policy.py tests/test_source_resume_version.py tests/test_weekly_db_guards.py tests/test_weekly_selection_storage.py tests/test_weekly_review.py -q

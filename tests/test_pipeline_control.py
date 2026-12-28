@@ -199,7 +199,11 @@ def test_managed_crons_removed_and_registry_preserved():
         data=yaml.load(Path('.github/workflows',name).read_text(),Loader=yaml.BaseLoader)
         assert 'schedule' not in data['on']
         assert 'workflow_dispatch' in data['on']
-        assert sources()[name]==crons
+        active = sources()
+        if name in {row['workflow'] for row in active.suspended_sources}:
+            assert name not in active
+        else:
+            assert active[name] == crons
     superbot=yaml.load(Path('.github/workflows/run_00supervar.yml').read_text(),Loader=yaml.BaseLoader)
     assert superbot['on']['workflow_dispatch']['inputs']['region']['default']=='both'
     assert "inputs.region == 'europa'" in superbot['jobs']['bot-00super-eu-r2']['if']

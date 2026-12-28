@@ -457,6 +457,9 @@ def summary(cutoff, result, runs):
         label='GARP/Hoogland dagelijks (`'+filename+'`)' if filename=='run_01hoogl.yml' else filename
         text.append('| '+label+' | '+value+' |')
     text+=['','## Bronblokkades','']
+    for row in report.get('suspended_sources', []):
+        text.append(f'- Tijdelijk gepauzeerd: {row["workflow"]} — {row["reason"]} '
+                    f'(beleid {row["policy_id"]}; featuredekking blijft gedeeltelijk).')
     for row in report['active']:text.append(f'- {row["workflow"]}: {row["status"]}, run {row["id"]}')
     for row in report['failed_sources']:text.append(f'- {row["workflow"]}: {row["conclusion"]}, run {row["id"]}')
     if result.get('closed_cycle_status'):

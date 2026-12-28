@@ -33,7 +33,8 @@ def sources(root=ROOT):
         data = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
         triggers = data.get('on') or {}
         result[path.name] = managed.get(path.name, [x['cron'] for x in triggers.get('schedule', [])])
-    return result
+    from common.source_policy import SourceSchedule, load_source_suspensions
+    return SourceSchedule(result, load_source_suspensions(root))
 
 
 def expected_starts(crons, cutoff):
@@ -97,9 +98,13 @@ def readiness(config, runs, cutoff):
                 else:
                     failures.append(failure)
     report = {'missing': missing, 'active': active, 'failed_sources': failures}
+    suspended = getattr(config, 'suspended_sources', [])
+    if suspended:
+        report['suspended_sources'] = suspended
     if recovered:
         report['recovered_sources'] = sorted(recovered, key=lambda r: (r['workflow'], r['id']))
-    proofs = {row['source_cycle_id']: row['source_manifest'] for row in runs if 'source_manifest' in row}
+    proofs = {row['source_cycle_id']: row['source_manifest'] for row in runs
+              if 'source_manifest' in row and row.get('path', '').split('/')[-1] in config}
     if proofs:
         report['source_manifests'] = [proofs[key] for key in sorted(proofs)]
     return report
@@ -267,7 +272,9 @@ def _run():
         with closing(connect(connect_timeout=30)) as conn, conn:
             completed = completed_refresh(conn, cutoff)
             from common.run_manifest import sources_ready
-            if completed and (not args.require_sources or sources_ready(completed['bronruns'])):
+            if (completed and (not args.require_sources or sources_ready(completed['bronruns']))
+                    and completed['bronruns'].get('suspended_sources', [])
+                    == getattr(sources(), 'suspended_sources', [])):
                 if not args.stage_only:
                     release_input(conn, cutoff, require_sources=args.require_sources)
                 output = Path('results/sel_par_refresh.json')

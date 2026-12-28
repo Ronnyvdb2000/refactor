@@ -57,7 +57,9 @@ def test_source_delayed_until_after_refresh_start_can_still_complete():
 def test_bridge_and_legacy_builders_excluded_but_scans_included():
     config = sources()
     assert 'tradingagentsbridge.yml' not in config
-    assert {'run_00vcp.yml', 'run_01hoogl_full.yml'} <= config.keys()
+    assert 'run_00vcp.yml' in config
+    assert 'run_01hoogl_full.yml' in config or any(
+        row['workflow'] == 'run_01hoogl_full.yml' for row in config.suspended_sources)
     assert not {'run_forward_returns.yml','run_generieke_technicals.yml',
                 'run_generieke_fundamentals.yml'} & config.keys()
 

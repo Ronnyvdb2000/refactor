@@ -77,9 +77,19 @@ def source_coverage(report):
         raise ValueError('Bronrapport ontbreekt of is ongeldig')
     if report['active']:
         raise ValueError('Bronruns zijn nog bezig; geen vrijgave')
-    return dict(policy='available_valid_selections_v1',
-                status='complete' if sources_ready(report) else 'partial',
-                **{k: report[k] for k in keys})
+    suspended = report.get('suspended_sources', [])
+    if (not isinstance(suspended, list) or any(
+            not isinstance(row, dict) or set(row) != {'workflow', 'reason', 'policy_id'}
+            or any(not isinstance(value, str) or not value.strip() for value in row.values())
+            for row in suspended)
+            or len({row['workflow'] for row in suspended}) != len(suspended)):
+        raise ValueError('Bronpauzes ontbreken of zijn ongeldig')
+    result = dict(policy='available_valid_selections_v1',
+                  status='complete' if sources_ready(report) and not suspended else 'partial',
+                  **{k: report[k] for k in keys})
+    if suspended:
+        result['suspended_sources'] = suspended
+    return result
 
 
 def assert_ready(conn, context):

@@ -7,12 +7,21 @@ import os
 from urllib.request import Request, urlopen
 
 from maintenance.source_bot import BOTS
+from common.source_policy import load_source_suspensions
+
+
+def enabled_bots():
+    suspended = {row['workflow'] for row in load_source_suspensions()}
+    return [bot for bot, value in BOTS.items() if value[1] not in suspended]
 
 
 def dispatch(conn, repository, token, sha, opener=urlopen):
+    enabled = enabled_bots()
+    if not enabled:
+        return False
     with conn.cursor() as cur:
         # Reserve a dispatch window transactionally before contacting GitHub.
-        cur.execute("SELECT cycle_id,bot,source_sha FROM public.source_bot_cycles WHERE status='paused' AND next_allowed_at<=now() AND (source_sha=%s OR bot='hoogl') AND NOT EXISTS (SELECT 1 FROM public.source_bot_cycles b WHERE b.detail LIKE 'Yahoo-limiet%%' AND b.next_allowed_at>now()) AND NOT (detail='Hervatting aangevraagd' AND updated_at > now()-interval '30 minutes') ORDER BY updated_at FOR UPDATE SKIP LOCKED LIMIT 1", (sha,))
+        cur.execute("SELECT cycle_id,bot,source_sha FROM public.source_bot_cycles WHERE status='paused' AND bot=ANY(%s) AND next_allowed_at<=now() AND (source_sha=%s OR bot='hoogl') AND NOT EXISTS (SELECT 1 FROM public.source_bot_cycles b WHERE b.detail LIKE 'Yahoo-limiet%%' AND b.next_allowed_at>now()) AND NOT (detail='Hervatting aangevraagd' AND updated_at > now()-interval '30 minutes') ORDER BY updated_at FOR UPDATE SKIP LOCKED LIMIT 1", (enabled, sha))
         row = cur.fetchone()
         if not row:
             return False
@@ -64,7 +73,7 @@ def controller(conn, repository, token, sha, *, watch_seconds=180,
         if total or clock() >= deadline:
             break
         with conn.cursor() as cur:
-            cur.execute("SELECT EXISTS(SELECT 1 FROM public.source_bot_cycles WHERE status='paused' AND source_sha=%s AND next_allowed_at>now() AND next_allowed_at<=now()+interval '3 minutes' AND detail<>'Hervatting aangevraagd') AND NOT EXISTS(SELECT 1 FROM public.source_bot_cycles WHERE detail LIKE 'Yahoo-limiet%%' AND next_allowed_at>now())", (sha,))
+            cur.execute("SELECT EXISTS(SELECT 1 FROM public.source_bot_cycles WHERE status='paused' AND bot=ANY(%s) AND source_sha=%s AND next_allowed_at>now() AND next_allowed_at<=now()+interval '3 minutes' AND detail<>'Hervatting aangevraagd') AND NOT EXISTS(SELECT 1 FROM public.source_bot_cycles WHERE detail LIKE 'Yahoo-limiet%%' AND next_allowed_at>now())", (enabled_bots(), sha))
             wait = cur.fetchone()[0]
         conn.commit()
         if not wait:
