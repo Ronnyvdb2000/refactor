@@ -71,7 +71,8 @@ def test_repository_policy_shared_with_planner_and_resume_controller():
     assert result['source_status']['suspended_sources'] == [PAUSE]
 
 
-def test_manual_refresh_with_pause_does_not_authorize_other_missing_sources(monkeypatch):
+@pytest.mark.parametrize('previously_completed', [False, True])
+def test_manual_refresh_with_pause_does_not_authorize_other_missing_sources(monkeypatch, previously_completed):
     from unittest.mock import MagicMock
     from maintenance import refresh_sel_par as module
     monkeypatch.setattr('sys.argv', ['refresh', '--wait-minutes', '0'])
@@ -79,7 +80,8 @@ def test_manual_refresh_with_pause_does_not_authorize_other_missing_sources(monk
     monkeypatch.setenv('GITHUB_REPOSITORY', 'owner/repo')
     monkeypatch.setenv('GH_TOKEN', 'unused')
     monkeypatch.setattr('common.project_db.connect', lambda **kw: MagicMock())
-    monkeypatch.setattr(module, 'completed_refresh', lambda *args: None)
+    previous = dict(bronruns=dict(missing=[], active=[], failed_sources=[])) if previously_completed else None
+    monkeypatch.setattr(module, 'completed_refresh', lambda *args: previous)
     monkeypatch.setattr(module, 'write_report', lambda *args: None)
     monkeypatch.setattr(module, 'sources', lambda: SourceSchedule({}, [PAUSE]))
     monkeypatch.setattr(module, 'wait_for_sources', lambda *args: dict(
