@@ -70,6 +70,11 @@ def readiness(config, runs, cutoff):
                 missing.append(f'{name}@{due.isoformat()}')
         for run in rows:
             created = datetime.fromisoformat(run['created_at'].replace('Z', '+00:00'))
+            if (run.get('display_title', '').startswith('Pipeline source | ')
+                    and not any(matches(run, due, until) for due, until in slots)
+                    and any(matches(run, due, day_end + timedelta(days=2))
+                            for due in expected_starts(crons, cutoff + timedelta(days=1)))):
+                continue  # Verified next-day cycle, including early active starts.
             next_starts=expected_starts(crons,cutoff+timedelta(days=1))
             cycle_end=min(next_starts) if next_starts else day_end+timedelta(hours=4,minutes=45)
             if created>=cycle_end and not any(matches(run, due, until) for due, until in slots):
