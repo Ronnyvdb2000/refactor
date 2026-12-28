@@ -93,6 +93,9 @@ def project_source_runs(runs, cycles, cutoff):
             if str(row['id']) not in registered:
                 continue
             row['source_cycle_id'] = cycle['cycle_id']
+            row['source_collection_only'] = (cycle['status'] == 'paused'
+                and cycle.get('manifest') is None and cycle.get('manifest_hash') is None)
+            row['source_origin_run_id'] = str(cycle['origin_run_id'])
             row['original_conclusion'] = row.get('conclusion')
             row.update(status='in_progress' if active else 'completed',
                        conclusion=None if active else ('success' if verified else 'failure'))

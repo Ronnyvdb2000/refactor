@@ -84,11 +84,24 @@ def source_coverage(report):
             for row in suspended)
             or len({row['workflow'] for row in suspended}) != len(suspended)):
         raise ValueError('Bronpauzes ontbreken of zijn ongeldig')
+    pending = report.get('pending_full_cycles', [])
+    if (not isinstance(pending, list) or any(
+            not isinstance(row, dict)
+            or set(row) != {'workflow', 'cycle_id', 'origin_run_id', 'status', 'policy'}
+            or row['workflow'] not in ('run_01hoogl_full.yml', 'run_01beurssignfull.yml')
+            or row['status'] != 'paused_unpublished'
+            or row['policy'] != 'paused_full_outside_scheduled_day_v1'
+            or any(not isinstance(value, str) or not value.strip() for value in row.values())
+            or not row['origin_run_id'].isdigit() or int(row['origin_run_id']) < 1 for row in pending)
+            or len({row['cycle_id'] for row in pending}) != len(pending)):
+        raise ValueError('Ongeldige onafgeronde Full-cycli')
     result = dict(policy='available_valid_selections_v1',
-                  status='complete' if sources_ready(report) and not suspended else 'partial',
+                  status='complete' if sources_ready(report) and not suspended and not pending else 'partial',
                   **{k: report[k] for k in keys})
     if suspended:
         result['suspended_sources'] = suspended
+    if pending:
+        result['pending_full_cycles'] = pending
     return result
 
 
