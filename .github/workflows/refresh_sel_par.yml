@@ -16,6 +16,10 @@ on:
         description: 'Maximale wachttijd op bronruns; 0 voor gecontroleerd herstel'
         type: number
         default: 120
+      prepared_run_id:
+        description: 'Optioneel: recente main-run met geslaagde voorbereiding hergebruiken (maximaal 24 uur oud)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -127,6 +131,8 @@ jobs:
       REFRESH_STARTED_AT: ${{ needs.source-preflight.outputs.started_at }}
       FORCE_REFRESH: ${{ inputs.force || false }}
       SEL_PAR_PREPARE_WORKERS: '1'
+      GH_TOKEN: ${{ github.token }}
+      SEL_PAR_REUSE_INPUTS: ${{ inputs.prepared_run_id && 'prepared-reuse' || '' }}
     steps:
       - id: identity
         run: echo "artifact_name=sel-par-prepared-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
@@ -139,6 +145,19 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -c requirements-runtime-constraints.txt -r requirements-paper.txt PyYAML
+      - name: Verify reusable provider preparation from trusted main
+        if: inputs.prepared_run_id != '' && github.event_name == 'workflow_dispatch'
+        id: reuse
+        env:
+          PREPARED_SOURCE_RUN: ${{ inputs.prepared_run_id }}
+        run: python -m maintenance.resolve_prepared_artifact
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: inputs.prepared_run_id != '' && github.event_name == 'workflow_dispatch'
+        with:
+          name: ${{ steps.reuse.outputs.artifact_name }}
+          run-id: ${{ inputs.prepared_run_id }}
+          github-token: ${{ github.token }}
+          path: prepared-reuse
       - name: Prepare provider data without the R2 writer
         env:
           R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
