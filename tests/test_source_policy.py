@@ -71,6 +71,39 @@ def test_repository_policy_shared_with_planner_and_resume_controller():
     assert result['source_status']['suspended_sources'] == [PAUSE]
 
 
+def test_manual_refresh_with_pause_does_not_authorize_other_missing_sources(monkeypatch):
+    from unittest.mock import MagicMock
+    from maintenance import refresh_sel_par as module
+    monkeypatch.setattr('sys.argv', ['refresh', '--wait-minutes', '0'])
+    monkeypatch.setenv('REFRESH_STARTED_AT', '2026-12-28T07:00:00+00:00')
+    monkeypatch.setenv('GITHUB_REPOSITORY', 'owner/repo')
+    monkeypatch.setenv('GH_TOKEN', 'unused')
+    monkeypatch.setattr('common.project_db.connect', lambda **kw: MagicMock())
+    monkeypatch.setattr(module, 'completed_refresh', lambda *args: None)
+    monkeypatch.setattr(module, 'write_report', lambda *args: None)
+    monkeypatch.setattr(module, 'sources', lambda: SourceSchedule({}, [PAUSE]))
+    monkeypatch.setattr(module, 'wait_for_sources', lambda *args: dict(
+        missing=['other.yml@2026-12-27'], active=[], failed_sources=[], suspended_sources=[PAUSE]))
+    with pytest.raises(RuntimeError, match='Onvolledige brondekking'):
+        module._run()
+
+
+def test_manual_preflight_with_pause_still_requires_other_sources(monkeypatch, tmp_path):
+    from maintenance import project_r2_source_preflight as module
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('GITHUB_EVENT_NAME', 'workflow_dispatch')
+    monkeypatch.setenv('GITHUB_REPOSITORY', 'owner/repo')
+    monkeypatch.setenv('GH_TOKEN', 'unused')
+    monkeypatch.setenv('SOURCE_WAIT', '0')
+    monkeypatch.setattr(module, 'sources', lambda: SourceSchedule({}, [PAUSE]))
+    def blocked(*args, **kwargs):
+        assert kwargs['require_all'] is True
+        raise module.SourcePreflightBlocked('missing other source', {})
+    monkeypatch.setattr(module, 'wait', blocked)
+    with pytest.raises(module.SourcePreflightBlocked):
+        module.main()
+
+
 @pytest.mark.parametrize('entries', [None, [{}], [dict(PAUSE, workflow='other.yml')], [PAUSE, PAUSE]])
 def test_malformed_policy_fails_closed(tmp_path, entries):
     (tmp_path / 'config').mkdir()
