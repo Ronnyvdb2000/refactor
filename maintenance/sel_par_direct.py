@@ -235,6 +235,8 @@ def enrichment_plan(conn, cutoff):
                     ' OR '.join(clauses)+') ORDER BY '
                     "verrijking_status->>'geprobeerd_op' NULLS FIRST,ticker,datum", [cutoff]*6)
         rows = cur.fetchall()
+    from maintenance.sel_par_progress import pending_rows
+    rows = pending_rows(rows, cutoff)
     grouped = {}
     for row in rows:
         grouped.setdefault(row['ticker'], []).append(dict(row))
@@ -317,9 +319,13 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
                         fund, fund_status = haal_fundamentals_op(ticker)
                 if fund_status == 'rate_limit':
                     raise YahooRateLimited('Fundamentals providerstop')
+                if fund_status == 'fout':
+                    raise RuntimeError('Tijdelijke fout in fundamentals; ticker niet afgehandeld')
             for row in selections:
                 calculation_started = time.monotonic()
-                values, status = {}, {'geprobeerd_op':datetime.now(timezone.utc).isoformat()}
+                from maintenance.sel_par_progress import acknowledgement
+                values, status = {}, {'geprobeerd_op':datetime.now(timezone.utc).isoformat(),
+                                      'feature_attempt': acknowledgement(row, cutoff)}
                 if technical_repair_needed(row):
                     tech = technical_values(indicators, row['datum'])
                     values.update(tech)
@@ -370,7 +376,9 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
             report['review'].append({'ticker':ticker,'reason':str(exc)})
             try:
                 for row in selections:
+                    from maintenance.sel_par_progress import acknowledgement
                     update_row(conn,row,{},status={'data_review':str(exc),
+                               'feature_attempt': acknowledgement(row, cutoff),
                                'label_horizons':{str(h): 'history_or_input_unavailable' for h in HORIZONS},
                                'geprobeerd_op':datetime.now(timezone.utc).isoformat()})
             except Exception as review_error:
