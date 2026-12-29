@@ -14,6 +14,7 @@ from common.pipeline_cycle import ready_at, matches, EVENING_CYCLE_START
 FEATURE='refresh_sel_par.yml'
 READ_FAILURE_STEP='Statuslezing mislukt vóór startopdracht'
 CONTROL_STEP='Controleer fasen en bedien volgende batch'
+SOURCE_FENCE_STEP='Wacht op volledige vertrouwde bronafronding'
 # Failed-jobs retries reuse successful preparation/publication jobs from an old
 # attempt. They cannot safely replay attempt-bound artifacts or notifications.
 PREPARED_SOURCE_WORKFLOWS=frozenset(('run_01hoogl.yml','run_01beurssign.yml','run_00mrORB.yml','run_00cs.yml'))
@@ -127,7 +128,8 @@ def read_only_controller_failure(run):
             or job.get('status')!='completed' or job.get('conclusion')!='failure'):
         return False
     failed=[step.get('name') for step in job.get('steps',[]) if step.get('conclusion')=='failure']
-    return sorted(failed)==sorted([CONTROL_STEP,READ_FAILURE_STEP])
+    return any(sorted(failed)==sorted([step,READ_FAILURE_STEP])
+               for step in (CONTROL_STEP,SOURCE_FENCE_STEP))
 
 
 def controller_barrier(runs,now,not_before=None):

@@ -14,6 +14,7 @@ import yaml
 from maintenance import github_status as status
 from maintenance import pipeline_control as control
 from maintenance import refresh_sel_par as refresh
+from maintenance import pipeline_followup as followup
 
 
 def response(payload):
@@ -105,9 +106,11 @@ def job_proof():
             dict(name=control.READ_FAILURE_STEP,conclusion='failure')])])
 
 
-def test_only_trusted_exact_attempt_can_authorize_recovery(monkeypatch):
+@pytest.mark.parametrize('failed_step',[control.CONTROL_STEP,control.SOURCE_FENCE_STEP])
+def test_only_trusted_exact_attempt_can_authorize_recovery(monkeypatch,failed_step):
     monkeypatch.setenv('GITHUB_REPOSITORY','owner/repo');monkeypatch.setenv('GH_TOKEN','unused')
-    opener=Mock(return_value=response(job_proof()));monkeypatch.setattr(control,'urlopen',opener)
+    proof=job_proof();proof['jobs'][0]['steps'][0]['name']=failed_step
+    opener=Mock(return_value=response(proof));monkeypatch.setattr(control,'urlopen',opener)
     assert control.read_only_controller_failure(controller_run()) is True
     assert '/runs/42/attempts/1/jobs?' in opener.call_args.args[0].full_url
 
@@ -180,3 +183,18 @@ def test_workflow_marker_requires_actual_read_only_output():
     assert marker['run']=='exit 1'
     assert "steps.pipeline.outcome == 'failure'" in marker['if']
     assert "steps.pipeline.outputs.read_only_failure == 'true'" in marker['if']
+    assert "steps.source_fence.outcome == 'failure'" in marker['if']
+    assert "steps.source_fence.outputs.read_only_failure == 'true'" in marker['if']
+
+
+def test_source_fence_read_exhaustion_can_be_proven_safe(monkeypatch,tmp_path):
+    monkeypatch.chdir(tmp_path)
+    for key,value in dict(GITHUB_REF='refs/heads/main',GITHUB_REPOSITORY='owner/repo',
+            GH_TOKEN='unused',PIPELINE_ACTION='next',PIPELINE_SOURCE_RUN_ID='42',
+            PIPELINE_SOURCE_ATTEMPT='1',GITHUB_OUTPUT=str(tmp_path/'output')).items():
+        monkeypatch.setenv(key,value)
+    monkeypatch.setattr(followup,'wait_for_source',Mock(side_effect=status.StatusReadUnavailable()))
+    monkeypatch.setattr('sys.argv',['pipeline_followup','--wait'])
+    with pytest.raises(status.StatusReadUnavailable):followup.main()
+    assert Path('output').read_text()=='read_only_failure=true\n'
+    assert json.loads(Path('results/pipeline_followup.json').read_text())['status']=='status_read_failed'

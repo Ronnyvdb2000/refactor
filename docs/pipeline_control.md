@@ -37,7 +37,7 @@ Featurebouw, modellen, evaluatie en paper behouden hun bestaande crons/vervolgtr
 Het overzicht staat in de run Summary; `pipeline_control.json` wordt als artifact bewaard. Een geslaagde stuurcontrole is geen bewijs van complete brondekking, correcte modeluitkomsten of Telegram-bezorging. De werkelijke feature-/modelcontroles blijven beslissend. De centrale workflow serialiseert haar bedieningsacties en leest de queue opnieuw vóór dispatch. Een mislukte of onzekere startopdracht pauzeert volgende automatische starts. Controleer de dispatch en voer daarna handmatig `status` uit: een geslaagde statuscontrole hervat de planning bij de volgende kwartiercontrole.
 
 GitHub-statuslezingen proberen een tijdelijke netwerkfout, onvolledig antwoord
-of HTTP 429/5xx maximaal drie keer, met 1 en 2 seconden tussenpauze. De hele
+of HTTP 429, 500, 502, 503 of 504 maximaal drie keer, met 1 en 2 seconden tussenpauze. De hele
 GET inclusief antwoordbody wordt herhaald; gedeeltelijke pagina's tellen niet
 mee. Startopdrachten (POST) worden hierdoor nooit opnieuw verstuurd.
 Na uitputting vóór enige startopdracht blijft de run rood en krijgt hij de stap
