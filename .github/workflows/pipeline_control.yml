@@ -101,6 +101,9 @@ jobs:
       - id: pipeline
         name: Controleer fasen en bedien volgende batch
         run: python -m maintenance.pipeline_control
+      - name: Statuslezing mislukt vóór startopdracht
+        if: always() && ((steps.pipeline.outcome == 'failure' && steps.pipeline.outputs.read_only_failure == 'true') || (steps.source_fence.outcome == 'failure' && steps.source_fence.outputs.read_only_failure == 'true'))
+        run: exit 1
       - name: Meld blokkades via Telegram
         if: always()
         env:

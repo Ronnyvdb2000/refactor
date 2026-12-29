@@ -8,9 +8,13 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from maintenance.refresh_sel_par import expected_starts, get_runs, readiness, sources
+from maintenance.github_status import read_json, StatusReadUnavailable
 from common.pipeline_cycle import ready_at, matches, EVENING_CYCLE_START
 
 FEATURE='refresh_sel_par.yml'
+READ_FAILURE_STEP='Statuslezing mislukt vóór startopdracht'
+CONTROL_STEP='Controleer fasen en bedien volgende batch'
+SOURCE_FENCE_STEP='Wacht op volledige vertrouwde bronafronding'
 # Failed-jobs retries reuse successful preparation/publication jobs from an old
 # attempt. They cannot safely replay attempt-bound artifacts or notifications.
 PREPARED_SOURCE_WORKFLOWS=frozenset(('run_01hoogl.yml','run_01beurssign.yml','run_00mrORB.yml','run_00cs.yml'))
@@ -89,7 +93,7 @@ def snapshot(repository, token, cutoff, include_old_active=False):
             url=('https://api.github.com/repos/'+quote(repository,safe='/')+
                  '/actions/runs?branch=main&status='+status+'&per_page=100&page='+str(page))
             request=Request(url,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json'})
-            with urlopen(request,timeout=30) as response:batch=json.load(response)['workflow_runs']
+            batch=read_json(request,opener=urlopen)['workflow_runs']
             found.update({r['id']:r for r in batch})
             if len(batch)<100:break
         else:raise RuntimeError('Actieve queue niet volledig opgehaald; geen dispatch')
@@ -98,6 +102,47 @@ def snapshot(repository, token, cutoff, include_old_active=False):
 
 def policy():
     return json.loads((Path(__file__).resolve().parents[1]/'config/pipeline_policy.json').read_text())
+
+
+def read_only_controller_failure(run):
+    """Only a trusted, attempt-specific workflow marker proves no command started."""
+    repository,token=os.getenv('GITHUB_REPOSITORY'),os.getenv('GH_TOKEN')
+    if (not repository or not token or run.get('conclusion')!='failure'
+            or run.get('head_repository',{}).get('full_name')!=repository
+            or run.get('path')!='.github/workflows/pipeline_control.yml'
+            or run.get('head_branch')!='main' or run.get('status')!='completed'):
+        return False
+    ident,attempt=run.get('id'),run.get('run_attempt')
+    if type(ident) is not int or ident<=0 or type(attempt) is not int or attempt<=0:
+        return False
+    request=Request('https://api.github.com/repos/'+quote(repository,safe='/')+
+                    f'/actions/runs/{ident}/attempts/{attempt}/jobs?per_page=100',
+                    headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json'})
+    data=read_json(request,opener=urlopen)
+    jobs=data.get('jobs',[])
+    if data.get('total_count')!=1 or len(jobs)!=1:
+        return False
+    job=jobs[0]
+    if (job.get('name')!='control' or job.get('run_id')!=ident
+            or job.get('run_attempt')!=attempt or job.get('head_sha')!=run.get('head_sha')
+            or job.get('status')!='completed' or job.get('conclusion')!='failure'):
+        return False
+    failed=[step.get('name') for step in job.get('steps',[]) if step.get('conclusion')=='failure']
+    return any(sorted(failed)==sorted([step,READ_FAILURE_STEP])
+               for step in (CONTROL_STEP,SOURCE_FENCE_STEP))
+
+
+def controller_barrier(runs,now,not_before=None):
+    history=[r for r in runs if r.get('head_branch')=='main'
+             and r.get('path')=='.github/workflows/pipeline_control.yml' and r['status']=='completed'
+             and datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))>=now-timedelta(days=2)
+             and (not_before is None or r['created_at']>=not_before)]
+    recovered=[]
+    for previous in sorted(history,key=lambda r:r['created_at'],reverse=True):
+        if previous.get('conclusion') in ('success','skipped'):break
+        if not read_only_controller_failure(previous):return True,recovered
+        recovered.append(previous['id'])
+    return False,recovered
 
 
 def feature_handoff(config, runs, cutoff, now):
@@ -210,8 +255,9 @@ def automatic_plan(config, runs, now):
     result['closed_cycle_status']=dict(selection_cutoff=str(closed_day),
         **readiness(config,runs,closed_day))
     active=result['source_status']['active']
-    previous=latest([r for r in runs if r['status']=='completed'], 'pipeline_control.yml', now-timedelta(days=2))
-    if previous and previous.get('conclusion') not in ('success','skipped'):
+    blocked,recovered=controller_barrier(runs,now)
+    if recovered:result['recovered_status_reads']=recovered
+    if blocked:
         result.update(blocked=True,reason='Stuurcontrole mislukt of onzeker; controleer dispatch en voer status uit')
         return result
     if active:
@@ -338,8 +384,9 @@ def restart_plan(config,runs,now,intent):
     if result['source_status']['active']:
         result['reason']='Herstart wacht op afronding van alle actieve/wachtende bronnen'
         return result
-    previous=latest([r for r in runs if r['status']=='completed'], 'pipeline_control.yml', now-timedelta(days=2))
-    if previous and previous.get('conclusion') not in ('success','skipped') and previous['created_at']>=intent['started']:
+    blocked,recovered=controller_barrier(runs,now,intent['started'])
+    if recovered:result['recovered_status_reads']=recovered
+    if blocked:
         result.update(blocked=True,reason='Herstartdispatch onzeker; controleer de sturing vóór hervatten')
         return result
     rank={name:i for i,name in enumerate(rules['order'])}
@@ -487,7 +534,7 @@ def summary(cutoff, result, runs):
     return '\n'.join(text)
 
 
-def main():
+def _main():
     action=os.getenv('PIPELINE_ACTION') or 'status'
     if action not in ('status','next','auto','restart_day'):raise ValueError('Unknown pipeline action')
     if os.getenv('GITHUB_REF')!='refs/heads/main':raise RuntimeError('Pipelinebediening vereist main')
@@ -556,6 +603,29 @@ def main():
         path.write_text(json.dumps(result,indent=2)+'\n')
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as output:
             output.write('Bediening: **'+result['status']+'**\n\n'+summary(cutoff,result,runs))
+
+
+def main():
+    path=Path('results/pipeline_control.json')
+    path.unlink(missing_ok=True)
+    try:
+        return _main()
+    except StatusReadUnavailable:
+        result=json.loads(path.read_text()) if path.exists() else {}
+        # A pending or submitted command is never classified as a read-only stop.
+        if not result.get('pending_dispatch') and not result.get('submitted'):
+            result.update(status='status_read_failed',submitted=[],pending_dispatch=None,
+                          reason='GitHub-status onvolledig; geen startopdracht uitgevoerd',
+                          release_verified=False,error_type='StatusReadUnavailable')
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_text(json.dumps(result,indent=2)+'\n')
+            if os.getenv('GITHUB_OUTPUT'):
+                with open(os.environ['GITHUB_OUTPUT'],'a') as output:
+                    output.write('read_only_failure=true\n')
+            if os.getenv('GITHUB_STEP_SUMMARY'):
+                with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as output:
+                    output.write('\nGitHub-status onvolledig; geen startopdracht uitgevoerd. Volgende controle mag opnieuw lezen.\n')
+        raise
 
 
 if __name__=='__main__':main()

@@ -12,6 +12,7 @@ import re
 import time
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+from maintenance.github_status import read_json, StatusReadUnavailable
 
 
 def identity(repository, run_id, attempt):
@@ -48,8 +49,7 @@ def wait_for_source(repository, token, run_id, attempt, allowed, *,
         request = Request('https://api.github.com/repos/'+quote(repository, safe='/')+
                           '/actions/runs/'+run_id,
                           headers={'Authorization': 'Bearer '+token, 'Accept': 'application/vnd.github+json'})
-        with urlopen(request, timeout=30) as response:
-            run = json.load(response)
+        run = read_json(request, opener=urlopen)
         path = run.get('path', '')
         if (str(run.get('id')) != run_id or str(run.get('run_attempt')) != attempt
                 or path not in {'.github/workflows/'+name for name in allowed}
@@ -97,6 +97,15 @@ def main():
         else:
             result = request_next(repository, token, os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_RUN_ATTEMPT'])
         print(json.dumps(result), flush=True)
+    except StatusReadUnavailable:
+        # Only --wait performs status GETs; request_next's POST is never retried
+        # or declared safe after an uncertain command response.
+        if args.wait:
+            result.update(status='status_read_failed',submitted=[])
+            if os.getenv('GITHUB_OUTPUT'):
+                with open(os.environ['GITHUB_OUTPUT'],'a') as output:
+                    output.write('read_only_failure=true\n')
+        raise
     finally:
         path.write_text(json.dumps(result, indent=2)+'\n')
 
