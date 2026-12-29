@@ -13,7 +13,8 @@ def test_all_input_relations_are_served_by_sel_par():
     assert query.count('FROM public.sel_par')==4
     assert not re.search(r'\b(?:FROM|JOIN)\s+(?:public\.)?(?:selecties|generieke_technicals|generieke_fundamentals|forward_returns)\b',query,re.I)
     assert "fundamentals_tijdig_bekend" in query
-    assert "d->'selectie'" in query
+    assert "jsonb_to_record(to_jsonb(p))" in query
+    assert "d->'selectie'" not in query
     assert query.count("invoer_vrijgegeven'='true'")==4
 
 
