@@ -34,14 +34,17 @@ def test_native_seed_skips_unchanged_history_and_preserves_enrichment(native, mo
     with psycopg2.connect(source_dsn) as conn, conn.cursor() as cur:
         for table, names, key in [
             ('selecties', columns, 'id'),
-            ('selecties_onderzoek_strategie_bron', re.search(r'INSERT INTO public\.selecties_onderzoek_strategie_bron \((.*?)\)', queries[0]).group(1).replace('"','').split(','), 'ticker,datum,strategie'),
+            ('selecties_onderzoek_strategie_bron', re.search(r'INSERT INTO public\.selecties_onderzoek_strategie_bron \((.*?)\)', __import__('pathlib').Path('maintenance/sql/20261122_sel_par_direct.sql').read_text()).group(1).replace('"','').split(','), 'ticker,datum,strategie'),
             ('sel_par', re.search(r'INSERT INTO public\.sel_par \((.*?)\)', queries[1]).group(1).replace('"','').split(',') + ['koersdatums', 'rendement_basis_koers'], 'ticker,datum')]:
             cur.execute(sql.SQL('CREATE TABLE {} ({}, PRIMARY KEY('+key+'))').format(
                 sql.Identifier(table), sql.SQL(',').join(sql.SQL('{} {}').format(sql.Identifier(n), sql.SQL(types.get(n,'text'))) for n in names)))
         cur.execute('CREATE TABLE sel_par_runs(selecties_tot date PRIMARY KEY,voltooid_op timestamptz,resultaat jsonb)')
         cur.execute("INSERT INTO selecties(id,ticker,datum,strategie,koers,parameters) VALUES (1,'A','2026-01-02','one',100,'{}'),(2,'A','2026-01-02','two',100,'{}')")
         first = seed_r2(cur, date(2026,1,2), True, {})
-        assert (first['changed_strategy_rows'], first['changed_selection_rows']) == (2,1)
+        assert (first['changed_strategy_rows'], first['changed_selection_rows']) == (0,1)
+        assert first['merged_source_rows_removed'] == 1
+        cur.execute('SELECT count(*) FROM selecties_onderzoek_strategie_bron')
+        assert cur.fetchone()[0] == 0
         cur.execute("UPDATE sel_par SET tech_rsi14='65',koers_5d='110',koersdatums='{\"5\":\"2026-01-09\"}',rendement_basis_koers=100")
         # Snapshot enrichment must not cause a seed/remove/snapshot cycle.
         from pathlib import Path
@@ -52,7 +55,7 @@ def test_native_seed_skips_unchanged_history_and_preserves_enrichment(native, mo
         assert cur.fetchone() == ('65','110',{'5':'2026-01-09'})
         cur.execute("INSERT INTO selecties(id,ticker,datum,strategie,koers) VALUES (3,'B','2026-01-02','one',50)")
         late = seed_r2(cur, date(2026,1,2), True, {})
-        assert (late['changed_strategy_rows'], late['changed_selection_rows']) == (1,1)
+        assert (late['changed_strategy_rows'], late['changed_selection_rows']) == (0,1)
         cur.execute("UPDATE selecties SET koers=101 WHERE ticker='A'")
         changed = seed_r2(cur, date(2026,1,2), True, {})
         assert changed['changed_selection_rows'] == 1
@@ -79,6 +82,6 @@ def test_native_seed_skips_unchanged_history_and_preserves_enrichment(native, mo
             with connect() as connection, connection.cursor() as cur:
                 result = seed_r2(cur, date(2026,1,2), True, {})
                 assert result['changed_selection_rows'] == expected
-                assert result['changed_strategy_rows'] == expected
+                assert result['changed_strategy_rows'] == 0
                 cur.execute("SELECT koers_selectiedatum FROM sel_par WHERE ticker='C'")
                 assert cur.fetchone()[0] == 75
