@@ -34,7 +34,19 @@ Na 12 uur wordt een oud slot niet alsnog als verse scan gestart. Ontbrekende dek
 
 Featurebouw, modellen, evaluatie en paper behouden hun bestaande crons/vervolgtriggers en eigen invoercontroles. Andere workflows buiten deze 29 bronnen vallen buiten deze overname. De bestaande wachtrij wordt niet gewist of geannuleerd; oude runs houden hun vastgelegde code. Minder nieuwe bronstarts tegelijk moet de wachtrij beheersbaarder maken; de totale doorlooptijd en voltooiing vóór de ochtend zijn nog geen bewezen garantie.
 
-Het overzicht staat in de run Summary; `pipeline_control.json` wordt als artifact bewaard. Een geslaagde stuurcontrole is geen bewijs van complete brondekking, correcte modeluitkomsten of Telegram-bezorging. De werkelijke feature-/modelcontroles blijven beslissend. De centrale workflow serialiseert haar bedieningsacties en leest de queue opnieuw vóór dispatch. Een mislukte of onzekere stuurcontrole pauzeert volgende automatische starts. Controleer de dispatch en voer daarna handmatig `status` uit: een geslaagde statuscontrole hervat de planning bij de volgende kwartiercontrole.
+Het overzicht staat in de run Summary; `pipeline_control.json` wordt als artifact bewaard. Een geslaagde stuurcontrole is geen bewijs van complete brondekking, correcte modeluitkomsten of Telegram-bezorging. De werkelijke feature-/modelcontroles blijven beslissend. De centrale workflow serialiseert haar bedieningsacties en leest de queue opnieuw vóór dispatch. Een mislukte of onzekere startopdracht pauzeert volgende automatische starts. Controleer de dispatch en voer daarna handmatig `status` uit: een geslaagde statuscontrole hervat de planning bij de volgende kwartiercontrole.
+
+GitHub-statuslezingen proberen een tijdelijke netwerkfout, onvolledig antwoord
+of HTTP 429/5xx maximaal drie keer, met 1 en 2 seconden tussenpauze. De hele
+GET inclusief antwoordbody wordt herhaald; gedeeltelijke pagina's tellen niet
+mee. Startopdrachten (POST) worden hierdoor nooit opnieuw verstuurd.
+Na uitputting vóór enige startopdracht blijft de run rood en krijgt hij de stap
+`Statuslezing mislukt vóór startopdracht`. De volgende controle mag uitsluitend
+zo'n leesfout overslaan na controle van de vertrouwde repository, commit,
+runpoging en jobstappen. Oudere onzekere opdrachten blijven daarbij blokkeren.
+Ontbrekend bewijs, andere mislukte stappen en oude runs zonder deze marker
+vragen nog steeds controle en een geslaagde handmatige `status`-run. Dit geldt
+ook voor de oorspronkelijke run 52437288542; nieuwe code wijzigt oude runs niet.
 
 ## Wachten vóór de exclusieve R2-schrijver
 

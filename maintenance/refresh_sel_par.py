@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 import yaml
 
 from maintenance.audit_workflows import weekly_slots
+from maintenance.github_status import read_json
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -142,8 +143,7 @@ def get_runs(repository, token, cutoff):
         request = Request(url, headers={'Authorization': 'Bearer ' + token,
                                       'Accept': 'application/vnd.github+json',
                                       'X-GitHub-Api-Version': '2022-11-28'})
-        with urlopen(request, timeout=30) as response:
-            batch = json.load(response)['workflow_runs']
+        batch = read_json(request, opener=urlopen)['workflow_runs']
         rows.extend(batch)
         if len(batch) < 100:
             return rows

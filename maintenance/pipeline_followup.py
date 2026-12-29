@@ -12,6 +12,7 @@ import re
 import time
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+from maintenance.github_status import read_json
 
 
 def identity(repository, run_id, attempt):
@@ -48,8 +49,7 @@ def wait_for_source(repository, token, run_id, attempt, allowed, *,
         request = Request('https://api.github.com/repos/'+quote(repository, safe='/')+
                           '/actions/runs/'+run_id,
                           headers={'Authorization': 'Bearer '+token, 'Accept': 'application/vnd.github+json'})
-        with urlopen(request, timeout=30) as response:
-            run = json.load(response)
+        run = read_json(request, opener=urlopen)
         path = run.get('path', '')
         if (str(run.get('id')) != run_id or str(run.get('run_attempt')) != attempt
                 or path not in {'.github/workflows/'+name for name in allowed}
