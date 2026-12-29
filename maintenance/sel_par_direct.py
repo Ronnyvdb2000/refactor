@@ -413,6 +413,10 @@ def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=Non
         # The denominator comes from canonical source selections, never just the
         # successfully copied sel_par subset. Missing seed rows remain pending.
         cur.execute('SELECT s.ticker,s.datum,p.koers_selectiedatum,p.verrijking_status, '
+                    'p.conflicterende_kolommen, '
+                    "(SELECT jsonb_agg(jsonb_build_object('strategie',d->>'strategie', "
+                    "'bron_id',d->'bron_id','koers',d->'koers')) "
+                    'FROM jsonb_array_elements(p.strategie_details) d) AS source_prices, '
                     '(p.ticker IS NOT NULL) AS selection_seeded, '
                     'coalesce(p.tech_koersdatum::text,p.datum) bar_datum,'+columns+
                     ' FROM (SELECT DISTINCT ticker,datum FROM public.selecties '
@@ -439,6 +443,9 @@ def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=Non
             counter.update(reasons)
             rejected.append(dict(ticker=row['ticker'],selection_date=str(row['datum']),
                                  technical_date=row['bar_datum'],reasons=reasons,
+                                 selection_price=row.get('koers_selectiedatum'),
+                                 conflicting_columns=row.get('conflicterende_kolommen') or [],
+                                 source_prices=row.get('source_prices') or [],
                                  missing_features=[name for name in REQUIRED if finite(row.get('tech_'+name)) is None],
                                  enrichment_status=row.get('verrijking_status') or {}))
         diagnosis.append(dict(status='geschreven' if ready else 'ontbreekt',
