@@ -240,6 +240,9 @@ def test_rejected_release_writes_snapshot_diagnosis_before_raising(monkeypatch,t
     monkeypatch.setenv('FEATURE_BUILD_MANIFEST',str(tmp_path/'manifest.json'))
     snapshot=dict(ticker='TEST',datum='2026-12-04',bar_datum='2026-12-03',selection_seeded=True,
                   koers_selectiedatum=100.,verrijking_status={'technicals':'aangevuld'},
+                  conflicterende_kolommen=['koers_selectiedatum'],
+                  source_prices=[{'strategie':'bot-a','bron_id':1,'koers':100.},
+                                 {'strategie':'bot-b','bron_id':2,'koers':100.05}],
                   **{'tech_'+k:1. for k in REQUIRED})
     class Cursor:
         def __enter__(self):return self
@@ -253,6 +256,9 @@ def test_rejected_release_writes_snapshot_diagnosis_before_raising(monkeypatch,t
     report=json.loads(Path('results/sel_par_input_diagnostics.json').read_text())
     assert report['rejection_reasons']=={'2026-12-04':{'wrong_technical_date':1}}
     assert report['rejected_snapshots'][0]['ticker']=='TEST'
+    assert report['rejected_snapshots'][0]['source_prices']==snapshot['source_prices']
+    assert report['rejected_snapshots'][0]['conflicting_columns']==['koers_selectiedatum']
+    assert report['rejected_snapshots'][0]['selection_price']==100.
     assert not (tmp_path/'manifest.json').exists()
 
 
