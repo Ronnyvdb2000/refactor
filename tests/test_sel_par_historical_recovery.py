@@ -91,7 +91,9 @@ def test_recovery_workflow_never_publishes_a_scoring_manifest():
 def test_strategy_snapshot_update_does_not_rewrite_identical_json():
     root=Path(__file__).resolve().parents[1]
     sql=(root/'maintenance/sql/20261122_sel_par_selection_snapshots.sql').read_text()
-    assert 'p.strategie_details IS DISTINCT FROM x.details' in sql
+    assert 'SELECT 1;' in sql
+    cleanup=(root/'maintenance/sel_par_seed.py').read_text()
+    assert "strategie_details IS DISTINCT FROM '[]'::jsonb" in cleanup
 
 
 def recovery_runner(tmp_path, monkeypatch, outcomes):
