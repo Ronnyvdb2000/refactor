@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import time
 
+from maintenance.source_repair_policy import manual_partial_repair
 from maintenance.refresh_sel_par import get_runs, readiness, selection_cutoff, sources
 
 
@@ -57,7 +58,8 @@ def main():
         # A manual repair drains current writers; it must not wait for missing
         # scans which the central planner deliberately defers for that repair.
         require_all=(os.getenv('GITHUB_EVENT_NAME')!='workflow_dispatch'
-                     or bool(getattr(sources(), 'suspended_sources', [])))
+                     or (bool(getattr(sources(), 'suspended_sources', []))
+                         and not manual_partial_repair(os.environ)))
         report['require_all_sources']=require_all
         report['sources']=wait(os.environ['GITHUB_REPOSITORY'],os.environ['GH_TOKEN'],cutoff,minutes,
                                require_all=require_all)
