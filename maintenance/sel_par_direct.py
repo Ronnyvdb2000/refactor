@@ -481,8 +481,8 @@ def price_diagnostics(conn, cutoff, rejected):
     except Exception as error:  # noqa: BLE001 - diagnostics must not block the release path
         try:
             conn.rollback()
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as rollback_error:  # noqa: BLE001
+            return dict(error=type(error).__name__, rollback_error=type(rollback_error).__name__)
         return dict(error=type(error).__name__)
 
 
