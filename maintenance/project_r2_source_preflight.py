@@ -63,8 +63,7 @@ def main():
                                require_all=require_all)
         report['status']='ready_for_durable_source_check'
         with open(os.environ['GITHUB_OUTPUT'],'a') as output:
-            output.write('started_at='+started.isoformat()+'
-')
+            output.write('started_at='+started.isoformat()+'\n')
     except BaseException as error:
         report.update(status='blocked',error_type=type(error).__name__)
         if isinstance(error, SourcePreflightBlocked):
