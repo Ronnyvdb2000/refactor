@@ -13,6 +13,7 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 import yaml
+from maintenance.source_repair_policy import manual_partial_repair
 
 from maintenance.audit_workflows import weekly_slots
 from maintenance.github_status import read_json
@@ -284,7 +285,8 @@ def _run():
     # An operator pause narrows the reviewed source set; it must not also
     # authorize unrelated gaps via the legacy manual-repair partial mode.
     args.require_sources = args.require_sources or (
-        not args.stage_only and bool(getattr(sources(), 'suspended_sources', [])))
+        not args.stage_only and bool(getattr(sources(), 'suspended_sources', []))
+        and not manual_partial_repair(os.environ))
     if args.wait_minutes<0 or args.max_tickers<1:
         parser.error('Wachttijd moet >=0 zijn en max-tickers moet positief zijn')
     if args.seed_only and not args.stage_only:

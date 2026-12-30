@@ -8,6 +8,10 @@ on:
     - cron: '15 8,12,16 * * *'
   workflow_dispatch:
     inputs:
+      allow_partial_sources:
+        description: 'Expliciet herstel: verwerk beschikbare selecties en registreer ontbrekende bronnen'
+        type: boolean
+        default: false
       force:
         description: 'Dezelfde selectiedag opnieuw verversen'
         type: boolean
@@ -20,6 +24,9 @@ on:
         description: 'Optioneel: recente main-run met geslaagde voorbereiding hergebruiken (maximaal 24 uur oud)'
         type: string
         default: ''
+
+env:
+  ALLOW_PARTIAL_SOURCE_REPAIR: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_partial_sources && 'true' || 'false' }}
 
 permissions:
   contents: read
