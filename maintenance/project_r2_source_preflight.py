@@ -70,8 +70,7 @@ def main():
             report.update(sources=error.sources, reason=str(error))
         raise
     finally:
-        path.write_text(json.dumps(report,indent=2)+'
-')
+        path.write_text(json.dumps(report,indent=2)+'\n')
 
 
 if __name__=='__main__':main()
