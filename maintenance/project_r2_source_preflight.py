@@ -33,7 +33,11 @@ def wait(repository, token, cutoff, minutes, *, require_all=True, clock=time.mon
                               r2_writer_requested=False, **report)),flush=True)
         if not report['active'] and (not require_all or not (report['missing'] or report['failed_sources'])):
             return report
-        # Missing/failed sources cannot become ready while the controller yields\n        # to this feature run. Stop before taking the writer so it can schedule them.\n        if require_all and not report['active'] and (report['missing'] or report['failed_sources']):\n            raise SourcePreflightBlocked('Ontbrekende of mislukte bronruns; geef centrale bronplanning vrij', report)\n        remaining=deadline-clock()
+        # Missing/failed sources cannot become ready while the controller yields
+        # to this feature run. Stop before taking the writer so it can schedule them.
+        if require_all and not report['active'] and (report['missing'] or report['failed_sources']):
+            raise SourcePreflightBlocked('Ontbrekende of mislukte bronruns; geef centrale bronplanning vrij', report)
+        remaining=deadline-clock()
         if remaining <= 0:
             if report['active']:
                 raise SourcePreflightBlocked('Bronruns nog actief; R2-schrijfplek niet aangevraagd', report)
@@ -59,14 +63,16 @@ def main():
                                require_all=require_all)
         report['status']='ready_for_durable_source_check'
         with open(os.environ['GITHUB_OUTPUT'],'a') as output:
-            output.write('started_at='+started.isoformat()+'\n')
+            output.write('started_at='+started.isoformat()+'
+')
     except BaseException as error:
         report.update(status='blocked',error_type=type(error).__name__)
         if isinstance(error, SourcePreflightBlocked):
             report.update(sources=error.sources, reason=str(error))
         raise
     finally:
-        path.write_text(json.dumps(report,indent=2)+'\n')
+        path.write_text(json.dumps(report,indent=2)+'
+')
 
 
 if __name__=='__main__':main()
