@@ -78,14 +78,23 @@ def test_preflight_stops_do_not_exhaust_handoff_or_status(monkeypatch):
     monkeypatch.setenv('GITHUB_REPOSITORY', 'owner/repo')
     monkeypatch.setenv('GH_TOKEN', 'token')
     row, data = evidence()
-    monkeypatch.setattr(budget, 'read_json', lambda *a, **k: data)
+    proofs = {}
+    def read(request, **kwargs):
+        ident = int(request.full_url.split('/actions/runs/')[1].split('/')[0])
+        return proofs[ident]
+    monkeypatch.setattr(budget, 'read_json', read)
     rows = [run(k, '2026-12-04T20:01:00Z', ident=i+1) for i, k in enumerate(CONFIG)]
     for i in range(control.policy()['max_attempts']):
         item = deepcopy(row)
+        item['id'] += i
+        proofs[item['id']] = deepcopy(data)
+        for job in proofs[item['id']]['jobs']:
+            job['run_id'] = item['id']
         item.update(created_at='2026-12-05T02:45:00Z', updated_at='2026-12-05T03:00:00Z')
         rows.append(item)
     assert control.feature_handoff(CONFIG, rows, DAY, NOW)['dispatch'] == [control.FEATURE]
     assert control.feature_recovery_status(CONFIG, rows, NOW)['state'] == 'ready'
-    data['jobs'][4]['conclusion'] = 'failure'
+    for proof in proofs.values():
+        proof['jobs'][4]['conclusion'] = 'failure'
     assert control.feature_handoff(CONFIG, rows, DAY, NOW) is None
     assert control.feature_recovery_status(CONFIG, rows, NOW)['state'] == 'exhausted'
