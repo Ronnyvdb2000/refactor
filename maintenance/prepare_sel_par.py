@@ -215,9 +215,11 @@ def check_preparation_sources(conn, cutoff):
     path.write_text(json.dumps(dict(selection_cutoff=str(cutoff), r2_writer_requested=False,
                                     sources=report), indent=2)+'\n')
     print(json.dumps(dict(status='durable_source_check_before_providers', **report)), flush=True)
+    from maintenance.source_repair_policy import manual_partial_repair
     source_coverage(report)  # Active collection/publication always blocks.
     require_source_coverage(report, os.getenv('GITHUB_EVENT_NAME') != 'workflow_dispatch'
-                            or bool(getattr(config, 'suspended_sources', [])))
+                            or (bool(getattr(config, 'suspended_sources', []))
+                                and not manual_partial_repair(os.environ)))
     return report
 
 
