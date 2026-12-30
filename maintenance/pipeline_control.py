@@ -557,6 +557,9 @@ def _main():
         manual_features=[r for r in rows if r.get('head_branch')=='main'
             and r.get('path','').split('/')[-1]==FEATURE
             and r.get('event')=='workflow_dispatch' and r['status']!='completed']
+        from maintenance.pipeline_liveness import may_hold_sources
+        manual_features=[r for r in manual_features if may_hold_sources(r,
+            readiness(config,rows,cycle_date(datetime.fromisoformat(r['created_at'].replace('Z','+00:00')))),now)]
         if action!='status' and manual_features:
             # Let active sources finish, then give an explicitly requested
             # feature repair a bounded chance before starting another source.
