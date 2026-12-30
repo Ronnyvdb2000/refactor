@@ -240,9 +240,6 @@ def test_rejected_release_writes_snapshot_diagnosis_before_raising(monkeypatch,t
     monkeypatch.setenv('FEATURE_BUILD_MANIFEST',str(tmp_path/'manifest.json'))
     snapshot=dict(ticker='TEST',datum='2026-12-04',bar_datum='2026-12-03',selection_seeded=True,
                   koers_selectiedatum=100.,verrijking_status={'technicals':'aangevuld'},
-                  conflicterende_kolommen=['koers_selectiedatum'],
-                  source_prices=[{'strategie':'bot-a','bron_id':1,'koers':100.},
-                                 {'strategie':'bot-b','bron_id':2,'koers':100.05}],
                   **{'tech_'+k:1. for k in REQUIRED})
     class Cursor:
         def __enter__(self):return self
@@ -256,9 +253,6 @@ def test_rejected_release_writes_snapshot_diagnosis_before_raising(monkeypatch,t
     report=json.loads(Path('results/sel_par_input_diagnostics.json').read_text())
     assert report['rejection_reasons']=={'2026-12-04':{'wrong_technical_date':1}}
     assert report['rejected_snapshots'][0]['ticker']=='TEST'
-    assert report['rejected_snapshots'][0]['source_prices']==snapshot['source_prices']
-    assert report['rejected_snapshots'][0]['conflicting_columns']==['koers_selectiedatum']
-    assert report['rejected_snapshots'][0]['selection_price']==100.
     assert not (tmp_path/'manifest.json').exists()
 
 
@@ -296,3 +290,95 @@ def test_enrichment_plan_fetches_only_needed_columns_without_large_strategy_json
     assert 'verrijking_status' in projection and 'tech_koersdatum' in projection
     assert all(f'koers_{h}d' in projection and f'rendement_{h}d_pct' in projection for h in HORIZONS)
     assert args == [date(2026,12,5)]*6
+
+
+# ---------- diagnostiek bij afgewezen vrijgave (verandert nooit de vrijgavebeslissing) ----------
+
+def _price_row(ticker, day, distinct, low=None, high=None):
+    return dict(ticker=ticker, datum=day, rows=2, null_rows=0, nonpositive_rows=0,
+                distinct_positive=distinct, min_koers=low, max_koers=high, strategies=2)
+
+
+def test_price_classification_separates_conflicts_missing_prices_and_unexplained():
+    from maintenance.sel_par_direct import classify_price_rows
+    day = '2026-12-22'
+    keys = {('A', day), ('B', day), ('C', day), ('D', day), ('GONE', day)}
+    rows = [_price_row('A', day, 2, 100., 101.), _price_row('B', day, 0),
+            _price_row('C', day, 1, 50., 50.), _price_row('D', day, 3, 10., 12.),
+            _price_row('NIET-AFGEWEZEN', day, 2, 1., 2.)]
+    result = classify_price_rows(rows, keys)[day]
+    assert (result['invalid_price_rows'], result['no_positive_price'], result['multiple_prices'],
+            result['single_price_but_invalid'], result['not_found_in_selecties']) == (5, 1, 2, 1, 1)
+    assert result['spread_pct'] == dict(median=20.0, p95=20.0, max=20.0)   # A: 1%, D: 20%
+    assert '_spreads' not in result
+
+
+def test_price_classification_without_conflicts_has_no_spread():
+    from maintenance.sel_par_direct import classify_price_rows
+    day = '2026-12-23'
+    result = classify_price_rows([_price_row('X', day, 0)], {('X', day)})[day]
+    assert result['spread_pct'] is None and result['no_positive_price'] == 1
+
+
+def test_rejection_context_counts_technical_dates_and_exchanges():
+    from maintenance.sel_par_direct import rejection_context
+    rejected = [dict(ticker='AAPL', selection_date='2026-12-25', technical_date='2026-12-24', reasons=['wrong_technical_date']),
+                dict(ticker='SAP.DE', selection_date='2026-12-25', technical_date='2026-12-23',
+                     reasons=['wrong_technical_date', 'invalid_selection_price']),
+                dict(ticker='ASML.AS', selection_date='2026-12-24', technical_date='2026-12-24', reasons=['invalid_selection_price'])]
+    context = rejection_context(rejected)
+    assert context['2026-12-25']['technical_dates'] == {'2026-12-24': 1, '2026-12-23': 1}
+    assert context['2026-12-25']['exchanges']['wrong_technical_date'] == {'US': 1, 'DE': 1}
+    assert context['2026-12-24']['exchanges'] == {'invalid_selection_price': {'AS': 1}}
+    assert context['2026-12-24']['technical_dates'] == {}
+
+
+def _fake_conn(release_rows, price_rows=None, price_error=None):
+    class Cursor:
+        def __init__(self):self.sql=''
+        def __enter__(self):return self
+        def __exit__(self,*args):pass
+        def execute(self,sql,*args):
+            self.sql=sql
+            if 'GROUP BY ticker,datum' in sql and price_error:raise price_error
+        def fetchall(self):return price_rows if 'GROUP BY ticker,datum' in self.sql else release_rows
+    class Conn:
+        rolled_back=0
+        def cursor(self,**kw):return Cursor()
+        def rollback(self):Conn.rolled_back+=1
+    return Conn()
+
+
+def _rejected_snapshot(ticker, quote):
+    from maintenance.sel_par_direct import REQUIRED
+    return dict(ticker=ticker,datum='2026-12-04',bar_datum='2026-12-04',selection_seeded=True,
+                koers_selectiedatum=quote,verrijking_status={},**{'tech_'+k:1. for k in REQUIRED})
+
+
+def test_diagnostics_file_explains_missing_prices_but_release_decision_is_unchanged(monkeypatch,tmp_path):
+    import json
+    from maintenance.sel_par_direct import publish_input_manifest
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('FEATURE_BUILD_MANIFEST',str(tmp_path/'manifest.json'))
+    rows=[_rejected_snapshot('A',None),_rejected_snapshot('B',None),_rejected_snapshot('C',10.)]
+    prices=[_price_row('A','2026-12-04',2,10.,10.5),_price_row('B','2026-12-04',0)]
+    with pytest.raises(ValueError,match='geen vrijgave'):   # 1/3 geldig: nog steeds geweigerd
+        publish_input_manifest(_fake_conn(rows,prices),date(2026,12,4),required_parts={})
+    report=json.loads(Path('results/sel_par_input_diagnostics.json').read_text())
+    day=report['price_diagnostics']['2026-12-04']
+    assert (day['invalid_price_rows'],day['multiple_prices'],day['no_positive_price'])==(2,1,1)
+    assert report['rejection_context']['2026-12-04']['exchanges']['invalid_selection_price']=={'US':2}
+    assert report['coverage']['2026-12-04']['valid_tickers']==1
+
+
+def test_failing_price_diagnostics_never_hide_or_change_the_release_error(monkeypatch,tmp_path):
+    import json
+    from maintenance.sel_par_direct import publish_input_manifest
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('FEATURE_BUILD_MANIFEST',str(tmp_path/'manifest.json'))
+    conn=_fake_conn([_rejected_snapshot('A',None)],price_error=RuntimeError('boem'))
+    with pytest.raises(ValueError,match='geen vrijgave'):
+        publish_input_manifest(conn,date(2026,12,4),required_parts={})
+    report=json.loads(Path('results/sel_par_input_diagnostics.json').read_text())
+    assert report['price_diagnostics']=={'error':'RuntimeError'}
+    assert type(conn).rolled_back==1   # afgebroken transactie wordt hersteld voor de rest van de vrijgave
