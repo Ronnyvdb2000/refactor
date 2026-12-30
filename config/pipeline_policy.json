@@ -41,13 +41,15 @@
   },
   "source_recovery": {
     "workflows": [
-      "run_01volatieledipscan.yml"
+      "run_01volatieledipscan.yml",
+      "run_00db.yml"
     ],
     "max_restarts": 2,
     "retry_delay_minutes": 15,
     "window_hours": 48,
     "authorized_cancelled_runs": [
-      50479384759
+      50479384759,
+      52655244988
     ]
   }
 }
