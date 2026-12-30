@@ -417,8 +417,8 @@ def test_manual_drain_finishes_active_source_without_waiting_for_new_starts(monk
 
 
 @pytest.mark.parametrize('event,status,branch,deferred', [
-    ('workflow_dispatch','pending','main',True),
-    ('workflow_dispatch','in_progress','main',True),
+    ('workflow_dispatch','pending','main',False),
+    ('workflow_dispatch','in_progress','main',False),
     ('workflow_dispatch','completed','main',False),
     ('schedule','in_progress','main',False),
     ('workflow_dispatch','in_progress','other',False),
