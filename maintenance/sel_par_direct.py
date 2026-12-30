@@ -235,8 +235,6 @@ def enrichment_plan(conn, cutoff):
                     ' OR '.join(clauses)+') ORDER BY '
                     "verrijking_status->>'geprobeerd_op' NULLS FIRST,ticker,datum", [cutoff]*6)
         rows = cur.fetchall()
-    from maintenance.sel_par_progress import pending_rows
-    rows = pending_rows(rows, cutoff)
     grouped = {}
     for row in rows:
         grouped.setdefault(row['ticker'], []).append(dict(row))
@@ -319,13 +317,9 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
                         fund, fund_status = haal_fundamentals_op(ticker)
                 if fund_status == 'rate_limit':
                     raise YahooRateLimited('Fundamentals providerstop')
-                if fund_status == 'fout':
-                    raise RuntimeError('Tijdelijke fout in fundamentals; ticker niet afgehandeld')
             for row in selections:
                 calculation_started = time.monotonic()
-                from maintenance.sel_par_progress import acknowledgement
-                values, status = {}, {'geprobeerd_op':datetime.now(timezone.utc).isoformat(),
-                                      'feature_attempt': acknowledgement(row, cutoff)}
+                values, status = {}, {'geprobeerd_op':datetime.now(timezone.utc).isoformat()}
                 if technical_repair_needed(row):
                     tech = technical_values(indicators, row['datum'])
                     values.update(tech)
@@ -376,9 +370,7 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
             report['review'].append({'ticker':ticker,'reason':str(exc)})
             try:
                 for row in selections:
-                    from maintenance.sel_par_progress import acknowledgement
                     update_row(conn,row,{},status={'data_review':str(exc),
-                               'feature_attempt': acknowledgement(row, cutoff),
                                'label_horizons':{str(h): 'history_or_input_unavailable' for h in HORIZONS},
                                'geprobeerd_op':datetime.now(timezone.utc).isoformat()})
             except Exception as review_error:
@@ -400,6 +392,101 @@ def enrich(conn, cutoff, max_tickers=2000, budget_minutes=150):
     return report
 
 
+def exchange_suffix(ticker):
+    """Yahoo-style exchange suffix; tickers without suffix are US listings."""
+    return str(ticker).rsplit('.', 1)[1].upper() if '.' in str(ticker) else 'US'
+
+
+def rejection_context(rejected):
+    """Per selection date: which technical dates and exchanges explain the rejections.
+
+    Pure aggregation for the diagnostics file; it never influences the release decision.
+    """
+    out = {}
+    for item in rejected:
+        day = out.setdefault(item['selection_date'], dict(technical_dates={}, exchanges={}))
+        suffix = exchange_suffix(item['ticker'])
+        for reason in item['reasons']:
+            if reason == 'wrong_technical_date':
+                dates = day['technical_dates']
+                dates[str(item['technical_date'])] = dates.get(str(item['technical_date']), 0) + 1
+            by_exchange = day['exchanges'].setdefault(reason, {})
+            by_exchange[suffix] = by_exchange.get(suffix, 0) + 1
+    return out
+
+
+PRICE_QUERY = ('SELECT ticker,datum,count(*) AS rows,'
+               'count(*) FILTER (WHERE koers IS NULL) AS null_rows,'
+               'count(*) FILTER (WHERE koers<=0) AS nonpositive_rows,'
+               'count(DISTINCT koers) FILTER (WHERE koers>0) AS distinct_positive,'
+               'min(koers) FILTER (WHERE koers>0) AS min_koers,'
+               'max(koers) FILTER (WHERE koers>0) AS max_koers,'
+               'count(DISTINCT strategie) AS strategies FROM public.selecties '
+               "WHERE position('/' in ticker)=0 AND datum::date BETWEEN %s AND %s GROUP BY ticker,datum")
+
+
+def classify_price_rows(price_rows, invalid_keys):
+    """Explain rejected `invalid_selection_price` rows from the canonical source selections.
+
+    Categories (per ticker/day): no_positive_price (every source price missing or <=0),
+    multiple_prices (several different positive prices, i.e. strategies disagree),
+    single_price_but_invalid (one positive source price although sel_par has none).
+    Diagnostics only: nothing here changes which rows are released.
+    """
+    days = {}
+    found = set()
+    for row in price_rows:
+        key = (row.get('ticker'), str(row.get('datum')))
+        if key not in invalid_keys:
+            continue
+        found.add(key)
+        day = days.setdefault(key[1], dict(invalid_price_rows=0, no_positive_price=0, multiple_prices=0,
+                                          single_price_but_invalid=0, not_found_in_selecties=0, _spreads=[]))
+        day['invalid_price_rows'] += 1
+        distinct = int(row.get('distinct_positive') or 0)
+        if distinct == 0:
+            day['no_positive_price'] += 1
+        elif distinct > 1:
+            day['multiple_prices'] += 1
+            low, high = finite(row.get('min_koers')), finite(row.get('max_koers'))
+            if low and high and low > 0:
+                day['_spreads'].append(round(100 * (high - low) / low, 4))
+        else:
+            day['single_price_but_invalid'] += 1
+    for ticker, day_text in invalid_keys - found:
+        day = days.setdefault(day_text, dict(invalid_price_rows=0, no_positive_price=0, multiple_prices=0,
+                                            single_price_but_invalid=0, not_found_in_selecties=0, _spreads=[]))
+        day['invalid_price_rows'] += 1
+        day['not_found_in_selecties'] += 1
+    for day in days.values():
+        spreads = sorted(day.pop('_spreads'))
+        day['spread_pct'] = (dict(median=spreads[len(spreads) // 2],
+                                  p95=spreads[min(len(spreads) - 1, int(len(spreads) * .95))],
+                                  max=spreads[-1]) if spreads else None)
+    return days
+
+
+def price_diagnostics(conn, cutoff, rejected):
+    """Read-only cause analysis; a failure here is reported but never blocks or changes the release."""
+    invalid_keys = {(item['ticker'], item['selection_date']) for item in rejected
+                    if 'invalid_selection_price' in item['reasons']}
+    if not invalid_keys:
+        return {}
+    try:
+        from psycopg2.extras import RealDictCursor
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(PRICE_QUERY, (cutoff - timedelta(days=3), cutoff))
+            rows = cur.fetchall()
+        return classify_price_rows(rows, invalid_keys)
+    except Exception as error:  # noqa: BLE001 - diagnostics must not block the release path
+        try:
+            conn.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+        return dict(error=type(error).__name__)
+
+
+
 def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=None, source_coverage=None):
     """Release scoring only for sufficiently covered, correctly dated sel_par rows."""
     import os
@@ -413,10 +500,6 @@ def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=Non
         # The denominator comes from canonical source selections, never just the
         # successfully copied sel_par subset. Missing seed rows remain pending.
         cur.execute('SELECT s.ticker,s.datum,p.koers_selectiedatum,p.verrijking_status, '
-                    'p.conflicterende_kolommen, '
-                    "(SELECT jsonb_agg(jsonb_build_object('strategie',d->>'strategie', "
-                    "'bron_id',d->'bron_id','koers',d->'koers')) "
-                    'FROM jsonb_array_elements(p.strategie_details) d) AS source_prices, '
                     '(p.ticker IS NOT NULL) AS selection_seeded, '
                     'coalesce(p.tech_koersdatum::text,p.datum) bar_datum,'+columns+
                     ' FROM (SELECT DISTINCT ticker,datum FROM public.selecties '
@@ -443,9 +526,6 @@ def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=Non
             counter.update(reasons)
             rejected.append(dict(ticker=row['ticker'],selection_date=str(row['datum']),
                                  technical_date=row['bar_datum'],reasons=reasons,
-                                 selection_price=row.get('koers_selectiedatum'),
-                                 conflicting_columns=row.get('conflicterende_kolommen') or [],
-                                 source_prices=row.get('source_prices') or [],
                                  missing_features=[name for name in REQUIRED if finite(row.get('tech_'+name)) is None],
                                  enrichment_status=row.get('verrijking_status') or {}))
         diagnosis.append(dict(status='geschreven' if ready else 'ontbreekt',
@@ -464,6 +544,8 @@ def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=Non
     diagnostics=Path('results/sel_par_input_diagnostics.json')
     diagnostics.parent.mkdir(parents=True,exist_ok=True)
     diagnostics.write_text(json.dumps(dict(coverage=coverage,rejection_reasons=reason_counts,
+                                           rejection_context=rejection_context(rejected),
+                                           price_diagnostics=price_diagnostics(conn,cutoff,rejected),
                                            rejected_snapshots=rejected),default=str,indent=2)+'\n')
     latest=max(coverage)
     good,total=coverage[latest]['valid_tickers'],coverage[latest]['expected_tickers']
