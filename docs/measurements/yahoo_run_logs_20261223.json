@@ -1,0 +1,230 @@
+{
+  "jobs": [
+    {
+      "run_id": 51236250868,
+      "workflow": "run_00ultxxxV2.yml",
+      "sha": "ec00bbe24d43ee4653d0c21ff2495c819ab094ce",
+      "job_id": 158261573031,
+      "job": "run_global-r2",
+      "status": "success",
+      "history_batch_calls": 207,
+      "base_ticker_demands": 2063,
+      "fallback_ticker_demands": 1,
+      "lines": [
+        "2026-12-23T03:51:39.8886059Z Yahoo history batch 202/207: 10 requested",
+        "2026-12-23T03:51:44.8414582Z Yahoo history batch 203/207: 10 requested",
+        "2026-12-23T03:51:50.5788047Z Yahoo history batch 204/207: 10 requested",
+        "2026-12-23T03:51:56.1190285Z Yahoo history batch 205/207: 10 requested",
+        "2026-12-23T03:52:01.6889960Z Yahoo history batch 206/207: 10 requested",
+        "2026-12-23T03:52:07.1845991Z Yahoo history batch 207/207: 3 requested",
+        "2026-12-23T04:04:03.6302460Z Project R2 storage: 3497586346 / 4294967296 bytes",
+        "2026-12-23T04:04:06.4324295Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64"
+      ],
+      "first_batch_start": "2026-12-23T03:33:53.0528395Z",
+      "last_batch_start": "2026-12-23T03:52:07.1845991Z",
+      "batch_start_span_seconds": 1094.132
+    },
+    {
+      "run_id": 51217527606,
+      "workflow": "run_01cointr.yml",
+      "sha": "ec00bbe24d43ee4653d0c21ff2495c819ab094ce",
+      "job_id": 158199257573,
+      "job": "run-bot-r2",
+      "status": "success",
+      "history_batch_calls": 207,
+      "base_ticker_demands": 2063,
+      "fallback_ticker_demands": 1,
+      "lines": [
+        "2026-12-23T01:44:08.1772638Z Yahoo history batch 5/7: 10 requested",
+        "2026-12-23T01:44:13.2800785Z Yahoo history batch 6/7: 10 requested",
+        "2026-12-23T01:44:18.4113082Z Yahoo history batch 7/7: 3 requested",
+        "2026-12-23T02:09:05.4290074Z 059 Oostenrijk Slovenie Slovakije: 2/2 tickers; 0 paren na FDR; 0 actieve topselecties.",
+        "2026-12-23T02:09:05.4297918Z Geen actieve signalen.",
+        "2026-12-23T02:09:05.4298447Z Datadekking: 2051/2063 unieke tickers. Database: 2/2 selecties. Telegram uit.",
+        "2026-12-23T02:09:32.0172726Z Project R2 storage: 3423845571 / 4294967296 bytes",
+        "2026-12-23T02:09:35.9314296Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64"
+      ],
+      "first_batch_start": "2026-12-23T01:26:06.3494979Z",
+      "last_batch_start": "2026-12-23T01:44:18.4113082Z",
+      "batch_start_span_seconds": 1092.062
+    },
+    {
+      "run_id": 51212912861,
+      "workflow": "run_01marktsent.yml",
+      "sha": "ec00bbe24d43ee4653d0c21ff2495c819ab094ce",
+      "job_id": 158183858700,
+      "job": "bot-01marktsent-r2",
+      "status": "success",
+      "history_batch_calls": 207,
+      "base_ticker_demands": 2063,
+      "fallback_ticker_demands": 1,
+      "lines": [
+        "2026-12-23T01:11:48.7250742Z Yahoo history batch 7/7: 3 requested",
+        "2026-12-23T01:20:12.3742120Z Datadekking 2019/2063 unieke tickers. NewsAPI 95/95 calls in deze run. Database 90/90 selecties opgeslagen. Telegram uit.",
+        "2026-12-23T01:20:12.3774296Z • CRIN.DE: score 4.000 (technisch 4/4) | RSI(14) dagdata 57.1 | MACD Verse crossover | nieuws onbekend (0 artikelen) | 80.1400 bronkoerseenheden | koersdag 2026-12-21 | referentiestop 76.2731 | nieuwsbudget van deze run uitgeput | https://finance.yahoo.com/quote/CRIN.DE",
+        "2026-12-23T01:20:12.3830066Z • ISRG: score 4.000 (technisch 4/4) | RSI(14) dagdata 55.2 | MACD Verse crossover | nieuws onbekend (0 artikelen) | 429.9000 bronkoerseenheden | koersdag 2026-12-21 | referentiestop 402.2857 | nieuwsbudget van deze run uitgeput | https://finance.yahoo.com/quote/ISRG",
+        "2026-12-23T01:20:12.3924291Z ",
+        "2026-12-23T01:20:12.3942982Z MKTX: minder dan 210 geldige afgeronde sessies",
+        "2026-12-23T01:20:12.4042984Z TX: nieuwsbudget van deze run uitgeput",
+        "2026-12-23T01:20:39.2001000Z Project R2 storage: 3423842524 / 4294967296 bytes"
+      ],
+      "first_batch_start": "2026-12-23T00:57:53.7341046Z",
+      "last_batch_start": "2026-12-23T01:11:48.7250742Z",
+      "batch_start_span_seconds": 834.991
+    },
+    {
+      "run_id": 51196752032,
+      "workflow": "run_00mrEOD.yml",
+      "sha": "843ce391c5f5514e798de8ae4d3260f2d1284523",
+      "job_id": 158129419151,
+      "job": "bot-00mr-eod-r2",
+      "status": "success",
+      "history_batch_calls": 207,
+      "base_ticker_demands": 2063,
+      "fallback_ticker_demands": 1,
+      "lines": [
+        "2026-12-22T23:42:20.7683858Z Yahoo history batch 201/207: 10 requested",
+        "2026-12-22T23:42:25.6661005Z Yahoo history batch 202/207: 10 requested",
+        "2026-12-22T23:42:30.6227761Z Yahoo history batch 203/207: 10 requested",
+        "2026-12-22T23:42:35.7186342Z Yahoo history batch 204/207: 10 requested",
+        "2026-12-22T23:42:40.1641060Z Yahoo history batch 205/207: 10 requested",
+        "2026-12-22T23:42:44.7916120Z Yahoo history batch 206/207: 10 requested",
+        "2026-12-22T23:42:49.4747035Z Yahoo history batch 207/207: 3 requested",
+        "2026-12-22T23:45:42.1268827Z Project R2 storage: 3423543572 / 4294967296 bytes"
+      ],
+      "first_batch_start": "2026-12-22T23:25:52.3023074Z",
+      "last_batch_start": "2026-12-22T23:42:49.4747035Z",
+      "batch_start_span_seconds": 1017.172
+    },
+    {
+      "run_id": 51183784705,
+      "workflow": "run_00db.yml",
+      "sha": "843ce391c5f5514e798de8ae4d3260f2d1284523",
+      "job_id": 158084914687,
+      "job": "bot-00db-r2",
+      "status": "success",
+      "history_batch_calls": 207,
+      "base_ticker_demands": 2063,
+      "fallback_ticker_demands": 1,
+      "lines": [
+        "2026-12-22T22:45:23.3704294Z   ✓ PLMR: 5/8 | 5 doos/dozen | box 11.4% breed | BREAKOUT",
+        "2026-12-22T22:45:23.4601429Z   ✓ PTC: 5/8 | 5 doos/dozen | box 11.7% breed | BREAKOUT",
+        "2026-12-22T22:54:37.1442941Z   ✓ IBN: 5/8 | 5 doos/dozen | box 4.6% breed | BREAKOUT",
+        "2026-12-22T22:56:02.9429697Z   ✓ IR: 5/8 | 5 doos/dozen | box 12.0% breed | setup",
+        "2026-12-22T23:01:33.0203560Z Project R2 storage: 3350548635 / 4294967296 bytes",
+        "2026-12-22T23:01:36.4295514Z Temporarily overriding HOME='/home/runner/work/_temp/76012b5b-964b-4ea3-86f0-3856028d6fdd' before making global git config changes",
+        "2026-12-22T23:01:36.4296578Z Adding repository directory to the temporary git global config as a safe directory",
+        "2026-12-22T23:01:36.4298569Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/refactor/refactor"
+      ],
+      "first_batch_start": "2026-12-22T22:17:41.3748565Z",
+      "last_batch_start": "2026-12-22T22:34:04.3748643Z",
+      "batch_start_span_seconds": 983
+    },
+    {
+      "run_id": 51178344715,
+      "workflow": "run_00cs.yml",
+      "sha": "843ce391c5f5514e798de8ae4d3260f2d1284523",
+      "job_id": 158066106209,
+      "job": "prepare-source-r2",
+      "status": "success",
+      "history_batch_calls": 207,
+      "base_ticker_demands": 2063,
+      "fallback_ticker_demands": 1,
+      "lines": [
+        "2026-12-22T22:06:20.3139206Z Yahoo history batch 207/207: 3 requested",
+        "2026-12-22T22:10:03.2142917Z   ✓ R6C0.DE: 6/7 | RS=89 | EPS+127%",
+        "2026-12-22T22:10:03.2429942Z   ✓ AENA.MC: 4/7 | RS=74 | EPS+13%",
+        "2026-12-22T22:10:03.7342968Z   ✓ IBEX: 5/7 | RS=95 | EPS+23%",
+        "2026-12-22T22:10:03.9134250Z   ✓ SWK: 5/7 | RS=84 | EPS+429%",
+        "2026-12-22T22:10:04.3442991Z   ✓ FCN: 4/7 | RS=87 | EPS+-23%",
+        "2026-12-22T22:10:04.4295398Z   ✓ MA: 4/7 | RS=74 | EPS+18%",
+        "2026-12-22T22:10:04.5427721Z   ✓ SWK: 5/7 | RS=84 | EPS+429%"
+      ],
+      "first_batch_start": "2026-12-22T21:47:58.7183961Z",
+      "last_batch_start": "2026-12-22T22:06:20.3139206Z",
+      "batch_start_span_seconds": 1101.595
+    },
+    {
+      "run_id": 51173893086,
+      "workflow": "run_00ms.yml",
+      "sha": "843ce391c5f5514e798de8ae4d3260f2d1284523",
+      "job_id": 158050736197,
+      "job": "bot-00ms-r2",
+      "status": "success",
+      "history_batch_calls": 207,
+      "base_ticker_demands": 2063,
+      "fallback_ticker_demands": 1,
+      "lines": [
+        "2026-12-22T21:43:44.1673816Z Yahoo history batch 201/207: 10 requested",
+        "2026-12-22T21:43:48.4567357Z Yahoo history batch 202/207: 10 requested",
+        "2026-12-22T21:43:52.9008593Z Yahoo history batch 203/207: 10 requested",
+        "2026-12-22T21:43:57.2467413Z Yahoo history batch 204/207: 10 requested",
+        "2026-12-22T21:44:01.4096086Z Yahoo history batch 205/207: 10 requested",
+        "2026-12-22T21:44:05.6768306Z Yahoo history batch 206/207: 10 requested",
+        "2026-12-22T21:44:09.9835338Z Yahoo history batch 207/207: 3 requested",
+        "2026-12-22T21:46:41.4695457Z Project R2 storage: 3349857908 / 4294967296 bytes"
+      ],
+      "first_batch_start": "2026-12-22T21:29:08.9426698Z",
+      "last_batch_start": "2026-12-22T21:44:09.9835338Z",
+      "batch_start_span_seconds": 901.041
+    },
+    {
+      "run_id": 51168443467,
+      "workflow": "run_00vcp.yml",
+      "sha": "843ce391c5f5514e798de8ae4d3260f2d1284523",
+      "job_id": 158031895193,
+      "job": "bot-00vcp-r2",
+      "status": "success",
+      "history_batch_calls": 207,
+      "base_ticker_demands": 2063,
+      "fallback_ticker_demands": 1,
+      "lines": [
+        "2026-12-22T21:19:38.7642511Z Yahoo history batch 201/207: 10 requested",
+        "2026-12-22T21:19:43.8738020Z Yahoo history batch 202/207: 10 requested",
+        "2026-12-22T21:19:48.8704368Z Yahoo history batch 203/207: 10 requested",
+        "2026-12-22T21:19:53.7832285Z Yahoo history batch 204/207: 10 requested",
+        "2026-12-22T21:19:58.3330253Z Yahoo history batch 205/207: 10 requested",
+        "2026-12-22T21:20:03.0316486Z Yahoo history batch 206/207: 10 requested",
+        "2026-12-22T21:20:07.8726608Z Yahoo history batch 207/207: 3 requested",
+        "2026-12-22T21:24:48.8363052Z Project R2 storage: 3349833914 / 4294967296 bytes"
+      ],
+      "first_batch_start": "2026-12-22T21:02:56.1961717Z",
+      "last_batch_start": "2026-12-22T21:20:07.8726608Z",
+      "batch_start_span_seconds": 1031.676
+    },
+    {
+      "run_id": 51192979735,
+      "workflow": "run_00dm.yml",
+      "job_id": 158116536191,
+      "job": "bot-00dm",
+      "status": "success",
+      "history_batch_calls": 207,
+      "base_ticker_demands": 2063,
+      "fallback_ticker_demands": 1,
+      "first_batch_start": "2026-12-22T23:02:43.2966100Z",
+      "last_batch_start": "2026-12-22T23:17:43.3573320Z",
+      "batch_start_span_seconds": 900.061
+    }
+  ],
+  "beurssign": {
+    "run_id": 51252867163,
+    "job_id": 158316310641,
+    "explicit_repair_requeries": 999,
+    "rate_limit_pause_lines": [
+      "2026-12-23T05:14:42.0735035Z [RATE] MAT: Yahoo-limiet; 60s pauze, herpoging 1/1"
+    ],
+    "progress": [
+      "2026-12-23T05:13:42.1239825Z [VOORTGANG] 900 unieke analyses aangevraagd",
+      "2026-12-23T05:14:09.3728950Z [VOORTGANG] 950 unieke analyses aangevraagd",
+      "2026-12-23T05:14:35.6679159Z [VOORTGANG] 1000 unieke analyses aangevraagd",
+      "2026-12-23T05:15:42.2509053Z 2063 unieke tickers gevraagd; 1004 ticker/beurstype-analyses. Database: 14/14 selecties opgeslagen."
+    ],
+    "repair_close_nan": 999
+  },
+  "repair_samples": [
+    "2026-12-23T05:06:09.5080516Z [DATA] A5G.IR: ongeldige laatste koers/volume op 2026-12-22: Close=nan, Volume=1945387.0; heraanvraag met Yahoo-repair",
+    "2026-12-23T05:06:10.4394520Z [DATA] AALB.AS: ongeldige laatste koers/volume op 2026-12-22: Close=nan, Volume=283937.0; heraanvraag met Yahoo-repair",
+    "2026-12-23T05:06:10.8912315Z [DATA] ABN.AS: ongeldige laatste koers/volume op 2026-12-22: Close=nan, Volume=1022598.0; heraanvraag met Yahoo-repair",
+    "2026-12-23T05:06:11.3714709Z [DATA] ACKB.BR: ongeldige laatste koers/volume op 2026-12-22: Close=nan, Volume=16782.0; heraanvraag met Yahoo-repair"
+  ]
+}
