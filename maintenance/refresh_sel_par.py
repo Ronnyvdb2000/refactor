@@ -275,7 +275,7 @@ def _run():
     parser.add_argument('--force', action='store_true')
     parser.add_argument('--require-sources', action='store_true')
     parser.add_argument('--wait-minutes', type=int, default=120)
-    parser.add_argument('--max-tickers', type=int, default=2000)
+    parser.add_argument('--max-tickers', type=int, default=4000)
     parser.add_argument('--cutoff', type=date.fromisoformat)
     parser.add_argument('--stage-only', action='store_true',
                         help='Herstel opgeslagen invoer zonder manifest of live-vrijgave')
