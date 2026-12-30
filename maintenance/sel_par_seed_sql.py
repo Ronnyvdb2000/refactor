@@ -36,7 +36,7 @@ def statements():
         if table == 'sel_par':
             # The post-seed snapshot adds `selectie`; compare only the seed
             # projection so a repeat cannot remove and then re-add snapshots.
-            comparisons.append("(SELECT jsonb_agg(d - 'selectie' ORDER BY d->>'strategie') FROM jsonb_array_elements(sel_par.strategie_details) d) IS DISTINCT FROM EXCLUDED.strategie_details")
+            comparisons.append("coalesce(sel_par.strategie_details,'[]'::jsonb) IS DISTINCT FROM EXCLUDED.strategie_details")
         insert = insert.replace('\n  ON CONFLICT', ' WHERE true\n  ON CONFLICT')
         insert += '\nWHERE ' + '\n OR '.join(comparisons) + '\nRETURNING 1'
         prefix = 'WITH seed_source AS MATERIALIZED ('+source+')'
