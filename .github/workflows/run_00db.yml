@@ -3,10 +3,14 @@ permissions:
 
 name: "Bot 00: FULL Scanner (041-059) Darvas Box"
 
-run-name: ${{ inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
+run-name: ${{ inputs.pipeline_recovery && format('Pipeline recovery | {0} | {1}', inputs.pipeline_recovery, github.workflow) || inputs.pipeline_slot && format('Pipeline source | {0} | {1}', inputs.pipeline_slot, github.workflow) || github.workflow }}
 on:
   workflow_dispatch:
     inputs:
+      pipeline_recovery:
+        description: Herstelidentiteit; alleen door de centrale sturing ingevuld
+        type: string
+        required: false
       pipeline_slot:
         description: Centrale cyclus en tijdslot; normaal leeg laten
         type: string
