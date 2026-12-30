@@ -409,11 +409,17 @@ def test_manual_drain_finishes_active_source_without_waiting_for_new_starts(monk
                     [done,run('b.yml','2026-12-04T20:02:00Z')]])
     monkeypatch.setattr(preflight,'get_runs',lambda *a:next(snapshots))
     waits=[]
-    report=preflight.wait('repo','unused',DAY,120,require_all=require_all,
+    if require_all:
+        with pytest.raises(preflight.SourcePreflightBlocked,match='Onvolledige brondekking'):
+            preflight.wait('repo','unused',DAY,120,require_all=True,
+                           clock=lambda:0,pause=waits.append)
+        assert waits==[30]
+        return
+    report=preflight.wait('repo','unused',DAY,120,require_all=False,
                           clock=lambda:0,pause=waits.append)
-    assert waits==[30]*expected_waits
+    assert waits==[30]
     assert not report['active']
-    assert bool(report['missing']) is (not require_all)
+    assert report['missing']
 
 
 @pytest.mark.parametrize('event,status,branch,deferred', [
