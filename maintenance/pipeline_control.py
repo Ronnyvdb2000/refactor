@@ -9,6 +9,7 @@ from urllib.request import Request, urlopen
 
 from maintenance.refresh_sel_par import expected_starts, get_runs, readiness, sources
 from maintenance.github_status import read_json, StatusReadUnavailable
+from maintenance.feature_attempts import producer_attempts
 from common.pipeline_cycle import ready_at, matches, EVENING_CYCLE_START
 
 FEATURE='refresh_sel_par.yml'
@@ -170,7 +171,7 @@ def feature_handoff(config, runs, cutoff, now):
     rules=policy()
     if previous:
         if previous.get('conclusion') not in ('failure','timed_out'):return None
-        if sum(int(r.get('run_attempt',1)) for r in rows)>=rules['max_attempts']:return None
+        if producer_attempts(rows,os.getenv('GITHUB_REPOSITORY'),os.getenv('GH_TOKEN'))>=rules['max_attempts']:return None
         ended=datetime.fromisoformat(previous.get('updated_at',previous['created_at']).replace('Z','+00:00'))
         # Completion events must not burn all feature attempts immediately on
         # the same provider outage; source retry settings may intentionally be 0.
@@ -207,7 +208,7 @@ def feature_recovery_status(config, runs, now):
         rows=[r for r in feature_rows if datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))>=closed]
         if row.get('conclusion') not in ('failure','timed_out'):
             return dict(result,state='stopped',run_id=row['id'],reason='Featurebouw gestopt; geen automatische nieuwe start')
-        if sum(int(r.get('run_attempt',1)) for r in rows)>=policy()['max_attempts']:
+        if producer_attempts(rows,os.getenv('GITHUB_REPOSITORY'),os.getenv('GH_TOKEN'))>=policy()['max_attempts']:
             return dict(result,state='exhausted',run_id=row['id'],reason='Featureherstelpogingen uitgeput; gericht herstel vereist')
     return dict(result,state='ready' if feature_handoff(config,runs,cutoff,now) else 'retry_wait',
                 reason='Featureherstel gereed' if not row else 'Featureherstel volgt begrensde herpogingen')
