@@ -15,6 +15,7 @@ def statements():
     stage = text.split('CREATE TEMP TABLE sel_par_refresh_stage ON COMMIT DROP AS\n', 1)[1].split(';\n', 1)[0]
     source = source.replace('p_cutoff', '%(cutoff)s')
     stage = stage.replace('pg_temp.sel_par_refresh_bron', 'seed_source')
+    stage = re.sub(r"jsonb_agg\(jsonb_build_object\('strategie'.*? AS strategie_details", "'[]'::jsonb AS strategie_details", stage)
     schema = text.split('IS DISTINCT FROM ARRAY[', 1)[1].split(']::text[]', 1)[0]
     columns = re.findall("'([^']+)'", schema)
     queries = []
@@ -35,12 +36,12 @@ def statements():
         if table == 'sel_par':
             # The post-seed snapshot adds `selectie`; compare only the seed
             # projection so a repeat cannot remove and then re-add snapshots.
-            comparisons.append("(SELECT jsonb_agg(d - 'selectie' ORDER BY d->>'strategie') FROM jsonb_array_elements(sel_par.strategie_details) d) IS DISTINCT FROM EXCLUDED.strategie_details")
+            comparisons.append("coalesce(sel_par.strategie_details,'[]'::jsonb) IS DISTINCT FROM EXCLUDED.strategie_details")
         insert = insert.replace('\n  ON CONFLICT', ' WHERE true\n  ON CONFLICT')
         insert += '\nWHERE ' + '\n OR '.join(comparisons) + '\nRETURNING 1'
         prefix = 'WITH seed_source AS MATERIALIZED ('+source+')'
         if table == 'sel_par':
             prefix += ', seed_stage AS MATERIALIZED ('+stage+')'
-        queries.append(prefix+', changed AS ('+insert+') SELECT count(*) FROM changed')
+        queries.append('SELECT 0' if table == 'selecties_onderzoek_strategie_bron' else prefix+', changed AS ('+insert+') SELECT count(*) FROM changed')
     queries.append(prefix + ' SELECT count(*),sum(selectie_bron_aantal),(SELECT count(*) FROM seed_source) FROM seed_stage')
     return columns, queries

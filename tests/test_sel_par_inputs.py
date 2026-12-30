@@ -13,7 +13,8 @@ def test_all_input_relations_are_served_by_sel_par():
     assert query.count('FROM public.sel_par')==4
     assert not re.search(r'\b(?:FROM|JOIN)\s+(?:public\.)?(?:selecties|generieke_technicals|generieke_fundamentals|forward_returns)\b',query,re.I)
     assert "fundamentals_tijdig_bekend" in query
-    assert "d->'selectie'" in query
+    assert "jsonb_to_record(to_jsonb(p))" in query
+    assert "d->'selectie'" not in query
     assert query.count("invoer_vrijgegeven'='true'")==4
 
 
@@ -91,7 +92,9 @@ def test_snapshot_step_and_release_do_not_rewrite_database_function():
     assert source.index('seed_selections(cursor')<source.index('snapshot_sql.read_text')
     assert source.index('context=publish_input_manifest(conn,cutoff,')<source.index('invoer_vrijgegeven')
     snapshot=(root/'maintenance/sql/20261122_sel_par_selection_snapshots.sql').read_text()
-    assert 'UPDATE public.sel_par' in snapshot
+    assert 'SELECT 1;' in snapshot
+    cleanup=(root/'maintenance/sel_par_seed.py').read_text()
+    assert 'DELETE FROM public.selecties_onderzoek_strategie_bron' in cleanup
     assert 'FUNCTION' not in snapshot and 'REVOKE' not in snapshot
 
 

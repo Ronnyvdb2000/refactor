@@ -50,6 +50,11 @@ def seed_r2(cursor, cutoff, force, sources):
     cursor.execute('SELECT pg_try_advisory_xact_lock(741206,10)')
     if not cursor.fetchone()[0]:
         raise RuntimeError('Een sel_par-verversing is al bezig')
+    from maintenance.selection_merge import collapse
+    removed = collapse(cursor, cutoff)
+    cursor.execute("SELECT 1 FROM public.sel_par WHERE datum::date<=%s AND coalesce(jsonb_array_length(strategie_details),0)>0 LIMIT 1", (cutoff,))
+    migrate = cursor.fetchone() is not None
+    force = force or bool(removed) or migrate
     cursor.execute('SELECT 1 FROM public.sel_par_runs WHERE selecties_tot=%s', (cutoff,))
     if cursor.fetchone() and not force:
         return dict(status='al_ververst', selecties_tot=str(cutoff))
@@ -69,7 +74,9 @@ def seed_r2(cursor, cutoff, force, sources):
     for query in queries[:2]:
         cursor.execute(query, dict(cutoff=cutoff))
         changed.append(cursor.fetchone()[0])
-    result = dict(status='selecties_overgezet', selecties_tot=str(cutoff),
+    cursor.execute('DELETE FROM public.selecties_onderzoek_strategie_bron WHERE datum::date<=%s', (cutoff,))
+    cursor.execute("UPDATE public.sel_par SET strategie_details='[]'::jsonb WHERE datum::date<=%s AND strategie_details IS DISTINCT FROM '[]'::jsonb", (cutoff,))
+    result = dict(merged_source_rows_removed=removed, status='selecties_overgezet', selecties_tot=str(cutoff),
                   bronselecties=total, aandeel_datums=staged_rows, strategie_rijen=staged_strategies,
                   changed_strategy_rows=changed[0],
                   changed_selection_rows=changed[1], bronruns=sources)
