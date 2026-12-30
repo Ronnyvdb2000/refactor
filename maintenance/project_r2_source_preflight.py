@@ -36,7 +36,7 @@ def wait(repository, token, cutoff, minutes, *, require_all=True, clock=time.mon
         # Missing/failed sources cannot become ready while the controller yields
         # to this feature run. Stop before taking the writer so it can schedule them.
         if require_all and not report['active'] and (report['missing'] or report['failed_sources']):
-            raise SourcePreflightBlocked('Ontbrekende of mislukte bronruns; geef centrale bronplanning vrij', report)
+            raise SourcePreflightBlocked('Onvolledige brondekking; geef centrale bronplanning vrij', report)
         remaining=deadline-clock()
         if remaining <= 0:
             if report['active']:
