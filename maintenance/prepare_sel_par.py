@@ -122,7 +122,7 @@ def prepare_inputs(conn, cutoff, root, *, workers=2, retry_delays=(), reuse_root
                   r2_writer_requested=False)
     report['tickers_pending'] = len(grouped)
     # Match the existing per-run writer budget and retain partial progress.
-    grouped = dict(list(grouped.items())[:2000])
+    grouped = dict(list(grouped.items())[:4000])
     if reuse_root:
         from maintenance.sel_par_prepared import PreparedInputs
         cache = PreparedInputs(reuse_root, cutoff)
