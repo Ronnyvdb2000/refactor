@@ -159,9 +159,10 @@ def labels(history, row, cutoff, diagnostics=None):
 
 
 def technical_values(indicators, selection_day):
-    target = pd.Timestamp(selection_day)
+    from common.model_inputs import technical_day
+    target = technical_day(selection_day)
     pos = indicators.index.searchsorted(target, side='right')-1
-    if pos < 251 or (target-indicators.index[pos]).days > 7:
+    if pos < 251 or indicators.index[pos] != target:
         return {}
     row = indicators.iloc[pos]
     values = {f'tech_{name}': finite(row.get(name.upper())) for name in TECH}
