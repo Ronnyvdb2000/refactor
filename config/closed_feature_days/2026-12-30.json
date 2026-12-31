@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "status": "closed_partial",
+  "selection_cutoff": "2026-12-30",
+  "artifact_id": 18330103471,
+  "artifact_sha256": "ff76d4c923f658f27b51d61e01ee7d465673dff8176aad2f858eb2f300078ac9",
+  "manifest_sha256": "7e59d97bb62aff455ba281b1defdadc8ea5bd64827d09b966f4722e5c0d2d730",
+  "manifest": {
+    "schema_version": 2,
+    "status": "ready",
+    "selection_cutoff": "2026-12-30",
+    "generated_at": "2026-12-31T12:46:47.046516+00:00",
+    "source_run_id": "52939572106",
+    "source_run_attempt": "2",
+    "source_sha": "24e88b96bc6893dd5e29fca20a5c258227d25610",
+    "rows_written": 3570,
+    "rows_by_date": {
+      "2026-12-28": 1060,
+      "2026-12-29": 1290,
+      "2026-12-30": 1220
+    },
+    "data_ready": true,
+    "readiness": {
+      "latest_selection_date": "2026-12-30",
+      "minimum_coverage": 0.8,
+      "coverage_by_selection_date": {
+        "2026-12-28": {
+          "expected_tickers": 1244,
+          "valid_tickers": 1060,
+          "excluded_tickers": 184,
+          "pending_tickers": 0
+        },
+        "2026-12-30": {
+          "expected_tickers": 1222,
+          "valid_tickers": 1220,
+          "excluded_tickers": 2,
+          "pending_tickers": 0
+        },
+        "2026-12-29": {
+          "expected_tickers": 1298,
+          "valid_tickers": 1290,
+          "excluded_tickers": 8,
+          "pending_tickers": 0
+        }
+      },
+      "required_parts": {
+        "selection_seed": true,
+        "source_scans": true,
+        "feature_enrichment": true
+      },
+      "source_manifests": [
+        {
+          "manifest": {
+            "bot": "beurssign",
+            "total": 14074,
+            "usable": 11350,
+            "cycle_id": "beurssign:46309507256",
+            "processed": 14074,
+            "config_hash": "ae7625f2fe33deb6f8485473ec66da1f184e1773653bb88e65a950af0a61b1ca",
+            "available_at": "2026-11-30T09:16:16.892133+00:00",
+            "decision_date": "2026-11-30",
+            "origin_run_id": "46309507256",
+            "universe_hash": "7a3a73397da7a516262224bb4ea52e63673ecc661c42a0b5f685335450ba16a4",
+            "schema_version": 1,
+            "publication_sha": "894e4f835d4a5dc2936c6453c88bc0878eab01ea",
+            "last_observed_at": "2026-11-30T09:16:14.717649+00:00",
+            "first_observed_at": "2026-11-29T20:59:15.291299+00:00",
+            "observations_hash": "0d2a40c34f2314a6abed5c49a54b68a5b5e57e29a82537a80beb56397693446b",
+            "publication_run_id": "46388565545",
+            "collection_complete": true
+          },
+          "manifest_hash": "35984377fd38dd4ac3bae9c121a85ff0ee9e0f51013148b06a643fa37beb802a"
+        }
+      ],
+      "source_coverage": {
+        "policy": "available_valid_selections_v1",
+        "status": "partial",
+        "missing": [],
+        "active": [],
+        "failed_sources": [
+          {
+            "id": 52866234021,
+            "workflow": "run_00mrEOD.yml",
+            "conclusion": "failure"
+          },
+          {
+            "id": 52823760704,
+            "workflow": "run_01hoogl.yml",
+            "conclusion": "failure"
+          }
+        ],
+        "suspended_sources": [
+          {
+            "reason": "Tijdelijk gepauzeerd op verzoek van de eigenaar; volledige broncyclus niet afgerond.",
+            "workflow": "run_01hoogl_full.yml",
+            "policy_id": "temporary-source-pause-20261228"
+          },
+          {
+            "reason": "Tijdelijk gepauzeerd op verzoek van de eigenaar tijdens herstel van de featureketen.",
+            "workflow": "weekly_run.yml",
+            "policy_id": "temporary-source-pause-20261228"
+          }
+        ],
+        "pending_full_cycles": [
+          {
+            "policy": "paused_full_outside_scheduled_day_v1",
+            "status": "paused_unpublished",
+            "cycle_id": "beurssign:51911153952",
+            "workflow": "run_01beurssignfull.yml",
+            "origin_run_id": "51911153952"
+          }
+        ]
+      }
+    }
+  },
+  "manifest_canonical_sha256": "38006ca0067a6a54f72bc7bc816a41be0cd813a29d0057c91bf2a23882927438",
+  "repository": "Ronnyvdb2000/refactor"
+}

@@ -26,7 +26,8 @@ def parameter_arguments(env):
 def plan(step,env):
     if step=='refresh':
         arguments=['--wait-minutes',env.get('SOURCE_WAIT') or '0']
-        if env.get('GITHUB_EVENT_NAME')=='schedule':arguments.append('--require-sources')
+        from maintenance.source_repair_policy import manual_partial_repair
+        if not manual_partial_repair(env):arguments.append('--require-sources')
         if env.get('FORCE_REFRESH')=='true':arguments.append('--force')
         return [('maintenance.refresh_sel_par',arguments)]
     if step=='parameter':

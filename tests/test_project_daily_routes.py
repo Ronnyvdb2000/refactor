@@ -14,7 +14,9 @@ def test_refresh_retains_schedule_source_gate_and_manual_zero_wait():
     assert daily.plan('refresh',{'GITHUB_EVENT_NAME':'schedule','FORCE_REFRESH':'true'}) == [
         ('maintenance.refresh_sel_par',['--wait-minutes','0','--require-sources','--force'])]
     assert daily.plan('refresh',{'SOURCE_WAIT':'120'}) == [
-        ('maintenance.refresh_sel_par',['--wait-minutes','120'])]
+        ('maintenance.refresh_sel_par',['--wait-minutes','120','--require-sources'])]
+    assert daily.plan('refresh',{'GITHUB_EVENT_NAME':'workflow_dispatch','ALLOW_PARTIAL_SOURCE_REPAIR':'true'}) == [
+        ('maintenance.refresh_sel_par',['--wait-minutes','0'])]
 
 
 def test_parameter_failure_stops_before_scoring_and_records_failed_stage(monkeypatch,tmp_path):

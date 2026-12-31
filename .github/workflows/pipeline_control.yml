@@ -6,6 +6,8 @@ on:
     paths:
       - maintenance/pipeline_control.py
       - maintenance/pipeline_followup.py
+      - maintenance/closed_feature_days.py
+      - config/closed_feature_days/**
       - config/pipeline_controller_recovery.json
       - .github/workflows/pipeline_control.yml
   workflow_call:

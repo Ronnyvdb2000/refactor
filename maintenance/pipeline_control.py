@@ -11,6 +11,7 @@ from maintenance.refresh_sel_par import expected_starts, get_runs, readiness, so
 from maintenance.github_status import read_json, StatusReadUnavailable
 from maintenance.feature_attempts import producer_attempts
 from common.pipeline_cycle import ready_at, matches, EVENING_CYCLE_START
+from maintenance.closed_feature_days import closure as day_closure
 
 FEATURE='refresh_sel_par.yml'
 READ_FAILURE_STEP='Statuslezing mislukt vóór startopdracht'
@@ -51,6 +52,10 @@ def plan(config, runs, cutoff, now, limit=1):
     result=dict(source_status=report,source_workflows=sorted(config),dispatch=[],reason='status_only',release_verified=False)
     result['feature_recovery']=feature_recovery_status(config,runs,now)
     result['queue_warning']=[r['id'] for r in runs if r['id'] in {a['id'] for a in report['active']} and now-datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))>timedelta(minutes=30)]
+    closed_day = day_closure(cutoff,runs,now)
+    if closed_day:
+        result.update(closed_partial=closed_day, reason='Selectiedag expliciet gedeeltelijk afgesloten; ontbrekende bronnen blijven vastgelegd')
+        return result
     if report['failed_sources']:
         result['reason']='Mislukte bronrun vereist beoordeling; geen automatische retry'
         return result
@@ -178,6 +183,7 @@ def feature_handoff(config, runs, cutoff, now):
     if cutoff != now.date()-timedelta(days=1):return None
     closed=datetime.combine(cutoff+timedelta(days=1),datetime.min.time(),timezone.utc)
     if now<closed:return None
+    if day_closure(cutoff,runs,now):return None
     report=readiness(config,runs,cutoff)
     if any(report[key] for key in ('missing','active','failed_sources')):return None
     if any(r.get('head_branch')=='main' and r.get('path','').split('/')[-1] in config
@@ -211,6 +217,10 @@ def feature_recovery_status(config, runs, now):
     result=dict(selection_cutoff=str(cutoff),release_verified=False)
     report=readiness(config,runs,cutoff)
     result['sources']=report
+    closed_day=day_closure(cutoff,runs,now)
+    if closed_day:
+        return dict(result,state='closed_partial',closure=closed_day,
+                    reason='Gedeeltelijk herstel expliciet afgesloten; geen nieuwe featurebouw voor deze dag')
     feature_rows=[r for r in runs if r.get('head_branch')=='main'
                   and r.get('path','').split('/')[-1]==FEATURE]
     active=[r for r in feature_rows if r['status']!='completed']
@@ -403,6 +413,9 @@ def restart_plan(config,runs,now,intent):
     day=intent['day'];rules=policy()
     result=plan(config,runs,day,now)
     result.update(dispatch=[],retry=None,skipped=[],restart_day=str(day),restart_request=intent['request_id'],dispatch_slot=None)
+    if result.get('closed_partial'):
+        result['restart_complete']=True
+        return result
     if result['source_status']['active']:
         result['reason']='Herstart wacht op afronding van alle actieve/wachtende bronnen'
         return result
@@ -597,6 +610,10 @@ def _main():
         return automatic_plan(config,rows,now) if action in ('auto','next') else plan(config,rows,cutoff,now)
     result=choose(runs)
     result.update(action=action,selection_cutoff=str(cutoff),submitted=[])
+    closed=result.get('feature_recovery',{}).get('closure')
+    if closed:
+        print(json.dumps(dict(status='closed_partial', selection_cutoff=closed['selection_cutoff'],
+                              source_run_id=closed['source_run_id'], release_verified=False)),flush=True)
     path=Path('results/pipeline_control.json');path.parent.mkdir(exist_ok=True)
     result['status']='status_report'
     try:

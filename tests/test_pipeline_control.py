@@ -135,7 +135,7 @@ def test_workflow_waits_before_writer_and_rechecks_durable_sources():
     assert not any('export REFRESH_STARTED_AT=' in s.get('run','') for s in worker['steps'])
     assert worker['concurrency']['group']=='project-r2-writer'
     from maintenance.project_r2_daily_step import plan
-    assert plan('refresh',{'SOURCE_WAIT':'0'})==[('maintenance.refresh_sel_par',['--wait-minutes','0'])]
+    assert plan('refresh',{'SOURCE_WAIT':'0'})==[('maintenance.refresh_sel_par',['--wait-minutes','0','--require-sources'])]
 
 
 def test_control_has_safe_schedule_and_no_database_credentials():
@@ -158,15 +158,16 @@ def test_preflight_failure_cannot_publish_start_output(monkeypatch,tmp_path):
     assert result['status']=='blocked' and result['release_verified'] is False
 
 
-@pytest.mark.parametrize('event,require_all', [('workflow_dispatch',False),('schedule',True)])
-def test_preflight_passes_fixed_start_time_and_cutoff_to_worker(monkeypatch,tmp_path,event,require_all):
-    # Legacy manual-repair behavior without an explicit operator pause.
+@pytest.mark.parametrize('event,partial,require_all', [('workflow_dispatch','false',True),('schedule','false',True),('workflow_dispatch','true',False)])
+def test_preflight_passes_fixed_start_time_and_cutoff_to_worker(monkeypatch,tmp_path,event,partial,require_all):
+    # Only an explicit manual partial repair may drain incomplete sources.
     monkeypatch.setattr(preflight, 'sources', lambda: {})
     monkeypatch.chdir(tmp_path)
     for key,value in dict(GITHUB_REPOSITORY='owner/repo',GH_TOKEN='unused',SOURCE_WAIT='120',
                           GITHUB_OUTPUT=str(tmp_path/'output')).items():monkeypatch.setenv(key,value)
     captured=[]
     monkeypatch.setenv('GITHUB_EVENT_NAME',event)
+    monkeypatch.setenv('ALLOW_PARTIAL_SOURCE_REPAIR',partial)
     def wait(repo,token,cutoff,minutes,**kwargs):
         captured.append((cutoff,minutes,kwargs['require_all']));return dict(missing=[],active=[],failed_sources=[])
     monkeypatch.setattr(preflight,'wait',wait)
@@ -385,7 +386,7 @@ def test_source_resume_calls_central_planning_after_releasing_the_r2_job():
     assert central['concurrency']['group']=='pipeline-control-main'
 
 
-def test_daily_result_workflows_supply_telegram_to_prepared_r2_workers():
+def test_daily_result_workflows_preserve_reviewed_notification_settings():
     for filename, names in [('run_00supervar.yml',['bot-00super-eu-r2','bot-00super-na-r2']),
                             ('run_01hoogl.yml',['bot-01hoogl-r2'])]:
         workflow=yaml.load(Path('.github/workflows',filename).read_text(),Loader=yaml.BaseLoader)
@@ -397,8 +398,9 @@ def test_daily_result_workflows_supply_telegram_to_prepared_r2_workers():
             continue
         for name in names:
             worker=next(s for s in workflow['jobs'][name]['steps'] if s.get('uses')=='./.github/actions/project-r2-module')
-            assert worker['env']['TELEGRAM_TOKEN']=='${{ secrets.TELEGRAM_TOKEN }}'
-            assert worker['env']['TELEGRAM_CHAT_ID']=='${{ secrets.TELEGRAM_CHAT_ID }}'
+            # Owner disabled SuperVAR Telegram in f1b4e0e9; keep that choice.
+            assert 'TELEGRAM_TOKEN' not in worker['env']
+            assert 'TELEGRAM_CHAT_ID' not in worker['env']
 
 
 @pytest.mark.parametrize('require_all,expected_waits', [(False,1),(True,2)])
