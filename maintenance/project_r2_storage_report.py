@@ -14,19 +14,22 @@ from maintenance.project_r2_run import DEFAULT_MAX_PROJECT_BYTES
 
 
 def report(objects, *, max_bytes=DEFAULT_MAX_PROJECT_BYTES, grace_days=7, now=None):
+    # `now` pins retention eligibility across reviewed cleanup batches. Mutable
+    # registry/lease objects can legitimately be newer than that proof boundary.
     now = now or datetime.now(timezone.utc)
     entries = inventory(objects)
     accounting = usage(entries,max_bytes=max_bytes)
     journal = Journal(R2Store(objects.client,objects.bucket,'project/v1/transactions'))
     checkpoints = R2Store(objects.client,objects.bucket,'project/v1/manifests')
     _,registry,etag = _registry_read(journal)
-    retention = plan(journal,checkpoints,registry,entries,now or datetime.now(timezone.utc),
+    retention = plan(journal,checkpoints,registry,entries,now,
                      grace_days=grace_days)
     # A changed registry invalidates the plan just as a changed head does.
     if _registry_read(journal)[2] != etag:
         retention = dict(status='blocked_registry_changed',dry_run=True,candidates=[])
     return dict(storage=accounting,retention=retention,objects_deleted=0,
-                details=details(entries, retention, now))
+                retention_planned_at=now.isoformat(),
+                details=details(entries, retention, datetime.now(timezone.utc)))
 
 
 def main():

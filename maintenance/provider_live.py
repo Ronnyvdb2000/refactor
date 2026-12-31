@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import re
 from botocore.exceptions import ClientError
-from common.shared_quotes import canonical,digest,moment,policy,verification_scope
+from common.shared_quotes import canonical,digest,moment,policy,verification_scope,QuoteSnapshotExpired
 from maintenance.shared_quote_pilot import storage,calculate,calculate_prepared,DIRECT_DAILY_CONSUMERS
 from common.provider_universe import live_symbols
 
@@ -28,11 +28,61 @@ def read_pointer(objects):
 
 
 def materialize(objects,key,folder,now,*,require_current=True):
-    frame,value,_=objects.fetch(key,folder,now=now)
+    try:
+        frame,value,_=objects.fetch(key,folder,now=now)
+    except QuoteSnapshotExpired as error:
+        reviewed_package(error.manifest,require_current=require_current)
+        raise
+    reviewed_package(value,require_current=require_current)
+    return frame,value
+
+
+def reviewed_package(value,*,require_current=True):
     if (value.get('version')!=2 or not set(value['requested'])<=set(live_symbols())
             or (require_current and set(value['requested'])!=set(live_symbols()))):
         raise ValueError('Unreviewed daily shared package')
-    return frame,value
+
+
+def fetch_for_consumer(objects,key,folder,*,now=None):
+    """Admit the exact package or explicitly disable the expired overlay.
+
+    No provider requests happen here. If queueing expired the package, bots use
+    current central history and their existing native provider route. Invalid
+    manifests, future data and storage/integrity errors still abort the job.
+    """
+    now=now or datetime.now(timezone.utc)
+    subset=str(folder)
+    try:
+        _,value=materialize(objects,key,folder,now)
+        status='shared_package_ready'
+    except QuoteSnapshotExpired as error:
+        value=error.manifest
+        subset=''
+        (Path(folder)/'manifest.json').unlink(missing_ok=True)
+        status='expired_shared_package_native_route'
+        print('::warning::Gedeeld koerspakket verlopen tijdens wachten; '
+              'oude rijen geweigerd. Gebruik actuele centrale historie en de bestaande providerroute.',flush=True)
+    # Only this materialization step receives object-storage credentials.
+    from common.central_quote_reader import materialize as central_materialize,consumer_tickers
+    central_folder=Path(folder)/'central'
+    central=central_materialize(central_folder,now=now,
+        tickers=consumer_tickers(os.getenv('SHARED_QUOTES_CONSUMER','')))
+    report=dict(status=status,manifest_key=key,checked_at=now.isoformat(),
+        prepared_cutoff=value['cutoff'],prepared_available_at=value['available_at'],
+        shared_package_enabled=bool(subset),central=central,provider_requests_in_admission=0)
+    path=Path('results/shared_quote_admission.json')
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(json.dumps(report,indent=2)+'\n')
+    if os.getenv('GITHUB_ENV'):
+        with open(os.environ['GITHUB_ENV'],'a') as output:
+            output.write('SHARED_QUOTES_SUBSET_PATH='+subset+'\n')
+            output.write('CENTRAL_QUOTES_PATH='+str(central_folder.resolve())+'\n')
+    if os.getenv('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as output:
+            output.write('\nGedeelde koersinvoer: **'+status+'**; pakketpeildatum '+value['cutoff']+
+                         '. Verlopen rijen worden niet gebruikt.\n')
+    print(json.dumps(report),flush=True)
+    return report
 
 
 def ensure(objects,folder,*,now=None,collector=None):
@@ -70,15 +120,7 @@ def main():
     objects=storage()
     if args.mode=='fetch':
         if not args.manifest_key:raise ValueError('Missing prepared manifest key')
-        materialize(objects,args.manifest_key,args.folder,datetime.now(timezone.utc))
-        # Export centrally stored names outside the original US subset as well.
-        # Only this materialization step receives object-storage credentials.
-        from common.central_quote_reader import materialize as central_materialize,consumer_tickers
-        central_folder=Path(args.folder)/'central'
-        central_materialize(central_folder,tickers=consumer_tickers(os.getenv('SHARED_QUOTES_CONSUMER','')))
-        if os.getenv('GITHUB_ENV'):
-            with open(os.environ['GITHUB_ENV'],'a') as output:
-                output.write('CENTRAL_QUOTES_PATH='+str(central_folder.resolve())+'\n')
+        fetch_for_consumer(objects,args.manifest_key,args.folder)
         return
     if os.getenv('GITHUB_REF')!='refs/heads/main':raise ValueError('Main branch required')
     report=ensure(objects,args.folder)
