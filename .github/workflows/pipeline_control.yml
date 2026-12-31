@@ -1,6 +1,13 @@
 name: A A Pipeline - centraal status en volgende batch
 run-name: Pipeline control | ${{ inputs.action || 'auto' }} | ${{ inputs.selection_date || '' }}
 on:
+  push:
+    branches: [main]
+    paths:
+      - maintenance/pipeline_control.py
+      - maintenance/pipeline_followup.py
+      - config/pipeline_controller_recovery.json
+      - .github/workflows/pipeline_control.yml
   workflow_call:
   workflow_run:
     workflows:

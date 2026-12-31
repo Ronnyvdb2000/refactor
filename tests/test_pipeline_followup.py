@@ -61,7 +61,7 @@ def test_final_job_race_waits_before_planning_next_source(monkeypatch):
 
 
 @pytest.mark.parametrize('changes',[
-    dict(id=43),dict(run_attempt=2),dict(head_branch='feature'),
+    dict(id=43),dict(head_branch='feature'),
     dict(head_repository=dict(full_name='stranger/repo')),
     dict(path='.github/workflows/unmanaged.yml'),dict(event='pull_request'),
     dict(display_title='Manual experiment')])
@@ -158,3 +158,65 @@ def test_resume_handoff_is_only_valid_for_checkpoint_source(monkeypatch, workflo
     else:
         with pytest.raises(ValueError):
             followup.wait_for_source('owner/repo','token',42,1,{workflow})
+
+
+@pytest.mark.parametrize('conclusion',['success','failure','cancelled'])
+def test_older_followup_observes_latest_attempt_without_inventing_success(monkeypatch,conclusion):
+    row=dict(source(conclusion=conclusion), run_attempt=3)
+    monkeypatch.setattr(followup,'urlopen',Mock(return_value=response(row)))
+    result=followup.wait_for_source('owner/repo','token',42,2,{'a.yml'})
+    assert result['requested_source_attempt']=='2'
+    assert result['source_run_attempt']=='3' and result['superseded'] is True
+    assert result['conclusion']==conclusion and result['release_verified'] is False
+
+
+def test_superseded_followup_waits_for_newest_attempt_to_finish(monkeypatch):
+    opener=Mock(side_effect=[response(dict(source('in_progress',None),run_attempt=2)),
+                            response(dict(source(conclusion='failure'),run_attempt=3))])
+    monkeypatch.setattr(followup,'urlopen',opener)
+    pauses=[]
+    result=followup.wait_for_source('owner/repo','token',42,1,{'a.yml'},pause=pauses.append)
+    assert pauses==[10] and result['source_run_attempt']=='3'
+    assert result['conclusion']=='failure' and result['release_verified'] is False
+
+
+@pytest.mark.parametrize('actual',[0,True,'3',None])
+def test_malformed_attempt_never_advances(monkeypatch,actual):
+    monkeypatch.setattr(followup,'urlopen',Mock(return_value=response(dict(source(),run_attempt=actual))))
+    with pytest.raises(ValueError):
+        followup.wait_for_source('owner/repo','token',42,1,{'a.yml'})
+
+
+def test_source_attempt_older_than_requested_is_rejected(monkeypatch):
+    monkeypatch.setattr(followup,'urlopen',Mock(return_value=response(source())))
+    with pytest.raises(ValueError):
+        followup.wait_for_source('owner/repo','token',42,2,{'a.yml'})
+
+
+@pytest.mark.parametrize('error',[ValueError('untrusted'),RuntimeError('timeout')])
+def test_rejected_fence_is_marked_read_only_without_dispatch(monkeypatch,tmp_path,error):
+    monkeypatch.chdir(tmp_path)
+    for key,value in dict(GITHUB_REF='refs/heads/main',GITHUB_REPOSITORY='owner/repo',
+            GH_TOKEN='unused',PIPELINE_ACTION='next',PIPELINE_DATE='',PIPELINE_SOURCE_RUN_ID='42',
+            PIPELINE_SOURCE_ATTEMPT='1',GITHUB_OUTPUT=str(tmp_path/'output')).items():
+        monkeypatch.setenv(key,value)
+    monkeypatch.setattr(followup,'wait_for_source',Mock(side_effect=error))
+    post=Mock();monkeypatch.setattr(followup,'request_next',post)
+    monkeypatch.setattr('sys.argv',['pipeline_followup','--wait'])
+    with pytest.raises(type(error)):
+        followup.main()
+    post.assert_not_called()
+    assert Path('output').read_text()=='read_only_failure=true\n'
+    report=json.loads(Path('results/pipeline_followup.json').read_text())
+    assert report['status']=='source_fence_failed' and report['submitted']==[]
+
+
+def test_uncertain_source_post_is_never_marked_read_only(monkeypatch,tmp_path):
+    monkeypatch.chdir(tmp_path)
+    for key,value in dict(GITHUB_REF='refs/heads/main',GITHUB_REPOSITORY='owner/repo',
+            GH_TOKEN='unused',GITHUB_RUN_ID='42',GITHUB_RUN_ATTEMPT='1',
+            GITHUB_OUTPUT=str(tmp_path/'output')).items():monkeypatch.setenv(key,value)
+    monkeypatch.setattr(followup,'request_next',Mock(side_effect=TimeoutError('uncertain')))
+    monkeypatch.setattr('sys.argv',['pipeline_followup'])
+    with pytest.raises(TimeoutError):followup.main()
+    assert not Path('output').exists()

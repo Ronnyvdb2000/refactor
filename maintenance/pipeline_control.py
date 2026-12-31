@@ -105,8 +105,16 @@ def policy():
     return json.loads((Path(__file__).resolve().parents[1]/'config/pipeline_policy.json').read_text())
 
 
+def reviewed_controller_failures():
+    path = Path(__file__).resolve().parents[1]/'config/pipeline_controller_recovery.json'
+    value = json.loads(path.read_text())
+    if value.get('version') != 1:
+        raise ValueError('Unknown controller recovery review')
+    return value['read_only_failures']
+
+
 def read_only_controller_failure(run):
-    """Only a trusted, attempt-specific workflow marker proves no command started."""
+    """Require exact job evidence before treating a failure as a pre-command stop."""
     repository,token=os.getenv('GITHUB_REPOSITORY'),os.getenv('GH_TOKEN')
     if (not repository or not token or run.get('conclusion')!='failure'
             or run.get('head_repository',{}).get('full_name')!=repository
@@ -129,8 +137,19 @@ def read_only_controller_failure(run):
             or job.get('status')!='completed' or job.get('conclusion')!='failure'):
         return False
     failed=[step.get('name') for step in job.get('steps',[]) if step.get('conclusion')=='failure']
-    return any(sorted(failed)==sorted([step,READ_FAILURE_STEP])
-               for step in (CONTROL_STEP,SOURCE_FENCE_STEP))
+    if any(sorted(failed)==sorted([step,READ_FAILURE_STEP])
+           for step in (CONTROL_STEP,SOURCE_FENCE_STEP)):
+        return True
+    # Historical fence failures had no marker, but planning was visibly skipped.
+    planning = [s for s in job.get('steps',[]) if s.get('name') == CONTROL_STEP]
+    if failed == [SOURCE_FENCE_STEP] and len(planning) == 1 and planning[0].get('conclusion') == 'skipped':
+        return True
+    # Only these exact jobs were manually reviewed: their traceback stops at
+    # the barrier before any dispatch. Unknown failures still fail closed.
+    return failed == [CONTROL_STEP] and any(
+        item == dict(run_id=ident, run_attempt=attempt, head_sha=run['head_sha'],
+                     job_id=job.get('id'), reason='reviewed_blocked_before_dispatch')
+        for item in reviewed_controller_failures())
 
 
 def controller_barrier(runs,now,not_before=None):
