@@ -16,6 +16,8 @@ from common import db_logger as db
 from meta_models import a_par_model as parameter
 from combiners import a_trade_combi as combi
 from scripts import bouw_forward_returns as forward
+
+
 def postgres_module():
     if os.getenv('STORAGE_POSTGRES_REQUIRED') == '1':
         return importlib.import_module('pgserver')
@@ -131,8 +133,6 @@ def test_parameter_same_day_price_never_selects_null_or_stale(database):
         ('A',None,'2026-11-13','null'),
         ('A',20.25,'2026-11-13','valid'),
         ('B',30.,'2026-11-12','stale'),
-        ('C',0.,'2026-11-13','zero'),
-        ('D',-5.,'2026-11-13','negative'),
         ('G',15.5,'2026-11-13','first'),
         ('G',99.,'2026-11-13','later'),
     ]:
@@ -149,7 +149,10 @@ def test_parameter_same_day_price_never_selects_null_or_stale(database):
     with psycopg2.connect(database) as conn,conn.cursor() as cur:
         # The model's rewritten input name; isolate price selection from feature joins.
         cur.execute('CREATE TEMP VIEW __sp_selecties AS SELECT * FROM selecties')
+        # Seed corrupt legacy prices directly: the current writer rejects these.
         cur.execute("INSERT INTO selecties(ticker,datum,strategie,koers) VALUES "
+                    "('C','2026-11-13','zero',0),"
+                    "('D','2026-11-13','negative',-5),"
                     "('E','2026-11-13','infinite','Infinity'::real),"
                     "('F','2026-11-13','nan','NaN'::real)")
         cur.execute("WITH sel AS MATERIALIZED ("+match[1]+") "
