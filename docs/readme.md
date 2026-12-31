@@ -7,6 +7,7 @@ Zie de [hoofdhandleiding](../readme.md) voor installatie en dataflow.
 - [Gedateerde productiestatus en openstaande acceptatiecriteria](EVALUATION.md)
 - [Productiecontrole en bronherstel van 22 december](production_review_20261222.md)
 - [Dependencyprofielen en versiebeheer](dependencies.md)
+- [R2-opruiming: vast retentiebewijs en actuele metadatatijd](cleanup_time_boundary.md)
 - [Centrale pipelinebediening](pipeline_control.md)
 - [Pipelinecontract](pipeline_contract.md)
 - [Broncyclus: diagnose en eerste correcties op 18 december](source_cycle_recovery_20261218.md)

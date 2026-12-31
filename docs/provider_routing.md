@@ -369,3 +369,26 @@ lokale gecontroleerde invoer lezen; SuperVAR Europa is eveneens gekoppeld.
 De daadwerkelijke dekking groeit pas wanneer de nieuwe collector op main draait.
 Zie [centrale tickerhistorie](central_history.md) voor de opslaggrens,
 correctiecontroles, hervatregels en de resterende providerterugval.
+
+### Verlopen dagpakket bij toelating tot de botjob
+
+Een pakket kan na voorbereiding op `project-r2-writer` wachten en daarbij de
+UTC-dag of de twaalfuursgrens passeren. `provider_live fetch` onderscheidt daarom
+een aantoonbaar verlopen pakket van ongeldige, toekomstige of corrupte invoer.
+Manifest én blokken worden gecontroleerd; verlopen rijen worden nooit gebruikt.
+
+Uitsluitend bij een verder geldig verlopen pakket wordt de gedeelde overlay
+voor volgende jobstappen expliciet uitgezet. De actuele centrale historie wordt
+nog wel gematerialiseerd. Niet centraal beschikbare tickers volgen daarna de
+bestaande native providerroute van de bot, inclusief haar limieten en foutbeleid.
+Dit kan meer Yahoo-verzoeken veroorzaken en garandeert geen beschikbaarheid.
+De toelatingsstap zelf doet geen providerverzoeken, verhoogt geen gratis budget
+en wijzigt geen historisch bronmoment of selectiedatum.
+
+De waarschuwing en jobsummary noemen `expired_shared_package_native_route`;
+`results/shared_quote_admission.json` bewaart de oorspronkelijke manifestkey,
+peildatum, beschikbaarheidstijd, controletijd en centrale materialisatietelling.
+Het rapport wordt door de gedeelde R2-module als artifact bewaard. Een verse
+gedeeltelijke dataset behoudt haar bestaande ontbrekende-tickerbeleid. De
+gewone snapshotlezers blijven verlopen pakketten weigeren en starten zelf geen
+verborgen providerfallback.

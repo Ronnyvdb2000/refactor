@@ -64,6 +64,60 @@ def test_revalidation_uses_reviewed_age_boundary_without_skipping_head_checks(mo
     assert storage.report(objects, now=now)['retention']['status'] == 'blocked_unverified_head'
 
 
+def test_registry_repair_then_cleanup_accepts_later_metadata_without_aging_candidates(monkeypatch):
+    from datetime import datetime, timedelta
+    from common.backtest_storage import canonical
+    from common.project_maintenance import read_fence
+    from common import project_registry_repair as repair
+    from maintenance import project_r2_cleanup as runner, project_r2_storage_report as storage
+    from test_project_retention import setup
+
+    client, objects, journal, registry, proof_time = setup()
+    measured = proof_time + timedelta(minutes=5)
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return measured
+    monkeypatch.setattr(storage, 'datetime', Clock)
+    modified, deleted = {}, []
+    put = client.put_object
+    def write(**kwargs):
+        put(**kwargs)
+        modified[kwargs['Key']] = measured
+    def remove(Bucket, Key):
+        client.values.pop(Key)
+        deleted.append(Key)
+    monkeypatch.setattr(client, 'put_object', write)
+    monkeypatch.setattr(client, 'delete_object', remove, raising=False)
+    def entries(_):
+        return [dict(Key=k, Size=len(v[0]), LastModified=modified.get(k, proof_time-timedelta(days=14)))
+                for k, v in client.values.items()]
+    for module in (repair, storage, runner):
+        monkeypatch.setattr(module, 'inventory', entries)
+    client.put_object(Bucket=objects.bucket, Key='project/v1/retention.json', Body=canonical(registry))
+    old = 'project/v1/values/ff/' + 'f'*64 + '.json.gz'
+    young = old.replace('f'*64, 'e'*64)
+    for key in (old, young):
+        client.put_object(Bucket=objects.bucket, Key=key, Body=b'orphan')
+    modified[old] = proof_time-timedelta(days=14)
+    # This object crosses the age threshold during repair, but was not reviewed.
+    modified[young] = proof_time-timedelta(days=7)+timedelta(minutes=1)
+
+    repaired = repair.repair(objects, now=proof_time)
+    assert repaired['status'] == 'registry_verified'
+    report = storage.report(objects, now=proof_time)
+    assert report['retention_planned_at'] == proof_time.isoformat()
+    assert report['details']['measured_at'] == measured.isoformat()
+    assert report['retention']['candidates'] == [old]
+    result = runner.drain(objects, lambda: storage.report(objects, now=proof_time)['retention'])
+    assert result['objects_deleted'] == 1 and deleted == [old]
+    assert young in client.values and not read_fence(objects)[0]['active']
+    # Separating clocks must not legitimize genuinely future inventory metadata.
+    modified[young] = measured+timedelta(seconds=1)
+    with pytest.raises(ValueError, match='Invalid storage detail inventory'):
+        storage.report(objects, now=proof_time)
+
+
 def test_drain_rebuilds_after_each_batch_and_stops_at_the_object_bound(monkeypatch):
     from maintenance import project_r2_cleanup as runner
     from test_project_cleanup import environment, KEY

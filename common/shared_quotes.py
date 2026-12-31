@@ -19,6 +19,13 @@ CONSUMERS = ('bot_00vcp','bot_00mr-eod','bot_00db','bot_00supervar-na','bot_00xx
 QUOTE_ONLY_CONSUMERS = ('bot_00cs','bot_00dm')
 
 
+class QuoteSnapshotExpired(ValueError):
+    """A structurally valid snapshot has expired; it must never be consumed."""
+    def __init__(self, manifest):
+        super().__init__('Quote snapshot is stale/future or belongs to another day')
+        self.manifest = manifest
+
+
 def verification_scope(consumer):
     if consumer not in CONSUMERS:raise ValueError('Unsupported quote consumer')
     if consumer in QUOTE_ONLY_CONSUMERS:return 'quote_input_only'
@@ -239,7 +246,14 @@ class Quotes:
         (folder/'manifest.json').unlink(missing_ok=True)
         raw,_=self.get(key,MAX_MANIFEST)
         if digest(raw)!=key.rsplit('/',1)[1][:-5]:raise ValueError('Manifest digest mismatch')
-        value=json.loads(raw);validate_manifest(value,now)
+        value=json.loads(raw)
+        expired=None
+        try:
+            validate_manifest(value,now)
+        except QuoteSnapshotExpired as error:
+            # Verify blocks as well before classifying a package as expired.
+            # Corrupt objects must not be hidden by workflow fallback.
+            expired=error
         frames=[];total=0
         for block in value['blocks']:
             data,_=self.get(block['key'],block['bytes']);total+=len(data)
@@ -262,6 +276,8 @@ class Quotes:
             from common.provider_quotes import validate_history
             for ticker,group in frame.groupby('Ticker'):
                 validate_history(ticker,group,value['cutoff'])
+        if expired is not None:
+            raise expired
         folder=Path(folder);folder.mkdir(parents=True,exist_ok=True)
         # A local materialization can only be used after full validation.
         (folder/'manifest.json').unlink(missing_ok=True)
@@ -298,11 +314,6 @@ def validate_manifest(value,now):
     if routed:
         from common.provider_quotes import expected_cutoff
         expected=expected_cutoff(now.date(),value['requested'])
-    if (not started<=available<=now or started.date()!=available.date()
-            or available.date()!=now.date()
-            or now-available>timedelta(hours=cfg['max_age_hours'])
-            or expected!=value['cutoff']):
-        raise ValueError('Quote snapshot is stale/future or belongs to another day')
     seen=set();total=0
     for b in value['blocks']:
         if (not re.fullmatch(PREFIX+r'/blocks/[a-f0-9]{64}\.parquet',b['key'])
@@ -323,6 +334,15 @@ def validate_manifest(value,now):
             or not set(value['stale'])<=seen
             or value['quality']!=('partial' if value['missing'] or value['stale'] else 'complete')):
         raise ValueError('Invalid quote quality/coverage')
+    # Keep corruption/future input distinct from an otherwise valid package
+    # expiring in a workflow queue. Low-level readers reject both unchanged.
+    cutoff = datetime.strptime(value['cutoff'], '%Y-%m-%d').date().isoformat()
+    if (cutoff != value['cutoff'] or not started<=available<=now or started.date()!=available.date()
+            or cutoff > expected):
+        raise ValueError('Quote snapshot is stale/future or belongs to another day')
+    if (available.date()!=now.date()
+            or now-available>timedelta(hours=cfg['max_age_hours']) or cutoff!=expected):
+        raise QuoteSnapshotExpired(value)
 
 
 def local_history(folder,tickers,*,period,start,end,auto_adjust,consumer,now=None):
