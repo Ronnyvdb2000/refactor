@@ -198,3 +198,41 @@ def test_source_fence_read_exhaustion_can_be_proven_safe(monkeypatch,tmp_path):
     with pytest.raises(status.StatusReadUnavailable):followup.main()
     assert Path('output').read_text()=='read_only_failure=true\n'
     assert json.loads(Path('results/pipeline_followup.json').read_text())['status']=='status_read_failed'
+
+
+@pytest.mark.parametrize('planning',['skipped','success','failure',None])
+def test_legacy_fence_failure_is_safe_only_when_planning_was_skipped(monkeypatch,planning):
+    monkeypatch.setenv('GITHUB_REPOSITORY','owner/repo');monkeypatch.setenv('GH_TOKEN','unused')
+    proof=job_proof();proof['jobs'][0]['id']=77
+    monkeypatch.setattr(control,'reviewed_controller_failures',lambda:[dict(
+        run_id=42,run_attempt=1,head_sha='a'*40,job_id=77,reason='reviewed_fence_before_planning')])
+    proof['jobs'][0]['steps']=[dict(name=control.SOURCE_FENCE_STEP,conclusion='failure')]
+    if planning is not None:
+        proof['jobs'][0]['steps'].append(dict(name=control.CONTROL_STEP,conclusion=planning))
+    monkeypatch.setattr(control,'urlopen',Mock(return_value=response(proof)))
+    assert control.read_only_controller_failure(controller_run()) is (planning=='skipped')
+
+
+@pytest.mark.parametrize('change',[None,'run','attempt','sha','job','extra_failure'])
+def test_review_receipt_only_recovers_exact_precommand_failure(monkeypatch,change):
+    monkeypatch.setenv('GITHUB_REPOSITORY','owner/repo');monkeypatch.setenv('GH_TOKEN','unused')
+    proof=job_proof();proof['jobs'][0]['id']=77;proof['jobs'][0]['steps'].pop()
+    receipt=dict(run_id=42,run_attempt=1,head_sha='a'*40,job_id=77,
+                 reason='reviewed_blocked_before_dispatch')
+    if change=='run':receipt['run_id']=43
+    if change=='attempt':receipt['run_attempt']=2
+    if change=='sha':receipt['head_sha']='b'*40
+    if change=='job':receipt['job_id']=78
+    if change=='extra_failure':proof['jobs'][0]['steps'].append(dict(name='Upload evidence',conclusion='failure'))
+    monkeypatch.setattr(control,'reviewed_controller_failures',lambda:[receipt])
+    monkeypatch.setattr(control,'urlopen',Mock(return_value=response(proof)))
+    assert control.read_only_controller_failure(controller_run()) is (change is None)
+
+
+def test_unreviewed_legacy_fence_does_not_clear_barrier(monkeypatch):
+    monkeypatch.setenv('GITHUB_REPOSITORY','owner/repo');monkeypatch.setenv('GH_TOKEN','unused')
+    proof=job_proof()
+    proof['jobs'][0]['steps']=[dict(name=control.SOURCE_FENCE_STEP,conclusion='failure'),
+                              dict(name=control.CONTROL_STEP,conclusion='skipped')]
+    monkeypatch.setattr(control,'urlopen',Mock(return_value=response(proof)))
+    assert control.read_only_controller_failure(controller_run()) is False

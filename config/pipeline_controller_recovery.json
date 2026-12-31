@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "read_only_failures": [
+    {
+      "run_id": 52960887929,
+      "run_attempt": 1,
+      "head_sha": "24e88b96bc6893dd5e29fca20a5c258227d25610",
+      "job_id": 163973171241,
+      "reason": "reviewed_blocked_before_dispatch"
+    },
+    {
+      "run_id": 52967343810,
+      "run_attempt": 1,
+      "head_sha": "6d330d351c9af947197315904daa0438aa37e9bf",
+      "job_id": 163994578071,
+      "reason": "reviewed_blocked_before_dispatch"
+    },
+    {
+      "run_id": 52977116173,
+      "run_attempt": 1,
+      "head_sha": "6d330d351c9af947197315904daa0438aa37e9bf",
+      "job_id": 164026998619,
+      "reason": "reviewed_blocked_before_dispatch"
+    },
+    {
+      "run_id": 52977647311,
+      "run_attempt": 1,
+      "head_sha": "6d330d351c9af947197315904daa0438aa37e9bf",
+      "job_id": 164028786923,
+      "reason": "reviewed_blocked_before_dispatch"
+    },
+    {
+      "run_id": 52978355360,
+      "run_attempt": 1,
+      "head_sha": "6d330d351c9af947197315904daa0438aa37e9bf",
+      "job_id": 164031099531,
+      "reason": "reviewed_blocked_before_dispatch"
+    },
+    {
+      "run_id": 52979146970,
+      "run_attempt": 1,
+      "head_sha": "6d330d351c9af947197315904daa0438aa37e9bf",
+      "job_id": 164033733811,
+      "reason": "reviewed_blocked_before_dispatch"
+    },
+    {
+      "run_id": 52979781065,
+      "run_attempt": 1,
+      "head_sha": "6d330d351c9af947197315904daa0438aa37e9bf",
+      "job_id": 164035839906,
+      "reason": "reviewed_blocked_before_dispatch"
+    },
+    {
+      "run_id": 52980690451,
+      "run_attempt": 1,
+      "head_sha": "6d330d351c9af947197315904daa0438aa37e9bf",
+      "job_id": 164038839759,
+      "reason": "reviewed_blocked_before_dispatch"
+    },
+    {
+      "run_id": 52960235162,
+      "run_attempt": 1,
+      "head_sha": "24e88b96bc6893dd5e29fca20a5c258227d25610",
+      "job_id": 163972889296,
+      "reason": "reviewed_fence_before_planning"
+    }
+  ]
+}

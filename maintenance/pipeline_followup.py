@@ -51,7 +51,7 @@ def wait_for_source(repository, token, run_id, attempt, allowed, *,
                           headers={'Authorization': 'Bearer '+token, 'Accept': 'application/vnd.github+json'})
         run = read_json(request, opener=urlopen)
         path = run.get('path', '')
-        if (str(run.get('id')) != run_id or str(run.get('run_attempt')) != attempt
+        if (str(run.get('id')) != run_id
                 or path not in {'.github/workflows/'+name for name in allowed}
                 or run.get('head_branch') != 'main'
                 or run.get('head_repository', {}).get('full_name') != repository
@@ -60,13 +60,19 @@ def wait_for_source(repository, token, run_id, attempt, allowed, *,
                     or (path == '.github/workflows/run_01beurssign.yml'
                         and run.get('display_title', '').startswith('Pipeline resume | ')))):
             raise ValueError('Onvertrouwde of gewijzigde bronafronding; geen vervolgstap')
+        actual_attempt = run.get('run_attempt')
+        if type(actual_attempt) is not int or actual_attempt < int(attempt):
+            raise ValueError('Onvertrouwde of gewijzigde bronafronding; geen vervolgstap')
+        # A queued completion signal may be overtaken by a newer retry. Wait
+        # for that latest attempt too; never turn the old signal into success.
         if run['status'] == 'completed':
             if not run.get('conclusion'):
                 raise ValueError('Bronafronding zonder resultaat')
             # Failure/cancellation remains in the real snapshot. This is only
             # a completion fence, never a successful-source replacement.
             return dict(status='source_completed', source_run_id=run_id,
-                        source_run_attempt=attempt, conclusion=run['conclusion'],
+                        source_run_attempt=str(actual_attempt), requested_source_attempt=attempt,
+                        superseded=actual_attempt > int(attempt), conclusion=run['conclusion'],
                         release_verified=False)
         remaining = deadline-clock()
         if remaining <= 0:
@@ -97,11 +103,13 @@ def main():
         else:
             result = request_next(repository, token, os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_RUN_ATTEMPT'])
         print(json.dumps(result), flush=True)
-    except StatusReadUnavailable:
-        # Only --wait performs status GETs; request_next's POST is never retried
-        # or declared safe after an uncertain command response.
+    except Exception as error:
+        # Every --wait failure precedes all dispatch commands, including a
+        # rejected identity or completion timeout. A source's POST is never
+        # declared safe or retried after an uncertain response.
         if args.wait:
-            result.update(status='status_read_failed',submitted=[])
+            result.update(status='status_read_failed' if isinstance(error, StatusReadUnavailable)
+                          else 'source_fence_failed', submitted=[], pending_dispatch=None)
             if os.getenv('GITHUB_OUTPUT'):
                 with open(os.environ['GITHUB_OUTPUT'],'a') as output:
                     output.write('read_only_failure=true\n')
