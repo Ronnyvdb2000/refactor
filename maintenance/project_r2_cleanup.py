@@ -2,6 +2,8 @@
 import argparse
 import json
 import os
+import signal
+from threading import Event
 import tempfile
 import time
 from datetime import datetime
@@ -31,13 +33,15 @@ def repair_when_available(objects, *, grace_days, notify, wait_seconds=960, reco
 
 
 def drain(objects, build_plan, *, max_batches=3, max_objects=10000,
-          max_bytes=4*1024**3, progress=None):
+          max_bytes=4*1024**3, progress=None, stop_requested=None):
     """Finish small orphans in bounded batches; re-prove each under its lock."""
     if type(max_batches) is not int or not 1 <= max_batches <= 3:
         raise ValueError('Invalid cleanup batch count')
     batches, deleted, reviewed_bytes, remaining = [], 0, 0, None
     deadline = time.monotonic() + 120*60
     for _ in range(max_batches):
+        if stop_requested is not None and stop_requested():
+            break
         if reviewed_bytes == max_bytes:
             break
         plan = build_plan()
@@ -49,7 +53,7 @@ def drain(objects, build_plan, *, max_batches=3, max_objects=10000,
                           max_bytes=max_bytes-reviewed_bytes)
         outcome = apply(objects, revalidate_batch, digest(batch),
                         max_objects=max_objects, max_bytes=max_bytes-reviewed_bytes,
-                        stop_requested=lambda: time.monotonic() >= deadline)
+                        stop_requested=lambda: time.monotonic() >= deadline or (stop_requested is not None and stop_requested()))
         deleted += outcome['objects_deleted']
         sizes = {row['Key']: row['Size'] for row in entries}
         completed_bytes = sum(sizes[key] for key in batch['candidates'][:outcome['objects_deleted']])
@@ -84,6 +88,12 @@ def main():
     def accounting(objects):
         config = json.loads(Path('config/project_runtime.json').read_text())
         return usage(inventory(objects), max_bytes=config['max_project_bytes'])
+    stopping = Event()
+    previous_signals = {}
+    def request_stop(signum, frame):
+        stopping.set()
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        previous_signals[signum] = signal.signal(signum, request_stop)
     try:
         base = store()
         client = ReadCache(base.client, temporary.name)
@@ -112,7 +122,7 @@ def main():
                                   batches=len(batches), remaining_candidates=remaining)), flush=True)
         result['cleanup'] = drain(objects,
             lambda: report(objects, grace_days=args.grace_days, now=proof_time)['retention'],
-            progress=completed_batch)
+            progress=completed_batch, stop_requested=stopping.is_set)
         result['objects_deleted'] = result['cleanup']['objects_deleted']
         result['remaining_reviewed_candidates'] = result['cleanup']['remaining_candidates']
         phase('inventory_after_cleanup')
@@ -130,6 +140,8 @@ def main():
             'status', 'objects_deleted', 'net_bytes_freed', 'remaining_reviewed_candidates',
             'all_reviewed_candidates_deleted') if key in result}), flush=True)
         temporary.cleanup()
+        for signum, handler in previous_signals.items():
+            signal.signal(signum, handler)
 
 
 if __name__ == '__main__':
