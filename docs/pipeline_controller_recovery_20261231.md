@@ -8,7 +8,7 @@ er is vanuit deze controller-run geen bronstart uitgevoerd.
 De acht daaropvolgende mislukte controllers zijn afzonderlijk gecontroleerd
 in hun joblogs. Hun traceback stopt bij de eerste `blocked`-controle in
 `_main`, vóór `pending_dispatch`, `retry_failed` of `dispatch`. De exacte
-run-ID, poging, commit en job-ID staan in
+run-ID, poging, commit en job-ID van deze acht fouten en de oorspronkelijke fout staan in
 `config/pipeline_controller_recovery.json`. Een nieuwe poging, andere commit,
 ander job-ID of aanvullende mislukte stap valt niet onder die beoordeling.
 Onbekende en mogelijk verstuurde opdrachten blijven blokkeren.

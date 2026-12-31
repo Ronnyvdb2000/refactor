@@ -140,16 +140,18 @@ def read_only_controller_failure(run):
     if any(sorted(failed)==sorted([step,READ_FAILURE_STEP])
            for step in (CONTROL_STEP,SOURCE_FENCE_STEP)):
         return True
-    # Historical fence failures had no marker, but planning was visibly skipped.
+    # Exact historical jobs were reviewed before this recovery was authorized.
+    # Unknown failures, including unmarked fence failures, remain blocked.
     planning = [s for s in job.get('steps',[]) if s.get('name') == CONTROL_STEP]
-    if failed == [SOURCE_FENCE_STEP] and len(planning) == 1 and planning[0].get('conclusion') == 'skipped':
-        return True
-    # Only these exact jobs were manually reviewed: their traceback stops at
-    # the barrier before any dispatch. Unknown failures still fail closed.
-    return failed == [CONTROL_STEP] and any(
-        item == dict(run_id=ident, run_attempt=attempt, head_sha=run['head_sha'],
-                     job_id=job.get('id'), reason='reviewed_blocked_before_dispatch')
-        for item in reviewed_controller_failures())
+    for item in reviewed_controller_failures():
+        identity = dict(run_id=ident, run_attempt=attempt, head_sha=run['head_sha'],
+                        job_id=job.get('id'))
+        if item == dict(identity, reason='reviewed_blocked_before_dispatch'):
+            return failed == [CONTROL_STEP]
+        if item == dict(identity, reason='reviewed_fence_before_planning'):
+            return (failed == [SOURCE_FENCE_STEP] and len(planning) == 1
+                    and planning[0].get('conclusion') == 'skipped')
+    return False
 
 
 def controller_barrier(runs,now,not_before=None):

@@ -56,6 +56,13 @@
       "head_sha": "6d330d351c9af947197315904daa0438aa37e9bf",
       "job_id": 164038839759,
       "reason": "reviewed_blocked_before_dispatch"
+    },
+    {
+      "run_id": 52960235162,
+      "run_attempt": 1,
+      "head_sha": "24e88b96bc6893dd5e29fca20a5c258227d25610",
+      "job_id": 163972889296,
+      "reason": "reviewed_fence_before_planning"
     }
   ]
 }

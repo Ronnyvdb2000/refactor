@@ -203,7 +203,9 @@ def test_source_fence_read_exhaustion_can_be_proven_safe(monkeypatch,tmp_path):
 @pytest.mark.parametrize('planning',['skipped','success','failure',None])
 def test_legacy_fence_failure_is_safe_only_when_planning_was_skipped(monkeypatch,planning):
     monkeypatch.setenv('GITHUB_REPOSITORY','owner/repo');monkeypatch.setenv('GH_TOKEN','unused')
-    proof=job_proof()
+    proof=job_proof();proof['jobs'][0]['id']=77
+    monkeypatch.setattr(control,'reviewed_controller_failures',lambda:[dict(
+        run_id=42,run_attempt=1,head_sha='a'*40,job_id=77,reason='reviewed_fence_before_planning')])
     proof['jobs'][0]['steps']=[dict(name=control.SOURCE_FENCE_STEP,conclusion='failure')]
     if planning is not None:
         proof['jobs'][0]['steps'].append(dict(name=control.CONTROL_STEP,conclusion=planning))
@@ -225,3 +227,12 @@ def test_review_receipt_only_recovers_exact_precommand_failure(monkeypatch,chang
     monkeypatch.setattr(control,'reviewed_controller_failures',lambda:[receipt])
     monkeypatch.setattr(control,'urlopen',Mock(return_value=response(proof)))
     assert control.read_only_controller_failure(controller_run()) is (change is None)
+
+
+def test_unreviewed_legacy_fence_does_not_clear_barrier(monkeypatch):
+    monkeypatch.setenv('GITHUB_REPOSITORY','owner/repo');monkeypatch.setenv('GH_TOKEN','unused')
+    proof=job_proof()
+    proof['jobs'][0]['steps']=[dict(name=control.SOURCE_FENCE_STEP,conclusion='failure'),
+                              dict(name=control.CONTROL_STEP,conclusion='skipped')]
+    monkeypatch.setattr(control,'urlopen',Mock(return_value=response(proof)))
+    assert control.read_only_controller_failure(controller_run()) is False
