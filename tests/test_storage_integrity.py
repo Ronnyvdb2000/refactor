@@ -1,10 +1,14 @@
 """Storage integration tests in an isolated local PostgreSQL, never Supabase.
 
-Install pgserver to run the PostgreSQL tests; no external DB credentials needed.
+Install requirements-ci.txt to run PostgreSQL tests; no external DB credentials needed.
+CI requires PostgreSQL to start; local socket restrictions may skip the server tests.
 """
+import importlib
+import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 import pandas as pd
 import psycopg2
 import pytest
@@ -12,12 +16,22 @@ from common import db_logger as db
 from meta_models import a_par_model as parameter
 from combiners import a_trade_combi as combi
 from scripts import bouw_forward_returns as forward
+
+
+def postgres_module():
+    if os.getenv('STORAGE_POSTGRES_REQUIRED') == '1':
+        return importlib.import_module('pgserver')
+    return pytest.importorskip('pgserver')
+
+
 @pytest.fixture(scope='module')
 def server(tmp_path_factory):
-    pgserver = pytest.importorskip('pgserver')
+    pgserver = postgres_module()
     try:
         handle = pgserver.get_server(tmp_path_factory.mktemp('storage-postgres'), cleanup_mode='delete')
     except PermissionError:
+        if os.getenv('STORAGE_POSTGRES_REQUIRED') == '1':
+            raise
         pytest.skip('Local PostgreSQL sockets unavailable in this environment')
     yield handle
     handle.cleanup()
@@ -25,6 +39,10 @@ def server(tmp_path_factory):
 
 @pytest.fixture
 def database(server, monkeypatch):
+    # These direct PostgreSQL writes exercise the legacy Supabase contract.
+    # Fatal R2 failures are independently covered by test_project_selection_storage.
+    monkeypatch.setenv('PROJECT_DB_BACKEND', 'supabase')
+    monkeypatch.setattr('common.project_db.configured_backend', lambda: 'supabase')
     dsn = server.get_uri()
     with psycopg2.connect(dsn) as conn:
         with conn.cursor() as cur:
@@ -32,7 +50,7 @@ def database(server, monkeypatch):
             cur.execute('''CREATE TABLE selecties (
                 id serial PRIMARY KEY,ticker text NOT NULL,datum text NOT NULL,
                 strategie text NOT NULL,beurs text,koers real,parameters jsonb,
-                created_at timestamp DEFAULT now(), score numeric,rank integer)''')
+                created_at timestamp DEFAULT now(), score numeric,rank integer,grafiek text)''')
     monkeypatch.setattr(db, '_dsn_invalid', False)
     monkeypatch.setattr(db, '_get_connection', lambda: psycopg2.connect(dsn))
     return dsn
@@ -109,17 +127,41 @@ def test_parameter_horizons_keep_valid_prices_and_skip_unknown(database):
 
 
 def test_parameter_same_day_price_never_selects_null_or_stale(database):
-    # Execute the actual LATERAL subquery from get_data against a small fixture.
-    r=row();r.update(koers=None);assert db.log_selectie(**r)
-    r=row();r.update(strategie='valid');assert db.log_selectie(**r)
-    r=row();r.update(ticker='B',datum='2026-11-12');assert db.log_selectie(**r)
-    captured=[]
-    with patch.object(parameter.pd,'read_sql',side_effect=lambda q,c:(captured.append(q) or pd.DataFrame({'datum':[]}))):
-        parameter.get_data(None)
-    lateral=captured[0].split('LEFT JOIN LATERAL (')[1].split(') sel ON TRUE')[0]
+    # Capture the actual cursor query; execute its price CTE against real rows.
+    # Other model input projections have separate integration coverage.
+    for ticker, price, day, strategy in [
+        ('A',None,'2026-11-13','null'),
+        ('A',20.25,'2026-11-13','valid'),
+        ('B',30.,'2026-11-12','stale'),
+        ('G',15.5,'2026-11-13','first'),
+        ('G',99.,'2026-11-13','later'),
+    ]:
+        value=row();value.update(ticker=ticker,koers=price,datum=day,strategie=strategy)
+        assert db.log_selectie(**value)
+    captured_conn=MagicMock()
+    captured_cur=captured_conn.cursor.return_value.__enter__.return_value
+    captured_cur.fetchall.return_value=[]
+    captured_cur.description=[('datum',)]
+    parameter.get_data(captured_conn)
+    query=captured_cur.execute.call_args.args[0]
+    match=re.search(r"sel AS MATERIALIZED \((.*?)\n    \)\n    SELECT",query,re.S)
+    assert match is not None, 'Price CTE must be exercised after query changes'
     with psycopg2.connect(database) as conn,conn.cursor() as cur:
-        cur.execute("SELECT t.ticker,sel.koers FROM (VALUES ('A','2026-11-13'),('B','2026-11-13')) t(ticker,datum) LEFT JOIN LATERAL ("+lateral+") sel ON TRUE")
-        assert cur.fetchall()==[('A',20.25),('B',None)]
+        # The model's rewritten input name; isolate price selection from feature joins.
+        cur.execute('CREATE TEMP VIEW __sp_selecties AS SELECT * FROM selecties')
+        # Seed corrupt legacy prices directly: the current writer rejects these.
+        cur.execute("INSERT INTO selecties(ticker,datum,strategie,koers) VALUES "
+                    "('C','2026-11-13','zero',0),"
+                    "('D','2026-11-13','negative',-5),"
+                    "('E','2026-11-13','infinite','Infinity'::real),"
+                    "('F','2026-11-13','nan','NaN'::real)")
+        cur.execute("WITH sel AS MATERIALIZED ("+match[1]+") "
+                    "SELECT t.ticker,sel.koers FROM "
+                    "(VALUES ('A'),('B'),('C'),('D'),('E'),('F'),('G')) t(ticker) "
+                    "LEFT JOIN sel ON sel.ticker=t.ticker AND sel.datum='2026-11-13' "
+                    "ORDER BY t.ticker")
+        assert cur.fetchall()==[('A',20.25),('B',None),('C',None),('D',None),
+                                ('E',None),('F',None),('G',15.5)]
 
 
 def test_forward_upsert_preserves_labels_and_entry_on_conflict(database,monkeypatch):
@@ -229,7 +271,7 @@ def test_postgresql_statements_and_forward_guard_without_network_sockets(tmp_pat
     import subprocess
     from unittest.mock import MagicMock
     from psycopg2 import sql,extensions
-    pgserver=pytest.importorskip('pgserver')
+    pgserver=postgres_module()
     pgserver.initdb(['-A','trust','--no-locale'],pgdata=tmp_path)
     def render(statement):
         if isinstance(statement,str):return statement

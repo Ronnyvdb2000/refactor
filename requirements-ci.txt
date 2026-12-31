@@ -9,3 +9,6 @@ python-dotenv
 
 # Offline shared quote snapshot/Parquet pilot tests.
 -r requirements-shared-quotes.txt
+
+# Isolated PostgreSQL integration tests must execute in CI.
+pgserver==0.1.4
