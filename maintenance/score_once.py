@@ -85,10 +85,11 @@ def score(conn, cutoff, model, command, runner=run_model, recovery_run=None):
             return 0
         recovery = None
         if recovery_run:
-            if model != 'a_meta':
-                raise RuntimeError('Invoerherstel is alleen beschikbaar voor a_meta')
+            if model not in ('a_meta', 'xgboost'):
+                raise RuntimeError('Invoerherstel is alleen beschikbaar voor a_meta en xgboost')
             from maintenance.meta_score_recovery import verify_recovery
-            recovery = verify_recovery(conn, cutoff, previous, recovery_run)
+            recovery = (verify_recovery(conn, cutoff, previous, recovery_run) if model == 'a_meta'
+                        else verify_recovery(conn, cutoff, previous, recovery_run, model=model))
         if previous and recovery is None:
             record('blocked_previous_attempt')
             raise RuntimeError('Vorige scoring is niet bevestigd afgerond; controleer resultaten en berichten voor handmatig herstel')

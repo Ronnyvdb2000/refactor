@@ -241,7 +241,7 @@ def main():
             df, features, date_column="datum", min_rows=MIN_COMPLETE_RIJEN,
             min_coverage=MIN_FEATURE_COVERAGE, max_age=MAX_INPUT_AGE_DAYS,
             historical=args.datum is not None, rank_features=True,
-            scoreless_strategies=SCORELESS_STRATEGIES,
+            scoreless_strategies=SCORELESS_STRATEGIES, feature_context=feature_context,
         )
         print(f"[invoer] {coverage}")
         n_gescoord = len(df)

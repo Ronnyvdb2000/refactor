@@ -90,7 +90,7 @@ def unique_snapshots(frame, keys, values):
 
 def scoring_inputs(frame, features, *, date_column, min_rows=1, min_coverage=.8,
                    max_age=7, historical=False, today=None, rank_features=False,
-                   scoreless_strategies=()):
+                   scoreless_strategies=(), feature_context=None):
     if not 0 < min_coverage <= 1 or min_rows < 1:
         raise ValueError('Ongeldige minimumdekking of minimumrijen')
     if frame.empty:
@@ -127,6 +127,17 @@ def scoring_inputs(frame, features, *, date_column, min_rows=1, min_coverage=.8,
     if not historical:
         now = local_day(today if today is not None else pd.Timestamp.now(tz='Europe/Brussels'))
         valid &= (now - out['technische_datum']).dt.days.between(0, max_age)
+    release_minimum = None
+    release_day = None
+    policy = (feature_context or {}).get('readiness', {}).get('technical_coverage')
+    if policy is not None and not historical:
+        from common.feature_pipeline import validate_feature_context
+        from common.feature_coverage import release_floor
+        validate_feature_context(feature_context)
+        release_minimum = release_floor(feature_context)
+        release_day = feature_context['selection_cutoff']
+        if latest > local_day(release_day):
+            raise InputUnavailable('Modelinvoer is nieuwer dan de vrijgegeven feature-peildatum')
     ranked = out.copy()
     if rank_features:
         for name in features:
@@ -143,8 +154,16 @@ def scoring_inputs(frame, features, *, date_column, min_rows=1, min_coverage=.8,
         if scoreless_strategies:
             coverage[-1].update(eligible=eligible_count,
                                 excluded_no_source_score=len(group)-eligible_count)
-        if len(usable) < min_rows or ratio < min_coverage:
-            message = f'{day.date()}: {len(usable)}/{eligible_count} complete snapshots voor koersdatum {feature_day} ({ratio:.1%}); vereist {min_coverage:.0%} en {min_rows} rij(en)'
+        minimum = min_coverage
+        if (release_minimum is not None and min_coverage == .8
+                and day == latest and day.date().isoformat() == release_day):
+            minimum = release_minimum
+            coverage[-1].update(minimum_required=minimum, feature_coverage_policy=policy['policy'],
+                                feature_source_run_id=str(feature_context['source_run_id']))
+            print(f'[invoer] Expliciet gedeeltelijke featurevrijgave {release_day}: '
+                  f'{len(usable)}/{eligible_count} complete modelrijen; overige uitgesloten', flush=True)
+        if len(usable) < min_rows or ratio < minimum:
+            message = f'{day.date()}: {len(usable)}/{eligible_count} complete snapshots voor koersdatum {feature_day} ({ratio:.1%}); vereist {minimum:.0%} en {min_rows} rij(en)'
             if scoreless_strategies:
                 excluded = group.loc[~eligible.loc[group.index]]
                 message += (f'; aangeleverd: {len(group)}; uitgesloten zonder vereiste '

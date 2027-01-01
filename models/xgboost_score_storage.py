@@ -364,7 +364,7 @@ def haal_nieuwe_selecties_op(
     ready, coverage = scoring_inputs(
         raw, VERWACHTE_FEATURES, date_column="selectie_datum",
         min_coverage=float(os.getenv("MODEL_MIN_FEATURE_COVERAGE", "0.8")),
-        max_age=int(os.getenv("MODEL_MAX_INPUT_AGE_DAYS", "7")),
+        max_age=int(os.getenv("MODEL_MAX_INPUT_AGE_DAYS", "7")), feature_context=context,
     )
     print(f"[invoer] {coverage}", flush=True)
     def combine_strategies(series):
