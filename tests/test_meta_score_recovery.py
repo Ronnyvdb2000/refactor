@@ -137,3 +137,51 @@ def test_model_check_only_never_stores_scores_or_sends_messages(monkeypatch, val
     conn.cursor.assert_not_called()
     conn.commit.assert_not_called()
     telegram.assert_not_called()
+
+
+def test_xgboost_recovery_requires_its_own_workflow_and_input_trace():
+    run, jobs, log = evidence()
+    run['path'] = '.github/workflows/score_xgboost.yml'
+    log = log.replace('df, coverage', 'ready, coverage')
+    verify_input_failure(run, jobs, log, 'owner/repo', model='xgboost')
+    for wrong in [log+'\n1 score(s) werkelijk opgeslagen', log.replace('ready, coverage', 'df, coverage')]:
+        with pytest.raises(RuntimeError):
+            verify_input_failure(run, jobs, wrong, 'owner/repo', model='xgboost')
+    with pytest.raises(RuntimeError):
+        verify_input_failure(run, jobs, log, 'owner/repo')
+
+
+@pytest.mark.parametrize('stored', [0, 1])
+def test_xgboost_recovery_checks_original_job_and_empty_score_table(monkeypatch, stored):
+    run, jobs, log = evidence()
+    run['path'] = '.github/workflows/score_xgboost.yml'
+    jobs['jobs'][0].update(id=7, name='score-selecties-r2', conclusion='failure')
+    log = log.replace('df, coverage', 'ready, coverage')
+    session = MagicMock()
+    responses = [MagicMock(), MagicMock(), MagicMock()]
+    responses[0].json.return_value = run
+    responses[1].json.return_value = jobs
+    responses[2].iter_content.return_value = [log.encode()]
+    session.get.side_effect = responses
+    manager = MagicMock(); manager.__enter__.return_value = session
+    monkeypatch.setattr('maintenance.meta_score_recovery.requests.Session', lambda: manager)
+    conn = MagicMock()
+    cur = conn.cursor.return_value.__enter__.return_value
+    cur.fetchone.return_value = (stored,)
+    args = (conn, '2026-12-15', dict(status='needs_review', run_id='42'), '42',
+            dict(GITHUB_REPOSITORY='owner/repo', GITHUB_TOKEN='test'))
+    if stored:
+        with pytest.raises(RuntimeError, match='al xgboost-scores'):
+            verify_recovery(*args, model='xgboost')
+    else:
+        audit = verify_recovery(*args, model='xgboost')
+        assert audit['previous_run_id'] == '42'
+    cur.execute.assert_called_once_with(
+        'SELECT count(*) FROM public.xgboost_scores WHERE datum::date=%s::date', ('2026-12-15',))
+
+
+def test_xgboost_route_forwards_explicit_recovery_only():
+    from maintenance.project_r2_daily_step import plan
+    # The recovery id remains a separate argv value; it is never shell evaluated.
+    operations = plan('xgboost-score', {'RECOVERY_INPUT_RUN':'42'})
+    assert operations[-1] == ('maintenance.score_once', ['xgboost', '--recover-input-failure-run', '42'])

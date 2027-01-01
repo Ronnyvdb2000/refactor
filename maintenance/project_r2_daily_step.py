@@ -45,7 +45,10 @@ def plan(step,env):
             operations.append(('maintenance.score_once',arguments))
         return operations
     if step=='xgboost-score':
-        return [('maintenance.resolve_feature_manifest',[]),('maintenance.score_once',['xgboost'])]
+        arguments = ['xgboost']
+        if env.get('RECOVERY_INPUT_RUN'):
+            arguments.extend(('--recover-input-failure-run', env['RECOVERY_INPUT_RUN']))
+        return [('maintenance.resolve_feature_manifest',[]),('maintenance.score_once',arguments)]
     if step=='xgboost-train':
         return [('maintenance.resolve_feature_manifest',[]),('maintenance.run_ready',['models.xgboostV3'])]
     if step=='meta-walk':

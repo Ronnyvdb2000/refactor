@@ -10,6 +10,12 @@ on:
     branches: [main]
 
   workflow_dispatch:
+    inputs:
+      recover_input_failure_run:
+        description: 'Oorspronkelijke mislukte run; alleen bewezen invoerfout zonder opgeslagen scores'
+        required: false
+        type: string
+        default: ''
 
 concurrency:
   group: workflow-score_xgboost-${{ github.ref }}
@@ -342,6 +348,8 @@ jobs:
       - name: Run score_xgboost
         env:
 
+          RECOVERY_INPUT_RUN: ${{ github.event.inputs.recover_input_failure_run }}
+          GITHUB_TOKEN: ${{ github.token }}
           ML_ARCHIVE_REQUIRED: '1'
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
 
@@ -359,7 +367,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          python -m maintenance.score_once xgboost
+          args=(xgboost)
+          if [ -n "$RECOVERY_INPUT_RUN" ]; then args+=(--recover-input-failure-run "$RECOVERY_INPUT_RUN"); fi
+          python -m maintenance.score_once "${args[@]}"
 
   backend:
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
@@ -384,6 +394,7 @@ jobs:
       FEATURE_EXPECTED_RUN_ID: ${{ github.event.workflow_run.id }}
       FEATURE_EXPECTED_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
       FEATURE_EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
+      RECOVERY_INPUT_RUN: ${{ github.event.inputs.recover_input_failure_run }}
       PROJECT_DB_BACKEND: r2
       PYTHONUNBUFFERED: '1'
       GITHUB_TOKEN: ${{ github.token }}
