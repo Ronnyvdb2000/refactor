@@ -827,6 +827,12 @@ def train_voor_horizon(df: pd.DataFrame, horizon: str) -> Dict:
                          Path(MODEL_DIR) / f'{MODEL_VERSIE}_{horizon}_tech.pkl',
                          Path(MODEL_DIR) / f'{MODEL_VERSIE}_{horizon}_tech_fund.pkl'],
     )
+    from common.candidate_picks import publish_candidate_picks
+    live_candidates = publish_candidate_picks(
+        model_main, alles_bruikbaar, model='xgboost_v4', version=MODEL_VERSIE,
+        horizon=horizon, target=TARGET_MODE, train=train_df,
+        native_missing_values=True,
+        config={'publish_advice': decision['publish_advice'], 'issues': decision.get('issues', [])})
     published = decision['publish_advice'] == 'PUBLISH'
     if published:
         check_incumbents(decision)
@@ -851,6 +857,7 @@ def train_voor_horizon(df: pd.DataFrame, horizon: str) -> Dict:
     return {
         "horizon": horizon,
         "status": "getraind" if published else "kwaliteit_hold",
+        "live_candidates": live_candidates,
         "opmerking": None if published else "HOLD: " + "; ".join(decision["issues"]),
         "n_train": int(len(train_df)),
         "n_test": int(len(test_df)),

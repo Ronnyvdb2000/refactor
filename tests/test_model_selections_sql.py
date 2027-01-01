@@ -32,3 +32,21 @@ def test_latest_live_cohort_excludes_backtests_historical_future_and_unpicked(na
         cur.execute(QUERY)
         rows=cur.fetchall()
         assert len(rows)==1 and rows[0]['id']==1 and rows[0]['ticker'] is None
+
+
+def test_candidate_query_uses_same_day_technicals_and_only_known_fundamentals(native):
+    from common.candidate_picks import candidate_query
+    with psycopg2.connect(native[1]) as conn, conn.cursor() as cur:
+        cur.execute('''
+            CREATE TABLE public.selecties(id integer,ticker text,datum text,koers numeric,created_at timestamptz);
+            CREATE TABLE public.generieke_technicals(ticker text,datum text,rsi14 numeric);
+            CREATE TABLE public.generieke_fundamentals(ticker text,datum text,trailing_pe numeric,bijgewerkt_op timestamptz);
+            INSERT INTO selecties VALUES (1,'A','2026-12-31',12,'2026-12-31'),(2,'B','2026-12-31',15,'2026-12-31');
+            INSERT INTO generieke_technicals VALUES ('A','2026-12-31',50),('B','2026-12-30',60);
+            INSERT INTO generieke_fundamentals VALUES
+                ('A','2026-12-31',20,'2027-01-01'),('B','2026-12-31',10,'2026-12-31');
+        ''')
+        cur.execute(candidate_query(['rsi14','trailing_pe']), ('2026-12-31','2026-12-31'))
+        rows = cur.fetchall()
+        assert [(r[0],r[3],r[4],r[5]) for r in rows] == [
+            ('A','2026-12-31',50,None), ('B',None,None,10)]
