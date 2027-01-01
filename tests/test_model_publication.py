@@ -197,3 +197,24 @@ def test_v3_hold_report_separates_file_validation_from_model_quality(monkeypatch
     assert 'Supabase' not in text
     monkeypatch.setattr(v3, 'valideer_modelbestand', lambda *args, **kwargs: False)
     assert v3.model_status('10d') == 'geen technisch bruikbaar modelbestand'
+
+
+def test_v4_can_score_current_candidates_while_production_is_held(monkeypatch, tmp_path):
+    from models import xgboostV4 as v4
+    monkeypatch.chdir(tmp_path)
+    dates = pd.date_range('2023-01-01', periods=100, freq='7D')
+    frame = pd.DataFrame([dict(datum=d,ticker=f'T{i}',fwd_ret_10d=1 if i%2 else -1,
+        **{f:1. for f in v4.FEATURE_TECHNISCH}) for d in dates for i in range(10)])
+    frame['label_end_10d'] = frame.datum + pd.offsets.BDay(10)
+    predictor = Predictor()
+    monkeypatch.setattr(v4,'train_model',lambda *args:predictor)
+    monkeypatch.setattr(v4,'evalueer_model',lambda *args:(.5,.49,-1))
+    monkeypatch.setattr(v4,'publication_gate',lambda *args,**kwargs:dict(publish_advice='HOLD',issues=['quality']))
+    production = MagicMock(); monkeypatch.setattr(v4,'sla_model_veilig_op',production)
+    live = MagicMock(return_value=7); monkeypatch.setattr('common.candidate_picks.publish_candidate_picks',live)
+    result = v4.train_voor_horizon(frame,'10d')
+    assert result['status'] == 'kwaliteit_hold' and result['live_candidates'] == 7
+    production.assert_not_called()
+    assert live.call_args.args[0] is predictor
+    assert live.call_args.kwargs['model'] == 'xgboost_v4'
+    assert live.call_args.kwargs['config']['publish_advice'] == 'HOLD'

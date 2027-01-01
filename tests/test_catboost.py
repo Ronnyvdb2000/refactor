@@ -158,3 +158,20 @@ def test_lightgbm_weekly_schedule_retains_telegram():
     assert 'TELEGRAM_TOKEN' in job['env'] and 'TELEGRAM_CHAT_ID' in job['env']
     training = next(s for s in job['steps'] if s.get('name') == 'Train LightGBM V2')
     assert '--geen-notify' not in training['run']
+
+
+def test_current_candidate_scoring_does_not_promote_a_hold_model(data, tmp_path, monkeypatch):
+    from unittest.mock import MagicMock
+    class Model:
+        def predict_proba(self, frame):
+            return np.tile([.5,.5], (len(frame),1))
+    model = Model()
+    monkeypatch.setattr(cat, 'fit_model', lambda *args:model)
+    live = MagicMock(return_value=7)
+    monkeypatch.setattr('common.candidate_picks.publish_candidate_picks', live)
+    result = cat.run(data, ['10d'], 'excess', tmp_path, current_candidates=True)[0]
+    assert result['publish_advice'] == 'HOLD' and result['live_candidates'] == 7
+    assert not (tmp_path/'catboostV1_10d_candidate.cbm').exists()
+    assert live.call_args.args == (model,cat.FEATURES)
+    assert live.call_args.kwargs['train'].datum.max().date().isoformat() == result['last_train_date']
+    assert live.call_args.kwargs['config']['publish_advice'] == 'HOLD'

@@ -9,8 +9,8 @@ REGISTRY = {
     'meta': ('Meta-model', 'a__meta_model_production.yml'),
     'meta_label': ('Meta-labelclassifier (onderzoek)', 'a_meta_labeling_classifier.yml'),
     'lightgbm': ('LightGBM V2 (kandidaat)', 'run_02XLightGBM V2 Trading.yml'),
-    'catboost': ('CatBoost', 'catboostV1_gecontroleerd.yml'),
-    'xgboost_v4': ('XGBoost V4', 'run_02xgboostV4.yml'),
+    'catboost': ('CatBoost (kandidaat)', 'catboostV1_gecontroleerd.yml'),
+    'xgboost_v4': ('XGBoost V4 (kandidaat)', 'run_02xgboostV4.yml'),
 }
 MODEL_JOBS = {
     'a_par': {'run-par-model', 'run-par-model-r2'},

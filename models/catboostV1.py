@@ -1,4 +1,4 @@
-"""Manual CatBoost candidate evaluation; no production scoring; test archive in Supabase."""
+"""CatBoost candidate evaluation and current candidate picks; no model promotion."""
 from common.project_db import connect as project_connect
 
 from common.temporal_contract import label_column, overlap_report, input_fingerprint
@@ -125,7 +125,7 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, allow_nan=False), encoding='utf-8')
 
 
-def run(df, horizons, target_mode, outdir=OUT):
+def run(df, horizons, target_mode, outdir=OUT, *, current_candidates=False):
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     report = []
@@ -175,6 +175,11 @@ def run(df, horizons, target_mode, outdir=OUT):
                 cohorts=cohorts, source_commit=os.getenv('GITHUB_SHA'),
                 run_id=os.getenv('GITHUB_RUN_ID'),
             )
+            from common.candidate_picks import publish_candidate_picks
+            result['live_candidates'] = publish_candidate_picks(
+                model, FEATURES, model='catboost', version='catboostV1',
+                horizon=horizon, target=target_mode, train=train,
+                config={'publish_advice': result['publish_advice'], 'issues': result['issues']}) if current_candidates else 0
             # HOLD models are not saved. Eligible means review, not production.
             if result['publish_advice'] == 'ELIGIBLE_FOR_REVIEW':
                 result['model_sha256'] = save_candidate(model, test, path)
@@ -212,6 +217,8 @@ def summary_message(report):
     lines = ['CatBoost V1 — kandidaat-evaluatie']
     for row in report:
         lines.append(f"{row['horizon']}: {row['status']} / {row['publish_advice']}")
+        if row.get('live_candidates'):
+            lines.append(f"Actuele kandidaatselectie: {row['live_candidates']} aandelen beoordeeld.")
         if 'metrics' in row:
             m = row['metrics']
             lines.append(f"AUC {m['auc']:.3f}; top {m['top_model']:+.2f}%; "
@@ -219,7 +226,7 @@ def summary_message(report):
         lines.extend(row.get('issues', []))
         if 'reason' in row:
             lines.append(row['reason'])
-    lines.append('Historische test, bruto rendementen; geen productiepublicatie.')
+    lines.append('Historische test en actuele kandidaatselecties; geen productiepromotie.')
     return '\n'.join(lines)
 
 
@@ -241,7 +248,7 @@ def main():
             if not db_url:
                 parser.error('SUPABASE_DB_URL ontbreekt')
             df = load_database(db_url)
-        report = run(df, horizons, args.target)
+        report = run(df, horizons, args.target, current_candidates=not bool(args.csv))
     except Exception as exc:
         report = [dict(horizon=h, status='ERROR', publish_advice='HOLD',
                        reason=f'{type(exc).__name__}: {exc}') for h in horizons]
