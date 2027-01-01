@@ -7,6 +7,10 @@ on:
         description: 'Expliciet herstel: verwerk beschikbare selecties en registreer ontbrekende bronnen'
         type: boolean
         default: false
+      allow_partial_technicals:
+        description: 'Expliciet technisch herstel: minstens 50% en 500 complete tickers; overige uitgesloten'
+        type: boolean
+        default: false
       force:
         description: 'Dezelfde selectiedag opnieuw verversen'
         type: boolean
@@ -21,6 +25,7 @@ on:
         default: ''
 
 env:
+  ALLOW_PARTIAL_TECHNICAL_REPAIR: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_partial_technicals && 'true' || 'false' }}
   ALLOW_PARTIAL_SOURCE_REPAIR: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_partial_sources && 'true' || 'false' }}
 
 permissions:
