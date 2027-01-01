@@ -5,6 +5,8 @@ source checks, prepared-input checksums/expiry and final release checks still ru
 """
 from datetime import datetime, timezone
 import json
+import ast
+import base64
 import os
 from pathlib import Path
 import re
@@ -17,6 +19,35 @@ CONTRACT_FILES = frozenset((
     'maintenance/sel_par_prepared.py', 'maintenance/sel_par_direct.py',
     'scripts/bouw_generieke_technicals.py', 'scripts/bouw_generieke_fundamentals.py',
     'common/model_definitions.py', 'common/model_inputs.py', 'common/selection_dates.py'))
+
+
+def same_preparation_contract(before, after):
+    """Only the manifest-publishing function body may differ; never input calculations."""
+    def normalized(text):
+        tree = ast.parse(text)
+        functions = [node for node in tree.body if isinstance(node, ast.FunctionDef)
+                     and node.name == 'publish_input_manifest']
+        if len(functions) != 1:
+            raise ValueError('Publication function missing or ambiguous')
+        functions[0].body = [ast.Pass()]
+        return ast.dump(tree, include_attributes=False)
+    try:
+        return normalized(before) == normalized(after)
+    except (SyntaxError, ValueError, TypeError):
+        return False
+
+
+def contract_source(payload):
+    if (not isinstance(payload, dict) or payload.get('encoding') != 'base64'
+            or type(payload.get('size')) is not int or not 0 < payload['size'] <= 1024*1024):
+        raise ValueError('Preparation contract source is missing or oversized')
+    try:
+        raw = base64.b64decode(''.join(payload['content'].split()), validate=True)
+        if len(raw) != payload['size']:
+            raise ValueError('Preparation contract size mismatch')
+        return raw.decode('utf-8')
+    except (KeyError, ValueError, TypeError, AttributeError, UnicodeError):
+        raise ValueError('Preparation contract source is invalid') from None
 
 
 def resolve(session, repository, run_id, current_sha, *, now=None):
@@ -42,9 +73,15 @@ def resolve(session, repository, run_id, current_sha, *, now=None):
         raise ValueError('Preparation code is not an ancestor of current main')
     changed = ancestry.get('files')
     if (not isinstance(changed, list) or len(changed) >= 300
-            or any(row['filename'] in CONTRACT_FILES
+            or any(row['filename'] in CONTRACT_FILES - {'maintenance/sel_par_direct.py'}
                    or row['filename'].startswith('requirements') for row in changed)):
         raise ValueError('Provider input contract changed or comparison is incomplete; prepare again')
+    if any(row['filename'] == 'maintenance/sel_par_direct.py' for row in changed):
+        path = '/contents/maintenance/sel_par_direct.py?ref='
+        before = contract_source(get(path + run['head_sha']))
+        after = contract_source(get(path + current_sha))
+        if not same_preparation_contract(before, after):
+            raise ValueError('Provider input calculations changed; prepare again')
     jobs = get('/actions/runs/' + str(run_id) + '/jobs?per_page=100')
     preparation = [job for job in jobs['jobs'] if job['name'] == 'prepare-r2']
     if (jobs['total_count'] > len(jobs['jobs']) or len(preparation) != 1
