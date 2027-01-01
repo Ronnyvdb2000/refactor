@@ -52,7 +52,9 @@ def validate_release(context):
             valid_total += valid
         values = counts[readiness['latest_selection_date']]
         ratio = readiness['minimum_coverage']
-        if type(ratio) not in (float,int) or not MIN_COVERAGE <= ratio <= 1:
+        from .feature_coverage import release_floor
+        floor = release_floor(context)
+        if type(ratio) not in (float,int) or not floor <= ratio <= 1:
             raise ValueError('minimum_coverage ' + str(ratio) + ' ongeldig')
         if values['valid_tickers']/values['expected_tickers'] < ratio:
             raise ValueError('dekking nieuwste dag onder ' + str(ratio))

@@ -550,15 +550,20 @@ def publish_input_manifest(conn, cutoff, *, required_parts, source_manifests=Non
                                            rejected_snapshots=rejected),default=str,indent=2)+'\n')
     latest=max(coverage)
     good,total=coverage[latest]['valid_tickers'],coverage[latest]['expected_tickers']
-    if good/total < .80:
+    from common.feature_coverage import publication_policy
+    minimum, exception = publication_policy(cutoff, latest, coverage[latest], os.environ)
+    if good/total < minimum:
         raise ValueError(f'Nieuwste selectiedatum {latest}: slechts {good}/{total} bruikbare technische snapshots; geen vrijgave')
     os.environ['FEATURE_SELECTION_CUTOFF']=cutoff.isoformat()
     provenance = {'source_manifests': source_manifests} if source_manifests else {}
+    if exception is not None:
+        provenance['technical_coverage'] = exception
+        print(f'::warning::Expliciet gedeeltelijk technisch herstel: {good}/{total} complete snapshots; overige tickers uitgesloten', flush=True)
     if source_coverage is not None:
         provenance['source_coverage'] = source_coverage
     for day, counts in sorted(coverage.items()):
         if day != latest and counts['valid_tickers']/counts['expected_tickers'] < .80:
             print(f"::warning::Historische dekking {day}: {counts['valid_tickers']}/{counts['expected_tickers']}; onbruikbare rijen blijven uitgesloten", flush=True)
-    return write_feature_manifest(diagnosis,.80,readiness=dict(
-        latest_selection_date=latest, minimum_coverage=.80,
+    return write_feature_manifest(diagnosis,minimum,readiness=dict(
+        latest_selection_date=latest, minimum_coverage=minimum,
         coverage_by_selection_date=coverage,required_parts=required_parts,**provenance))

@@ -90,7 +90,13 @@ def source_coverage_notice(context):
 
 
 def context_summary(context):
-    return (source_coverage_notice(context) + f"Featurebron: run {context['source_run_id']} poging {context['source_run_attempt']}, commit {context['source_sha'][:12]}, "
+    readiness = context.get('readiness', {})
+    notice = ''
+    if readiness.get('technical_coverage') is not None:
+        counts = readiness['coverage_by_selection_date'][readiness['latest_selection_date']]
+        notice = (f"Gedeeltelijke technische dekking: {counts['valid_tickers']}/{counts['expected_tickers']} complete tickers; "
+                  f"{counts['excluded_tickers']} uitgesloten. Selecties vertegenwoordigen alleen dit beschikbare deel.\n")
+    return (notice + source_coverage_notice(context) + f"Featurebron: run {context['source_run_id']} poging {context['source_run_attempt']}, commit {context['source_sha'][:12]}, "
             f"selecties t/m {context['selection_cutoff']}")
 
 
@@ -131,6 +137,8 @@ def write_feature_manifest(diagnosis, minimum_ratio, *, readiness=None):
                    source_sha=os.environ.get('GITHUB_SHA', ''), rows_written=len(written),
                    rows_by_date=dict(sorted(Counter(r['koersdatum'] for r in written).items())))
     if readiness is not None:
+        if readiness.get('technical_coverage') is not None:
+            context['source_event'] = os.environ.get('GITHUB_EVENT_NAME', '')
         context.update(schema_version=2,data_ready=True,readiness=readiness)
         from .run_manifest import validate_release
         validate_release(context)
