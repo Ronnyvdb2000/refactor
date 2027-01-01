@@ -176,7 +176,7 @@ def available_runtime(*args, timeout=960, clock=time.monotonic, pause=time.sleep
         yield runtime
 
 
-def main():
+def _main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config',required=True)
     parser.add_argument('--module',required=True)
@@ -217,6 +217,15 @@ def main():
             threshold=threshold,force=args.compact_now,recovery_limits=recovery_limits,
             plan_only=args.checkpoint_plan_only)
         storage_report(base,max_bytes,'results/project_r2_storage_after.json')
+
+
+def main():
+    from common.project_cancellation import RunnerCancelled, cancellation_signals
+    try:
+        with cancellation_signals():
+            _main()
+    except RunnerCancelled as error:
+        raise SystemExit(error.exit_code) from None
 
 
 if __name__ == '__main__':
