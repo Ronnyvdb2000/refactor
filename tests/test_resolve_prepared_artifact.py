@@ -64,3 +64,50 @@ def test_invalid_run_identity_never_contacts_github(monkeypatch, run_id):
     with pytest.raises(ValueError):
         module.resolve(MagicMock(), 'owner/repo', run_id, SHA)
     call.assert_not_called()
+
+
+BASE_CONTRACT = '''import math
+REQUIRED = ('close',)
+def enrichment_plan(conn):
+    return conn
+
+def publish_input_manifest(conn, cutoff):
+    return .8
+'''
+
+
+def test_release_body_only_is_compatible():
+    changed = BASE_CONTRACT.replace('return .8', "from common.feature_coverage import publication_policy\n    return publication_policy")
+    assert module.same_preparation_contract(BASE_CONTRACT, changed)
+
+
+@pytest.mark.parametrize('changed', [
+    BASE_CONTRACT.replace("('close',)", "('open',)"),
+    BASE_CONTRACT.replace('return conn', 'return None'),
+    BASE_CONTRACT.replace('import math', 'import os'),
+    BASE_CONTRACT.replace('conn, cutoff', 'conn, cutoff=None'),
+    BASE_CONTRACT.replace('publish_input_manifest', 'other'),
+    BASE_CONTRACT + '\ndef another_calculation(): return 1\n',
+    'invalid python here',
+])
+def test_calculations_imports_constants_and_signatures_remain_bound(changed):
+    assert not module.same_preparation_contract(BASE_CONTRACT, changed)
+
+
+def test_resolver_verifies_both_commit_contents_for_publication_only_change(monkeypatch):
+    import base64
+    def source(text):
+        return dict(encoding='base64', size=len(text), content=base64.b64encode(text.encode()).decode())
+    rows = metadata()
+    rows[2]['files'] = [dict(filename='maintenance/sel_par_direct.py')]
+    rows[3:3] = [source(BASE_CONTRACT), source(BASE_CONTRACT.replace('return .8', 'return .5'))]
+    assert resolve(monkeypatch, rows)['artifact_id'] == 78
+    rows[4] = source(BASE_CONTRACT.replace('return conn', 'return []'))
+    with pytest.raises(ValueError, match='calculations changed'):
+        resolve(monkeypatch, rows)
+
+
+@pytest.mark.parametrize('payload', [{}, dict(encoding='base64',size=1,content='!'),
+                                    dict(encoding='base64',size=2**21,content='x')])
+def test_invalid_or_incomplete_contract_contents_fail_closed(payload):
+    with pytest.raises(ValueError): module.contract_source(payload)
