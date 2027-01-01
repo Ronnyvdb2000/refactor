@@ -35,162 +35,117 @@ def write_lineage_report(model, report):
     path=Path(f'results/project_r2_daily_scoring_{model}.json')
     path.parent.mkdir(parents=True,exist_ok=True)
     temporary=path.with_suffix('.tmp')
-    temporary.write_text(json…2906 tokens truncated…                  (context["selection_cutoff"],))
-            else:
-                cur.execute(sel_par_query("SELECT MAX(datum) FROM selecties;"))
-            datum = cur.fetchone()[0]
-    if context and datum is None:
-        raise InputUnavailable("Geen selecties binnen de bevestigde feature-peildatum")
-    print(f"Scoren voor datum: {datum}")
-
-    query = canonical_selecties_sql() + f"""
-        SELECT
-            {select_lijst}
-        FROM s
-        {lateral}
-        WHERE s.datum = %s;
-    """
-    with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-        cur.execute(sel_par_query(query), (datum,))
-        frame = pd.DataFrame(cur.fetchall())
-        frame.attrs["feature_context"] = context
-        return frame, datum
-
-# ============================================================
-# MAIN
-# ============================================================
-
-# Verified by the 2026-12-04 production input audit: these source strategies
-# do not populate the trained model's raw bot-score feature. No score is imputed.
-SCORELESS_STRATEGIES = frozenset(('bot_00mr_orb', 'bot_00supervar', 'bot_combi_volatiel'))
+    temporary.write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
+    temporary.replace(path)
+    print('Score input lineage: '+json.dumps(report,sort_keys=True),flush=True)
 
 
-def model_parameters(model_row):
-    features = list(model_row["features"])
-    if features != list(MODEL_FEATURES):
-        raise InputUnavailable("Opgeslagen model heeft niet de huidige featurevolgorde")
-    coefs = np.array(model_row["coefs"], dtype=float)
-    mean = np.array(model_row["scaler_mean"], dtype=float)
-    std = np.array(model_row["scaler_std"], dtype=float)
-    if (any(array.shape != (len(features),) for array in (coefs, mean, std))
-            or not all(np.isfinite(array).all() for array in (coefs, mean, std))
-            or (std <= 0).any()):
-        raise InputUnavailable("Modelcoëfficiënten/scaler zijn ongeldig")
-    return features,coefs,mean,std
+def score(conn, cutoff, model, command, runner=run_model, recovery_run=None):
+    from psycopg2.extras import Json
+    context=load_feature_context()
+    if context is None or context['selection_cutoff'] != str(cutoff):
+        raise RuntimeError('Bevestigd manifest voor deze selectiedag ontbreekt')
+    lock = sorted(MODELS).index(model) + 20
+    with conn.cursor() as cur:
+        cur.execute('SELECT pg_try_advisory_lock(741206,%s)', (lock,))
+        if not cur.fetchone()[0]:
+            raise RuntimeError('Scoring voor dit model is al bezig; probeer later opnieuw')
+    shared = False
+    try:
+        with conn.cursor() as cur:
+            cur.execute('SELECT pg_try_advisory_lock_shared(741206,11)')
+            shared = cur.fetchone()[0]
+            if not shared:
+                raise RuntimeError('sel_par wordt nog bijgewerkt; probeer later opnieuw')
+        released=assert_ready(conn,context)
+        lineage = feature_input(context)
+        previous = released.get('scoring', {}).get(model, {})
+        report=dict(model=model,selection_cutoff=str(cutoff),
+                    checked_at=datetime.now(timezone.utc).isoformat(),
+                    feature_input=lineage,previous_run_id=previous.get('run_id'),
+                    previous_feature_input=previous.get('feature_input'))
+        def record(status):
+            report['status']=status
+            write_lineage_report(model,report)
+        if previous.get('status') == 'completed':
+            prior_input=previous.get('feature_input')
+            if not isinstance(prior_input,dict) or not lineage.keys() <= prior_input.keys():
+                record('blocked_input_unverified')
+                raise RuntimeError('Herkomst vorige scoring ontbreekt of is onvolledig; '
+                                   'dagregistratie behouden, geen automatische herscoring of berichten')
+            if prior_input != lineage:
+                record('blocked_input_changed')
+                raise RuntimeError('Vorige scoring hoort bij een andere featurevrijgave; '
+                                   'dagregistratie behouden, geen automatische herscoring of berichten')
+            record('skipped_same_input')
+            print(f'{model}: {cutoff} al gescoord; geen nieuwe scores of berichten', flush=True)
+            if os.getenv('GITHUB_OUTPUT'):
+                with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+                    output.write(f'{model}_already_scored=true\n')
+            return 0
+        recovery = None
+        if recovery_run:
+            if model not in ('a_meta', 'xgboost'):
+                raise RuntimeError('Invoerherstel is alleen beschikbaar voor a_meta en xgboost')
+            from maintenance.meta_score_recovery import verify_recovery
+            recovery = (verify_recovery(conn, cutoff, previous, recovery_run) if model == 'a_meta'
+                        else verify_recovery(conn, cutoff, previous, recovery_run, model=model))
+        if previous and recovery is None:
+            record('blocked_previous_attempt')
+            raise RuntimeError('Vorige scoring is niet bevestigd afgerond; controleer resultaten en berichten voor handmatig herstel')
 
+        # A read-only check happens before any running marker or success report.
+        # Insufficient input must not poison the next attempt as needs_review.
+        if model == 'a_meta':
+            checked = runner([*command, '--check-only'], check=False)
+            if checked.returncode != 0:
+                record('blocked_preflight')
+                raise RuntimeError('Meta-invoercontrole mislukt; geen scores opgeslagen en dagregistratie behouden')
 
-def predict_scores(frame, model_row):
-    features,coefs,mean,std = model_parameters(model_row)
-    scores = ((frame[features].values - mean) / std) @ coefs
-    if not np.isfinite(scores).all():
-        raise InputUnavailable("Model gaf niet-eindige scores; niets opgeslagen")
-    return scores
+        def checkpoint(status):
+            payload = dict(status=status, run_id=os.getenv('GITHUB_RUN_ID'),
+                           updated_at=datetime.now(timezone.utc).isoformat(),
+                           feature_input=dict(lineage))
+            if recovery is not None:
+                payload['recovery'] = recovery
+            with conn.cursor() as cur:
+                cur.execute("UPDATE public.sel_par_runs SET resultaat=jsonb_set(resultaat, "
+                            "'{scoring}', coalesce(resultaat->'scoring','{}'::jsonb) || %s, true) "
+                            "WHERE selecties_tot=%s", (Json({model: payload}), cutoff))
+                if cur.rowcount != 1:
+                    raise RuntimeError('Dagregistratie verdwenen; scoring gestopt')
+            conn.commit()
+
+        checkpoint('running')
+        record('running')
+        result = runner(command, check=False)
+        checkpoint('completed' if result.returncode == 0 else 'needs_review')
+        record('completed' if result.returncode == 0 else 'needs_review')
+        return result.returncode
+    finally:
+        conn.rollback()
+        with conn.cursor() as cur:
+            if shared:
+                cur.execute('SELECT pg_advisory_unlock_shared(741206,11)')
+            cur.execute('SELECT pg_advisory_unlock(741206,%s)', (lock,))
+        conn.commit()
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--datum", type=str, default=None)
-    parser.add_argument('--check-only', action='store_true', help='Alleen model/invoer controleren; geen opslag of berichten')
-    args = parser.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('model', choices=MODELS)
+    parser.add_argument('--recover-input-failure-run', help='Expliciete oorspronkelijke run met bewezen invoerfout')
+    args, forwarded = parser.parse_known_args()
+    if args.model == 'a_meta' and '--check-only' in forwarded:
+        parser.error('--check-only is intern; een controle mag geen voltooide scoring registreren')
+    command = [sys.executable, '-m', MODELS[args.model], *forwarded]
+    context = load_feature_context()
+    if context is None:
+        raise RuntimeError('Scoring vereist een bevestigd manifest')
+    import psycopg2
+    with project_connect(os.environ['SUPABASE_DB_URL'], connect_timeout=30) as conn:
+        return score(conn, context['selection_cutoff'], args.model, command, recovery_run=args.recover_input_failure_run)
 
-    if not SUPABASE_DB_URL:
-        print("FOUT: SUPABASE_DB_URL ontbreekt.", file=sys.stderr)
-        sys.exit(1)
 
-    conn = project_connect(SUPABASE_DB_URL)
-    try:
-        model_row = haal_laatste_model(conn)
-        if model_row is None:
-            print("Geen model gevonden. Draai eerst python -m meta_models.a_meta_model_train.")
-            if not args.check_only:
-                send_telegram("⚠️ <b>Meta-model score</b>\n\nGeen model gevonden.")
-            sys.exit(1)
-
-        versie = model_row["versie"]
-        features,coefs,mean,std = model_parameters(model_row)
-
-        print(f"Model: {versie}")
-        print(f"Horizon: {model_row['horizon_dagen']}d, features: {len(features)}")
-
-        df, datum = haal_selecties(conn, features, args.datum)
-        feature_context = df.attrs.get("feature_context")
-        print(f"{len(df)} selecties opgehaald.")
-
-        if df.empty:
-            if args.check_only:
-                raise InputUnavailable("Geen selecties voor deze datum")
-            print("Geen selecties voor die datum.")
-            send_telegram(f"📊 <b>Meta-model scores</b>\n\nDatum: <b>{datum}</b>\n<i>Geen selecties voor deze datum.</i>")
-            return
-
-        n_totaal = len(df)
-        df, coverage = scoring_inputs(
-            df, features, date_column="datum", min_rows=MIN_COMPLETE_RIJEN,
-            min_coverage=MIN_FEATURE_COVERAGE, max_age=MAX_INPUT_AGE_DAYS,
-            historical=args.datum is not None, rank_features=True,
-            scoreless_strategies=SCORELESS_STRATEGIES, feature_context=feature_context,
-        )
-        print(f"[invoer] {coverage}")
-        n_gescoord = len(df)
-        # Scores berekenen
-        scores = predict_scores(df, model_row)
-        if args.check_only:
-            print("Meta-invoercontrole geslaagd; geen scores opgeslagen of berichten verstuurd.", flush=True)
-            return 0
-        df["score"] = scores
-
-        insert = """
-            INSERT INTO meta_model_scores
-                (datum, ticker, strategie, score, model_versie, horizon_dagen)
-            VALUES (%s, %s, %s, %s, %s, %s)
-            ON CONFLICT (datum, ticker, strategie, model_versie, horizon_dagen)
-            DO UPDATE SET score = EXCLUDED.score, created_at = now();
-        """
-        rijen = [
-            (datum, r["ticker"], r["strategie"], float(r["score"]), versie, MODEL_HORIZON)
-            for _, r in df.iterrows()
-        ]
-        with conn.cursor() as cur:
-            cur.executemany(insert, rijen)
-        conn.commit()
-        print(f"{len(rijen)} scores opgeslagen in meta_model_scores.")
-
-        top = df.nlargest(10, "score")[["ticker", "strategie", "score", "koers"]]
-        print("\nTop 10 scores:")
-        print(top.to_string(index=False))
-
-        try:
-            from analyses.model_selections import save_meta_selection
-            save_meta_selection(top, version=versie, horizon=MODEL_HORIZON,
-                                selection_date=datum, historical=args.datum is not None)
-        except Exception as export_error:
-            print(f"[WARN] Modelselectie-overzicht niet bijgewerkt: {type(export_error).__name__}")
-
-        bericht = bouw_telegram_bericht(df, datum, versie)
-        summary = coverage[-1]
-        bericht = (f"Invoerdekking: {summary['usable']}/{summary.get('eligible', summary['total'])} complete modelgeschikte snapshots "
-                   f"voor selectiedatum {summary['datum']}, koersdatum {summary['technische_datum']}; "
-                   f"{summary.get('excluded_no_source_score', 0)} selecties uit bronnen zonder botscore niet beoordeeld; "
-                   f"overige onvolledige rijen overgeslagen.\n\n") + bericht
-
-        if feature_context:
-            bericht = esc(context_summary(feature_context)) + "\n\n" + bericht
-        if args.datum:
-            bericht = "Historische scoring met het geselecteerde model; geen walk-forward backtest.\n\n" + bericht
-        ok = send_telegram(bericht, parse_mode="HTML")
-        if os.getenv("TELEGRAM_TOKEN") and os.getenv("TELEGRAM_CHAT_ID") and not ok:
-            raise RuntimeError("Telegram-rapport niet verzonden")
-
-    except Exception as e:
-        import traceback
-        err = traceback.format_exc()
-        print(err)
-        if not args.check_only:
-            send_telegram(f"⚠️ <b>Meta-model score FOUT</b>\n\n<code>{esc(str(e)[:400])}</code>", parse_mode="HTML")
-        sys.exit(1)
-    finally:
-        conn.close()
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     sys.exit(main())
-   
