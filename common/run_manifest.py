@@ -102,6 +102,25 @@ def source_coverage(report):
             or not row['origin_run_id'].isdigit() or int(row['origin_run_id']) < 1 for row in pending)
             or len({row['cycle_id'] for row in pending}) != len(pending)):
         raise ValueError('Ongeldige onafgeronde Full-cycli')
+    closed = report.get('market_closed_sources', [])
+    if closed:
+        from datetime import datetime
+        from common.source_calendar import DAILY_PRICE_SOURCES, POLICY
+        if (not isinstance(closed, list) or any(
+                not isinstance(row, dict) or set(row) != {'workflow', 'slot', 'policy'}
+                or any(not isinstance(value, str) or not value for value in row.values())
+                or row['workflow'] not in DAILY_PRICE_SOURCES or row['policy'] != POLICY
+                for row in closed)):
+            raise ValueError('Ongeldige bronkalenderverantwoording')
+        try:
+            if any(datetime.fromisoformat(row['slot']).tzinfo is None for row in closed):
+                raise ValueError()
+            if len({(row['workflow'], row['slot']) for row in closed}) != len(closed):
+                raise ValueError()
+        except (ValueError, TypeError):
+            raise ValueError('Ongeldige bronkalenderverantwoording') from None
+    elif not isinstance(closed, list):
+        raise ValueError('Ongeldige bronkalenderverantwoording')
     result = dict(policy='available_valid_selections_v1',
                   status='complete' if sources_ready(report) and not suspended and not pending else 'partial',
                   **{k: report[k] for k in keys})
@@ -109,6 +128,8 @@ def source_coverage(report):
         result['suspended_sources'] = suspended
     if pending:
         result['pending_full_cycles'] = pending
+    if closed:
+        result['market_closed_sources'] = closed
     return result
 
 

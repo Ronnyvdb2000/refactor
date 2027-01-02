@@ -40,14 +40,22 @@ def sources(root=ROOT):
     return SourceSchedule(result, load_source_suspensions(root))
 
 
-def expected_starts(crons, cutoff):
-    """All scheduled starts on the closed selection day, including morning scans."""
+def expected_starts(crons, cutoff, *, workflow=None):
+    """Due UTC slots; reviewed daily price scans require an exchange session.
+
+    Without a workflow this returns the nominal cron slots, also used to
+    attribute actual attempts and retain failures on a closed market day.
+    """
     # Include all scheduled strategies on the selection day, including morning scans.
     weekday = (cutoff.weekday() + 1) % 7
-    return sorted({datetime(cutoff.year, cutoff.month, cutoff.day, hour, minute,
+    slots = sorted({datetime(cutoff.year, cutoff.month, cutoff.day, hour, minute,
                             tzinfo=timezone.utc)
                    for cron in crons for day, hour, minute in weekly_slots(cron)
                    if day == weekday})
+    if workflow is None:
+        return slots
+    from common.source_calendar import closed_source_slot
+    return [slot for slot in slots if closed_source_slot(workflow, slot) is None]
 
 
 # Versoepeling: na de laatste brontermijn (a_trade_q 15:20 UTC de volgende dag)
@@ -61,7 +69,8 @@ def partial_ok(report, config, cutoff, now):
     final = datetime.combine(cutoff + timedelta(days=1), GAPS_FINAL_UTC, timezone.utc)
     if report['active'] or now < final:
         return False
-    expected = sum(len(expected_starts(crons, cutoff)) for crons in config.values())
+    expected = sum(len(expected_starts(crons, cutoff, workflow=name))
+                   for name, crons in config.items())
     gaps = len(report['missing']) + len(report['failed_sources'])
     return expected > 0 and gaps * 100 <= expected * MAX_GAP_PERCENT
 
@@ -70,12 +79,14 @@ def readiness(config, runs, cutoff):
     from common.pipeline_cycle import matches
     missing, active, failures, recovered = [], [], [], []
     pending_full = {}
+    market_closed = []
     day_start = datetime(cutoff.year, cutoff.month, cutoff.day, tzinfo=timezone.utc)
     day_end = day_start + timedelta(days=1)
     for name, crons in config.items():
         rows = [r for r in runs if r.get('path', '').split('/')[-1] == name
                 and r.get('head_branch') == 'main']
         slots = []
+        required = expected_starts(crons, cutoff, workflow=name)
         for due in expected_starts(crons, cutoff):
             # A late schedule can start after midnight. Do not mistake a morning run
             # for the later scheduled run of a workflow with multiple daily schedules.
@@ -85,7 +96,10 @@ def readiness(config, runs, cutoff):
                 min(next_day_starts) if next_day_starts else day_end + timedelta(days=1))
             slots.append((due, until))
             candidates = [r for r in rows if matches(r, due, until)]
-            if not candidates:
+            if due not in required:
+                from common.source_calendar import closed_source_slot
+                market_closed.append(closed_source_slot(name, due))
+            elif not candidates:
                 missing.append(f'{name}@{due.isoformat()}')
         for run in rows:
             created = datetime.fromisoformat(run['created_at'].replace('Z', '+00:00'))
@@ -135,6 +149,8 @@ def readiness(config, runs, cutoff):
                 else:
                     failures.append(failure)
     report = {'missing': missing, 'active': active, 'failed_sources': failures}
+    if market_closed:
+        report['market_closed_sources'] = market_closed
     if pending_full:
         report['pending_full_cycles'] = [pending_full[key] for key in sorted(pending_full)]
     suspended = getattr(config, 'suspended_sources', [])

@@ -1,0 +1,4 @@
+-c requirements-runtime-constraints.txt
+# Read-only source admission; no provider or database runtime required.
+PyYAML
+exchange-calendars

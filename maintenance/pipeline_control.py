@@ -260,7 +260,7 @@ def expired_source_slots(config, runs, now, rules):
     """Keep missed deadlines visible without starting or backdating old scans."""
     expired=[]
     for name,crons in config.items():
-        slots=expected_starts(crons,now.date()-timedelta(days=1))+expected_starts(crons,now.date())
+        slots=expected_starts(crons,now.date()-timedelta(days=1),workflow=name)+expected_starts(crons,now.date(),workflow=name)
         for slot in slots:
             deadline=source_slot_deadline(name,slot,rules)
             if now<deadline or (now==deadline and name not in SAME_DAY_SOURCE_WORKFLOWS):continue
@@ -334,7 +334,7 @@ def automatic_plan(config, runs, now):
     rank={name:i for i,name in enumerate(rules['order'])}
     tasks=[]
     for name,crons in config.items():
-        slots=expected_starts(crons,now.date()-timedelta(days=1))+expected_starts(crons,now.date())
+        slots=expected_starts(crons,now.date()-timedelta(days=1),workflow=name)+expected_starts(crons,now.date(),workflow=name)
         # Morning sources retain data moments; evening sources follow pipeline order.
         for slot in slots:
             deadline=source_slot_deadline(name,slot,rules)
@@ -357,7 +357,7 @@ def automatic_plan(config, runs, now):
             if name in ('run_01hoogl.yml','run_01beurssign.yml'):
                 from maintenance.hoogland_resume_plan import plan as resume_plan
                 resume=resume_plan(runs,row,slot,
-                    min((t for t in expected_starts(config[name],slot.date()) if t>slot),
+                    min((t for t in expected_starts(config[name],slot.date(),workflow=name) if t>slot),
                         default=slot+timedelta(days=1)),
                     now,rules,os.getenv('GITHUB_REPOSITORY'),os.getenv('GH_TOKEN'),os.getenv('GITHUB_SHA'),
                     **({'bot':'beurssign'} if name == 'run_01beurssign.yml' else {}))
@@ -427,7 +427,7 @@ def restart_plan(config,runs,now,intent):
     rank={name:i for i,name in enumerate(rules['order'])}
     tasks=[]
     for name,crons in config.items():
-        slots=expected_starts(crons,day)
+        slots=expected_starts(crons,day,workflow=name)
         for slot in slots:
             phase=0 if slot.hour<19 else 1
             tasks.append(((phase,slot if phase==0 else rank.get(name,999),name),name,slot))
@@ -498,7 +498,7 @@ def dispatch(repository, token, filename, allowed, slot=None, recovery=None, res
         body['inputs']=dict(pipeline_recovery=f"{recovery['origin_run_id']}:{recovery['attempt']}")
     if filename=='run_00supervar.yml':
         now=datetime.now(timezone.utc)
-        slots=expected_starts(sources()[filename],now.date()-timedelta(days=1))+expected_starts(sources()[filename],now.date())
+        slots=expected_starts(sources()[filename],now.date()-timedelta(days=1),workflow=filename)+expected_starts(sources()[filename],now.date(),workflow=filename)
         region_slot=datetime.fromisoformat(slot) if slot else max(t for t in slots if t<=now)
         body.setdefault('inputs',{})['region']='europa' if region_slot.hour==6 else 'namerika'
     # workflow_dispatch number inputs are serialized as text; JSON 120 is rejected.
@@ -542,6 +542,9 @@ def summary(cutoff, result, runs):
     for row in report.get('suspended_sources', []):
         text.append(f'- Tijdelijk gepauzeerd: {row["workflow"]} — {row["reason"]} '
                     f'(beleid {row["policy_id"]}; featuredekking blijft gedeeltelijk).')
+    for row in report.get('market_closed_sources', []):
+        text.append(f'- Niet gepland wegens gesloten beurzen: {row["workflow"]} @ {row["slot"]} '
+                    f'(beleid {row["policy"]}; geen gemiste bronstart).')
     for row in report['active']:text.append(f'- {row["workflow"]}: {row["status"]}, run {row["id"]}')
     for row in report['failed_sources']:text.append(f'- {row["workflow"]}: {row["conclusion"]}, run {row["id"]}')
     if result.get('closed_cycle_status'):
