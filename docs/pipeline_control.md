@@ -32,6 +32,49 @@ Nieuwe R2-botjobs hebben een harde timeout van **90 minuten per job/poging**. Ee
 
 Na 12 uur wordt een oud slot niet alsnog als verse scan gestart. Ontbrekende dekking blijft een probleem voor de featurevrijgave. De bronplanning gaat na een mislukte bot verder; afhankelijke feature-/modelstappen worden daarmee niet als geldig vrijgegeven. De bestaande duurzame manifest- en dekkingscontroles beslissen daarover.
 
+## Beursfeestdagen en weekenden
+
+De dagelijkse koersscans gebruiken naast hun cron de gepinde beurskalenders van
+`exchange_calendars`. De kalender bepaalt of de UTC-slotdatum een handelssessie
+heeft; ontbrekende koersen worden nooit als bewijs van een feestdag gebruikt.
+Een verkorte handelsdag telt als open. Bij een gemengd universum blijft de scan
+gepland zodra één betrokken beurs open is. De twee Superbot-slots gebruiken
+afzonderlijk de Europese respectievelijk Noord-Amerikaanse kalenders; MR ORB
+gebruikt de kalenders van zijn bestaande vier tickerlijsten. De beurzen worden
+afgeleid uit de eigen tickerlijsten, zonder koersprovider te benaderen. Ontbreekt
+een lijst, is het hele universum leeg of is een beurs onbekend, dan blijft de
+scan gepland: er is dan geen betrouwbaar bewijs dat alles gesloten is.
+
+Dit geldt voor CAN SLIM, Darvas, Dual Momentum, kritische selectie, Mail, MR EOD,
+MR ORB, Minervini, Superbot, Ultmail, XXX V2, VCP, pairs en de dagelijkse
+seizoensscan. De mapping gebruikt `common.market_calendar` en voor de
+Mail/Ultmail-lijsten ook Australische (`.AX`, `XASX`) en Israëlische (`.TA`,
+`XTAE`) noteringen. Eén open beurs houdt het slot toegelaten. Niet beoordeelde
+workflows behouden hun cron.
+
+Fundamentele/nieuwsscans (waaronder kasstroom/Piotroski en marktsentiment),
+wekelijkse scans, weekrapporten en de A-trade-combineerders behouden hun eigen
+planning. Een feestdag voor koersen maakt die taken niet automatisch overbodig.
+
+Gesloten dagelijkse koersslots worden niet gestart, herstart door `restart_day`,
+als ontbrekend geteld of als verlopen brondeadline gemeld. De gedeeltelijke
+bronvrijgave gebruikt hetzelfde aangepaste aantal verwachte slots. De Summary,
+het bronrapport en nieuwe featuremanifests bewaren `market_closed_sources` met
+workflow, UTC-slot en kalenderbeleid `daily_price_sessions_v1`. Dit betekent
+**niet gepland wegens gesloten beurzen**, niet een verzonnen geslaagde scan.
+Reeds actieve of werkelijk mislukte runs blijven zichtbaar en houden hun
+bestaande blokkades. Een fout bij het lezen van de beurskalender stopt de
+planning; hij wordt niet als een sluitingsdag geïnterpreteerd.
+
+Op 1 januari 2027 hoeven gesloten koersuniversums daardoor geen historische
+achterstand te melden; op zaterdag 2 januari ontstaan daarvoor evenmin nieuwe
+slots. Mail/Ultmail blijven op 1 januari toegelaten: hun tickerlijsten bevatten
+Tel Aviv, waarvan de gepinde kalender die vrijdag als sessie markeert. Een
+ontbrekende kasstroom-, nieuws- of weektaak blijft volgens haar eigen
+planning beoordeeld. Oude Telegram-berichten en oude uitvoeringen worden niet
+achteraf gewijzigd. Handmatig rechtstreeks gestarte bots vallen buiten deze
+centrale toelatingscontrole.
+
 Featurebouw, modellen, evaluatie en paper behouden hun bestaande crons/vervolgtriggers en eigen invoercontroles. Andere workflows buiten deze 29 bronnen vallen buiten deze overname. De bestaande wachtrij wordt niet gewist of geannuleerd; oude runs houden hun vastgelegde code. Minder nieuwe bronstarts tegelijk moet de wachtrij beheersbaarder maken; de totale doorlooptijd en voltooiing vóór de ochtend zijn nog geen bewezen garantie.
 
 Het overzicht staat in de run Summary; `pipeline_control.json` wordt als artifact bewaard. Een geslaagde stuurcontrole is geen bewijs van complete brondekking, correcte modeluitkomsten of Telegram-bezorging. De werkelijke feature-/modelcontroles blijven beslissend. De centrale workflow serialiseert haar bedieningsacties en leest de queue opnieuw vóór dispatch. Een mislukte of onzekere startopdracht pauzeert volgende automatische starts. Controleer de dispatch en voer daarna handmatig `status` uit: een geslaagde statuscontrole hervat de planning bij de volgende kwartiercontrole.

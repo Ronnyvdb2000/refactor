@@ -59,5 +59,8 @@ def plan(config, runs, now, rules, repository):
             return dict(item, status='exhausted', attempts=spent)
         if now < moment(last.get('updated_at', last['created_at'])) + timedelta(minutes=policy['retry_delay_minutes']):
             return item
+        from common.source_calendar import closed_source_slot
+        if closed_source_slot(workflow, now) is not None:
+            continue  # Fresh price collection must not restart on a closed day.
         return dict(item, status='ready', attempt=spent+1)
     return None

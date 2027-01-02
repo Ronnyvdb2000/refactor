@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - maintenance/pipeline_control.py
+      - common/source_calendar.py
+      - common/market_calendar.py
+      - requirements-source-planning.txt
       - maintenance/pipeline_followup.py
       - maintenance/closed_feature_days.py
       - config/closed_feature_days/**
@@ -98,7 +101,7 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
-      - run: python -m pip install -c requirements-runtime-constraints.txt PyYAML
+      - run: python -m pip install -r requirements-source-planning.txt
       - name: Wacht op volledige vertrouwde bronafronding
         id: source_fence
         run: python -m maintenance.pipeline_followup --wait
