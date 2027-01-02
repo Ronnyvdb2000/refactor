@@ -48,8 +48,9 @@ scan gepland: er is dan geen betrouwbaar bewijs dat alles gesloten is.
 Dit geldt voor CAN SLIM, Darvas, Dual Momentum, kritische selectie, Mail, MR EOD,
 MR ORB, Minervini, Superbot, Ultmail, XXX V2, VCP, pairs en de dagelijkse
 seizoensscan. De mapping gebruikt `common.market_calendar` en voor de
-Mail/Ultmail-lijsten ook Australische (`.AX`, `XASX`) en Israëlische (`.TA`,
-`XTAE`) noteringen. Eén open beurs houdt het slot toegelaten. Niet beoordeelde
+Mail/Ultmail-lijsten ook Australische (`.AX`, `XASX`) noteringen. De Defensielijst
+gebruikt de Nasdaq-symbolen `ESLT` en `CAMT`. Eén open beurs houdt het slot
+toegelaten. Niet beoordeelde
 workflows behouden hun cron.
 
 Fundamentele/nieuwsscans (waaronder kasstroom/Piotroski en marktsentiment),
@@ -68,9 +69,9 @@ planning; hij wordt niet als een sluitingsdag geïnterpreteerd.
 
 Op 1 januari 2027 hoeven gesloten koersuniversums daardoor geen historische
 achterstand te melden; op zaterdag 2 januari ontstaan daarvoor evenmin nieuwe
-slots. Mail/Ultmail blijven op 1 januari toegelaten: hun tickerlijsten bevatten
-Tel Aviv, waarvan de gepinde kalender die vrijdag als sessie markeert. Een
-ontbrekende kasstroom-, nieuws- of weektaak blijft volgens haar eigen
+slots. Ook Mail/Ultmail hebben met hun aangepaste tickerlijsten op 1 januari
+geen open beurs en worden overgeslagen. Een ontbrekende kasstroom-, nieuws-
+of weektaak blijft volgens haar eigen
 planning beoordeeld. Oude Telegram-berichten en oude uitvoeringen worden niet
 achteraf gewijzigd. Handmatig rechtstreeks gestarte bots vallen buiten deze
 centrale toelatingscontrole.

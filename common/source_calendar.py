@@ -21,14 +21,14 @@ DAILY_PRICE_SOURCES = frozenset((
 MAIL_SOURCES = frozenset(('run_00mail.yml', 'run_00ultmail.yml'))
 NORTH_AMERICA_LISTS = frozenset((47, 48, 55, 56, 57, 58))
 # Additional exchanges actually present in the numbered Mail/Ultmail lists.
-EXTRA_SUFFIXES = {'.AX': 'XASX', '.TA': 'XTAE'}
+EXTRA_SUFFIXES = {'.AX': 'XASX'}
 
 
 @lru_cache(maxsize=128)
 def _calendar(exchange, year):
     import exchange_calendars as xcals
-    # Planning only needs nearby years. In particular, do not build a century
-    # of religious holidays for Tel Aviv in every short-lived controller job.
+    # Planning only needs nearby years, not a century of holidays in every
+    # short-lived controller job.
     return xcals.get_calendar(exchange, start=f'{year-1}-01-01', end=f'{year+1}-12-31')
 
 

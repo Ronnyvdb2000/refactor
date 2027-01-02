@@ -30,11 +30,7 @@ def test_closed_exchange_day_is_not_a_daily_price_slot(day, workflow):
     if workflow != 'run_00supervar.yml':
         crons.append('0 20 * * *')
     actual = expected_starts(crons, day, workflow=workflow)
-    # Mail includes Tel Aviv, which is open on this particular New Year's Day.
-    if day == HOLIDAY and workflow in market.MAIL_SOURCES:
-        assert actual == expected_starts(crons, day)
-    else:
-        assert actual == []
+    assert actual == []
 
 
 @pytest.mark.parametrize('workflow', [
@@ -73,10 +69,16 @@ def test_calendar_failure_stops_planning_instead_of_skipping_sources(monkeypatch
         control.automatic_plan({PRICE: CRON}, [], SATURDAY)
 
 
-def test_source_lists_include_israel_and_australia_and_keep_mail_due_on_january_first():
-    assert {'XTAE', 'XASX'} <= set(market.source_calendars('run_00mail.yml', 19))
-    assert market.closed_source_slot('run_00mail.yml', moment()) is None
-    assert market.closed_source_slot('run_00ultmail.yml', moment()) is None
+def test_defence_list_uses_nasdaq_symbols_and_mail_follows_their_calendar():
+    from common.io import load_tickers_from_file
+    tickers = load_tickers_from_file(market.ROOT / 'data/tickers_08.txt')
+    assert {'ESLT', 'CAMT'} <= set(tickers)
+    assert not {'ESLT.TA', 'CAMT.TA'} & set(tickers)
+    for workflow in market.MAIL_SOURCES:
+        calendars = market.source_calendars(workflow, 19)
+        assert {'XNYS', 'XASX'} <= set(calendars)
+        assert 'XTAE' not in calendars
+        assert market.closed_source_slot(workflow, moment())
 
 
 def test_unknown_instrument_missing_list_or_empty_universe_stays_due(monkeypatch, tmp_path):
@@ -143,7 +145,7 @@ def test_holiday_changes_dispatch_restart_and_partial_denominator_consistently()
     intent = dict(day=HOLIDAY, started=SATURDAY.isoformat(), request_id=5)
     assert PRICE not in control.restart_plan(config, [], SATURDAY, intent)['dispatch']
     # One missing financial source among two is 50%, not 10% among holiday scans.
-    config = {name: CRON for name in market.DAILY_PRICE_SOURCES - market.MAIL_SOURCES}
+    config = {name: CRON for name in market.DAILY_PRICE_SOURCES}
     config.update({'run_01kasstr.yml': CRON, 'run_01marktsent.yml': CRON})
     report = dict(missing=['financial'], active=[], failed_sources=[])
     assert not partial_ok(report, config, HOLIDAY, SATURDAY.replace(hour=17))
